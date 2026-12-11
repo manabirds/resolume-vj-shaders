@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HyperWormholeHexFlow</title>
+<style>
+  body, html {
+    margin: 0;
+    padding: 0;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background-color: #000000;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+  }
+  #hud {
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    color: rgba(255, 255, 255, 0.8);
+    font-family: monospace;
+    font-size: 12px;
+    background: rgba(0, 0, 0, 0.6);
+    padding: 8px 12px;
+    border-radius: 4px;
+    pointer-events: none;
+    transition: opacity 0.5s ease;
+    opacity: 0;
+    z-index: 1000;
+  }
+  #hud.visible {
+    opacity: 1;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="hud">BPM: 138 | Speed: 1.0x | Pal: 1</div>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// URL parameters
+const urlParams = new URLSearchParams(window.location.search);
+let bpm = parseFloat(urlParams.get('bpm')) || 138;
+let speedMul = parseFloat(urlParams.get('speed')) || 1;
+const isTransparent = urlParams.get('layer') === '3';
+const forceHud = urlParams.get('hud') === '1';
+
+// Constants
+const LOOP_BEATS = 16;
+const LOOP_SECONDS = LOOP_BEATS * 60 / 138;
+
+// State
+let beatTime = 0;
+let simTime = 0;
+let boostFactor = 1.0;
+let paletteIndex = 1;
+let afterimageEnabled = true;
+let hudTimeout = null;
+
+// Palettes
+const palettes = [
+  { col1: new THREE.Color(0x00f0ff), col2: new THREE.Color(0xff00aa) }, // Cyan / Magenta
+  { col1: new THREE.Color(0x8800ff), col2: new THREE.Color(0x00ffaa) }, // Violet / Emerald
+  { col1: new THREE.Color(0xffaa00), col2: new THREE.Color(0x0044ff) }  // Gold / DeepBlue
+];
+
+// HUD logic
+const hudEl = document.getElementById('hud');
+function showHud() {
+  hudEl.innerText = `BPM: ${bpm.toFixed(1)} | Speed: ${speedMul.toFixed(2)}x | Pal: ${paletteIndex}`;
+  hudEl.classList.add('visible');
+  if (forceHud) return;
+  clearTimeout(hudTimeout);
+  hudTimeout = setTimeout(() => {
+    hudEl.classList.remove('visible');
+  }, 2500);
+}
+if (forceHud) hudEl.classList.add('visible');
+
+// Audio Setup
+let audioContext = null;
+let analyser = null;
+let micDataArray = null;
+let audioInitialized = false;
+let kickVal = 0;
+
+function initAudio() {
+  if (audioInitialized) return;
+  audioInitialized = true;
+  navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+    .then(stream => {
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      const source = audioContext.createMediaStreamSource(stream);
+      analyser = audioContext.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
+      micDataArray = new Uint8Array(analyser.frequencyBinCount);
+    })
+    .catch(err => console.log('Audio capture declined or unavailable, using internal fallback.'));
+}
+window.addEventListener('click', initAudio, { once: true });
+
+// Scene, Camera, Renderer
+const scene = new THREE.Scene();
+if (!isTransparent) scene.background = new THREE.Color(0x000000);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: isTransparent });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.9;
+document.body.appendChild(renderer.domElement);
+
+// Post-processing
+const composer = new EffectComposer(renderer);
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
+
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.4,   // strength (low)
+  0.4,   // radius
+  0.85   // threshold (high)
+);
+composer.addPass(bloomPass);
+
+const afterimagePass = new AfterimagePass(0.35);
+composer.addPass(afterimagePass);
+
+const outputPass = new OutputPass();
+composer.addPass(outputPass);
+
+// Tube Geometry / Spline Tunnel Setup
+const curvePoints = [
+  new THREE.Vector3(0, 0, 0),
+  new THREE.Vector3(0, 0, -50),
+  new THREE.Vector3(20, 10, -100),
+  new THREE.Vector3(-20, -10, -150),
+  new THREE.Vector3(0, 0, -200)
+];
+const splineCurve = new THREE.CatmullRomCurve3(curvePoints);
+
+const tubeGeo = new THREE.TubeGeometry(splineCurve, 200, 6, 6, false);
+
+// Ashima Simplex Noise GLSL Chunk
+const noiseGLSL = `
+vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vec4 permute(vec4 x) { return mod289(((x*34.0)+1.0)*x); }
+vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r;
+}
+float snoise(vec3 v) {
+  const vec2 C = vec2(1.0/6.0, 1.0/3.0);
+  const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+  vec3 i  = floor(v + dot(v, C.yyy));
+  vec3 x0 = v - i + dot(i, C.xxx);
+  vec3 g = step(x0.yzx, x0.xyz);
+  vec3 l = 1.0 - g;
+  vec3 i1 = min(g.xyz, l.zxy);
+  vec3 i2 = max(g.xyz, l.zxy);
+  vec3 x1 = x0 - i1 + C.xxx;
+  vec3 x2 = x0 - i2 + C.yyy;
+  vec3 x3 = x0 - D.yyy;
+  i = mod289(i);
+  vec4 p = permute(permute(permute(
+             i.z + vec4(0.0, i1.z, i2.z, 1.0))
+           + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+           + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+  float n_ = 0.142857142857;
+  vec3  ns = n_ * D.wyz - D.xzx;
+  vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+  vec4 x_ = floor(j * ns.z);
+  vec4 y_ = floor(j - 7.0 * x_);
+  vec4 x = x_ *ns.x + ns.yyyy;
+  vec4 y = y_ *ns.x + ns.yyyy;
+  vec4 h = 1.0 - abs(x) - abs(y);
+  vec4 b0 = vec4(x.xy, y.xy);
+  vec4 b1 = vec4(x.zw, y.zw);
+  vec4 s0 = floor(b0)*2.0 + 1.0;
+  vec4 s1 = floor(b1)*2.0 + 1.0;
+  vec4 sh = -step(h, vec4(0.0));
+  vec4 a0 = b0.xzyw + s0.xzyw*sh.xxyy;
+  vec4 a1 = b1.xzyw + s1.xzyw*sh.zzww;
+  vec3 p0 = vec3(a0.xy, h.x);
+  vec3 p1 = vec3(a0.zw, h.y);
+  vec3 p2 = vec3(a1.xy, h.z);
+  vec3 p3 = vec3(a1.zw, h.w);
+  vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2,p2), dot(p3,p3)));
+  p0 *= norm.x;
+  p1 *= norm.y;
+  p2 *= norm.z;
+  p3 *= norm.w;
+  vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+  m = m * m;
+  return 42.0 * dot(m*m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
+}
+`;
+
+const tunnelShaderMaterial = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  uniforms: {
+    uTime: { value: 0 },
+    uLoopPhase: { value: 0 },
+    uKick: { value: 0 },
+    uColor1: { value: palettes[0].col1 },
+    uColor2: { value: palettes[0].col2 }
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    varying vec3 vPosition;
+    ${noiseGLSL}
+    uniform float uTime;
+    void main() {
+      vUv = uv;
+      vec3 pos = position;
+      float noise = clamp(snoise(pos * 0.05 + vec3(0.0, 0.0, uTime * 0.1)), -1.0, 1.0);
+      pos += normal * noise * 0.5;
+      vPosition = pos;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+    }
+  `,
+  fragmentShader: `
+    varying vec2 vUv;
+    varying vec3 vPosition;
+    uniform float uTime;
+    uniform float uLoopPhase;
+    uniform float uKick;
+    uniform vec3 uColor1;
+    uniform vec3 uColor2;
+
+    void main() {
+      // Hexflow grid generation along UV
+      vec2 uvGrid = vUv * vec2(40.0, 6.0);
+      uvGrid.x -= uTime * 0.5;
+      
+      // Hex approximation via staggered grid lines
+      vec2 fPos = fract(uvGrid);
+      float gridLine = step(0.85, fPos.x) + step(0.85, fPos.y);
+      gridLine = clamp(gridLine, 0.0, 1.0);
+
+      // Energy stream streaks
+      float stream = sin(vUv.x * 20.0 - uTime * 2.0) * 0.5 + 0.5;
+      stream = pow(stream, 4.0);
+
+      vec3 baseColor = vec3(0.02, 0.02, 0.03);
+      vec3 glowColor = mix(uColor1, uColor2, sin(vUv.x * 3.1415 + uTime * 0.2) * 0.5 + 0.5);
+
+      vec3 finalCol = baseColor + glowColor * (gridLine * 0.8 + stream * 0.5 * (1.0 + uKick));
+
+      // Depth fade towards vanishing point (vUv.x runs along tube)
+      float depthFade = smoothstep(0.0, 0.1, vUv.x);
+      finalCol *= depthFade;
+
+      gl_FragColor = vec4(clamp(finalCol, 0.0, 1.0), 1.0);
+    }
+  `
+});
+
+const tunnelMesh = new THREE.Mesh(tubeGeo, tunnelShaderMaterial);
+scene.add(tunnelMesh);
+
+// Floating Particles (InstancedMesh)
+const particleCount = 1500;
+const particleGeo = new THREE.SphereGeometry(0.15, 8, 8);
+const particleMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const instancedParticles = new THREE.InstancedMesh(particleGeo, particleMat, particleCount);
+instancedParticles.frustumCulled = false;
+
+const dummy = new THREE.Object3D();
+const particleOffsets = [];
+for (let i = 0; i < particleCount; i++) {
+  particleOffsets.push({
+    progress: Math.random(),
+    offset: new THREE.Vector3(
+      (Math.random() - 0.5) * 10,
+      (Math.random() - 0.5) * 10,
+      -Math.random() * 200
+    )
+  });
+}
+scene.add(instancedParticles);
+
+// Camera & Anchor control state
+let anchor = new THREE.Vector3(0, 0, -20);
+let yaw = 0;
+let pitch = 0;
+let zoom = 1.0;
+let isDragging = false;
+let prevMouseX = 0;
+let prevMouseY = 0;
+let anchorZOffset = 0;
+
+window.addEventListener('mousedown', (e) => {
+  isDragging = true;
+  prevMouseX = e.clientX;
+  prevMouseY = e.clientY;
+});
+
+window.addEventListener('mousemove', (e) => {
+  if (!isDragging) return;
+  const dx = e.clientX - prevMouseX;
+  const dy = e.clientY - prevMouseY;
+  yaw -= dx * 0.005;
+  pitch -= dy * 0.005;
+  pitch = Math.max(-Math.PI / 2.5, Math.min(Math.PI / 2.5, pitch));
+  prevMouseX = e.clientX;
+  prevMouseY = e.clientY;
+});
+
+window.addEventListener('mouseup', () => { isDragging = false; });
+
+window.addEventListener('wheel', (e) => {
+  zoom += e.deltaY * 0.001;
+  zoom = Math.max(0.5, Math.min(2.5, zoom));
+});
+
+// Keyboard event handling
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    boostFactor = boostFactor === 1.0 ? 2.5 : 1.0;
+  }
+  if (e.key === '1') { paletteIndex = 1; tunnelShaderMaterial.uniforms.uColor1.value.copy(palettes[0].col1); tunnelShaderMaterial.uniforms.uColor2.value.copy(palettes[0].col2); showHud(); }
+  if (e.key === '2') { paletteIndex = 2; tunnelShaderMaterial.uniforms.uColor1.value.copy(palettes[1].col1); tunnelShaderMaterial.uniforms.uColor2.value.copy(palettes[1].col2); showHud(); }
+  if (e.key === '3') { paletteIndex = 3; tunnelShaderMaterial.uniforms.uColor1.value.copy(palettes[2].col1); tunnelShaderMaterial.uniforms.uColor2.value.copy(palettes[2].col2); showHud(); }
+  
+  if (e.key === 'b' || e.key === 'B') {
+    afterimageEnabled = !afterimageEnabled;
+    afterimagePass.enabled = afterimageEnabled;
+  }
+
+  if (e.key === '[') { bpm = Math.max(60, bpm - 1); showHud(); }
+  if (e.key === ']' || e.key === '}') { bpm = Math.min(200, bpm + 1); showHud(); }
+  if (e.key === '{') { bpm = Math.max(60, bpm - 10); showHud(); }
+  
+  if (e.key === 'z') { speedMul = Math.max(0.125, speedMul / 2); showHud(); }
+  if (e.key === 'x') { speedMul = Math.min(8.0, speedMul * 2); showHud(); }
+  
+  if (e.key === 'r') {
+    bpm = 138;
+    speedMul = 1;
+    anchor.set(0, 0, -20);
+    anchorZOffset = 0;
+    yaw = 0;
+    pitch = 0;
+    zoom = 1.0;
+    showHud();
+  }
+
+  if (e.code === 'ArrowLeft') anchor.x -= 1;
+  if (e.code === 'ArrowRight') anchor.x += 1;
+  if (e.code === 'ArrowUp') {
+    if (e.shiftKey) anchorZOffset -= 2;
+    else anchor.y += 1;
+  }
+  if (e.code === 'ArrowDown') {
+    if (e.shiftKey) anchorZOffset += 2;
+    else anchor.y -= 1;
+  }
+  if (e.key === '0') {
+    anchor.set(0, 0, -20);
+    anchorZOffset = 0;
+    yaw = 0;
+    pitch = 0;
+    zoom = 1.0;
+  }
+});
+
+// Main Loop Clock
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  const delta = Math.min(clock.getDelta(), 0.1);
+  beatTime += delta * speedMul * boostFactor;
+  simTime += delta * speedMul * boostFactor * (bpm / 138);
+  const loopPhase = ((beatTime * bpm / 60) % LOOP_BEATS) / LOOP_BEATS;
+
+  // Audio analysis or fallback kick envelope
+  if (analyser && micDataArray) {
+    analyser.getByteFrequencyData(micDataArray);
+    let lowSum = 0;
+    for(let i = 0; i < 10; i++) lowSum += micDataArray[i];
+    kickVal = (lowSum / 10) / 255.0;
+  } else {
+    const beatPhase = (beatTime * (bpm / 60)) % 1.0;
+    kickVal = Math.max(0, 1.0 - beatPhase * 4.0);
+  }
+
+  // Update Shader Uniforms
+  tunnelShaderMaterial.uniforms.uTime.value = simTime;
+  tunnelShaderMaterial.uniforms.uLoopPhase.value = loopPhase;
+  tunnelShaderMaterial.uniforms.uKick.value = kickVal;
+
+  // Camera movement along spline
+  const camProgress = (loopPhase + anchorZOffset * 0.01) % 1.0;
+  const baseCamPos = splineCurve.getPointAt(camProgress);
+  const lookAtPos = splineCurve.getPointAt((camProgress + 0.05) % 1.0);
+
+  // Apply anchor and mouse orbit offsets
+  const camOffset = new THREE.Vector3(0, 0, 5 * zoom);
+  camOffset.applyAxisAngle(new THREE.Vector3(1, 0, 0), pitch);
+  camOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+  
+  camera.position.copy(baseCamPos).add(anchor).add(camOffset);
+  camera.lookAt(baseCamPos.clone().add(anchor));
+
+  // Update Particles
+  for (let i = 0; i < particleCount; i++) {
+    const pData = particleOffsets[i];
+    let pProg = (pData.progress + simTime * 0.05) % 1.0;
+    const pPos = splineCurve.getPointAt(pProg).add(pData.offset);
+    dummy.position.copy(pPos);
+    dummy.scale.setScalar(1.0 + kickVal * 0.5);
+    dummy.updateMatrix();
+    instancedParticles.setMatrixAt(i, dummy.matrix);
+  }
+  instancedParticles.instanceMatrix.needsUpdate = true;
+
+  composer.render();
+}
+
+// Resize Handling
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+});
+
+animate();
+</script>
+</body>
+</html>
