@@ -13,7 +13,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: isLayer3, pow
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 0.95;
 document.body.appendChild(renderer.domElement);
 
 const palettes = [
@@ -40,11 +40,11 @@ const hudMat = new THREE.ShaderMaterial({
         vec2 center = vUv - 0.5;
         float angle = atan(center.y, center.x);
         float dist = length(center);
-        float dash = sin(angle * 20.0 + uTime * 5.0);
+        float dash = sin(angle * 20.0 + uTime * 3.0);
         if (dash < 0.2) discard;
         vec3 col = mix(uColor1, uColor2, sin(uTime + dist * 10.0) * 0.5 + 0.5);
-        col *= (1.0 + uKick * 2.0);
-        gl_FragColor = vec4(col, 0.9);
+        col *= (0.6 + uKick * 0.8);
+        gl_FragColor = vec4(col, 0.65);
     }`,
     side: THREE.DoubleSide,
     transparent: true,
@@ -60,7 +60,7 @@ for (let i = 0; i < 3; i++) {
 
 const laserCount = 40;
 const laserGeo = new THREE.CylinderGeometry(0.02, 0.02, 30, 8);
-const laserMat = new THREE.MeshBasicMaterial({ color: palettes[0].c1.clone(), blending: THREE.AdditiveBlending, transparent: true, opacity: 0.7 });
+const laserMat = new THREE.MeshBasicMaterial({ color: palettes[0].c1.clone(), blending: THREE.AdditiveBlending, transparent: true, opacity: 0.38 });
 const laserInstanced = new THREE.InstancedMesh(laserGeo, laserMat, laserCount);
 const dummy = new THREE.Object3D();
 
@@ -73,10 +73,10 @@ scene.add(laserInstanced);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.9, 0.5, 0.75);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.5, 0.4, 0.85);
 composer.addPass(bloomPass);
 
-const afterimagePass = new AfterimagePass(0.6);
+const afterimagePass = new AfterimagePass(0.45);
 afterimagePass.enabled = !isLayer3;
 composer.addPass(afterimagePass);
 composer.addPass(new OutputPass());
