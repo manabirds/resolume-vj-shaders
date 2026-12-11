@@ -143,7 +143,7 @@ const material = new THREE.ShaderMaterial({
         sin(angle) * radius
       );
       
-      float scaleFactor = 1.0 + uKick * 0.4 * sin(id);
+      float scaleFactor = 1.0 + uKick * 0.2 * sin(id);
       pos *= scaleFactor;
       
       vec3 transformed = pos + newPos;
@@ -161,11 +161,11 @@ const material = new THREE.ShaderMaterial({
     varying vec3 vPosition;
 
     void main() {
-      float mixVal = sin(vPosition.x * 2.0 + uTime) * 0.5 + 0.5;
-      vec3 col = mix(uColor1, uColor2, mixVal) * 0.85;
+      float mixVal = sin(vPosition.x * 2.0 + uTime * 0.6) * 0.5 + 0.5;
+      vec3 col = mix(uColor1, uColor2, mixVal) * 0.35;
       float fresnel = pow(1.0 - clamp(dot(vNormal, vec3(0.0, 0.0, 1.0)), 0.0, 1.0), 2.0);
-      col += uColor1 * fresnel * 0.25;
-      col += uColor2 * uKick * 0.15;
+      col += uColor1 * fresnel * 0.45;
+      col += uColor2 * uKick * 0.08;
       gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
     }
   `
@@ -240,6 +240,7 @@ function initAudio() {
 window.addEventListener('click', initAudio, { once: true });
 
 let simTime = 0;
+let beatTime = 0;
 let speedFactor = 1.0;
 let kickVal = 0;
 let clock = new THREE.Clock();
@@ -257,7 +258,7 @@ window.addEventListener('keydown', (e) => {
     currentPaletteIndex = 2;
     material.uniforms.uColor1.value.copy(palettes[2].c1);
     material.uniforms.uColor2.value.copy(palettes[2].c2);
-  } else if (e.key.toLowerCase() === 'b') {
+  } else if (e.key.toLowerCase() === 'b' && !isLayer3) {
     afterimagePass.enabled = !afterimagePass.enabled;
   } else if (e.code === 'Space') {
     e.preventDefault();
@@ -269,7 +270,8 @@ function animate() {
   requestAnimationFrame(animate);
   let delta = clock.getDelta();
   if (delta > 0.1) delta = 0.1;
-  simTime += delta * speedFactor;
+  beatTime += delta;
+  simTime += delta * 0.25 * speedFactor;
 
   let bass = 0;
   if (analyser && dataArray) {
@@ -278,15 +280,15 @@ function animate() {
     for (let i = 0; i < 10; i++) sum += dataArray[i];
     bass = (sum / 10) / 255.0;
   } else {
-    bass = Math.pow(Math.abs(Math.sin(simTime * Math.PI * (138 / 60))), 16);
+    bass = Math.pow(Math.abs(Math.sin(beatTime * Math.PI * (138 / 60))), 16) * 0.8;
   }
 
-  kickVal = THREE.MathUtils.lerp(kickVal, bass, 0.2);
+  kickVal = THREE.MathUtils.lerp(kickVal, bass, 1.0 - Math.exp(-delta * 10.0));
 
   material.uniforms.uTime.value = simTime;
   material.uniforms.uKick.value = kickVal;
 
-  rgbShiftPass.uniforms['amount'].value = 0.0015 + kickVal * 0.005;
+  rgbShiftPass.uniforms['amount'].value = 0.0015 + kickVal * 0.003;
   kaleidoPass.uniforms['angle'].value = simTime * 0.03;
 
   camera.position.x = Math.sin(simTime * 0.1) * 1.0;
