@@ -161,7 +161,7 @@
         scene.background = isLayer3 ? null : new THREE.Color(0x000000);
 
         const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
-        camera.position.set(0, 0, 4.5);
+        camera.position.set(0, 0, 7.0);
 
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: isLayer3, powerPreference: 'high-performance' });
         renderer.setSize(window.innerWidth, window.innerHeight);
@@ -177,9 +177,9 @@
 
         const bloomPass = new UnrealBloomPass(
             new THREE.Vector2(window.innerWidth, window.innerHeight),
-            0.45,
             0.4,
-            0.82
+            0.4,
+            0.85
         );
         composer.addPass(bloomPass);
 
@@ -268,23 +268,20 @@
                 uniform float uKick;
                 varying vec3 vNormal;
                 varying vec3 vPosition;
+                varying vec3 vWorldPos;
                 varying float vNoise;
-                
+
                 ${snoiseGLSL}
-                
+
                 void main() {
-                    vNormal = normal;
                     vPosition = position;
-                    
-                    // Gentle vertex displacement mapped to loopPhase
                     vec3 pos = position;
-                    float n = snoise(pos * 1.5 + vec3(sin(uLoopPhase * 6.2831) * 0.3, cos(uLoopPhase * 6.2831) * 0.3, uTime * 0.2));
+                    float n = snoise(pos * 1.15 + vec3(sin(uLoopPhase * 6.2831) * 0.3, cos(uLoopPhase * 6.2831) * 0.3, uTime * 0.08));
                     n = clamp(n, -1.0, 1.0);
                     vNoise = n;
-                    
-                    float displacement = n * (0.15 + uKick * 0.1);
-                    pos += normal * displacement;
-                    
+                    pos += normal * (n * (0.10 + uKick * 0.08));
+                    vNormal = normalize(mat3(modelMatrix) * normal);
+                    vWorldPos = (modelMatrix * vec4(pos, 1.0)).xyz;
                     gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
                 }
             `,
@@ -296,33 +293,34 @@
                 uniform vec3 uColor2;
                 varying vec3 vNormal;
                 varying vec3 vPosition;
+                varying vec3 vWorldPos;
                 varying float vNoise;
-                
+
                 ${snoiseGLSL}
-                
+
                 void main() {
-                    // Dark base surface (Rule 3: dark-dominant)
                     vec3 baseColor = vec3(0.01, 0.01, 0.02);
                     
-                    // Internal energy veins via 3D noise mapping
-                    float veinPattern = snoise(vPosition * 4.0 + vec3(0.0, 0.0, uTime * 0.3));
-                    veinPattern = smoothstep(0.4, 0.7, abs(veinPattern));
-                    
-                    // Color blending based on position and noise
+                    // Thin veins only: narrow bands around two noise levels,
+                    // broad energy kept very low so the surface stays dark.
+                    float veinNoise = snoise(vPosition * 2.6 + vec3(0.0, 0.0, uTime * 0.06));
+                    float vein = 1.0 - smoothstep(0.0, 0.08, abs(veinNoise - 0.35));
+                    float vein2 = 1.0 - smoothstep(0.0, 0.06, abs(veinNoise + 0.35));
+                    float energy = smoothstep(0.55, 0.98, veinNoise);
+
                     vec3 energyColor = mix(uColor1, uColor2, sin(uLoopPhase * 6.2831 + vPosition.y) * 0.5 + 0.5);
-                    
-                    // Rim lighting (subtle Fresnel)
-                    vec3 viewDir = normalize(cameraPosition - vPosition);
-                    float fresnel = pow(1.0 - max(dot(viewDir, vNormal), 0.0), 3.0);
-                    fresnel = clamp(fresnel, 0.0, 1.0) * 0.4;
-                    
-                    // Combine components with strict clamping
-                    vec3 col = baseColor;
-                    col += energyColor * veinPattern * (0.8 + uKick * 1.5);
-                    col += energyColor * fresnel;
-                    
-                    // Add subtle deep valley shadows
-                    col *= (0.5 + 0.5 * vNoise);
+                    vec3 midColor = mix(uColor1, uColor2, 0.5);
+
+                    vec3 viewDir = normalize(cameraPosition - vWorldPos);
+                    float ndv = max(dot(viewDir, normalize(vNormal)), 0.0);
+                    float fresnel = pow(1.0 - ndv, 5.0);
+
+                    vec3 col = baseColor + energyColor * 0.015;
+                    col += energyColor * energy * (0.10 + uKick * 0.05);
+                    col += midColor * (vein * 0.34 + vein2 * 0.20) * (0.7 + uKick * 0.3);
+                    col += midColor * fresnel * (0.30 + uKick * 0.12);
+                    col += uColor2 * pow(ndv, 24.0) * (0.10 + uKick * 0.08);
+                    col *= 0.75 + 0.25 * vNoise;
                     
                     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
                 }
@@ -334,23 +332,23 @@
                 uColor1: { value: currentColor1 },
                 uColor2: { value: currentColor2 }
             },
-            side: THREE.DoubleSide
+            side: THREE.FrontSide
         });
 
         // --- Scene Objects --- 
         // Centerpiece Orb (Icosahedron detail 32)
-        const orbGeometry = new THREE.IcosahedronGeometry(1.6, 32);
+        const orbGeometry = new THREE.IcosahedronGeometry(1.3, 28);
         const orbMesh = new THREE.Mesh(orbGeometry, veinCoreMaterial);
         scene.add(orbMesh);
 
         // Orbiting Luminous Dust Shell
-        const particleCount = 2000;
+        const particleCount = 500;
         const particleGeometry = new THREE.BufferGeometry();
         const particlePositions = new Float32Array(particleCount * 3);
         const particlePhases = new Float32Array(particleCount);
 
         for (let i = 0; i < particleCount; i++) {
-            const radius = 2.2 + Math.random() * 1.2;
+            const radius = 1.9 + Math.random() * 0.7;
             const theta = Math.random() * Math.PI * 2;
             const phi = Math.acos((Math.random() * 2) - 1);
             
@@ -363,10 +361,10 @@
         particleGeometry.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
 
         const particleMaterial = new THREE.PointsMaterial({
-            size: 0.035,
-            color: 0xffffff,
+            size: 0.025,
+            color: 0x99bbdd,
             transparent: true,
-            opacity: 0.6,
+            opacity: 0.16,
             blending: THREE.AdditiveBlending
         });
 
@@ -380,7 +378,7 @@
         let mousePitch = 0;
         let zoomScale = 1.0;
         const anchor = new THREE.Vector3(0, 0, 0);
-        const baseCameraPosition = new THREE.Vector3(0, 0, 4.5);
+        const baseCameraPosition = new THREE.Vector3(0, 0, 7.0);
 
         window.addEventListener('mousedown', (e) => {
             isDragging = true;
@@ -496,8 +494,9 @@
             // Smooth Color Palette Transitions
             targetColor1.copy(palettes[currentPaletteIndex].c1);
             targetColor2.copy(palettes[currentPaletteIndex].c2);
-            currentColor1.lerp(targetColor1, 0.05);
-            currentColor2.lerp(targetColor2, 0.05);
+            const colorDamp = 1.0 - Math.exp(-delta * 3.0);
+            currentColor1.lerp(targetColor1, colorDamp);
+            currentColor2.lerp(targetColor2, colorDamp);
 
             // Update Shader Uniforms
             veinCoreMaterial.uniforms.uTime.value = simTime;
@@ -512,7 +511,7 @@
             const positions = particleGeometry.attributes.position.array;
             for (let i = 0; i < particleCount; i++) {
                 let pPhase = (particlePhases[i] + loopPhase) % 1;
-                const radius = 2.2 + Math.sin(pPhase * Math.PI * 2 * 2 + i) * 0.2;
+                const radius = 1.95 + Math.sin(pPhase * Math.PI * 2 * 2 + i) * 0.12;
                 const theta = (particlePhases[i] * Math.PI * 2) + (loopPhase * Math.PI * 2);
                 const phi = Math.acos((particlePhases[i] * 2) - 1);
 

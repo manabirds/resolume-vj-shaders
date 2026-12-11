@@ -190,7 +190,7 @@
                 m = m * m;
                 return 42.0 * dot(m*m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
             }
-        ;
+        `;
 
         const tunnelGeo = new THREE.CylinderGeometry(3.5, 3.5, 60, 32, 60, true);
         tunnelGeo.rotateX(Math.PI / 2);
@@ -201,12 +201,13 @@
                 uTime: { value: 0 },
                 uLoopPhase: { value: 0 },
                 uKick: { value: 0 },
-                uColor1: { value: palettes[0].c1 },
-                uColor2: { value: palettes[0].c2 }
+                uColor1: { value: palettes[0].c1.clone() },
+                uColor2: { value: palettes[0].c2.clone() }
             },
             vertexShader: `
                 varying vec2 vUv;
                 varying vec3 vPosition;
+                varying float vViewZ;
                 ${ashimaNoiseGLSL}
                 uniform float uTime;
                 uniform float uKick;
@@ -216,12 +217,15 @@
                     float n = clamp(snoise(vec3(pos.xy * 0.2, uTime * 0.2)), -1.0, 1.0);
                     pos.xy += normalize(pos.xy) * n * (0.15 + uKick * 0.2);
                     vPosition = pos;
-                    gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+                    vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+                    vViewZ = -mvPosition.z;
+                    gl_Position = projectionMatrix * mvPosition;
                 }
             `,
             fragmentShader: `
                 varying vec2 vUv;
                 varying vec3 vPosition;
+                varying float vViewZ;
                 uniform float uTime;
                 uniform float uLoopPhase;
                 uniform float uKick;
@@ -231,7 +235,7 @@
                 void main() {
                     vec2 uv = vUv;
                     uv.x *= 15.0;
-                    uv.y *= 40.0;
+                    uv.y = uv.y * 40.0 - uLoopPhase * 8.0;
 
                     vec2 grid = fract(uv);
                     vec2 st = floor(uv);
@@ -239,20 +243,20 @@
                     vec2 distVec = grid - 0.5;
                     float dist = max(abs(distVec.x), abs(distVec.y));
                     
-                    float hexEdge = 1.0 - smoothstep(0.38, 0.44, dist);
-                    float cellCenter = smoothstep(0.1, 0.35, dist);
+                    float hexEdge = smoothstep(0.43, 0.49, dist);
+                    float cellCore = 1.0 - smoothstep(0.0, 0.09, dist);
 
                     float wave = sin(st.x * 0.3 + st.y * 0.2 - uLoopPhase * 6.2831853 * 2.0 + uTime * 0.5);
                     float waveMask = smoothstep(0.2, 0.8, wave * 0.5 + 0.5);
 
-                    vec3 baseColor = mix(uColor1, uColor2, waveMask * 0.5 + 0.5);
-                    vec3 col = baseColor * hexEdge * (1.2 + uKick * 1.5);
+                    vec3 baseColor = mix(uColor1, uColor2, waveMask);
+                    float waveGain = 0.30 + 0.70 * waveMask;
+                    vec3 col = vec3(0.008);
+                    col += baseColor * hexEdge * waveGain * (0.55 + uKick * 0.5);
+                    col += baseColor * cellCore * waveGain * (0.35 + uKick * 0.4);
 
-                    col *= 0.15;
-                    col += baseColor * hexEdge * (0.8 + waveMask * 1.5);
-
-                    float depthFade = smoothstep(0.0, 1.0, vPosition.z * 0.03 + 0.5);
-                    col *= depthFade;
+                    float depthFade = 1.0 - smoothstep(6.0, 38.0, vViewZ);
+                    col *= 0.35 + 0.65 * depthFade;
 
                     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
                 }
@@ -352,18 +356,18 @@
             }
             if (e.key === '1') {
                 currentPalette = 0;
-                tunnelMat.uniforms.uColor1.value = palettes[0].c1;
-                tunnelMat.uniforms.uColor2.value = palettes[0].c2;
+                tunnelMat.uniforms.uColor1.value.copy(palettes[0].c1);
+                tunnelMat.uniforms.uColor2.value.copy(palettes[0].c2);
                 updateHudText();
             } else if (e.key === '2') {
                 currentPalette = 1;
-                tunnelMat.uniforms.uColor1.value = palettes[1].c1;
-                tunnelMat.uniforms.uColor2.value = palettes[1].c2;
+                tunnelMat.uniforms.uColor1.value.copy(palettes[1].c1);
+                tunnelMat.uniforms.uColor2.value.copy(palettes[1].c2);
                 updateHudText();
             } else if (e.key === '3') {
                 currentPalette = 2;
-                tunnelMat.uniforms.uColor1.value = palettes[2].c1;
-                tunnelMat.uniforms.uColor2.value = palettes[2].c2;
+                tunnelMat.uniforms.uColor1.value.copy(palettes[2].c1);
+                tunnelMat.uniforms.uColor2.value.copy(palettes[2].c2);
                 updateHudText();
             } else if (e.key === 'B' || e.key === 'b') {
                 afterimageEnabled = !afterimageEnabled;
@@ -463,8 +467,10 @@
             tunnelMat.uniforms.uLoopPhase.value = loopPhase;
             tunnelMat.uniforms.uKick.value = kick;
 
-            const zOffset = (loopPhase * 20.0) % 20.0;
-            tunnelMesh.position.z = zOffset;
+            tunnelMesh.position.z = -12.0;
+            const fitX = Math.min(1.0, Math.max(0.55, camera.aspect));
+            tunnelMesh.scale.x = fitX;
+            dustPoints.scale.x = fitX;
 
             const positions = dustGeo.attributes.position.array;
             for (let i = 0; i < dustCount; i++) {

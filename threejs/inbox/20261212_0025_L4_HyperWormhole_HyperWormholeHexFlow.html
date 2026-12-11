@@ -220,8 +220,8 @@ const tunnelShaderMaterial = new THREE.ShaderMaterial({
     uTime: { value: 0 },
     uLoopPhase: { value: 0 },
     uKick: { value: 0 },
-    uColor1: { value: palettes[0].col1 },
-    uColor2: { value: palettes[0].col2 }
+    uColor1: { value: palettes[0].col1.clone() },
+    uColor2: { value: palettes[0].col2.clone() }
   },
   vertexShader: `
     varying vec2 vUv;
@@ -231,13 +231,14 @@ const tunnelShaderMaterial = new THREE.ShaderMaterial({
     void main() {
       vUv = uv;
       vec3 pos = position;
-      float noise = clamp(snoise(pos * 0.05 + vec3(0.0, 0.0, uTime * 0.1)), -1.0, 1.0);
-      pos += normal * noise * 0.5;
+      float noise = clamp(snoise(pos * 0.05 + vec3(0.0, 0.0, uTime * 0.06)), -1.0, 1.0);
+      pos += normal * noise * 0.18;
       vPosition = pos;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
     }
   `,
   fragmentShader: `
+    ${noiseGLSL}
     varying vec2 vUv;
     varying vec3 vPosition;
     uniform float uTime;
@@ -246,24 +247,37 @@ const tunnelShaderMaterial = new THREE.ShaderMaterial({
     uniform vec3 uColor1;
     uniform vec3 uColor2;
 
-    void main() {
-      // Hexflow grid generation along UV
-      vec2 uvGrid = vUv * vec2(40.0, 6.0);
-      uvGrid.x -= uTime * 0.5;
-      
-      // Hex approximation via staggered grid lines
-      vec2 fPos = fract(uvGrid);
-      float gridLine = step(0.85, fPos.x) + step(0.85, fPos.y);
-      gridLine = clamp(gridLine, 0.0, 1.0);
+    float hexDist(vec2 p) {
+      p = abs(p);
+      return max(dot(p, normalize(vec2(1.0, 1.732))), p.x);
+    }
 
-      // Energy stream streaks
-      float stream = sin(vUv.x * 20.0 - uTime * 2.0) * 0.5 + 0.5;
+    void main() {
+      // True hexagonal tiling on the tube wall. vUv.x runs along the
+      // tube, vUv.y around it; 12.124 = 7 * 1.732 keeps the wrap seamless.
+      vec2 hexUv = vec2(vUv.x * 72.0 - uLoopPhase * 18.0, vUv.y * 12.124);
+      vec2 r = vec2(1.0, 1.732);
+      vec2 h = r * 0.5;
+      vec2 a = mod(hexUv, r) - h;
+      vec2 b = mod(hexUv - h, r) - h;
+      vec2 gv = dot(a, a) < dot(b, b) ? a : b;
+      float edgeDist = 0.5 - hexDist(gv);
+      float hexLine = 1.0 - smoothstep(0.0, 0.045, edgeDist);
+      float hexCell = clamp(snoise(vec3(floor(hexUv.x), floor(hexUv.y), 0.0) * 0.35), -1.0, 1.0) * 0.5 + 0.5;
+
+      // Six longitudinal edges of the hexagonal cross-section.
+      float around = fract(vUv.y * 6.0);
+      float longEdge = 1.0 - smoothstep(0.0, 0.035, min(around, 1.0 - around));
+
+      float stream = sin(vUv.x * 20.0 - uLoopPhase * 12.566) * 0.5 + 0.5;
       stream = pow(stream, 4.0);
 
-      vec3 baseColor = vec3(0.02, 0.02, 0.03);
-      vec3 glowColor = mix(uColor1, uColor2, sin(vUv.x * 3.1415 + uTime * 0.2) * 0.5 + 0.5);
+      vec3 baseColor = vec3(0.012, 0.012, 0.02);
+      vec3 glowColor = mix(uColor1, uColor2, sin(vUv.x * 3.1415 + uLoopPhase * 6.2831) * 0.5 + 0.5);
 
-      vec3 finalCol = baseColor + glowColor * (gridLine * 0.8 + stream * 0.5 * (1.0 + uKick));
+      vec3 finalCol = baseColor
+        + glowColor * hexCell * 0.05
+        + glowColor * (hexLine * 0.5 + longEdge * 0.32 + stream * 0.20 * (0.7 + uKick * 0.3));
 
       // Depth fade towards vanishing point (vUv.x runs along tube)
       float depthFade = smoothstep(0.0, 0.1, vUv.x);
@@ -278,9 +292,9 @@ const tunnelMesh = new THREE.Mesh(tubeGeo, tunnelShaderMaterial);
 scene.add(tunnelMesh);
 
 // Floating Particles (InstancedMesh)
-const particleCount = 1500;
-const particleGeo = new THREE.SphereGeometry(0.15, 8, 8);
-const particleMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const particleCount = 700;
+const particleGeo = new THREE.SphereGeometry(0.07, 8, 8);
+const particleMat = new THREE.MeshBasicMaterial({ color: 0x9fd8e8, transparent: true, opacity: 0.55 });
 const instancedParticles = new THREE.InstancedMesh(particleGeo, particleMat, particleCount);
 instancedParticles.frustumCulled = false;
 
@@ -290,8 +304,8 @@ for (let i = 0; i < particleCount; i++) {
   particleOffsets.push({
     progress: Math.random(),
     offset: new THREE.Vector3(
-      (Math.random() - 0.5) * 10,
-      (Math.random() - 0.5) * 10,
+      (Math.random() - 0.5) * 8.4,
+      (Math.random() - 0.5) * 8.4,
       -Math.random() * 200
     )
   });
@@ -430,7 +444,7 @@ function animate() {
     let pProg = (pData.progress + simTime * 0.05) % 1.0;
     const pPos = splineCurve.getPointAt(pProg).add(pData.offset);
     dummy.position.copy(pPos);
-    dummy.scale.setScalar(1.0 + kickVal * 0.5);
+    dummy.scale.setScalar(1.0 + kickVal * 0.25);
     dummy.updateMatrix();
     instancedParticles.setMatrixAt(i, dummy.matrix);
   }

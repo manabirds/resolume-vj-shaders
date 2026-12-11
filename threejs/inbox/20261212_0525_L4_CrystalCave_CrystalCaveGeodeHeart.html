@@ -90,8 +90,8 @@ function updateHudText(loopPhase) {
 const scene = new THREE.Scene();
 scene.background = isTransparent ? null : new THREE.Color(0x000000);
 
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
-camera.position.set(0, 0, 4.5);
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(0, 0, 7.6);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: isTransparent });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -106,7 +106,7 @@ composer.addPass(renderPass);
 
 const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(window.innerWidth, window.innerHeight),
-    0.45, 
+    0.4,
     0.4,  
     0.85  
 );
@@ -188,7 +188,7 @@ float snoise(vec3 v) {
 `;
 
 const crystalGeo = new THREE.OctahedronGeometry(0.35, 1);
-const instanceCount = 1200;
+const instanceCount = 420;
 const crystalMat = new THREE.ShaderMaterial({
     uniforms: {
         uTime: uniforms.uTime,
@@ -203,25 +203,28 @@ const crystalMat = new THREE.ShaderMaterial({
         uniform float uKick;
         attribute vec3 aOffset;
         attribute vec3 aScale;
+        attribute vec3 aDir;
         attribute float aPhase;
         varying vec3 vNormal;
         varying vec3 vPosition;
         varying float vPhase;
+        varying float vLocalY;
 
         ${noiseGLSL}
 
         void main() {
-            vNormal = normal;
             vPhase = aPhase;
-            
-            vec3 pos = position * aScale;
-            
-            float n = snoise(aOffset * 1.5 + vec3(0.0, uLoopPhase * 6.2831, 0.0));
-            n = clamp(n, -1.0, 1.0);
-            
-            vec3 finalOffset = aOffset + n * 0.08;
-            vec3 worldPos = finalOffset + pos;
-
+            vLocalY = position.y;
+            // Align local +Y (crystal long axis) with aDir, pointing
+            // from the geode wall toward the cavity centre.
+            vec3 up = normalize(aDir);
+            vec3 tang = normalize(cross(up, abs(up.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
+            vec3 bitang = cross(up, tang);
+            vec3 local = position * aScale;
+            vec3 rotated = tang * local.x + up * local.y + bitang * local.z;
+            vNormal = normalize(tang * normal.x + up * normal.y + bitang * normal.z);
+            float n = clamp(snoise(aOffset * 1.5 + vec3(0.0, uLoopPhase * 6.2831, 0.0)), -1.0, 1.0);
+            vec3 worldPos = aOffset + rotated + up * n * 0.03;
             vPosition = worldPos;
             gl_Position = projectionMatrix * modelViewMatrix * vec4(worldPos, 1.0);
         }
@@ -235,18 +238,20 @@ const crystalMat = new THREE.ShaderMaterial({
         varying vec3 vNormal;
         varying vec3 vPosition;
         varying float vPhase;
+        varying float vLocalY;
 
         void main() {
             vec3 norm = normalize(vNormal);
-            float fresnel = pow(1.0 - abs(dot(norm, vec3(0.0, 0.0, 1.0))), 2.0);
-            fresnel = clamp(fresnel, 0.0, 1.0);
-
-            vec3 baseColor = mix(uColor1, uColor2, fract(vPhase + uLoopPhase));
-            baseColor *= 0.12;
-
-            vec3 edgeColor = mix(uColor2, uColor1, fresnel) * (1.2 + uKick * 1.5);
-            vec3 col = baseColor + edgeColor * fresnel * 1.5;
-
+            float fresnel = pow(1.0 - abs(dot(norm, vec3(0.0, 0.0, 1.0))), 4.0);
+            float facet = max(dot(norm, normalize(vec3(0.4, 0.7, 0.6))), 0.0);
+            vec3 theme = mix(uColor1, uColor2, fract(vPhase + uLoopPhase * 0.25));
+            // Dark crystal body; glow only at rim, tip and a sparse pulse.
+            vec3 col = theme * (0.025 + 0.05 * facet);
+            float tip = smoothstep(0.12, 0.35, vLocalY);
+            col += theme * tip * (0.14 + uKick * 0.08);
+            col += mix(uColor2, uColor1, fresnel) * fresnel * (0.28 + uKick * 0.12);
+            float pulse = 0.5 + 0.5 * sin(uLoopPhase * 12.566 + vPhase * 6.2831);
+            col += theme * pow(pulse, 8.0) * 0.10;
             gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
         }
     `,
@@ -258,39 +263,137 @@ instancedMesh.frustumCulled = false;
 
 const aOffset = new Float32Array(instanceCount * 3);
 const aScale = new Float32Array(instanceCount * 3);
+const aDir = new Float32Array(instanceCount * 3);
 const aPhase = new Float32Array(instanceCount);
 
 const dummy = new THREE.Object3D();
 for (let i = 0; i < instanceCount; i++) {
-    const theta = Math.random() * Math.PI * 2;
-    const phi = Math.acos((Math.random() * 2) - 1);
-    const r = 1.2 + Math.pow(Math.random(), 0.5) * 2.2;
-    
-    const x = r * Math.sin(phi) * Math.cos(theta);
-    const y = r * Math.sin(phi) * Math.sin(theta);
-    const z = r * Math.cos(phi);
-
-    aOffset[i * 3] = x;
-    aOffset[i * 3 + 1] = y;
-    aOffset[i * 3 + 2] = z;
-
-    const scaleFactor = 0.4 + Math.random() * 0.8;
-    aScale[i * 3] = scaleFactor;
-    aScale[i * 3 + 1] = scaleFactor * (1.0 + Math.random() * 1.5);
-    aScale[i * 3 + 2] = scaleFactor;
-
+    // Crystals line the inside of a spherical geode shell (r ~ 1.78),
+    // leaving the front cap (dir.z > 0.45) open so the cavity reads.
+    let dir;
+    do {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos((Math.random() * 2) - 1);
+        dir = new THREE.Vector3(
+            Math.sin(phi) * Math.cos(theta),
+            Math.sin(phi) * Math.sin(theta),
+            Math.cos(phi)
+        );
+    } while (dir.z > 0.45);
+    const r = 1.78 + (Math.random() - 0.5) * 0.12;
+    aOffset[i * 3] = dir.x * r;
+    aOffset[i * 3 + 1] = dir.y * r;
+    aOffset[i * 3 + 2] = dir.z * r;
+    aDir[i * 3] = -dir.x;
+    aDir[i * 3 + 1] = -dir.y;
+    aDir[i * 3 + 2] = -dir.z;
+    const rimBoost = dir.z > 0.15 ? 0.16 : 0.0;
+    const width = 0.30 + Math.random() * 0.25 + rimBoost;
+    aScale[i * 3] = width;
+    aScale[i * 3 + 1] = 0.85 + Math.random() * 0.6 + rimBoost;
+    aScale[i * 3 + 2] = width;
     aPhase[i] = Math.random();
-
-    dummy.position.set(x, y, z);
-    dummy.lookAt(0, 0, 0);
+    dummy.position.set(0, 0, 0);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.setScalar(1);
     dummy.updateMatrix();
     instancedMesh.setMatrixAt(i, dummy.matrix);
 }
 
 instancedMesh.geometry.setAttribute('aOffset', new THREE.InstancedBufferAttribute(aOffset, 3));
 instancedMesh.geometry.setAttribute('aScale', new THREE.InstancedBufferAttribute(aScale, 3));
+instancedMesh.geometry.setAttribute('aDir', new THREE.InstancedBufferAttribute(aDir, 3));
 instancedMesh.geometry.setAttribute('aPhase', new THREE.InstancedBufferAttribute(aPhase, 1));
-scene.add(instancedMesh);
+
+// Geode group: dark rock shell with a front opening, crystals inside,
+// small glowing heart at the centre of the cavity.
+const geodeGroup = new THREE.Group();
+scene.add(geodeGroup);
+geodeGroup.add(instancedMesh);
+
+const shellGeo = new THREE.SphereGeometry(2.05, 64, 40, 0, Math.PI * 2, 0.62, Math.PI - 0.62);
+shellGeo.rotateX(Math.PI / 2);
+const shellMat = new THREE.ShaderMaterial({
+    uniforms: {
+        uTime: uniforms.uTime,
+        uLoopPhase: uniforms.uLoopPhase,
+        uKick: uniforms.uKick,
+        uColor1: uniforms.uColor1,
+        uColor2: uniforms.uColor2
+    },
+    vertexShader: `
+        varying vec3 vNormal;
+        varying vec3 vLocalPos;
+        varying vec3 vWorldPos;
+        void main() {
+            vLocalPos = position;
+            vNormal = normalize(mat3(modelMatrix) * normal);
+            vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+    `,
+    fragmentShader: `
+        uniform float uKick;
+        uniform vec3 uColor1;
+        uniform vec3 uColor2;
+        varying vec3 vNormal;
+        varying vec3 vLocalPos;
+        varying vec3 vWorldPos;
+        ${noiseGLSL}
+        void main() {
+            float n = clamp(snoise(vLocalPos * 2.2), -1.0, 1.0) * 0.5 + 0.5;
+            vec3 col = vec3(0.040, 0.032, 0.052) * (0.45 + 0.75 * n);
+            vec3 viewDir = normalize(cameraPosition - vWorldPos);
+            float fresnel = pow(1.0 - abs(dot(viewDir, normalize(vNormal))), 3.0);
+            col += mix(uColor1, uColor2, 0.5) * fresnel * (0.16 + uKick * 0.06);
+            if (!gl_FrontFacing) col += mix(uColor1, uColor2, n) * 0.035;
+            gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+        }
+    `,
+    side: THREE.DoubleSide
+});
+geodeGroup.add(new THREE.Mesh(shellGeo, shellMat));
+
+const heartGeo = new THREE.OctahedronGeometry(0.34, 0);
+heartGeo.scale(0.8, 1.5, 0.8);
+const heartMat = new THREE.ShaderMaterial({
+    uniforms: {
+        uKick: uniforms.uKick,
+        uColor1: uniforms.uColor1,
+        uColor2: uniforms.uColor2
+    },
+    vertexShader: `
+        varying vec3 vNormal;
+        varying vec3 vWorldPos;
+        varying float vLocalY;
+        void main() {
+            vLocalY = position.y;
+            vNormal = normalize(mat3(modelMatrix) * normal);
+            vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+    `,
+    fragmentShader: `
+        uniform float uKick;
+        uniform vec3 uColor1;
+        uniform vec3 uColor2;
+        varying vec3 vNormal;
+        varying vec3 vWorldPos;
+        varying float vLocalY;
+        void main() {
+            vec3 viewDir = normalize(cameraPosition - vWorldPos);
+            float ndv = max(dot(viewDir, normalize(vNormal)), 0.0);
+            float fresnel = pow(1.0 - ndv, 3.0);
+            vec3 theme = mix(uColor1, uColor2, clamp(vLocalY * 0.9 + 0.5, 0.0, 1.0));
+            vec3 col = theme * 0.05;
+            col += theme * fresnel * (0.38 + uKick * 0.18);
+            col += theme * pow(ndv, 6.0) * (0.22 + uKick * 0.20);
+            gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+        }
+    `
+});
+const heartMesh = new THREE.Mesh(heartGeo, heartMat);
+geodeGroup.add(heartMesh);
 
 const dustGeo = new THREE.BufferGeometry();
 const dustCount = 600;
@@ -302,10 +405,10 @@ for(let i=0; i<dustCount*3; i+=3) {
 }
 dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
 const dustMat = new THREE.PointsMaterial({
-    size: 0.03,
+    size: 0.022,
     color: 0xffffff,
     transparent: true,
-    opacity: 0.4,
+    opacity: 0.14,
     blending: THREE.AdditiveBlending
 });
 const dustParticles = new THREE.Points(dustGeo, dustMat);
@@ -338,18 +441,18 @@ window.addEventListener('wheel', (e) => {
 window.addEventListener('keydown', (e) => {
     if (e.key === '1') {
         currentPaletteIndex = 0;
-        uniforms.uColor1.copy(palettes[0].c1);
-        uniforms.uColor2.copy(palettes[0].c2);
+        uniforms.uColor1.value.copy(palettes[0].c1);
+        uniforms.uColor2.value.copy(palettes[0].c2);
         showHud();
     } else if (e.key === '2') {
         currentPaletteIndex = 1;
-        uniforms.uColor1.copy(palettes[1].c1);
-        uniforms.uColor2.copy(palettes[1].c2);
+        uniforms.uColor1.value.copy(palettes[1].c1);
+        uniforms.uColor2.value.copy(palettes[1].c2);
         showHud();
     } else if (e.key === '3') {
         currentPaletteIndex = 2;
-        uniforms.uColor1.copy(palettes[2].c1);
-        uniforms.uColor2.copy(palettes[2].c2);
+        uniforms.uColor1.value.copy(palettes[2].c1);
+        uniforms.uColor2.value.copy(palettes[2].c2);
         showHud();
     } else if (e.key === 'b' || e.key === 'B') {
         afterimagePass.enabled = !afterimagePass.enabled;
@@ -419,13 +522,15 @@ function animate() {
     const kickEnv = Math.max(0, 1.0 - beatPhase * 4.0);
     uniforms.uKick.value = kickEnv;
 
-    currentYaw += (targetYaw - currentYaw) * 0.1;
-    currentPitch += (targetPitch - currentPitch) * 0.1;
-    cameraZoom += (targetZoom - cameraZoom) * 0.1;
-    anchor.lerp(targetAnchor, 0.1);
+    const dampF = 1.0 - Math.exp(-delta * 6.0);
+    currentYaw += (targetYaw - currentYaw) * dampF;
+    currentPitch += (targetPitch - currentPitch) * dampF;
+    cameraZoom += (targetZoom - cameraZoom) * dampF;
+    anchor.lerp(targetAnchor, dampF);
 
-    const baseCamDist = 4.5;
-    const camDist = baseCamDist / cameraZoom;
+    const baseCamDist = 7.6;
+    const fitFactor = Math.min(2.0, Math.max(1.0, 0.82 / camera.aspect));
+    const camDist = baseCamDist * fitFactor / cameraZoom;
     
     const camAngle = loopPhase * Math.PI * 2.0;
     const camX = anchor.x + Math.sin(camAngle * 0.5) * 0.5 + Math.sin(currentYaw) * camDist;
@@ -435,7 +540,10 @@ function animate() {
     camera.position.set(camX, camY, camZ);
     camera.lookAt(anchor);
 
-    instancedMesh.rotation.y = loopPhase * Math.PI * 2.0;
+    geodeGroup.rotation.y = Math.sin(loopPhase * Math.PI * 2.0) * 0.35;
+    geodeGroup.rotation.x = Math.sin(loopPhase * Math.PI * 2.0 + 1.57) * 0.08;
+    heartMesh.rotation.y = loopPhase * Math.PI * 2.0;
+    heartMesh.scale.setScalar(1.0 + uniforms.uKick.value * 0.12);
     dustParticles.rotation.y = -loopPhase * Math.PI * 1.0;
 
     if (hudEl.classList.contains('visible')) {
