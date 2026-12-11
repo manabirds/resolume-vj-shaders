@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>DataStreamTunnelPacketRings</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background-color: #000000;
+            font-family: monospace;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        #hud {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            color: rgba(255, 255, 255, 0.8);
+            background: rgba(0, 0, 0, 0.6);
+            padding: 8px 12px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            font-size: 12px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: 1000;
+            border-radius: 4px;
+        }
+        #hud.visible {
+            opacity: 1;
+        }
+        #audio-prompt {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            color: rgba(255, 255, 255, 0.7);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 6px 12px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            font-size: 11px;
+            z-index: 1000;
+            border-radius: 4px;
+            pointer-events: none;
+        }
+    </style>
+
+    <!-- Import Map for Three.js and addons -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+    <div id="audio-prompt">Click anywhere to enable Audio Analyzer</div>
+    <div id="hud">BPM: 138 | Speed: 1.0x | Palette: Cyan/Magenta</div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
+        import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+        // URL Parameters
+        const urlParams = new URLSearchParams(window.location.search);
+        let bpm = parseFloat(urlParams.get('bpm')) || 138;
+        let speedMul = parseFloat(urlParams.get('speed')) || 1.0;
+        const isLayer3 = urlParams.get('layer') === '3';
+        const forceHud = urlParams.get('hud') === '1';
+
+        // Timing setup
+        const LOOP_BEATS = 16;
+        const LOOP_SECONDS = LOOP_BEATS * 60 / 138;
+        let beatTime = 0;
+        let simTime = 0;
+        let boostFactor = 1.0;
+        let afterimageEnabled = true;
+
+        // HUD Management
+        const hudEl = document.getElementById('hud');
+        let hudTimeout = null;
+        function showHud() {
+            hudEl.textContent = `BPM: ${bpm.toFixed(1)} | Speed: ${speedMul.toFixed(2)}x | Palette: ${currentPaletteName} | Afterimage: ${afterimageEnabled ? 'ON' : 'OFF'}`;
+            hudEl.classList.add('visible');
+            if (!forceHud) {
+                clearTimeout(hudTimeout);
+                hudTimeout = setTimeout(() => {
+                    hudEl.classList.remove('visible');
+                }, 2500);
+            }
+        }
+        if (forceHud) hudEl.classList.add('visible');
+
+        // Audio Setup (Web Audio API fallback to envelope)
+        let audioCtx = null;
+        let analyser = null;
+        let dataArray = null;
+        let audioInitialized = false;
+        let audioKick = 0;
+
+        function initAudio() {
+            if (audioInitialized) return;
+            try {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                navigator.mediaDevices.getUserMedia({ audio: true, video: false }).then(stream => {
+                    const source = audioCtx.createMediaStreamSource(stream);
+                    analyser = audioCtx.createAnalyser();
+                    analyser.fftSize = 256;
+                    source.connect(analyser);
+                    dataArray = new Uint8Array(analyser.frequencyBinCount);
+                    audioInitialized = true;
+                    document.getElementById('audio-prompt').style.display = 'none';
+                }).catch(() => {
+                    document.getElementById('audio-prompt').textContent = 'Audio denied (using internal BPM clock)';
+                    setTimeout(() => document.getElementById('audio-prompt').style.display = 'none', 3000);
+                });
+            } catch(e) {
+                console.log('Audio init failed', e);
+            }
+        }
+        window.addEventListener('click', initAudio, { once: true });
+
+        // Palettes
+        const palettes = [
+            {
+                name: "Cyan/Magenta",
+                c1: new THREE.Color(0x00f0ff),
+                c2: new THREE.Color(0xff00aa)
+            },
+            {
+                name: "Violet/Emerald",
+                c1: new THREE.Color(0x8a2be2),
+                c2: new THREE.Color(0x00ff88)
+            },
+            {
+                name: "Gold/DeepBlue",
+                c1: new THREE.Color(0xffaa00),
+                c2: new THREE.Color(0x0044ff)
+            }
+        ];
+        let currentPaletteIndex = 0;
+        let currentPaletteName = palettes[0].name;
+
+        // Three.js Scene, Camera, Renderer
+        const scene = new THREE.Scene();
+        scene.background = isLayer3 ? null : new THREE.Color(0x000000);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: isLayer3, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 0.9;
+        document.body.appendChild(renderer.domElement);
+
+        // Post-Processing Composer
+        const composer = new EffectComposer(renderer);
+        const renderPass = new RenderPass(scene, camera);
+        composer.addPass(renderPass);
+
+        const bloomPass = new UnrealBloomPass(
+            new THREE.Vector2(window.innerWidth, window.innerHeight),
+            0.45,  // strength
+            0.4,   // radius
+            0.8    // threshold
+        );
+        composer.addPass(bloomPass);
+
+        const afterimagePass = new AfterimagePass(0.4);
+        composer.addPass(afterimagePass);
+
+        const outputPass = new OutputPass();
+        composer.addPass(outputPass);
+
+        // --- DATA STREAM TUNNEL / PACKET RINGS SETUP ---
+        
+        // Custom Shader Material for Tunnel Guide Lines and Stream
+        const tunnelVertexShader = `
+            uniform float uTime;
+            uniform float uLoopPhase;
+            uniform float uKick;
+            varying vec2 vUv;
+            varying float vDepth;
+
+            void main() {
+                vUv = uv;
+                vec3 pos = position;
+                
+                // Gentle twist along tunnel axis (Z)
+                float twist = sin(pos.z * 0.05 + uLoopPhase * 6.2831) * 0.15;
+                float cosT = cos(twist);
+                float sinT = sin(twist);
+                mat2 rot = mat2(cosT, -sinT, sinT, cosT);
+                pos.xy = rot * pos.xy;
+
+                vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+                vDepth = -mvPosition.z;
+                gl_Position = projectionMatrix * mvPosition;
+            }
+        `;
+
+        const tunnelFragmentShader = `
+            uniform float uTime;
+            uniform float uLoopPhase;
+            uniform float uKick;
+            uniform vec3 uColor1;
+            uniform vec3 uColor2;
+            varying vec2 vUv;
+            varying float vDepth;
+
+            void main() {
+                // Tunnel wireframe / data stream tracks
+                vec2 uv = vUv;
+                uv.y *= 20.0;
+                uv.x *= 4.0;
+                
+                vec2 grid = abs(fract(uv - 0.5) - 0.5) / fwidth(uv);
+                float line = min(grid.x, grid.y);
+                float glow = 1.0 - min(line, 1.0);
+
+                // Moving pulse along tunnel
+                float pulsePos = fract(vUv.x - uLoopPhase);
+                float packet = smoothstep(0.0, 0.05, pulsePos) * (1.0 - smoothstep(0.05, 0.2, pulsePos));
+
+                vec3 col = mix(uColor1, uColor2, vUv.x);
+                col *= (glow * 0.2 + packet * 2.0 * (1.0 + uKick));
+
+                // Dark base wall structure (strict adherence to dark-dominant)
+                vec3 baseWall = vec3(0.02, 0.02, 0.03);
+                col += baseWall;
+
+                // Depth fade
+                float fog = clamp(vDepth / 80.0, 0.0, 1.0);
+                col = mix(col, vec3(0.0), fog);
+
+                gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+            }
+        `;
+
+        const tunnelMat = new THREE.ShaderMaterial({
+            vertexShader: tunnelVertexShader,
+            fragmentShader: tunnelFragmentShader,
+            uniforms: {
+                uTime: { value: 0 },
+                uLoopPhase: { value: 0 },
+                uKick: { value: 0 },
+                uColor1: { value: palettes[0].c1.clone() },
+                uColor2: { value: palettes[0].c2.clone() }
+            },
+            side: THREE.BackSide,
+            transparent: false
+        });
+
+        const tunnelGeo = new THREE.CylinderGeometry(8, 8, 120, 32, 64, true);
+        tunnelGeo.rotateX(Math.PI / 2);
+        const tunnelMesh = new THREE.Mesh(tunnelGeo, tunnelMat);
+        scene.add(tunnelMesh);
+
+        // --- PACKET RINGS (InstancedMesh) --- 
+        const ringCount = 40;
+        const ringSegments = 48;
+        const ringGeo = new THREE.BufferGeometry();
+        
+        // Create ring points/dashes using InstancedMesh
+        const packetGeo = new THREE.BoxGeometry(0.15, 0.15, 0.8);
+        const packetMat = new THREE.ShaderMaterial({
+            vertexShader: `
+                attribute vec3 aOffset;
+                attribute float aSpeed;
+                attribute float aScale;
+                uniform float uLoopPhase;
+                uniform float uTime;
+                varying vec3 vColor;
+                uniform vec3 uColor1;
+                uniform vec3 uColor2;
+
+                void main() {
+                    vec3 pos = position * aScale;
+                    
+                    // Stream along Z axis, looping cleanly
+                    float zPos = mod(aOffset.z - uLoopPhase * 80.0 + 40.0, 80.0) - 40.0;
+                    pos.z += zPos;
+                    
+                    // Radial positioning
+                    float angle = aOffset.x;
+                    float radius = aOffset.y;
+                    pos.x += cos(angle) * radius;
+                    pos.y += sin(angle) * radius;
+
+                    vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+                    gl_Position = projectionMatrix * mvPosition;
+                    
+                    vColor = mix(uColor1, uColor2, fract(radius / 7.0));
+                }
+            `,
+            fragmentShader: `
+                varying vec3 vColor;
+                uniform float uKick;
+                void main() {
+                    vec3 col = vColor * (1.5 + uKick * 2.0);
+                    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+                }
+            `,
+            uniforms: {
+                uLoopPhase: { value: 0 },
+                uTime: { value: 0 },
+                uKick: { value: 0 },
+                uColor1: { value: palettes[0].c1.clone() },
+                uColor2: { value: palettes[0].c2.clone() }
+            }
+        });
+
+        const totalPackets = 1200;
+        const packetInstancedMesh = new THREE.InstancedMesh(packetGeo, packetMat, totalPackets);
+        packetInstancedMesh.frustumCulled = false;
+
+        const aOffset = new Float32Array(totalPackets * 3);
+        const aSpeed = new Float32Array(totalPackets);
+        const aScale = new Float32Array(totalPackets);
+
+        for (let i = 0; i < totalPackets; i++) {
+            aOffset[i * 3 + 0] = Math.random() * Math.PI * 2; // angle
+            aOffset[i * 3 + 1] = 3.0 + Math.random() * 4.0;  // radius
+            aOffset[i * 3 + 2] = (Math.random() - 0.5) * 80.0; // z initial
+            aSpeed[i * 1] = 0.8 + Math.random() * 0.4;
+            aScale[i * 1] = 0.5 + Math.random() * 1.5;
+        }
+
+        packetGeo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(aOffset, 3));
+        packetGeo.setAttribute('aSpeed', new THREE.InstancedBufferAttribute(aSpeed, 1));
+        packetGeo.setAttribute('aScale', new THREE.InstancedBufferAttribute(aScale, 1));
+
+        scene.add(packetInstancedMesh);
+
+        // --- Camera Control & Interaction State --- 
+        let anchor = new THREE.Vector3(0, 0, 0);
+        let targetAnchor = new THREE.Vector3(0, 0, 0);
+        let yaw = 0;
+        let pitch = 0;
+        let zoom = 1.0;
+        let targetZoom = 1.0;
+
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+
+        window.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            previousMousePosition = { x: e.clientX, y: e.clientY };
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const deltaX = e.clientX - previousMousePosition.x;
+            const deltaY = e.clientY - previousMousePosition.y;
+            yaw -= deltaX * 0.005;
+            pitch -= deltaY * 0.005;
+            pitch = Math.max(-Math.PI / 3, Math.min(Math.PI / 3, pitch));
+            previousMousePosition = { x: e.clientX, y: e.clientY };
+        });
+
+        window.addEventListener('mouseup', () => { isDragging = false; });
+
+        window.addEventListener('wheel', (e) => {
+            targetZoom += e.deltaY * 0.001;
+            targetZoom = Math.max(0.5, Math.min(2.5, targetZoom));
+        }, { passive: true });
+
+        // Keyboard Controls
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                boostFactor = boostFactor === 1.0 ? 2.5 : 1.0;
+                showHud();
+                return;
+            }
+
+            if (e.key === '1' || e.key === '2' || e.key === '3') {
+                currentPaletteIndex = parseInt(e.key) - 1;
+                const p = palettes[currentPaletteIndex];
+                currentPaletteName = p.name;
+                tunnelMat.uniforms.uColor1.value.copy(p.c1);
+                tunnelMat.uniforms.uColor2.value.copy(p.c2);
+                packetMat.uniforms.uColor1.value.copy(p.c1);
+                packetMat.uniforms.uColor2.value.copy(p.c2);
+                showHud();
+            } else if (e.key === 'B' || e.key === 'b') {
+                afterimageEnabled = !afterimageEnabled;
+                afterimagePass.enabled = afterimageEnabled && !isLayer3;
+                showHud();
+            } else if (e.key === '[') {
+                bpm = Math.max(60, bpm - 1);
+                showHud();
+            } else if (e.key === ']') {
+                bpm = Math.min(200, bpm + 1);
+                showHud();
+            } else if (e.key === '{') {
+                bpm = Math.max(60, bpm - 10);
+                showHud();
+            } else if (e.key === '}') {
+                bpm = Math.min(200, bpm + 10);
+                showHud();
+            } else if (e.key === 'x' || e.key === 'X') {
+                speedMul = Math.min(8.0, speedMul * 2.0);
+                showHud();
+            } else if (e.key === 'z' || e.key === 'Z') {
+                speedMul = Math.max(0.125, speedMul / 0.5); // Fixed divisor for smooth halve
+                showHud();
+            } else if (e.key === 'r' || e.key === 'R') {
+                bpm = 138;
+                speedMul = 1.0;
+                yaw = 0;
+                pitch = 0;
+                targetZoom = 1.0;
+                targetAnchor.set(0, 0, 0);
+                boostFactor = 1.0;
+                showHud();
+            } else if (e.key === '0') {
+                yaw = 0;
+                pitch = 0;
+                targetZoom = 1.0;
+                targetAnchor.set(0, 0, 0);
+                showHud();
+            } else if (e.key === 'ArrowUp') {
+                targetAnchor.y += 0.5;
+            } else if (e.key === 'ArrowDown') {
+                targetAnchor.y -= 0.5;
+            } else if (e.key === 'ArrowLeft') {
+                targetAnchor.x -= 0.5;
+            } else if (e.key === 'ArrowRight') {
+                targetAnchor.x += 0.5;
+            }
+        });
+
+        // Resize Handler
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            composer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Main Animation Loop
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = Math.min(clock.getDelta(), 0.1);
+            beatTime += delta * speedMul * boostFactor;
+            simTime += delta * speedMul * boostFactor * (bpm / 138);
+
+            const loopPhase = ((beatTime * bpm / 60) % LOOP_BEATS) / LOOP_BEATS;
+
+            // Audio reactivity calculation
+            if (analyser && dataArray) {
+                analyser.getByteFrequencyData(dataArray);
+                let bassSum = 0;
+                for (let i = 0; i < 10; i++) bassSum += dataArray[i];
+                audioKick = (bassSum / 10) / 255.0;
+            } else {
+                // Fallback beat envelope
+                const beatPhase = (beatTime * (bpm / 60)) % 1.0;
+                audioKick = Math.max(0, 1.0 - beatPhase * 4.0);
+            }
+
+            // Uniform updates
+            tunnelMat.uniforms.uTime.value = simTime;
+            tunnelMat.uniforms.uLoopPhase.value = loopPhase;
+            tunnelMat.uniforms.uKick.value = audioKick;
+
+            packetMat.uniforms.uTime.value = simTime;
+            packetMat.uniforms.uLoopPhase.value = loopPhase;
+            packetMat.uniforms.uKick.value = audioKick;
+
+            // Camera Animation & Offset Application
+            zoom += (targetZoom - zoom) * 0.05;
+            anchor.lerp(targetAnchor, 0.05);
+
+            const baseCameraPos = new THREE.Vector3(0, 0, 10 - (loopPhase * 20));
+            const rotatedPos = baseCameraPos.clone().sub(anchor);
+            
+            // Apply yaw and pitch rotations
+            const cosY = Math.cos(yaw);
+            const sinY = Math.sin(yaw);
+            const x1 = rotatedPos.x * cosY - rotatedPos.z * sinY;
+            const z1 = rotatedPos.x * sinY + rotatedPos.z * cosY;
+            rotatedPos.x = x1;
+            rotatedPos.z = z1;
+
+            camera.position.copy(anchor).add(rotatedPos);
+            camera.zoom = zoom;
+            camera.updateProjectionMatrix();
+
+            const lookTarget = anchor.clone().add(new THREE.Vector3(0, 0, -10));
+            camera.lookAt(lookTarget);
+
+            composer.render();
+        }
+
+        animate();
+    </script>
+</body>
+</html>
