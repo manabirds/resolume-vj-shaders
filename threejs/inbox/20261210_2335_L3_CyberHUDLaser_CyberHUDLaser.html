@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>CyberHUDLaser - VJ Layer 3</title><style>body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000000; } canvas { display: block; width: 100vw; height: 100vw; }</style><script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.169.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/" } }</script></head><body><script type="module">import * as THREE from 'three'; import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'; import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'; import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'; import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js'; import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>CyberHUDLaser - VJ Layer 3</title><style>body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000000; } canvas { display: block; width: 100vw; height: 100vh; }</style><script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.169.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/" } }</script></head><body><script type="module">import * as THREE from 'three'; import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'; import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'; import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'; import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js'; import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const urlParams = new URLSearchParams(window.location.search);
 const isLayer3 = urlParams.get('layer') === '3';
@@ -24,7 +24,8 @@ const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, windo
 composer.addPass(bloomPass);
 
 const afterimagePass = new AfterimagePass();
-afterimagePass.uniforms['damp'].value = isLayer3 ? 0.0 : 0.65;
+afterimagePass.uniforms['damp'].value = 0.65;
+afterimagePass.enabled = !isLayer3;
 composer.addPass(afterimagePass);
 
 const outputPass = new OutputPass();
@@ -41,8 +42,8 @@ const hudMaterial = new THREE.ShaderMaterial({
   uniforms: {
     uTime: { value: 0 },
     uKick: { value: 0 },
-    uColor1: { value: palettes[0].c1 },
-    uColor2: { value: palettes[0].c2 }
+    uColor1: { value: palettes[0].c1.clone() },
+    uColor2: { value: palettes[0].c2.clone() }
   },
   vertexShader: `
     varying vec2 vUv;
@@ -72,7 +73,7 @@ const hudMaterial = new THREE.ShaderMaterial({
       // Radar Sweep
       float sweepAngle = mod(uTime * 2.0, 6.28318);
       float angleDiff = mod(angle - sweepAngle, 6.28318);
-      float sweep = smoothstep(5.0, 0.0, angleDiff) * step(dist, 0.44);
+      float sweep = 1.0 - smoothstep(0.0, 5.0, angleDiff) * step(dist, 0.44);
       
       // Cyber grid core
       float grid = step(0.95, fract(dist * 10.0 - uTime * 2.0));
@@ -102,7 +103,7 @@ const lasers = [];
 
 for (let i = 0; i < laserCount; i++) {
   const mat = new THREE.MeshBasicMaterial({
-    color: i % 2 === 0 ? palettes[0].c1 : palettes[0].c2,
+    color: (i % 2 === 0 ? palettes[0].c1 : palettes[0].c2).clone(),
     transparent: true,
     opacity: 0.6,
     blending: THREE.AdditiveBlending,
@@ -124,7 +125,8 @@ let bpmSpeed = 1.0;
 let timeMultiplier = 1.0;
 
 window.addEventListener('click', () => {
-  if (!isAudioActive) {
+  if (audioContext && audioContext.state === 'suspended') audioContext.resume();
+  if (!isAudioActive && !audioContext) {
     navigator.mediaDevices.getUserMedia({ audio: true, video: false }).then(stream => {
       audioContext = new (window.AudioContext || window.webkitAudioContext)();
       const source = audioContext.createMediaStreamSource(stream);
@@ -135,33 +137,36 @@ window.addEventListener('click', () => {
       isAudioActive = true;
     }).catch(e => console.log('Audio init failed', e));
   }
-}, { once: true });
+});
 
 // Keyboard controls
 window.addEventListener('keydown', (e) => {
   if (e.key === '1' || e.key === '2' || e.key === '3') {
     currentPaletteIndex = parseInt(e.key) - 1;
     const p = palettes[currentPaletteIndex];
-    hudMaterial.uniforms.uColor1.value = p.c1;
-    hudMaterial.uniforms.uColor2.value = p.c2;
+    hudMaterial.uniforms.uColor1.value.copy(p.c1);
+    hudMaterial.uniforms.uColor2.value.copy(p.c2);
     lasers.forEach((l, idx) => {
-      l.mat.color = idx % 2 === 0 ? p.c1 : p.c2;
+      l.mat.color.copy(idx % 2 === 0 ? p.c1 : p.c2);
     });
   }
   if (e.key.toLowerCase() === 'b') {
     afterimagePass.enabled = !afterimagePass.enabled;
   }
   if (e.code === 'Space') {
+    e.preventDefault();
     timeMultiplier = timeMultiplier === 1.0 ? 2.5 : 1.0;
   }
 });
 
 const clock = new THREE.Clock();
+let simTime = 0;
 
 function animate() {
   requestAnimationFrame(animate);
-  const delta = clock.getDelta();
-  const time = clock.getElapsedTime() * timeMultiplier;
+  const delta = Math.min(clock.getDelta(), 0.1);
+  simTime += delta * timeMultiplier;
+  const time = simTime;
   
   if (isAudioActive && analyser) {
     analyser.getByteFrequencyData(dataArray);
@@ -180,7 +185,7 @@ function animate() {
   hudMesh.rotation.z = time * 0.2;
   
   lasers.forEach((l, idx) => {
-    l.mesh.rotation.z += (0.01 + idx * 0.001) * timeMultiplier;
+    l.mesh.rotation.z += (0.6 + idx * 0.06) * delta * timeMultiplier;
     l.mesh.scale.x = 1.0 + kickVal * 0.5;
   });
   

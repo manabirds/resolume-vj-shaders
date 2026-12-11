@@ -30,8 +30,8 @@ const ringGeo = new THREE.RingGeometry(4.5, 4.58, 64);
 const hudMat = new THREE.ShaderMaterial({
     uniforms: {
         uTime: { value: 0 },
-        uColor1: { value: palettes[0].c1 },
-        uColor2: { value: palettes[0].c2 },
+        uColor1: { value: palettes[0].c1.clone() },
+        uColor2: { value: palettes[0].c2.clone() },
         uKick: { value: 0 }
     },
     vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
@@ -60,7 +60,7 @@ for (let i = 0; i < 3; i++) {
 
 const laserCount = 40;
 const laserGeo = new THREE.CylinderGeometry(0.02, 0.02, 30, 8);
-const laserMat = new THREE.MeshBasicMaterial({ color: palettes[0].c1, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.7 });
+const laserMat = new THREE.MeshBasicMaterial({ color: palettes[0].c1.clone(), blending: THREE.AdditiveBlending, transparent: true, opacity: 0.7 });
 const laserInstanced = new THREE.InstancedMesh(laserGeo, laserMat, laserCount);
 const dummy = new THREE.Object3D();
 
@@ -76,14 +76,16 @@ composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.9, 0.5, 0.75);
 composer.addPass(bloomPass);
 
-let afterimagePass = new AfterimagePass(0.6);
-if (!isLayer3) composer.addPass(afterimagePass);
+const afterimagePass = new AfterimagePass(0.6);
+afterimagePass.enabled = !isLayer3;
+composer.addPass(afterimagePass);
 composer.addPass(new OutputPass());
 
 let audioCtx, analyser, dataArray;
 let isAudioActive = false;
 window.addEventListener('click', () => {
-    if (!isAudioActive) {
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    if (!isAudioActive && !audioCtx) {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
             const source = audioCtx.createMediaStreamSource(stream);
@@ -94,38 +96,38 @@ window.addEventListener('click', () => {
             isAudioActive = true;
         }).catch(e => console.log('Mic denied, fallback to BPM'));
     }
-}, { once: true });
+});
 
 let clock = new THREE.Clock();
 let speedMultiplier = 1.0;
 let kickVal = 0;
+let simTime = 0;
 
 window.addEventListener('keydown', (e) => {
     if (e.key === '1') { currentPaletteIndex = 0; }
     if (e.key === '2') { currentPaletteIndex = 1; }
     if (e.key === '3') { currentPaletteIndex = 2; }
     if (e.key === 'B' || e.key === 'b') {
-        if (isLayer3) return;
-        const idx = composer.passes.indexOf(afterimagePass);
-        if (idx !== -1) { composer.passes.splice(idx, 1); }
-        else { afterimagePass = new AfterimagePass(0.6); composer.addPass(afterimagePass); }
+        afterimagePass.enabled = !afterimagePass.enabled;
     }
     if (e.code === 'Space') {
+        e.preventDefault();
         speedMultiplier = speedMultiplier === 1.0 ? 3.0 : 1.0;
     }
 });
 
 function animate() {
     requestAnimationFrame(animate);
-    const delta = clock.getDelta();
-    const time = clock.getElapsedTime() * speedMultiplier;
+    const delta = Math.min(clock.getDelta(), 0.1);
+    simTime += delta * speedMultiplier;
+    const time = simTime;
 
     let audioKick = 0;
     if (isAudioActive && analyser) {
         analyser.getByteFrequencyData(dataArray);
         audioKick = dataArray[2] / 255.0;
     } else {
-        audioKick = Math.pow(Math.sin(time * 138.0 / 60.0 * Math.PI * 2), 16) * 0.8;
+        audioKick = Math.pow(Math.max(Math.sin(time * 138.0 / 60.0 * Math.PI * 2), 0), 16) * 0.8;
     }
     kickVal = THREE.MathUtils.lerp(kickVal, audioKick, 0.2);
 
@@ -146,7 +148,7 @@ function animate() {
         const y = Math.sin(a) * data.radius;
         dummy.position.set(x, y, (i - laserCount / 2) * 0.2);
         dummy.rotation.z = a;
-        dummy.scale.set(1, 1, 1 + kickVal * 2.0);
+        dummy.scale.set(1, 1 + kickVal * 2.0, 1);
         dummy.updateMatrix();
         laserInstanced.setMatrixAt(i, dummy.matrix);
     }
