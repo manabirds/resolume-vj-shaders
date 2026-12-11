@@ -1,3 +1,313 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Megastructure Corridor</title><style>body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000;}canvas{display:block;width:100vw;height:100vh;}</style><script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.169.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.169.0/examples/jsm/"}}</script></head><body><script type="module">import*as THREE from 'three';import{EffectComposer}from 'three/addons/postprocessing/EffectComposer.js';import{RenderPass}from 'three/addons/postprocessing/RenderPass.js';import{UnrealBloomPass}from 'three/addons/postprocessing/UnrealBloomPass.js';import{AfterimagePass}from 'three/addons/postprocessing/AfterimagePass.js';import{OutputPass}from 'three/addons/postprocessing/OutputPass.js';const urlParams=new URLSearchParams(window.location.search);const isLayer3=urlParams.get('layer')==='3';let audioCtx,analyser,dataArray,audioInitialized=false;const startAudio=()=>{if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();if(audioInitialized)return;audioCtx=new(window.AudioContext||window.webkitAudioContext)();navigator.mediaDevices.getUserMedia({audio:true}).then(stream=>{const source=audioCtx.createMediaStreamSource(stream);analyser=audioCtx.createAnalyser();analyser.fftSize=256;source.connect(analyser);dataArray=new Uint8Array(analyser.frequencyBinCount);audioInitialized=true;}).catch(()=>{audioInitialized=false;});};window.addEventListener('click',startAudio);const palettes=[{c1:new THREE.Color(0x00ffff),c2:new THREE.Color(0xff00aa),fog:new THREE.Color(0x000208)},{c1:new THREE.Color(0x9d00ff),c2:new THREE.Color(0x00ff88),fog:new THREE.Color(0x05000a)},{c1:new THREE.Color(0xffcc00),c2:new THREE.Color(0x0055ff),fog:new THREE.Color(0x050300)}];let currentPalette=0;let useTrails=!isLayer3;let speedMultiplier=1.0;let targetSpeed=1.0;window.addEventListener('keydown',(e)=>{if(e.key==='1')currentPalette=0;if(e.key==='2')currentPalette=1;if(e.key==='3')currentPalette=2;if(e.key==='b'||e.key==='B'){useTrails=!useTrails;afterimagePass.enabled=useTrails;}if(e.code==='Space'){e.preventDefault();targetSpeed=targetSpeed>1.0?1.0:3.5;}});const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(palettes[currentPalette].fog,0.025);const camera=new THREE.PerspectiveCamera(70,window.innerWidth/window.innerHeight,0.1,200);const renderer=new THREE.WebGLRenderer({antialias:true,alpha:isLayer3});renderer.setSize(window.innerWidth,window.innerHeight);renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=0.88;document.body.appendChild(renderer.domElement);const renderPass=new RenderPass(scene,camera);const bloomPass=new UnrealBloomPass(new THREE.Vector2(window.innerWidth,window.innerHeight),0.38,0.35,0.85);const afterimagePass=new AfterimagePass();afterimagePass.uniforms['damp'].value=0.65;afterimagePass.enabled=useTrails;const outputPass=new OutputPass();const composer=new EffectComposer(renderer);composer.addPass(renderPass);composer.addPass(bloomPass);composer.addPass(afterimagePass);composer.addPass(outputPass);const instanceCount=1600;const geometry=new THREE.BoxGeometry(1,1,1);const material=new THREE.ShaderMaterial({uniforms:{uTime:{value:0},uKick:{value:0},uColor1:{value:palettes[0].c1.clone()},uFogColor:{value:palettes[0].fog.clone()},uFogDensity:{value:0.025},uColor2:{value:palettes[0].c2.clone()}},vertexShader:`uniform float uTime;uniform float uKick;varying vec3 vPosition;varying vec3 vNormal;varying vec2 vUv;varying float vDepth;
-void main(){vPosition=position;vNormal=normal;vUv=uv;vec3 transformed=position;vec4 mvPosition=modelViewMatrix*instanceMatrix*vec4(transformed,1.0);vDepth=-mvPosition.z;gl_Position=projectionMatrix*mvPosition;}`,fragmentShader:`uniform float uTime;uniform float uKick;uniform vec3 uColor1;uniform vec3 uColor2;uniform vec3 uFogColor;uniform float uFogDensity;
-varying vec3 vPosition;varying float vDepth;varying vec3 vNormal;varying vec2 vUv;void main(){vec3 norm=normalize(vNormal);float fresnel=pow(1.0-abs(dot(norm,vec3(0.0,0.0,1.0))),2.0);vec3 col=mix(uColor1,uColor2,clamp(vUv.y+sin(uTime*0.25)*0.2,0.0,1.0))*0.55;col+=fresnel*0.35*(1.0+uKick*0.8);float grid=step(0.92,fract(vUv.x*10.0))+step(0.92,fract(vUv.y*10.0));col+=vec3(grid*0.18);float fogFactor=1.0-exp(-uFogDensity*uFogDensity*vDepth*vDepth);col=mix(col,uFogColor,clamp(fogFactor,0.0,1.0));gl_FragColor=vec4(col,1.0);}`});const instancedMesh=new THREE.InstancedMesh(geometry,material,instanceCount);const dummy=new THREE.Object3D();const instanceData=[];for(let i=0;i<instanceCount;i++){const x=(Math.random()-0.5)*40;const y=(Math.random()-0.5)*40;const z=-Math.random()*200;const scaleX=1+Math.random()*4;const scaleY=5+Math.random()*25;const scaleZ=1+Math.random()*4;const rotSpeed=(Math.random()-0.5)*0.01;instanceData.push({x,y,z,scaleX,scaleY,scaleZ,rotSpeed,rotY:0});dummy.position.set(x,y,z);dummy.scale.set(scaleX,scaleY,scaleZ);dummy.updateMatrix();instancedMesh.setMatrixAt(i,dummy.matrix);}scene.add(instancedMesh);let clock=new THREE.Clock();let time=0;let kick=0;function animate(){requestAnimationFrame(animate);const delta=Math.min(clock.getDelta(),0.1);time+=delta;speedMultiplier+=(targetSpeed-speedMultiplier)*(1.0-Math.exp(-delta*3.0));let audioLevel=0;if(audioInitialized&&analyser){analyser.getByteFrequencyData(dataArray);let sum=0;for(let i=0;i<10;i++)sum+=dataArray[i];audioLevel=(sum/10)/255;}else{audioLevel=Math.pow(Math.max(Math.sin(time*138/60*Math.PI*2),0),16)*0.8;if(Math.random()<0.02)audioLevel=1.0;}kick=THREE.MathUtils.lerp(kick,audioLevel,0.3);camera.position.x=Math.sin(time*0.25)*2.0;camera.position.y=Math.cos(time*0.15)*1.5;camera.position.z-=delta*7.5*speedMultiplier;if(camera.position.z<-200){camera.position.z+=200;for(const d of instanceData)d.z+=200;}camera.lookAt(camera.position.x,camera.position.y,camera.position.z-50);scene.fog.color.lerp(palettes[currentPalette].fog,0.05);material.uniforms.uFogColor.value.lerp(palettes[currentPalette].fog,0.05);material.uniforms.uColor1.value.lerp(palettes[currentPalette].c1,0.05);material.uniforms.uColor2.value.lerp(palettes[currentPalette].c2,0.05);material.uniforms.uTime.value=time;material.uniforms.uKick.value=kick;for(let i=0;i<instanceCount;i++){const data=instanceData[i];let currentZ=data.z-camera.position.z;if(currentZ>10)data.z-=200;if(currentZ<-190)data.z+=200;dummy.position.set(data.x,data.y,data.z);dummy.scale.set(data.scaleX,data.scaleY+kick*3.0,data.scaleZ);data.rotY+=data.rotSpeed*delta*60.0;dummy.rotation.set(0,data.rotY,0);dummy.updateMatrix();instancedMesh.setMatrixAt(i,dummy.matrix);}instancedMesh.instanceMatrix.needsUpdate=true;composer.render();}animate();window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);composer.setSize(window.innerWidth,window.innerHeight);});</script></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Megastructure Corridor</title>
+<style>
+  body, html { margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden; background: #000; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.169.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const isLayer3 = new URLSearchParams(window.location.search).get('layer') === '3';
+
+const palettes = [
+  { c1: new THREE.Color(0x00ffff), c2: new THREE.Color(0xff00aa), fog: new THREE.Color(0x000208) },
+  { c1: new THREE.Color(0x9d00ff), c2: new THREE.Color(0x00ff88), fog: new THREE.Color(0x05000a) },
+  { c1: new THREE.Color(0xffcc00), c2: new THREE.Color(0x0055ff), fog: new THREE.Color(0x050300) }
+];
+let currentPalette = 0;
+
+const scene = new THREE.Scene();
+if (!isLayer3) scene.background = new THREE.Color(0x000000);
+// NOTE: ShaderMaterial ignores scene.fog; distance fade to black is done
+// manually in the shader (vFog). scene.fog only documents the intent.
+scene.fog = new THREE.FogExp2(palettes[0].fog.clone(), 0.045);
+
+// Camera on the corridor axis: nested gate frames converge on a central
+// vanishing point with a clear rectangular opening.
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 160);
+camera.position.set(0, 0, 6);
+camera.lookAt(0, 0, -20);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: isLayer3, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.88;
+document.body.appendChild(renderer.domElement);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.4, 0.4, 0.85);
+composer.addPass(bloomPass);
+const afterimagePass = new AfterimagePass();
+afterimagePass.uniforms['damp'].value = 0.4;
+afterimagePass.enabled = !isLayer3;
+composer.addPass(afterimagePass);
+composer.addPass(new OutputPass());
+
+const uniforms = {
+  uTime: { value: 0 },
+  uKick: { value: 0 },
+  uColor1: { value: palettes[0].c1.clone() },
+  uColor2: { value: palettes[0].c2.clone() }
+};
+
+// Corridor of repeating gate frames along -Z (same darkening scheme as the
+// 1653 version). Each ring has 12 parts: 2 side columns, top/bottom beams,
+// 2 outer secondary columns, and 6 thin emissive strips lining the opening.
+// Nothing sits inside the opening (|x| < 3.3, |y| < 2.5 stays empty), so the
+// passage and vanishing point always read clearly and most of the frame is
+// black / near-black structure.
+const RINGS = 24;
+const PER_RING = 12;
+const count = RINGS * PER_RING; // 288 instances (was 1600 scattered pillars)
+const frameGeo = new THREE.BoxGeometry(1, 1, 1);
+const aIds = new Float32Array(count);
+for (let i = 0; i < count; i++) aIds[i] = i;
+frameGeo.setAttribute('aId', new THREE.InstancedBufferAttribute(aIds, 1));
+
+const frameMaterial = new THREE.ShaderMaterial({
+  uniforms: uniforms,
+  vertexShader: /* glsl */`
+    uniform float uTime;
+    attribute float aId;
+    varying vec3 vNormal;
+    varying vec3 vViewDir;
+    varying vec3 vLocal;
+    varying float vGlow;   // 1.0 = emissive strip, 0.0 = dark structure
+    varying float vTint;   // palette mix factor for this part
+    varying float vFog;    // 1.0 near, -> 0.0 far (manual fog to black)
+    varying float vPulse;  // travelling brightness wave along the corridor
+
+    void main() {
+      float ring = floor(aId / 12.0);
+      float slot = mod(aId, 12.0);
+
+      vec3 scale = vec3(0.8, 6.4, 0.8);
+      vec3 offset = vec3(0.0);
+      float glow = 0.0;
+      float tint = 0.0;
+
+      if (slot < 0.5) {            // left column
+        scale = vec3(0.8, 6.4, 0.8); offset = vec3(-3.8, 0.0, 0.0); tint = 0.0;
+      } else if (slot < 1.5) {     // right column
+        scale = vec3(0.8, 6.4, 0.8); offset = vec3(3.8, 0.0, 0.0); tint = 1.0;
+      } else if (slot < 2.5) {     // top beam
+        scale = vec3(8.4, 0.8, 0.8); offset = vec3(0.0, 3.0, 0.0); tint = 0.5;
+      } else if (slot < 3.5) {     // bottom beam / sill
+        scale = vec3(8.4, 0.6, 0.8); offset = vec3(0.0, -3.0, 0.0); tint = 0.5;
+      } else if (slot < 4.5) {     // left outer secondary column
+        scale = vec3(0.45, 7.4, 0.45); offset = vec3(-5.2, 0.0, 0.0); tint = 0.25;
+      } else if (slot < 5.5) {     // right outer secondary column
+        scale = vec3(0.45, 7.4, 0.45); offset = vec3(5.2, 0.0, 0.0); tint = 0.75;
+      } else if (slot < 6.5) {     // left inner glow strip
+        scale = vec3(0.12, 5.4, 0.12); offset = vec3(-3.32, 0.0, 0.0); glow = 1.0; tint = 0.0;
+      } else if (slot < 7.5) {     // right inner glow strip
+        scale = vec3(0.12, 5.4, 0.12); offset = vec3(3.32, 0.0, 0.0); glow = 1.0; tint = 1.0;
+      } else if (slot < 8.5) {     // top inner glow strip
+        scale = vec3(6.7, 0.12, 0.12); offset = vec3(0.0, 2.52, 0.0); glow = 1.0; tint = 0.5;
+      } else if (slot < 9.5) {     // bottom inner glow strip
+        scale = vec3(6.7, 0.12, 0.12); offset = vec3(0.0, -2.52, 0.0); glow = 1.0; tint = 0.5;
+      } else if (slot < 10.5) {    // left outer glow tick
+        scale = vec3(0.1, 3.6, 0.1); offset = vec3(-4.9, 0.0, 0.0); glow = 1.0; tint = 0.25;
+      } else {                     // right outer glow tick
+        scale = vec3(0.1, 3.6, 0.1); offset = vec3(4.9, 0.0, 0.0); glow = 1.0; tint = 0.75;
+      }
+
+      // Rings drift toward the camera and wrap to the far end.
+      // Spacing 3.4 x 24 rings = 81.6 depth; nearest z = 2.0 (4 units ahead
+      // of the camera) so frames wrap once their opening edges are already
+      // outside the frustum: no visible pop, no pillar surface crossing.
+      float spacing = 3.4;
+      float depth = spacing * 24.0;
+      float travel = uTime * 1.6; // slow drift (was camera 7.5 units/s)
+      float z = 2.0 - mod(ring * spacing - travel, depth);
+
+      vec3 pos = position * scale + offset + vec3(0.0, 0.0, z);
+      vLocal = position;
+      vGlow = glow;
+      vTint = tint;
+      vPulse = 0.65 + 0.25 * sin(uTime * 1.3 - ring * 0.8);
+
+      vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+      vNormal = normalMatrix * normal;
+      vViewDir = -mvPosition.xyz;
+      float dist = max(-mvPosition.z, 0.0);
+      vFog = exp(-0.045 * dist); // manual exp fog toward black
+      gl_Position = projectionMatrix * mvPosition;
+    }
+  `,
+  fragmentShader: /* glsl */`
+    uniform vec3 uColor1;
+    uniform vec3 uColor2;
+    uniform float uKick;
+    varying vec3 vNormal;
+    varying vec3 vViewDir;
+    varying vec3 vLocal;
+    varying float vGlow;
+    varying float vTint;
+    varying float vFog;
+    varying float vPulse;
+
+    void main() {
+      vec3 palette = mix(uColor1, uColor2, vTint);
+      vec3 n = normalize(vNormal);
+      vec3 v = normalize(vViewDir);
+      float fresnel = pow(1.0 - abs(dot(n, v)), 3.0);
+
+      // Dark structure: near-black base, faint palette wash, fresnel sheen
+      // tinted by the palette (never added as white). Most of the frame
+      // stays black/dark; the old version lit whole pillar faces at
+      // palette*0.55 plus white fresnel/grid over 1600 random pillars.
+      float wash = 0.5 + 0.5 * vLocal.y;
+      vec3 structure = vec3(0.010, 0.013, 0.020)
+                     + palette * (0.030 + 0.040 * wash)
+                     + palette * fresnel * 0.22;
+
+      // Emissive strips: the only bright element, thin lines on the
+      // opening edges. Kick adds a clamped pulse.
+      float kickBoost = clamp(uKick, 0.0, 1.0) * 0.40;
+      vec3 strip = palette * clamp(vPulse + kickBoost, 0.0, 1.15);
+
+      vec3 col = mix(structure, strip, vGlow);
+      col *= vFog; // fade into black with distance -> depth / vanishing point
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    }
+  `
+});
+const instancedMesh = new THREE.InstancedMesh(frameGeo, frameMaterial, count);
+instancedMesh.frustumCulled = false;
+scene.add(instancedMesh);
+
+// Faint core glow at the far end of the passage to anchor the vanishing
+// point. Very dim and small so the opening stays mostly dark.
+const core = new THREE.Mesh(
+  new THREE.PlaneGeometry(7, 5),
+  new THREE.ShaderMaterial({
+    uniforms: { uColor1: uniforms.uColor1, uColor2: uniforms.uColor2, uKick: uniforms.uKick },
+    transparent: true,
+    depthWrite: false,
+    vertexShader: /* glsl */`
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform vec3 uColor1;
+      uniform vec3 uColor2;
+      uniform float uKick;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = vUv - 0.5;
+        p.x *= 1.4;
+        float d = length(p);
+        float falloff = 1.0 - smoothstep(0.0, 0.5, d);
+        vec3 palette = mix(uColor1, uColor2, 0.5);
+        float strength = clamp(0.22 + clamp(uKick, 0.0, 1.0) * 0.14, 0.0, 0.4);
+        vec3 col = palette * falloff * falloff * strength;
+        gl_FragColor = vec4(clamp(col, 0.0, 1.0), clamp(falloff, 0.0, 1.0));
+      }
+    `
+  })
+);
+core.position.set(0, 0, -76);
+scene.add(core);
+
+let audioCtx, analyser, dataArray, audioInitialized = false;
+window.addEventListener('click', () => {
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  if (audioInitialized) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+    const source = audioCtx.createMediaStreamSource(stream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    source.connect(analyser);
+    dataArray = new Uint8Array(analyser.frequencyBinCount);
+    audioInitialized = true;
+  }).catch(() => { audioInitialized = false; });
+});
+
+let useTrails = !isLayer3;
+let speedMultiplier = 1.0;
+let targetSpeed = 1.0;
+window.addEventListener('keydown', (e) => {
+  if (e.key === '1') currentPalette = 0;
+  if (e.key === '2') currentPalette = 1;
+  if (e.key === '3') currentPalette = 2;
+  if (e.key === 'b' || e.key === 'B') {
+    useTrails = !useTrails;
+    afterimagePass.enabled = useTrails;
+  }
+  if (e.code === 'Space') {
+    e.preventDefault();
+    targetSpeed = targetSpeed > 1.0 ? 1.0 : 1.8; // was 3.5
+  }
+});
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+});
+
+const clock = new THREE.Clock();
+let simTime = 0;
+let kick = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  const delta = Math.min(clock.getDelta(), 0.1);
+  speedMultiplier += (targetSpeed - speedMultiplier) * (1.0 - Math.exp(-delta * 3.0));
+  simTime += delta * speedMultiplier;
+
+  let audioLevel = 0;
+  if (audioInitialized && analyser) {
+    analyser.getByteFrequencyData(dataArray);
+    let sum = 0;
+    for (let i = 0; i < 10; i++) sum += dataArray[i];
+    audioLevel = (sum / 10) / 255;
+  } else {
+    // 138 BPM fallback envelope (no per-frame random spike: that flashed
+    // ~3x more often at 165 Hz than at 60 Hz)
+    audioLevel = Math.pow(Math.max(Math.sin(simTime * 138 / 60 * Math.PI * 2), 0), 16) * 0.8;
+  }
+  kick += (audioLevel - kick) * (1.0 - Math.exp(-delta * 10.0)); // dt-based
+
+  // Gentle sway near the corridor axis so the opening and vanishing point
+  // stay centred (was x +/-2.0, y +/-1.5 with the camera racing forward).
+  camera.position.x = Math.sin(simTime * 0.14) * 0.3;
+  camera.position.y = Math.cos(simTime * 0.11) * 0.18;
+  camera.position.z = 6;
+  camera.lookAt(0, 0, -20);
+  camera.rotation.z += Math.sin(simTime * 0.07) * 0.015;
+
+  // Palette cross-fade, dt-based (was fixed 0.05/frame)
+  const blend = 1.0 - Math.exp(-delta * 2.5);
+  scene.fog.color.lerp(palettes[currentPalette].fog, blend);
+  uniforms.uColor1.value.lerp(palettes[currentPalette].c1, blend);
+  uniforms.uColor2.value.lerp(palettes[currentPalette].c2, blend);
+  uniforms.uTime.value = simTime;
+  uniforms.uKick.value = kick;
+
+  composer.render();
+}
+animate();
+</script>
+</body>
+</html>

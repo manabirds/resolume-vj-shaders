@@ -1,1 +1,255 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>HyperWormhole</title><style>body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000;}canvas{display:block;width:100vw;height:100vh;}</style><script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.169.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.169.0/examples/jsm/"}}</script></head><body><script type="module">import * as THREE from 'three';import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';const urlParams=new URLSearchParams(window.location.search);const isLayer3=urlParams.get('layer')==='3';const palettes=[{c1:new THREE.Color(0x00ffff),c2:new THREE.Color(0xff00aa)},{c1:new THREE.Color(0x8a2be2),c2:new THREE.Color(0x00ff7f)},{c1:new THREE.Color(0xffd700),c2:new THREE.Color(0x0047ab)}];let currentPalette=0;const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(60,window.innerWidth/window.innerHeight,0.1,1000);const renderer=new THREE.WebGLRenderer({antialias:true,alpha:isLayer3,powerPreference:"high-performance"});renderer.setSize(window.innerWidth,window.innerHeight);renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=0.9;document.body.appendChild(renderer.domElement);const composer=new EffectComposer(renderer);const renderPass=new RenderPass(scene,camera);composer.addPass(renderPass);const bloomPass=new UnrealBloomPass(new THREE.Vector2(window.innerWidth,window.innerHeight),0.45,0.4,0.8);composer.addPass(bloomPass);const afterimagePass=new AfterimagePass();afterimagePass.uniforms['damp'].value=0.55;afterimagePass.enabled=!isLayer3;composer.addPass(afterimagePass);const outputPass=new OutputPass();composer.addPass(outputPass);const curvePoints=[];for(let i=0;i<12;i++){const angle=(i/12)*Math.PI*4;curvePoints.push(new THREE.Vector3(Math.cos(angle)*15,Math.sin(angle)*15,i*-30));}const splineCurve=new THREE.CatmullRomCurve3(curvePoints);splineCurve.closed=true;const tubeGeo=new THREE.TubeGeometry(splineCurve,300,6,32,true);const tunnelShader={uniforms:{uTime:{value:0},uKick:{value:0},uColor1:{value:palettes[0].c1.clone()},uColor2:{value:palettes[0].c2.clone()}},vertexShader:`varying vec2 vUv;varying vec3 vPosition;void main(){vUv=uv;vPosition=position;gl_Position=projectionMatrix * modelViewMatrix * vec4(position,1.0);}`,fragmentShader:`uniform float uTime;uniform float uKick;uniform vec3 uColor1;uniform vec3 uColor2;varying vec2 vUv;varying vec3 vPosition;float grid(vec2 st){vec2 cell=fract(st);return max(step(0.9,cell.x),step(0.9,cell.y));}void main(){vec2 uv=vUv;uv.x*=40.0;uv.y*=10.0;float g=grid(vec2(uv.x-uTime*2.0,uv.y));vec3 col=mix(uColor1,uColor2,sin(vUv.x*3.14+uTime*0.5)*0.5+0.5)*0.7;float flow=sin(vUv.x*50.0-uTime*7.5+uKick*5.0);col+=vec3(max(flow,0.0)*0.25);col+=g*uColor2*0.45;col*=0.85+uKick*0.35;float dist=abs(vUv.x-0.5)*2.0;col*=0.35+0.65*(1.0-smoothstep(0.2,1.0,dist));gl_FragColor=vec4(col,1.0);}`};const tunnelMat=new THREE.ShaderMaterial({uniforms:tunnelShader.uniforms,vertexShader:tunnelShader.vertexShader,fragmentShader:tunnelShader.fragmentShader,side:THREE.BackSide});const tunnelMesh=new THREE.Mesh(tubeGeo,tunnelMat);tunnelMesh.frustumCulled=false;scene.add(tunnelMesh);const count=1000;const instGeo=new THREE.ConeGeometry(0.4,1.5,4);const instMat=new THREE.MeshBasicMaterial({color:0xbfbfbf});const instMesh=new THREE.InstancedMesh(instGeo,instMat,count);const dummy=new THREE.Object3D();const particleData=[];for(let i=0;i<count;i++){const t=Math.random();particleData.push({t:t,speed:0.001+Math.random()*0.0025,offset:new THREE.Vector3((Math.random()-0.5)*12,(Math.random()-0.5)*12,0)});const pos=splineCurve.getPoint(t);dummy.position.copy(pos).add(particleData[i].offset);dummy.updateMatrix();instMesh.setMatrixAt(i,dummy.matrix);}instMesh.frustumCulled=false;scene.add(instMesh);let audioContext,analyser,dataArray,isAudioActive=false;window.addEventListener('click',()=>{if(!isAudioActive){try{audioContext=new (window.AudioContext||window.webkitAudioContext)();navigator.mediaDevices.getUserMedia({audio:true}).then(stream=>{const source=audioContext.createMediaStreamSource(stream);analyser=audioContext.createAnalyser();analyser.fftSize=256;source.connect(analyser);dataArray=new Uint8Array(analyser.frequencyBinCount);isAudioActive=true;}).catch(e=>console.log('Mic denied'));}catch(e){console.log('Audio init failed');}}},{once:true});let overdrive=false,afterimageEnabled=!isLayer3;window.addEventListener('keydown',(e)=>{if(e.key==='1'||e.key==='2'||e.key==='3'){currentPalette=parseInt(e.key)-1;tunnelMat.uniforms.uColor1.value.copy(palettes[currentPalette].c1);tunnelMat.uniforms.uColor2.value.copy(palettes[currentPalette].c2);}if(e.key.toLowerCase()==='b'){afterimageEnabled=!afterimageEnabled;afterimagePass.enabled=afterimageEnabled;}if(e.code==='Space'){e.preventDefault();overdrive=!overdrive;}});let clock=new THREE.Clock();let kickVal=0;let pathProgress=0;let time=0;let bpmTimer=0;function animate(){requestAnimationFrame(animate);let delta=Math.min(clock.getDelta(),0.1);let speedMult=overdrive?3.5:1.0;time+=delta*(1.0+speedMult*0.5);bpmTimer+=delta*speedMult;let rawAudio=0;if(isAudioActive&&analyser){analyser.getByteFrequencyData(dataArray);rawAudio=dataArray[2]/255.0;}else{rawAudio=Math.max(0,Math.sin(bpmTimer*Math.PI*2*(138/60))*1.5-0.5);}kickVal=THREE.MathUtils.lerp(kickVal,rawAudio,0.3);pathProgress+=(0.01+kickVal*0.025)*speedMult*delta;if(pathProgress>1)pathProgress-=1;let camPos=splineCurve.getPoint(pathProgress);let camLook=splineCurve.getPoint((pathProgress+0.01)%1);camera.position.copy(camPos);camera.lookAt(camLook);tunnelMat.uniforms.uTime.value=time;tunnelMat.uniforms.uKick.value=kickVal;for(let i=0;i<count;i++){let pd=particleData[i];pd.t+=(pd.speed*speedMult*delta)+(kickVal*0.3*delta);if(pd.t>1)pd.t-=1;let p=splineCurve.getPoint(pd.t);dummy.position.copy(p).add(pd.offset);dummy.lookAt(camLook);dummy.updateMatrix();instMesh.setMatrixAt(i,dummy.matrix);}instMesh.instanceMatrix.needsUpdate=true;composer.render();}animate();window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);composer.setSize(window.innerWidth,window.innerHeight);});</script></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HyperWormhole</title>
+<style>
+  body, html { margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden; background: #000; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.169.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const isLayer3 = new URLSearchParams(window.location.search).get('layer') === '3';
+
+const palettes = [
+  { c1: new THREE.Color(0x00ffff), c2: new THREE.Color(0xff00aa) },
+  { c1: new THREE.Color(0x8a2be2), c2: new THREE.Color(0x00ff7f) },
+  { c1: new THREE.Color(0xffd700), c2: new THREE.Color(0x0047ab) }
+];
+let currentPalette = 0;
+
+const scene = new THREE.Scene();
+if (!isLayer3) scene.background = new THREE.Color(0x000000);
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: isLayer3, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.9;
+document.body.appendChild(renderer.domElement);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.42, 0.4, 0.85);
+composer.addPass(bloomPass);
+const afterimagePass = new AfterimagePass();
+afterimagePass.uniforms['damp'].value = 0.4; // was 0.55
+afterimagePass.enabled = !isLayer3;
+composer.addPass(afterimagePass);
+composer.addPass(new OutputPass());
+
+const curvePoints = [];
+for (let i = 0; i < 12; i++) {
+  const angle = (i / 12) * Math.PI * 4;
+  curvePoints.push(new THREE.Vector3(Math.cos(angle) * 15, Math.sin(angle) * 15, i * -30));
+}
+const splineCurve = new THREE.CatmullRomCurve3(curvePoints);
+splineCurve.closed = true;
+const tubeGeo = new THREE.TubeGeometry(splineCurve, 300, 6, 32, true);
+
+// Dark tunnel: near-black walls, only thin grid lines and thin streak
+// bands emit. The old version lit the whole wall at palette*0.7 plus a
+// white flow term, which read as a bright pink tube.
+const tunnelMat = new THREE.ShaderMaterial({
+  uniforms: {
+    uTime: { value: 0 },
+    uKick: { value: 0 },
+    uColor1: { value: palettes[0].c1.clone() },
+    uColor2: { value: palettes[0].c2.clone() }
+  },
+  side: THREE.BackSide,
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    varying float vDepth;
+    void main() {
+      vUv = uv;
+      vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+      vDepth = max(-mvPosition.z, 0.0);
+      gl_Position = projectionMatrix * mvPosition;
+    }
+  `,
+  fragmentShader: /* glsl */`
+    uniform float uTime;
+    uniform float uKick;
+    uniform vec3 uColor1;
+    uniform vec3 uColor2;
+    varying vec2 vUv;
+    varying float vDepth;
+
+    // Thin line centred on cell borders (half-width w in cell units)
+    float thinLine(float cellCoord, float w) {
+      float cell = fract(cellCoord);
+      float d = min(cell, 1.0 - cell);
+      return 1.0 - smoothstep(0.0, w, d);
+    }
+
+    void main() {
+      // Slow hue drift along the tube (uTime itself advances at 0.5x,
+      // so this is ~0.1 rad/s; was sin(uTime*0.5) at 1.5x time = 0.75)
+      float hueMix = 0.5 + 0.5 * sin(vUv.x * 6.28318 + uTime * 0.2);
+      vec3 palette = mix(uColor1, uColor2, hueMix);
+
+      // Near-black wall with only a faint palette wash
+      vec3 col = vec3(0.008, 0.006, 0.014) + palette * 0.035;
+
+      // Thin grid: rings along the tube + longitudinal lines.
+      // Scroll is slow (was grid uTime*2.0 at 1.5x time, 10%-wide lines)
+      float ringLine = thinLine(vUv.x * 36.0 - uTime * 0.5, 0.03);
+      float railLine = thinLine(vUv.y * 12.0, 0.025);
+      float grid = max(ringLine, railLine);
+      col += palette * grid * 0.75;
+
+      // Thin travelling streak bands, palette-tinted (was a broad white
+      // flow term: max(sin(...),0)*0.25 added to every channel)
+      float flowPhase = sin(vUv.x * 160.0 - uTime * 2.2 + sin(vUv.y * 6.28318) * 1.5);
+      float streak = pow(max(flowPhase, 0.0), 12.0);
+      col += uColor2 * streak * 0.5;
+
+      col *= 0.9 + clamp(uKick, 0.0, 1.0) * 0.25;
+      // Manual fog to black with distance down the tunnel
+      col *= exp(-0.028 * vDepth);
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    }
+  `
+});
+const tunnelMesh = new THREE.Mesh(tubeGeo, tunnelMat);
+tunnelMesh.frustumCulled = false;
+scene.add(tunnelMesh);
+
+// Sparse, small, dark particles inside the tube (was 1000 bright-grey
+// 0xbfbfbf cones up to 1.5 long, scattered in a box that poked through
+// the wall). Offsets use the curve frames so they stay inside radius 6.
+const count = 320;
+const instGeo = new THREE.ConeGeometry(0.16, 0.8, 4);
+const instMat = new THREE.MeshBasicMaterial({ color: 0x175e63 });
+const instMesh = new THREE.InstancedMesh(instGeo, instMat, count);
+instMesh.frustumCulled = false;
+scene.add(instMesh);
+const frames = splineCurve.computeFrenetFrames(400, true);
+const dummy = new THREE.Object3D();
+const particleData = [];
+for (let i = 0; i < count; i++) {
+  particleData.push({
+    t: Math.random(),
+    speed: 0.0006 + Math.random() * 0.001,
+    angle: Math.random() * Math.PI * 2,
+    radius: 2.5 + Math.random() * 2.7
+  });
+}
+const tmpPos = new THREE.Vector3();
+function placeParticle(i) {
+  const pd = particleData[i];
+  const idx = Math.floor(pd.t * 400) % 400;
+  splineCurve.getPoint(pd.t, tmpPos);
+  tmpPos.addScaledVector(frames.normals[idx], Math.cos(pd.angle) * pd.radius);
+  tmpPos.addScaledVector(frames.binormals[idx], Math.sin(pd.angle) * pd.radius);
+  dummy.position.copy(tmpPos);
+  dummy.lookAt(splineCurve.getPoint((pd.t + 0.01) % 1));
+  dummy.rotateX(Math.PI / 2);
+  dummy.updateMatrix();
+  instMesh.setMatrixAt(i, dummy.matrix);
+}
+for (let i = 0; i < count; i++) placeParticle(i);
+
+let audioContext, analyser, dataArray, isAudioActive = false;
+window.addEventListener('click', () => {
+  if (!isAudioActive) {
+    try {
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+        const source = audioContext.createMediaStreamSource(stream);
+        analyser = audioContext.createAnalyser();
+        analyser.fftSize = 256;
+        source.connect(analyser);
+        dataArray = new Uint8Array(analyser.frequencyBinCount);
+        isAudioActive = true;
+      }).catch(() => console.log('Mic denied'));
+    } catch (e) { console.log('Audio init failed'); }
+  }
+}, { once: true });
+
+let overdrive = false;
+let afterimageEnabled = !isLayer3;
+window.addEventListener('keydown', (e) => {
+  if (e.key === '1' || e.key === '2' || e.key === '3') {
+    currentPalette = parseInt(e.key) - 1;
+    tunnelMat.uniforms.uColor1.value.copy(palettes[currentPalette].c1);
+    tunnelMat.uniforms.uColor2.value.copy(palettes[currentPalette].c2);
+  }
+  if (e.key.toLowerCase() === 'b') {
+    afterimageEnabled = !afterimageEnabled;
+    afterimagePass.enabled = afterimageEnabled;
+  }
+  if (e.code === 'Space') {
+    e.preventDefault();
+    overdrive = !overdrive;
+  }
+});
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+});
+
+const clock = new THREE.Clock();
+let kickVal = 0;
+let pathProgress = 0;
+let simTime = 0;
+let bpmTimer = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  const delta = Math.min(clock.getDelta(), 0.1);
+  // Effective time coefficient 0.5 normally, 0.9 in overdrive
+  // (was 1.5 normally and 2.75 in overdrive)
+  const speedFactor = overdrive ? 1.8 : 1.0;
+  simTime += delta * 0.5 * speedFactor;
+  bpmTimer += delta;
+
+  let rawAudio = 0;
+  if (isAudioActive && analyser) {
+    analyser.getByteFrequencyData(dataArray);
+    rawAudio = dataArray[2] / 255.0;
+  } else {
+    rawAudio = Math.pow(Math.max(Math.sin(bpmTimer * Math.PI * 2 * (138 / 60)), 0), 8) * 0.8;
+  }
+  kickVal += (rawAudio - kickVal) * (1.0 - Math.exp(-delta * 10.0)); // dt-based
+
+  // Gentle forward drift along the curve (was 0.01 + kick*0.025 per
+  // second, times 3.5 in overdrive)
+  pathProgress += (0.0032 + kickVal * 0.0015) * speedFactor * delta;
+  if (pathProgress > 1) pathProgress -= 1;
+  camera.position.copy(splineCurve.getPoint(pathProgress));
+  camera.lookAt(splineCurve.getPoint((pathProgress + 0.008) % 1));
+  camera.rotation.z += Math.sin(simTime * 0.22) * 0.06; // slow roll
+
+  tunnelMat.uniforms.uTime.value = simTime;
+  tunnelMat.uniforms.uKick.value = kickVal;
+
+  for (let i = 0; i < count; i++) {
+    const pd = particleData[i];
+    pd.t += (pd.speed * speedFactor + kickVal * 0.0008) * delta;
+    if (pd.t > 1) pd.t -= 1;
+    placeParticle(i);
+  }
+  instMesh.instanceMatrix.needsUpdate = true;
+
+  composer.render();
+}
+animate();
+</script>
+</body>
+</html>
