@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>WaveGridOceanWire - VJ Visual</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background-color: #000000;
+            font-family: monospace;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: rgba(255, 255, 255, 0.8);
+            background: rgba(0, 0, 0, 0.6);
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: 10;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        #hud.visible {
+            opacity: 1;
+        }
+    </style>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+    <div id="hud">BPM: 138 | Speed: 1.0x | Palette: 1 | Bloom: ON | Trails: ON</div>
+    <script type="module">
+        import * as THREE from 'three';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
+        import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+        // URL Parameters
+        const urlParams = new URLSearchParams(window.location.search);
+        let bpm = parseFloat(urlParams.get('bpm')) || 138;
+        let speedMul = parseFloat(urlParams.get('speed')) || 1.0;
+        const isLayer3 = urlParams.get('layer') === '3';
+        const forceHud = urlParams.get('hud') === '1';
+
+        // Constants & Timing
+        const LOOP_BEATS = 16;
+        const LOOP_SECONDS = LOOP_BEATS * 60 / bpm;
+        let beatTime = 0;
+        let simTime = 0;
+        let boostFactor = 1.0;
+        let activePalette = 0;
+        let trailsEnabled = true;
+
+        // Palettes
+        const palettes = [
+            { color1: new THREE.Color(0x00f3ff), color2: new THREE.Color(0x9d00ff) }, // Cyan / Magenta
+            { color1: new THREE.Color(0x7b00ff), color2: new THREE.Color(0x00ff88) }, // Violet / Emerald
+            { color1: new THREE.Color(0xffb700), color2: new THREE.Color(0x0044ff) }  // Gold / DeepBlue
+        ];
+
+        // Scene & Camera setup
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x000000, 0.035);
+
+        const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 200);
+        camera.position.set(0, 4, 12);
+
+        // Renderer Setup
+        const renderer = new THREE.WebGLRenderer({
+            antialias: true,
+            alpha: isLayer3,
+            powerPreference: "high-performance"
+        });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 0.9;
+        document.body.appendChild(renderer.domElement);
+
+        // Post-Processing
+        const composer = new EffectComposer(renderer);
+        const renderPass = new RenderPass(scene, camera);
+        composer.addPass(renderPass);
+
+        const bloomPass = new UnrealBloomPass(
+            new THREE.Vector2(window.innerWidth, window.innerHeight),
+            0.45, // strength
+            0.4,  // radius
+            0.8   // threshold
+        );
+        composer.addPass(bloomPass);
+
+        const afterimagePass = new AfterimagePass(0.4);
+        composer.addPass(afterimagePass);
+
+        const outputPass = new OutputPass();
+        composer.addPass(outputPass);
+
+        // Ashima Simplex Noise GLSL Chunk
+        const noiseGLSL = `
+            vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+            vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+            vec4 permute(vec4 x) { return mod289(((x*34.0)+1.0)*x); }
+            vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r;
+}
+            float snoise(vec3 v) {
+                const vec2 C = vec2(1.0/6.0, 1.0/3.0);
+                const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+                vec3 i  = floor(v + dot(v, C.yyy));
+                vec3 x0 = v - i + dot(i, C.xxx);
+                vec3 g = step(x0.yzx, x0.xyz);
+                vec3 l = 1.0 - g;
+                vec3 i1 = min(g.xyz, l.zxy);
+                vec3 i2 = max(g.xyz, l.zxy);
+                vec3 x1 = x0 - i1 + C.xxx;
+                vec3 x2 = x0 - i2 + C.yyy;
+                vec3 x3 = x0 - D.yyy;
+                i = mod289(i);
+                vec4 p = permute(permute(permute(
+                            i.z + vec4(0.0, i1.z, i2.z, 1.0))
+                        + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+                        + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+                float n_ = 0.142857142857;
+                vec3 ns = n_ * D.wyz - D.xzx;
+                vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+                vec4 x_ = floor(j * ns.z);
+                vec4 y_ = floor(j - 7.0 * x_);
+                vec4 x = x_ *ns.x + ns.yyyy;
+                vec4 y = y_ *ns.x + ns.yyyy;
+                vec4 h = 1.0 - abs(x) - abs(y);
+                vec4 b0 = vec4(x.xy, y.xy);
+                vec4 b1 = vec4(x.zw, y.zw);
+                vec4 s0 = floor(b0)*2.0 + 1.0;
+                vec4 s1 = floor(b1)*2.0 + 1.0;
+                vec4 sh = -step(h, vec4(0.0));
+                vec4 a0 = b0.xzyw + s0.xzyw*sh.xxyy;
+                vec4 a1 = b1.xzyw + s1.xzyw*sh.zzww;
+                vec3 p0 = vec3(a0.xy, h.x);
+                vec3 p1 = vec3(a0.zw, h.y);
+                vec3 p2 = vec3(a1.xy, h.z);
+                vec3 p3 = vec3(a1.zw, h.w);
+                vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2, p2), dot(p3,p3)));
+                p0 *= norm.x;
+                p1 *= norm.y;
+                p2 *= norm.z;
+                p3 *= norm.w;
+                vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+                m = m * m;
+                return 42.0 * dot(m*m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
+            }
+        `;
+
+        // Ocean Wireframe Grid Geometry & Material
+        const gridGeo = new THREE.PlaneGeometry(80, 80, 128, 128);
+        gridGeo.rotateX(-Math.PI * 0.5);
+
+        const gridMat = new THREE.ShaderMaterial({
+            wireframe: true,
+            transparent: true,
+            uniforms: {
+                uTime: { value: 0 },
+                uLoopPhase: { value: 0 },
+                uKick: { value: 0 },
+                uColor1: { value: palettes[0].color1.clone() },
+                uColor2: { value: palettes[0].color2.clone() }
+            },
+            vertexShader: `
+                uniform float uTime;
+                uniform float uLoopPhase;
+                uniform float uKick;
+                varying vec3 vPosition;
+                varying float vElevation;
+
+                ${noiseGLSL}
+
+                void main() {
+                    vec3 pos = position;
+                    
+                    // Slow forward scroll along Z
+                    pos.z -= mod(uTime * 1.5, 80.0);
+                    if (pos.z < -40.0) pos.z += 80.0;
+
+                    // Ocean swell displacement using safe clamp on noise
+                    float noise1 = clamp(snoise(vec3(pos.x * 0.04, pos.z * 0.04, uTime * 0.2)), -1.0, 1.0);
+                    float noise2 = clamp(snoise(vec3(pos.x * 0.1, pos.z * 0.1, -uTime * 0.3)), -1.0, 1.0);
+                    
+                    float elevation = (noise1 * 1.8 + noise2 * 0.6) * (1.0 + uKick * 0.5);
+                    pos.y += elevation;
+
+                    vElevation = elevation;
+                    vPosition = pos;
+
+                    gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+                }
+            `,
+            fragmentShader: `
+                uniform vec3 uColor1;
+                uniform vec3 uColor2;
+                uniform float uKick;
+                varying vec3 vPosition;
+                varying float vElevation;
+
+                void main() {
+                    // Dark base color multiplier for dark-dominant composition
+                    vec3 baseColor = mix(uColor1, uColor2, smoothstep(-2.0, 2.0, vElevation)) * 0.15;
+                    
+                    // Glowing crest lines
+                    float crest = smoothstep(0.5, 1.8, vElevation);
+                    vec3 glowColor = mix(uColor1, vec3(1.0), 0.5) * crest * (1.5 + uKick * 2.0);
+                    
+                    vec3 finalCol = baseColor + glowColor;
+                    
+                    // Distance fog fade
+                    float distFade = 1.0 - smoothstep(10.0, 60.0, length(vPosition.xz));
+                    finalCol *= distFade;
+
+                    gl_FragColor = vec4(clamp(finalCol, 0.0, 1.0), distFade * 0.85);
+                }
+            `
+        });
+
+        const gridMesh = new THREE.Mesh(gridGeo, gridMat);
+        gridMesh.position.y = -2.0;
+        scene.add(gridMesh);
+
+        // Ambient Dust Particles
+        const particleCount = 1500;
+        const particleGeo = new THREE.BufferGeometry();
+        const particlePos = new Float32Array(particleCount * 3);
+
+        for(let i = 0; i < particleCount * 3; i += 3) {
+            particlePos[i] = (Math.random() - 0.5) * 60;
+            particlePos[i+1] = Math.random() * 20 - 2;
+            particlePos[i+2] = (Math.random() - 0.5) * 80;
+        }
+        particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
+
+        const particleMat = new THREE.PointsMaterial({
+            size: 0.15,
+            color: palettes[0].color1,
+            transparent: true,
+            opacity: 0.6,
+            blending: THREE.AdditiveBlending
+        });
+
+        const particles = new THREE.Points(particleGeo, particleMat);
+        scene.add(particles);
+
+        // Camera Control Variables & Handlers
+        let yaw = 0, pitch = 0, zoom = 1.0;
+        let anchorX = 0, anchorY = 0, anchorZ = 0;
+        let isDragging = false, prevMouseX = 0, prevMouseY = 0;
+
+        window.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            prevMouseX = e.clientX;
+            prevMouseY = e.clientY;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const deltaX = e.clientX - prevMouseX;
+            const deltaY = e.clientY - prevMouseY;
+            yaw -= deltaX * 0.005;
+            pitch -= deltaY * 0.005;
+            pitch = Math.max(-Math.PI * 0.4, Math.min(Math.PI * 0.4, pitch));
+            prevMouseX = e.clientX;
+            prevMouseY = e.clientY;
+        });
+
+        window.addEventListener('mouseup', () => { isDragging = false; });
+        window.addEventListener('wheel', (e) => {
+            zoom += e.deltaY * 0.001;
+            zoom = Math.max(0.5, Math.min(2.5, zoom));
+        });
+
+        // Keyboard Input handling
+        let hudTimeout = null;
+        const hudEl = document.getElementById('hud');
+        if (forceHud) hudEl.classList.add('visible');
+
+        function showHud() {
+            if (forceHud) return;
+            hudEl.classList.add('visible');
+            clearTimeout(hudTimeout);
+            hudTimeout = setTimeout(() => {
+                hudEl.classList.remove('visible');
+            }, 2500);
+        }
+
+        function updateHudText() {
+            const bloomState = bloomPass.enabled ? "ON" : "OFF";
+            const trailState = afterimagePass.enabled ? "ON" : "OFF";
+            hudEl.innerText = `BPM: ${bpm.toFixed(1)} | Speed: ${speedMul.toFixed(2)}x | Palette: ${activePalette + 1} | Bloom: ${bloomState} | Trails: ${trailState}`;
+            showHud();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                boostFactor = boostFactor === 1.0 ? 2.0 : 1.0;
+            } else if (e.key === '1') {
+                activePalette = 0;
+                updateHudText();
+            } else if (e.key === '2') {
+                activePalette = 1;
+                updateHudText();
+            } else if (e.key === '3') {
+                activePalette = 2;
+                updateHudText();
+            } else if (e.key === 'b' || e.key === 'B') {
+                afterimagePass.enabled = !afterimagePass.enabled;
+                updateHudText();
+            } else if (e.key === '[') {
+                bpm = Math.max(60, bpm - (e.shiftKey ? 10 : 1));
+                updateHudText();
+            } else if (e.key === ']' || e.key === '}') {
+                bpm = Math.min(200, bpm + (e.shiftKey ? 10 : 1));
+                updateHudText();
+            } else if (e.key === 'x') {
+                speedMul = Math.min(8.0, speedMul * 2.0);
+                updateHudText();
+            } else if (e.key === 'z') {
+                speedMul = Math.max(0.125, speedMul * 0.5);
+                updateHudText();
+            } else if (e.key === 'r') {
+                bpm = 138;
+                speedMul = 1.0;
+                yaw = 0; pitch = 0; zoom = 1.0;
+                anchorX = 0; anchorY = 0; anchorZ = 0;
+                updateHudText();
+            } else if (e.key === 'ArrowLeft') {
+                anchorX -= 0.5;
+            } else if (e.key === 'ArrowRight') {
+                anchorX += 0.5;
+            } else if (e.key === 'ArrowUp') {
+                if (e.shiftKey) anchorZ -= 0.5;
+                else anchorY += 0.5;
+            } else if (e.key === 'ArrowDown') {
+                if (e.shiftKey) anchorZ += 0.5;
+                else anchorY -= 0.5;
+            } else if (e.key === '0') {
+                anchorX = 0; anchorY = 0; anchorZ = 0;
+                yaw = 0; pitch = 0; zoom = 1.0;
+            }
+        });
+
+        // Web Audio API & Fallback Kick
+        let audioCtx, analyser, dataArray;
+        window.addEventListener('click', () => {
+            if (!audioCtx) {
+                try {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    navigator.mediaDevices.getUserMedia({ audio: true, video: false }).then(stream => {
+                        const source = audioCtx.createMediaStreamSource(stream);
+                        analyser = audioCtx.createAnalyser();
+                        analyser.fftSize = 256;
+                        source.connect(analyser);
+                        dataArray = new Uint8Array(analyser.frequencyBinCount);
+                    }).catch(err => console.log('Mic access denied, using internal fallback envelope.'));
+                } catch(e) { console.log('AudioContext not supported'); }
+            }
+        }, { once: true });
+
+        // Main Loop Setup
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = Math.min(clock.getDelta(), 0.1);
+            beatTime += delta * speedMul * boostFactor;
+            simTime += delta * speedMul * boostFactor * (bpm / 138);
+
+            const loopPhase = ((beatTime * bpm / 60) % LOOP_BEATS) / LOOP_BEATS;
+            const beatPhase = (beatTime * bpm / 60) % 1;
+
+            // Audio analysis or fallback kick envelope
+            let kick = Math.max(0, 1.0 - beatPhase * 4.0);
+            if (analyser && dataArray) {
+                analyser.getByteFrequencyData(dataArray);
+                let bassSum = 0;
+                for(let i = 0; i < 8; i++) bassSum += dataArray[i];
+                kick = Math.max(kick, (bassSum / 8) / 255);
+            }
+
+            // Palette interpolation safety (no mutations)
+            const currentPalette = palettes[activePalette];
+            gridMat.uniforms.uColor1.value.copy(currentPalette.color1);
+            gridMat.uniforms.uColor2.value.copy(currentPalette.color2);
+            particleMat.color.copy(currentPalette.color1);
+
+            // Update Shader Uniforms
+            gridMat.uniforms.uTime.value = simTime;
+            gridMat.uniforms.uLoopPhase.value = loopPhase;
+            gridMat.uniforms.uKick.value = kick;
+
+            // Animate Particles
+            const posAttr = particleGeo.attributes.position;
+            const arr = posAttr.array;
+            for(let i = 0; i < arr.length; i += 3) {
+                arr[i+2] -= delta * 5.0 * speedMul * boostFactor;
+                if (arr[i+2] < -40) arr[i+2] += 80;
+            }
+            posAttr.needsUpdate = true;
+
+            // Base Camera Animation (Gentle Ocean Swell View)
+            const baseCamPos = new THREE.Vector3(
+                Math.sin(loopPhase * Math.PI * 2) * 2.0,
+                4.0 + Math.sin(loopPhase * Math.PI * 4) * 0.5,
+                12.0
+            );
+            const baseTarget = new THREE.Vector3(anchorX, anchorY + 1.0, anchorZ - 5.0);
+
+            // Apply Camera Offsets (Matrix math orbit/zoom)
+            const offsetVec = baseCamPos.clone().sub(new THREE.Vector3(anchorX, anchorY, anchorZ));
+            offsetVec.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+            offsetVec.applyAxisAngle(new THREE.Vector3(1, 0, 0), pitch);
+            offsetVec.multiplyScalar(zoom);
+            
+            camera.position.copy(new THREE.Vector3(anchorX, anchorY, anchorZ)).add(offsetVec);
+            camera.lookAt(baseTarget);
+
+            composer.render();
+        }
+
+        // Window Resize Handling
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            composer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+</html>
