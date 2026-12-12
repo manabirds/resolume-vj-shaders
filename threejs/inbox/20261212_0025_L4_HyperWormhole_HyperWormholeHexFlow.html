@@ -123,6 +123,15 @@ const scene = new THREE.Scene();
 if (!isTransparent) scene.background = new THREE.Color(0x000000);
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+// Portrait: widen the vertical FOV so the tube walls (radius 6) enter
+// the narrow horizontal frustum nearer the camera and the hex pattern
+// is large enough to read instead of only a distant throat.
+function applyFov() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.fov = camera.aspect < 0.8 ? 72 : (camera.aspect < 1.2 ? 66 : 60);
+  camera.updateProjectionMatrix();
+}
+applyFov();
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: isTransparent });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -150,11 +159,14 @@ const outputPass = new OutputPass();
 composer.addPass(outputPass);
 
 // Tube Geometry / Spline Tunnel Setup
+// Bend amplitude kept moderate: at +/-20/+/-10 the tube bent away so
+// hard that the tangent view mostly faced a near wall section instead
+// of down a readable wormhole throat.
 const curvePoints = [
   new THREE.Vector3(0, 0, 0),
   new THREE.Vector3(0, 0, -50),
-  new THREE.Vector3(20, 10, -100),
-  new THREE.Vector3(-20, -10, -150),
+  new THREE.Vector3(13, 6.5, -100),
+  new THREE.Vector3(-13, -6.5, -150),
   new THREE.Vector3(0, 0, -200)
 ];
 const splineCurve = new THREE.CatmullRomCurve3(curvePoints);
@@ -163,6 +175,7 @@ const tubeGeo = new THREE.TubeGeometry(splineCurve, 200, 6, 6, false);
 
 // Ashima Simplex Noise GLSL Chunk
 const noiseGLSL = `
+vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
 vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
 vec4 permute(vec4 x) { return mod289(((x*34.0)+1.0)*x); }
 vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r;
@@ -215,11 +228,17 @@ float snoise(vec3 v) {
 `;
 
 const tunnelShaderMaterial = new THREE.ShaderMaterial({
-  side: THREE.BackSide,
+  // DoubleSide + frustumCulled=false below: the wall rendered nothing
+  // at all (particles only on black), so remove every culling/winding
+  // assumption from the wall path. From inside the tube the depth test
+  // still picks the nearest wall surface per pixel.
+  side: THREE.DoubleSide,
+  depthWrite: true,
   uniforms: {
     uTime: { value: 0 },
     uLoopPhase: { value: 0 },
     uKick: { value: 0 },
+    uCamProgress: { value: 0 },
     uColor1: { value: palettes[0].col1.clone() },
     uColor2: { value: palettes[0].col2.clone() }
   },
@@ -238,12 +257,12 @@ const tunnelShaderMaterial = new THREE.ShaderMaterial({
     }
   `,
   fragmentShader: `
-    ${noiseGLSL}
     varying vec2 vUv;
     varying vec3 vPosition;
     uniform float uTime;
     uniform float uLoopPhase;
     uniform float uKick;
+    uniform float uCamProgress;
     uniform vec3 uColor1;
     uniform vec3 uColor2;
 
@@ -260,28 +279,53 @@ const tunnelShaderMaterial = new THREE.ShaderMaterial({
       vec2 h = r * 0.5;
       vec2 a = mod(hexUv, r) - h;
       vec2 b = mod(hexUv - h, r) - h;
-      vec2 gv = dot(a, a) < dot(b, b) ? a : b;
+      // step/mix instead of a vec2 ternary, and a hash instead of
+      // snoise for the per-cell tint: keep the fragment shader free of
+      // anything that can silently kill the whole wall on some drivers.
+      float pickB = step(dot(b, b), dot(a, a));
+      vec2 gv = mix(a, b, pickB);
       float edgeDist = 0.5 - hexDist(gv);
-      float hexLine = 1.0 - smoothstep(0.0, 0.045, edgeDist);
-      float hexCell = clamp(snoise(vec3(floor(hexUv.x), floor(hexUv.y), 0.0) * 0.35), -1.0, 1.0) * 0.5 + 0.5;
+      // fwidth AA with a minimum width: thin lines must keep coverage
+      // when the far wall is minified, not fall between pixels.
+      float hexLineW = clamp(fwidth(edgeDist) * 2.0, 0.030, 0.09);
+      float hexLine = 1.0 - smoothstep(0.0, hexLineW, edgeDist);
+      vec2 cellId = floor(hexUv);
+      float hexCell = fract(sin(dot(cellId, vec2(127.1, 311.7))) * 43758.5453);
 
       // Six longitudinal edges of the hexagonal cross-section.
       float around = fract(vUv.y * 6.0);
-      float longEdge = 1.0 - smoothstep(0.0, 0.035, min(around, 1.0 - around));
+      float aroundDist = min(around, 1.0 - around);
+      float longLineW = clamp(fwidth(vUv.y * 6.0) * 2.0, 0.025, 0.08);
+      float longEdge = 1.0 - smoothstep(0.0, longLineW, aroundDist);
+
+      // Circumferential ribs on the hex-cell boundaries along the tube,
+      // so the throat reads as stacked rings even at a distance.
+      float ribPhase = fract(vUv.x * 72.0 - uLoopPhase * 18.0);
+      float ribDist = min(ribPhase, 1.0 - ribPhase);
+      float ribLineW = clamp(fwidth(vUv.x * 72.0) * 2.0, 0.020, 0.07);
+      float rib = 1.0 - smoothstep(0.0, ribLineW, ribDist);
 
       float stream = sin(vUv.x * 20.0 - uLoopPhase * 12.566) * 0.5 + 0.5;
       stream = pow(stream, 4.0);
 
-      vec3 baseColor = vec3(0.012, 0.012, 0.02);
+      vec3 baseColor = vec3(0.003, 0.003, 0.005);
       vec3 glowColor = mix(uColor1, uColor2, sin(vUv.x * 3.1415 + uLoopPhase * 6.2831) * 0.5 + 0.5);
 
       vec3 finalCol = baseColor
-        + glowColor * hexCell * 0.05
-        + glowColor * (hexLine * 0.5 + longEdge * 0.32 + stream * 0.20 * (0.7 + uKick * 0.3));
+        + glowColor * hexCell * 0.004
+        + glowColor * (hexLine * 0.26 + longEdge * 0.20 + rib * 0.08
+          + stream * 0.08 * (0.7 + uKick * 0.3));
 
-      // Depth fade towards vanishing point (vUv.x runs along tube)
-      float depthFade = smoothstep(0.0, 0.1, vUv.x);
-      finalCol *= depthFade;
+      // Fade relative to the camera, not the tube start: the old
+      // smoothstep(0.0, 0.1, vUv.x) blacked out the wall around the
+      // camera for the first stretch of the loop. Keep a floor so the
+      // distant rings still read as a vanishing wormhole throat.
+      float ahead = fract(vUv.x - uCamProgress);
+      float depthFade = smoothstep(0.0, 0.012, ahead)
+        * (1.0 - 0.45 * smoothstep(0.18, 0.55, ahead));
+      // High floor: the wall beside/behind the camera (ahead ~0 or ~1)
+      // and the distant throat must never fade to black.
+      finalCol *= max(depthFade, 0.22);
 
       gl_FragColor = vec4(clamp(finalCol, 0.0, 1.0), 1.0);
     }
@@ -289,31 +333,37 @@ const tunnelShaderMaterial = new THREE.ShaderMaterial({
 });
 
 const tunnelMesh = new THREE.Mesh(tubeGeo, tunnelShaderMaterial);
+tunnelMesh.frustumCulled = false;
 scene.add(tunnelMesh);
 
 // Floating Particles (InstancedMesh)
 const particleCount = 700;
-const particleGeo = new THREE.SphereGeometry(0.07, 8, 8);
-const particleMat = new THREE.MeshBasicMaterial({ color: 0x9fd8e8, transparent: true, opacity: 0.55 });
+const particleGeo = new THREE.SphereGeometry(0.030, 8, 8);
+const particleMat = new THREE.MeshBasicMaterial({ color: 0x9fd8e8, transparent: true, opacity: 0.35 });
 const instancedParticles = new THREE.InstancedMesh(particleGeo, particleMat, particleCount);
 instancedParticles.frustumCulled = false;
 
 const dummy = new THREE.Object3D();
 const particleOffsets = [];
 for (let i = 0; i < particleCount; i++) {
+  // Disc offset inside the tube cross-section only. The old extra
+  // z offset of up to -200 on top of the spline point scattered most
+  // particles far outside/behind the tunnel.
+  const pAngle = Math.random() * Math.PI * 2;
+  const pRadius = Math.sqrt(Math.random()) * 4.6;
   particleOffsets.push({
     progress: Math.random(),
     offset: new THREE.Vector3(
-      (Math.random() - 0.5) * 8.4,
-      (Math.random() - 0.5) * 8.4,
-      -Math.random() * 200
+      Math.cos(pAngle) * pRadius,
+      Math.sin(pAngle) * pRadius,
+      0
     )
   });
 }
 scene.add(instancedParticles);
 
 // Camera & Anchor control state
-let anchor = new THREE.Vector3(0, 0, -20);
+let anchor = new THREE.Vector3(0, 0, 0);
 let yaw = 0;
 let pitch = 0;
 let zoom = 1.0;
@@ -371,7 +421,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'r') {
     bpm = 138;
     speedMul = 1;
-    anchor.set(0, 0, -20);
+    anchor.set(0, 0, 0);
     anchorZOffset = 0;
     yaw = 0;
     pitch = 0;
@@ -390,7 +440,7 @@ window.addEventListener('keydown', (e) => {
     else anchor.y -= 1;
   }
   if (e.key === '0') {
-    anchor.set(0, 0, -20);
+    anchor.set(0, 0, 0);
     anchorZOffset = 0;
     yaw = 0;
     pitch = 0;
@@ -425,18 +475,25 @@ function animate() {
   tunnelShaderMaterial.uniforms.uLoopPhase.value = loopPhase;
   tunnelShaderMaterial.uniforms.uKick.value = kickVal;
 
-  // Camera movement along spline
-  const camProgress = (loopPhase + anchorZOffset * 0.01) % 1.0;
+  // Camera rides ON the spline centreline and looks along its tangent.
+  // The old code added anchor (0,0,-20) plus a +z offset to the spline
+  // point and looked due -z, which put the camera outside the bending
+  // tube (radius 6) for much of the loop: only sparse particles showed
+  // on black. Ping-pong progress keeps the 16-beat loop seamless
+  // (spline ends do not meet, so wrapping would teleport).
+  const pingPong = 0.5 - 0.5 * Math.cos(loopPhase * Math.PI * 2);
+  const camProgress = Math.min(0.97, Math.max(0.0, pingPong * 0.94 + anchorZOffset * 0.01));
   const baseCamPos = splineCurve.getPointAt(camProgress);
-  const lookAtPos = splineCurve.getPointAt((camProgress + 0.05) % 1.0);
+  const aheadPos = splineCurve.getPointAt(Math.min(1.0, camProgress + 0.04));
+  tunnelShaderMaterial.uniforms.uCamProgress.value = camProgress;
 
-  // Apply anchor and mouse orbit offsets
-  const camOffset = new THREE.Vector3(0, 0, 5 * zoom);
-  camOffset.applyAxisAngle(new THREE.Vector3(1, 0, 0), pitch);
-  camOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
-  
-  camera.position.copy(baseCamPos).add(anchor).add(camOffset);
-  camera.lookAt(baseCamPos.clone().add(anchor));
+  camera.position.copy(baseCamPos).add(anchor);
+  const lookDir = aheadPos.sub(baseCamPos).normalize();
+  lookDir.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+  lookDir.applyAxisAngle(new THREE.Vector3(1, 0, 0), pitch);
+  camera.lookAt(camera.position.clone().add(lookDir.multiplyScalar(10)));
+  camera.zoom = zoom;
+  camera.updateProjectionMatrix();
 
   // Update Particles
   for (let i = 0; i < particleCount; i++) {
@@ -455,13 +512,138 @@ function animate() {
 
 // Resize Handling
 window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
+  applyFov();
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
 });
 
 animate();
+</script>
+<!-- VJ_CONTROL_RUNTIME: popup control window support (BroadcastChannel). Do not remove. -->
+<script>
+(function () {
+  if (window.__vjControlRuntime) return;
+  window.__vjControlRuntime = true;
+  var q = new URLSearchParams(location.search);
+  var spout = q.get('spout') === '1';
+  var state = {
+    bpm: parseFloat(q.get('bpm')) || 138,
+    speed: parseFloat(q.get('speed')) || 1,
+    hud: !spout, // HUD allowed to flash; ?spout=1 or the control window turns it off
+  };
+  var file = decodeURIComponent(location.pathname.split('/').pop() || '');
+
+  // HUD visibility: a style override wins over each asset's own show/hide logic,
+  // so the HUD never appears on the Spout output while hud is off.
+  var hudStyle = document.createElement('style');
+  hudStyle.id = 'vj-control-hud-style';
+  function applyHud() {
+    hudStyle.textContent = state.hud ? '' :
+      '#hud,#vj-hud,#hud-overlay,[id*="hud" i]{display:none !important;}';
+  }
+  (document.head || document.documentElement).appendChild(hudStyle);
+  applyHud();
+
+  function pressKey(key, shift) {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: key, shiftKey: !!shift, bubbles: true }));
+  }
+  // Mirror manual key operation into the reported state.
+  window.addEventListener('keydown', function (e) {
+    if (!e.isTrusted) return;
+    if (e.key === '[') state.bpm = Math.max(40, state.bpm - 1);
+    else if (e.key === ']') state.bpm = Math.min(300, state.bpm + 1);
+    else if (e.key === '{') state.bpm = Math.max(40, state.bpm - 10);
+    else if (e.key === '}') state.bpm = Math.min(300, state.bpm + 10);
+    else if (e.key === 'x' || e.key === 'X') state.speed = Math.min(8, state.speed * 2);
+    else if (e.key === 'z' || e.key === 'Z') state.speed = Math.max(0.125, state.speed / 2);
+    else if (e.key === 'r' || e.key === 'R') { state.bpm = 138; state.speed = 1; }
+    else if (e.key === 'c' || e.key === 'C') openControl();
+    if (e.key === '[' || e.key === ']' || e.key === '{' || e.key === '}' ||
+        e.key === 'x' || e.key === 'X' || e.key === 'z' || e.key === 'Z' ||
+        e.key === 'r' || e.key === 'R') sendState();
+  });
+
+  function openControl() {
+    window.open(new URL('../control.html', location.href).href, 'vj-control',
+      'popup,width=420,height=760');
+  }
+  // Small launcher button: visible briefly after load / when the pointer is in
+  // the bottom-left corner, otherwise fully transparent so it stays off Spout.
+  if (!spout) {
+    var btn = document.createElement('button');
+    btn.textContent = 'CONTROL (C)';
+    btn.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9999;' +
+      'background:rgba(10,10,24,.72);color:#9df;border:1px solid #356;' +
+      'border-radius:6px;padding:6px 10px;font:12px monospace;cursor:pointer;' +
+      'opacity:0;transition:opacity .4s;pointer-events:none';
+    var hideTimer = 0;
+    function showBtn() {
+      btn.style.opacity = '1'; btn.style.pointerEvents = 'auto';
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(function () {
+        btn.style.opacity = '0'; btn.style.pointerEvents = 'none';
+      }, 3000);
+    }
+    btn.addEventListener('click', openControl);
+    window.addEventListener('pointermove', function (e) {
+      if (e.clientX < 180 && e.clientY > window.innerHeight - 90) showBtn();
+    });
+    (document.body || document.documentElement).appendChild(btn);
+    showBtn();
+  }
+
+  var bc = null;
+  try { bc = new BroadcastChannel('vj-control'); } catch (e) { bc = null; }
+  function sendState() {
+    if (bc) bc.postMessage({ type: 'state', file: file, title: document.title,
+      bpm: state.bpm, speed: state.speed, hud: state.hud, spout: spout, ts: Date.now() });
+  }
+  if (bc) {
+    bc.onmessage = function (ev) {
+      var m = ev.data || {};
+      if (m.type !== 'cmd') return;
+      if (m.cmd === 'ping') { sendState(); return; }
+      if (m.cmd === 'key' && typeof m.key === 'string') {
+        // Update mirrored state first, then let the asset's own handler run.
+        if (m.key === '[') state.bpm = Math.max(40, state.bpm - 1);
+        else if (m.key === ']') state.bpm = Math.min(300, state.bpm + 1);
+        else if (m.key === '{') state.bpm = Math.max(40, state.bpm - 10);
+        else if (m.key === '}') state.bpm = Math.min(300, state.bpm + 10);
+        else if (m.key === 'x') state.speed = Math.min(8, state.speed * 2);
+        else if (m.key === 'z') state.speed = Math.max(0.125, state.speed / 2);
+        else if (m.key === 'r') { state.bpm = 138; state.speed = 1; }
+        pressKey(m.key, m.shift);
+        sendState();
+      } else if (m.cmd === 'bpmSet' && isFinite(m.value)) {
+        var target = Math.max(60, Math.min(200, Math.round(m.value)));
+        var diff = target - state.bpm, guard = 0;
+        while (diff !== 0 && guard++ < 40) {
+          if (diff >= 10) { pressKey('}'); diff -= 10; }
+          else if (diff <= -10) { pressKey('{'); diff += 10; }
+          else if (diff > 0) { pressKey(']'); diff -= 1; }
+          else { pressKey('['); diff += 1; }
+        }
+        state.bpm = target;
+        sendState();
+      } else if (m.cmd === 'hud') {
+        state.hud = !!m.value && !spout;
+        applyHud();
+        sendState();
+      } else if (m.cmd === 'navigate' && typeof m.file === 'string' &&
+                 /^[A-Za-z0-9_.-]+\.html$/.test(m.file)) {
+        var p = new URLSearchParams();
+        p.set('bpm', String(state.bpm));
+        p.set('speed', String(state.speed));
+        if (q.get('layer')) p.set('layer', q.get('layer'));
+        if (spout) p.set('spout', '1');
+        if (q.get('hud') === '1' && state.hud) p.set('hud', '1');
+        location.href = m.file + '?' + p.toString();
+      }
+    };
+    sendState();
+    setInterval(sendState, 2000);
+  }
+})();
 </script>
 </body>
 </html>

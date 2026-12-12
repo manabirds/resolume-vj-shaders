@@ -128,9 +128,9 @@
 
         const bloomPass = new UnrealBloomPass(
             new THREE.Vector2(window.innerWidth, window.innerHeight),
-            0.45, 
-            0.4,  
-            0.82  
+            0.4,
+            0.4,
+            0.82
         );
         composer.addPass(bloomPass);
 
@@ -141,6 +141,7 @@
         composer.addPass(outputPass);
 
         const ashimaNoiseGLSL = `
+            vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
             vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
             vec4 permute(vec4 x) { return mod289(((x*34.0)+1.0)*x); }
             vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r;
@@ -234,28 +235,34 @@
 
                 void main() {
                     vec2 uv = vUv;
-                    uv.x *= 15.0;
-                    uv.y = uv.y * 40.0 - uLoopPhase * 8.0;
+                    uv.x *= 12.0;
+                    uv.y = uv.y * 30.0 - uLoopPhase * 6.0;
 
                     vec2 grid = fract(uv);
                     vec2 st = floor(uv);
 
                     vec2 distVec = grid - 0.5;
                     float dist = max(abs(distVec.x), abs(distVec.y));
-                    
-                    float hexEdge = smoothstep(0.43, 0.49, dist);
-                    float cellCore = 1.0 - smoothstep(0.0, 0.09, dist);
+
+                    // fwidth AA: without it the thin procedural lines fall
+                    // between pixels when minified and the tunnel vanishes.
+                    // With it, far cells keep proportional edge coverage.
+                    float aa = fwidth(dist) + 1e-4;
+                    float hexEdge = 1.0 - smoothstep(0.028 - aa, 0.028 + aa, 0.5 - dist);
+                    float cellCore = 1.0 - smoothstep(0.0, 0.11, dist);
 
                     float wave = sin(st.x * 0.3 + st.y * 0.2 - uLoopPhase * 6.2831853 * 2.0 + uTime * 0.5);
                     float waveMask = smoothstep(0.2, 0.8, wave * 0.5 + 0.5);
 
                     vec3 baseColor = mix(uColor1, uColor2, waveMask);
-                    float waveGain = 0.30 + 0.70 * waveMask;
-                    vec3 col = vec3(0.008);
-                    col += baseColor * hexEdge * waveGain * (0.55 + uKick * 0.5);
-                    col += baseColor * cellCore * waveGain * (0.35 + uKick * 0.4);
+                    // Brightness floor: wave troughs must stay readable.
+                    float waveGain = 0.45 + 0.40 * waveMask;
+                    vec3 col = vec3(0.010);
+                    col += baseColor * 0.006 * waveGain;
+                    col += baseColor * hexEdge * waveGain * (0.42 + uKick * 0.20);
+                    col += baseColor * cellCore * waveGain * (0.12 + uKick * 0.10);
 
-                    float depthFade = 1.0 - smoothstep(6.0, 38.0, vViewZ);
+                    float depthFade = 1.0 - smoothstep(10.0, 45.0, vViewZ);
                     col *= 0.35 + 0.65 * depthFade;
 
                     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
@@ -265,6 +272,39 @@
 
         const tunnelMesh = new THREE.Mesh(tunnelGeo, tunnelMat);
         scene.add(tunnelMesh);
+
+        const endGlowMat = new THREE.ShaderMaterial({
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            uniforms: {
+                uColor1: { value: palettes[0].c1.clone() },
+                uColor2: { value: palettes[0].c2.clone() },
+                uKick: { value: 0 }
+            },
+            vertexShader: `
+                varying vec2 vUv;
+                void main() {
+                    vUv = uv;
+                    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                }
+            `,
+            fragmentShader: `
+                varying vec2 vUv;
+                uniform vec3 uColor1;
+                uniform vec3 uColor2;
+                uniform float uKick;
+                void main() {
+                    float r = length(vUv - 0.5) * 2.0;
+                    float glow = pow(clamp(1.0 - r, 0.0, 1.0), 1.6);
+                    vec3 col = mix(uColor1, uColor2, 0.5) * glow * (0.16 + uKick * 0.10);
+                    gl_FragColor = vec4(clamp(col, 0.0, 1.0), glow * 0.85);
+                }
+            `
+        });
+        const endGlow = new THREE.Mesh(new THREE.CircleGeometry(3.45, 48), endGlowMat);
+        endGlow.position.z = -41.5;
+        scene.add(endGlow);
 
         const dustCount = 800;
         const dustGeo = new THREE.BufferGeometry();
@@ -284,10 +324,10 @@
         dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
 
         const dustMat = new THREE.PointsMaterial({
-            size: 0.08,
-            color: 0xffffff,
+            size: 0.025,
+            color: 0x9fd8e8,
             transparent: true,
-            opacity: 0.7,
+            opacity: 0.35,
             blending: THREE.AdditiveBlending
         });
 
@@ -435,9 +475,15 @@
 
             let dir = new THREE.Vector3().subVectors(baseCamPos, anchor);
             let dist = dir.length() * zoom;
-            
-            let rotMatrix = new THREE.Matrix4().makeRotationYawPitchRoll(yaw, pitch, 0);
-            dir.set(0, 0, dist).applyMatrix4(rotMatrix);
+
+            // The previous code called a Babylon-style yaw/pitch/roll
+            // Matrix4 method that three r169 does not have; it threw every
+            // frame before composer.render() and left a black screen.
+            // Euler YXZ + Quaternion is the equivalent rotation.
+            const rotQuat = new THREE.Quaternion().setFromEuler(
+                new THREE.Euler(pitch, yaw, 0, 'YXZ')
+            );
+            dir.set(0, 0, dist).applyQuaternion(rotQuat);
             
             camera.position.copy(anchor).add(dir);
             camera.lookAt(anchor.clone().add(new THREE.Vector3(0, 0, -1)));
@@ -471,6 +517,10 @@
             const fitX = Math.min(1.0, Math.max(0.55, camera.aspect));
             tunnelMesh.scale.x = fitX;
             dustPoints.scale.x = fitX;
+            endGlow.scale.x = fitX;
+            endGlowMat.uniforms.uKick.value = kick;
+            endGlowMat.uniforms.uColor1.value.copy(palettes[currentPalette].c1);
+            endGlowMat.uniforms.uColor2.value.copy(palettes[currentPalette].c2);
 
             const positions = dustGeo.attributes.position.array;
             for (let i = 0; i < dustCount; i++) {
@@ -500,5 +550,131 @@
 
         animate();
     </script>
+<!-- VJ_CONTROL_RUNTIME: popup control window support (BroadcastChannel). Do not remove. -->
+<script>
+(function () {
+  if (window.__vjControlRuntime) return;
+  window.__vjControlRuntime = true;
+  var q = new URLSearchParams(location.search);
+  var spout = q.get('spout') === '1';
+  var state = {
+    bpm: parseFloat(q.get('bpm')) || 138,
+    speed: parseFloat(q.get('speed')) || 1,
+    hud: !spout, // HUD allowed to flash; ?spout=1 or the control window turns it off
+  };
+  var file = decodeURIComponent(location.pathname.split('/').pop() || '');
+
+  // HUD visibility: a style override wins over each asset's own show/hide logic,
+  // so the HUD never appears on the Spout output while hud is off.
+  var hudStyle = document.createElement('style');
+  hudStyle.id = 'vj-control-hud-style';
+  function applyHud() {
+    hudStyle.textContent = state.hud ? '' :
+      '#hud,#vj-hud,#hud-overlay,[id*="hud" i]{display:none !important;}';
+  }
+  (document.head || document.documentElement).appendChild(hudStyle);
+  applyHud();
+
+  function pressKey(key, shift) {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: key, shiftKey: !!shift, bubbles: true }));
+  }
+  // Mirror manual key operation into the reported state.
+  window.addEventListener('keydown', function (e) {
+    if (!e.isTrusted) return;
+    if (e.key === '[') state.bpm = Math.max(40, state.bpm - 1);
+    else if (e.key === ']') state.bpm = Math.min(300, state.bpm + 1);
+    else if (e.key === '{') state.bpm = Math.max(40, state.bpm - 10);
+    else if (e.key === '}') state.bpm = Math.min(300, state.bpm + 10);
+    else if (e.key === 'x' || e.key === 'X') state.speed = Math.min(8, state.speed * 2);
+    else if (e.key === 'z' || e.key === 'Z') state.speed = Math.max(0.125, state.speed / 2);
+    else if (e.key === 'r' || e.key === 'R') { state.bpm = 138; state.speed = 1; }
+    else if (e.key === 'c' || e.key === 'C') openControl();
+    if (e.key === '[' || e.key === ']' || e.key === '{' || e.key === '}' ||
+        e.key === 'x' || e.key === 'X' || e.key === 'z' || e.key === 'Z' ||
+        e.key === 'r' || e.key === 'R') sendState();
+  });
+
+  function openControl() {
+    window.open(new URL('../control.html', location.href).href, 'vj-control',
+      'popup,width=420,height=760');
+  }
+  // Small launcher button: visible briefly after load / when the pointer is in
+  // the bottom-left corner, otherwise fully transparent so it stays off Spout.
+  if (!spout) {
+    var btn = document.createElement('button');
+    btn.textContent = 'CONTROL (C)';
+    btn.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9999;' +
+      'background:rgba(10,10,24,.72);color:#9df;border:1px solid #356;' +
+      'border-radius:6px;padding:6px 10px;font:12px monospace;cursor:pointer;' +
+      'opacity:0;transition:opacity .4s;pointer-events:none';
+    var hideTimer = 0;
+    function showBtn() {
+      btn.style.opacity = '1'; btn.style.pointerEvents = 'auto';
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(function () {
+        btn.style.opacity = '0'; btn.style.pointerEvents = 'none';
+      }, 3000);
+    }
+    btn.addEventListener('click', openControl);
+    window.addEventListener('pointermove', function (e) {
+      if (e.clientX < 180 && e.clientY > window.innerHeight - 90) showBtn();
+    });
+    (document.body || document.documentElement).appendChild(btn);
+    showBtn();
+  }
+
+  var bc = null;
+  try { bc = new BroadcastChannel('vj-control'); } catch (e) { bc = null; }
+  function sendState() {
+    if (bc) bc.postMessage({ type: 'state', file: file, title: document.title,
+      bpm: state.bpm, speed: state.speed, hud: state.hud, spout: spout, ts: Date.now() });
+  }
+  if (bc) {
+    bc.onmessage = function (ev) {
+      var m = ev.data || {};
+      if (m.type !== 'cmd') return;
+      if (m.cmd === 'ping') { sendState(); return; }
+      if (m.cmd === 'key' && typeof m.key === 'string') {
+        // Update mirrored state first, then let the asset's own handler run.
+        if (m.key === '[') state.bpm = Math.max(40, state.bpm - 1);
+        else if (m.key === ']') state.bpm = Math.min(300, state.bpm + 1);
+        else if (m.key === '{') state.bpm = Math.max(40, state.bpm - 10);
+        else if (m.key === '}') state.bpm = Math.min(300, state.bpm + 10);
+        else if (m.key === 'x') state.speed = Math.min(8, state.speed * 2);
+        else if (m.key === 'z') state.speed = Math.max(0.125, state.speed / 2);
+        else if (m.key === 'r') { state.bpm = 138; state.speed = 1; }
+        pressKey(m.key, m.shift);
+        sendState();
+      } else if (m.cmd === 'bpmSet' && isFinite(m.value)) {
+        var target = Math.max(60, Math.min(200, Math.round(m.value)));
+        var diff = target - state.bpm, guard = 0;
+        while (diff !== 0 && guard++ < 40) {
+          if (diff >= 10) { pressKey('}'); diff -= 10; }
+          else if (diff <= -10) { pressKey('{'); diff += 10; }
+          else if (diff > 0) { pressKey(']'); diff -= 1; }
+          else { pressKey('['); diff += 1; }
+        }
+        state.bpm = target;
+        sendState();
+      } else if (m.cmd === 'hud') {
+        state.hud = !!m.value && !spout;
+        applyHud();
+        sendState();
+      } else if (m.cmd === 'navigate' && typeof m.file === 'string' &&
+                 /^[A-Za-z0-9_.-]+\.html$/.test(m.file)) {
+        var p = new URLSearchParams();
+        p.set('bpm', String(state.bpm));
+        p.set('speed', String(state.speed));
+        if (q.get('layer')) p.set('layer', q.get('layer'));
+        if (spout) p.set('spout', '1');
+        if (q.get('hud') === '1' && state.hud) p.set('hud', '1');
+        location.href = m.file + '?' + p.toString();
+      }
+    };
+    sendState();
+    setInterval(sendState, 2000);
+  }
+})();
+</script>
 </body>
 </html>

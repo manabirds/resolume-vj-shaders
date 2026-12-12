@@ -90,4 +90,130 @@ composer.render = () => { const _restore = VJ.applyCamera(camera); _vjOrigRender
 // ===== /VJ_RUNTIME =====
 
 let simTime = 0;
-function animate() { requestAnimationFrame(animate); let delta = Math.min(clock.getDelta(), 0.1); simTime += delta * overdrive * VJ.rate(); let time = simTime; uniforms.uTime.value = time; let audioKick = 0; if (audioInitialized && analyser && dataArray) { analyser.getByteFrequencyData(dataArray); let lowSum = 0; for(let i=0; i<10; i++) { lowSum += dataArray[i]; } audioKick = (lowSum / 10) / 255.0; } else { audioKick = Math.pow(Math.max(0, Math.sin(time * 138.0 / 60.0 * Math.PI * 2)), 8.0); } kickVal = THREE.MathUtils.lerp(kickVal, audioKick, 1.0 - Math.exp(-delta * 18.0)); uniforms.uKick.value = kickVal; hudMesh.rotation.z = (time * 0.15) % (Math.PI * 2); ringMesh.rotation.z = (-time * 0.2) % (Math.PI * 2); for(let i=0; i<laserCount; i++) { let d = laserData[i]; let x = Math.cos(d.angle + time * 0.2 * d.speed) * d.radius; let y = Math.sin(d.angle + time * 0.2 * d.speed) * d.radius; dummy.position.set(x, y, (i - laserCount / 2) * 0.2); dummy.rotation.z = d.angle + time; dummy.scale.set(1, 1, 1 + kickVal * 2.0); dummy.updateMatrix(); laserInstanced.setMatrixAt(i, dummy.matrix); } laserInstanced.instanceMatrix.needsUpdate = true; composer.render(); } animate(); window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); composer.setSize(window.innerWidth, window.innerHeight); });</script></body></html>
+function animate() { requestAnimationFrame(animate); let delta = Math.min(clock.getDelta(), 0.1); simTime += delta * overdrive * VJ.rate(); let time = simTime; uniforms.uTime.value = time; let audioKick = 0; if (audioInitialized && analyser && dataArray) { analyser.getByteFrequencyData(dataArray); let lowSum = 0; for(let i=0; i<10; i++) { lowSum += dataArray[i]; } audioKick = (lowSum / 10) / 255.0; } else { audioKick = Math.pow(Math.max(0, Math.sin(time * 138.0 / 60.0 * Math.PI * 2)), 8.0); } kickVal = THREE.MathUtils.lerp(kickVal, audioKick, 1.0 - Math.exp(-delta * 18.0)); uniforms.uKick.value = kickVal; hudMesh.rotation.z = (time * 0.15) % (Math.PI * 2); ringMesh.rotation.z = (-time * 0.2) % (Math.PI * 2); for(let i=0; i<laserCount; i++) { let d = laserData[i]; let x = Math.cos(d.angle + time * 0.2 * d.speed) * d.radius; let y = Math.sin(d.angle + time * 0.2 * d.speed) * d.radius; dummy.position.set(x, y, (i - laserCount / 2) * 0.2); dummy.rotation.z = d.angle + time; dummy.scale.set(1, 1, 1 + kickVal * 2.0); dummy.updateMatrix(); laserInstanced.setMatrixAt(i, dummy.matrix); } laserInstanced.instanceMatrix.needsUpdate = true; composer.render(); } animate(); window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); composer.setSize(window.innerWidth, window.innerHeight); });</script><!-- VJ_CONTROL_RUNTIME: popup control window support (BroadcastChannel). Do not remove. -->
+<script>
+(function () {
+  if (window.__vjControlRuntime) return;
+  window.__vjControlRuntime = true;
+  var q = new URLSearchParams(location.search);
+  var spout = q.get('spout') === '1';
+  var state = {
+    bpm: parseFloat(q.get('bpm')) || 138,
+    speed: parseFloat(q.get('speed')) || 1,
+    hud: !spout, // HUD allowed to flash; ?spout=1 or the control window turns it off
+  };
+  var file = decodeURIComponent(location.pathname.split('/').pop() || '');
+
+  // HUD visibility: a style override wins over each asset's own show/hide logic,
+  // so the HUD never appears on the Spout output while hud is off.
+  var hudStyle = document.createElement('style');
+  hudStyle.id = 'vj-control-hud-style';
+  function applyHud() {
+    hudStyle.textContent = state.hud ? '' :
+      '#hud,#vj-hud,#hud-overlay,[id*="hud" i]{display:none !important;}';
+  }
+  (document.head || document.documentElement).appendChild(hudStyle);
+  applyHud();
+
+  function pressKey(key, shift) {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: key, shiftKey: !!shift, bubbles: true }));
+  }
+  // Mirror manual key operation into the reported state.
+  window.addEventListener('keydown', function (e) {
+    if (!e.isTrusted) return;
+    if (e.key === '[') state.bpm = Math.max(40, state.bpm - 1);
+    else if (e.key === ']') state.bpm = Math.min(300, state.bpm + 1);
+    else if (e.key === '{') state.bpm = Math.max(40, state.bpm - 10);
+    else if (e.key === '}') state.bpm = Math.min(300, state.bpm + 10);
+    else if (e.key === 'x' || e.key === 'X') state.speed = Math.min(8, state.speed * 2);
+    else if (e.key === 'z' || e.key === 'Z') state.speed = Math.max(0.125, state.speed / 2);
+    else if (e.key === 'r' || e.key === 'R') { state.bpm = 138; state.speed = 1; }
+    else if (e.key === 'c' || e.key === 'C') openControl();
+    if (e.key === '[' || e.key === ']' || e.key === '{' || e.key === '}' ||
+        e.key === 'x' || e.key === 'X' || e.key === 'z' || e.key === 'Z' ||
+        e.key === 'r' || e.key === 'R') sendState();
+  });
+
+  function openControl() {
+    window.open(new URL('../control.html', location.href).href, 'vj-control',
+      'popup,width=420,height=760');
+  }
+  // Small launcher button: visible briefly after load / when the pointer is in
+  // the bottom-left corner, otherwise fully transparent so it stays off Spout.
+  if (!spout) {
+    var btn = document.createElement('button');
+    btn.textContent = 'CONTROL (C)';
+    btn.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9999;' +
+      'background:rgba(10,10,24,.72);color:#9df;border:1px solid #356;' +
+      'border-radius:6px;padding:6px 10px;font:12px monospace;cursor:pointer;' +
+      'opacity:0;transition:opacity .4s;pointer-events:none';
+    var hideTimer = 0;
+    function showBtn() {
+      btn.style.opacity = '1'; btn.style.pointerEvents = 'auto';
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(function () {
+        btn.style.opacity = '0'; btn.style.pointerEvents = 'none';
+      }, 3000);
+    }
+    btn.addEventListener('click', openControl);
+    window.addEventListener('pointermove', function (e) {
+      if (e.clientX < 180 && e.clientY > window.innerHeight - 90) showBtn();
+    });
+    (document.body || document.documentElement).appendChild(btn);
+    showBtn();
+  }
+
+  var bc = null;
+  try { bc = new BroadcastChannel('vj-control'); } catch (e) { bc = null; }
+  function sendState() {
+    if (bc) bc.postMessage({ type: 'state', file: file, title: document.title,
+      bpm: state.bpm, speed: state.speed, hud: state.hud, spout: spout, ts: Date.now() });
+  }
+  if (bc) {
+    bc.onmessage = function (ev) {
+      var m = ev.data || {};
+      if (m.type !== 'cmd') return;
+      if (m.cmd === 'ping') { sendState(); return; }
+      if (m.cmd === 'key' && typeof m.key === 'string') {
+        // Update mirrored state first, then let the asset's own handler run.
+        if (m.key === '[') state.bpm = Math.max(40, state.bpm - 1);
+        else if (m.key === ']') state.bpm = Math.min(300, state.bpm + 1);
+        else if (m.key === '{') state.bpm = Math.max(40, state.bpm - 10);
+        else if (m.key === '}') state.bpm = Math.min(300, state.bpm + 10);
+        else if (m.key === 'x') state.speed = Math.min(8, state.speed * 2);
+        else if (m.key === 'z') state.speed = Math.max(0.125, state.speed / 2);
+        else if (m.key === 'r') { state.bpm = 138; state.speed = 1; }
+        pressKey(m.key, m.shift);
+        sendState();
+      } else if (m.cmd === 'bpmSet' && isFinite(m.value)) {
+        var target = Math.max(60, Math.min(200, Math.round(m.value)));
+        var diff = target - state.bpm, guard = 0;
+        while (diff !== 0 && guard++ < 40) {
+          if (diff >= 10) { pressKey('}'); diff -= 10; }
+          else if (diff <= -10) { pressKey('{'); diff += 10; }
+          else if (diff > 0) { pressKey(']'); diff -= 1; }
+          else { pressKey('['); diff += 1; }
+        }
+        state.bpm = target;
+        sendState();
+      } else if (m.cmd === 'hud') {
+        state.hud = !!m.value && !spout;
+        applyHud();
+        sendState();
+      } else if (m.cmd === 'navigate' && typeof m.file === 'string' &&
+                 /^[A-Za-z0-9_.-]+\.html$/.test(m.file)) {
+        var p = new URLSearchParams();
+        p.set('bpm', String(state.bpm));
+        p.set('speed', String(state.speed));
+        if (q.get('layer')) p.set('layer', q.get('layer'));
+        if (spout) p.set('spout', '1');
+        if (q.get('hud') === '1' && state.hud) p.set('hud', '1');
+        location.href = m.file + '?' + p.toString();
+      }
+    };
+    sendState();
+    setInterval(sendState, 2000);
+  }
+})();
+</script>
+</body></html>

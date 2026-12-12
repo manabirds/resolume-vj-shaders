@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VJ Control</title>
+<style>
+  body { margin:0; padding:12px; background:#0a0a14; color:#dde6ff;
+         font:14px/1.5 system-ui, sans-serif; }
+  h1 { font-size:16px; margin:0 0 8px; letter-spacing:.08em; }
+  h2 { font-size:12px; margin:16px 0 6px; color:#8fb7ff; letter-spacing:.12em; }
+  #status { padding:8px 10px; border:1px solid #2a3355; border-radius:8px;
+            background:#101024; font-size:13px; }
+  #status .dot { display:inline-block; width:9px; height:9px; border-radius:50%;
+                 background:#f44; margin-right:6px; vertical-align:middle; }
+  #status.on .dot { background:#4f6; }
+  #current { color:#9df; word-break:break-all; }
+  .row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  button { background:#1a1a33; color:#dde6ff; border:1px solid #3a4670;
+           border-radius:6px; padding:7px 11px; font-size:14px; cursor:pointer; }
+  button:hover { background:#26264a; }
+  button:active { background:#33336a; }
+  button.wide { flex:1; }
+  input, select { background:#101024; color:#dde6ff; border:1px solid #3a4670;
+                  border-radius:6px; padding:7px 9px; font-size:14px; }
+  #bpmVal { font-size:30px; font-weight:700; min-width:86px; text-align:center; }
+  #speedVal { font-size:18px; min-width:64px; text-align:center; }
+  #search { flex:1; min-width:120px; }
+  #list { margin-top:8px; display:flex; flex-direction:column; gap:4px;
+          max-height:46vh; overflow-y:auto; }
+  .asset { text-align:left; padding:7px 9px; font-size:13px; }
+  .asset .theme { color:#8fb7ff; }
+  .asset .meta { color:#8892b0; font-size:11px; }
+  .asset.playing { border-color:#4f6; background:#12281a; }
+  .pad { display:grid; grid-template-columns:repeat(3,52px); gap:5px;
+         justify-content:center; }
+  .pad button { padding:9px 0; }
+  label.chk { display:flex; gap:6px; align-items:center; cursor:pointer; }
+  .note { color:#8892b0; font-size:12px; }
+</style>
+</head>
+<body>
+<h1>VJ CONTROL</h1>
+<div id="status"><span class="dot"></span><span id="statusText">素材ウィンドウ未接続</span>
+  <div id="current"></div></div>
+
+<h2>素材</h2>
+<div class="row">
+  <input id="search" type="search" placeholder="検索（テーマ・名前）">
+  <select id="themeFilter"><option value="">全テーマ</option></select>
+  <button id="reload" title="一覧を再取得">↻</button>
+</div>
+<div id="list"><div class="note">一覧を取得中…</div></div>
+<div class="row" style="margin-top:8px">
+  <button id="openAsset" class="wide">素材ウィンドウを開く（?spout=1）</button>
+</div>
+<p class="note">素材名をクリックでSpout側を切り替え（BPM・速度を引き継ぎ）。
+未接続のときは新しい素材ウィンドウで開きます。この窓自体はSpoutに映りません。</p>
+
+<h2>BPM</h2>
+<div class="row">
+  <button data-key="{">-10</button><button data-key="[">-1</button>
+  <div id="bpmVal">138</div>
+  <button data-key="]">+1</button><button data-key="}">+10</button>
+</div>
+<div class="row" style="margin-top:6px">
+  <input id="bpmInput" type="number" min="60" max="200" placeholder="直接指定" style="width:96px">
+  <button id="bpmSet">BPMセット</button>
+  <button data-key="r">リセット (R)</button>
+</div>
+
+<h2>速度・演出</h2>
+<div class="row">
+  <button data-key="z">速度 ÷2 (Z)</button>
+  <div id="speedVal">x1</div>
+  <button data-key="x">速度 ×2 (X)</button>
+</div>
+<div class="row" style="margin-top:6px">
+  <button data-key="1">パレット1</button>
+  <button data-key="2">パレット2</button>
+  <button data-key="3">パレット3</button>
+  <button data-key="b">残像 (B)</button>
+  <button data-key=" ">ブースト (Space)</button>
+</div>
+
+<h2>カメラ・アンカー</h2>
+<div class="pad">
+  <span></span><button data-key="ArrowUp">↑</button><span></span>
+  <button data-key="ArrowLeft">←</button><button data-key="0">0</button><button data-key="ArrowRight">→</button>
+  <span></span><button data-key="ArrowDown">↓</button><span></span>
+</div>
+<div class="row" style="margin-top:6px; justify-content:center">
+  <button id="anchorZMinus">アンカー Z-</button>
+  <button id="anchorZPlus">アンカー Z+</button>
+</div>
+<p class="note">視点オービット／ズームは素材側のドラッグ・ホイール、または0でリセット。</p>
+
+<h2>表示</h2>
+<label class="chk"><input type="checkbox" id="hudToggle"> Spout側にHUDを表示する（既定OFF）</label>
+
+<script>
+(function () {
+  var API = 'https://api.github.com/repos/manabirds/resolume-vj-shaders/contents/threejs/inbox?ref=main';
+  var bc = null;
+  try { bc = new BroadcastChannel('vj-control'); } catch (e) { bc = null; }
+  var assets = [], lastState = null, lastSeen = 0, hudSent = false;
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function send(msg) { if (bc) bc.postMessage(msg); }
+  function sendKey(key, shift) { send({ type: 'cmd', cmd: 'key', key: key, shift: !!shift }); }
+
+  if (bc) {
+    bc.onmessage = function (ev) {
+      var m = ev.data || {};
+      if (m.type !== 'state') return;
+      lastState = m; lastSeen = Date.now();
+      $('bpmVal').textContent = m.bpm;
+      $('speedVal').textContent = 'x' + m.speed;
+      $('current').textContent = '▶ ' + m.file;
+      if (!hudSent) { // first contact: keep HUD off the Spout output by default
+        hudSent = true;
+        send({ type: 'cmd', cmd: 'hud', value: $('hudToggle').checked });
+      }
+      markPlaying();
+    };
+    send({ type: 'cmd', cmd: 'ping' });
+  }
+  setInterval(function () {
+    var on = Date.now() - lastSeen < 5000;
+    $('status').className = on ? 'on' : '';
+    $('statusText').textContent = on ? '素材ウィンドウ接続中' : '素材ウィンドウ未接続';
+    if (!on) $('current').textContent = '';
+  }, 1000);
+
+  function parseName(name) {
+    // 20261211_2025_L4_NeonCorridor_NeonCorridorGateFrames.html
+    var m = name.match(/^(\d{8})_(\d{4})_L(\d)_([^_]+)_(.+)\.html$/);
+    if (!m) return { file: name, theme: '', label: name, meta: '' };
+    return { file: name, theme: m[4], label: m[5],
+             meta: m[1].slice(4, 6) + '/' + m[1].slice(6, 8) + ' ' +
+                   m[2].slice(0, 2) + ':' + m[2].slice(2) + ' L' + m[3] };
+  }
+
+  function markPlaying() {
+    var cur = lastState && (Date.now() - lastSeen < 5000) ? lastState.file : null;
+    Array.prototype.forEach.call(document.querySelectorAll('.asset'), function (el) {
+      el.classList.toggle('playing', el.dataset.file === cur);
+    });
+  }
+
+  function renderList() {
+    var q = $('search').value.trim().toLowerCase();
+    var theme = $('themeFilter').value;
+    var list = $('list');
+    list.innerHTML = '';
+    var shown = assets.filter(function (a) {
+      return (!theme || a.theme === theme) &&
+             (!q || (a.theme + ' ' + a.label + ' ' + a.file).toLowerCase().indexOf(q) !== -1);
+    });
+    if (!shown.length) {
+      list.innerHTML = '<div class="note">該当なし</div>';
+      return;
+    }
+    shown.forEach(function (a) {
+      var b = document.createElement('button');
+      b.className = 'asset';
+      b.dataset.file = a.file;
+      b.innerHTML = '<span class="theme"></span> <span class="label"></span> ' +
+                    '<span class="meta"></span>';
+      b.querySelector('.theme').textContent = a.theme;
+      b.querySelector('.label').textContent = a.label;
+      b.querySelector('.meta').textContent = a.meta;
+      b.addEventListener('click', function () { play(a.file); });
+      list.appendChild(b);
+    });
+    markPlaying();
+  }
+
+  function play(file) {
+    if (Date.now() - lastSeen < 5000) {
+      send({ type: 'cmd', cmd: 'navigate', file: file });
+    } else {
+      window.open('inbox/' + file + '?spout=1&bpm=' +
+        encodeURIComponent($('bpmVal').textContent), 'vj-asset');
+    }
+  }
+
+  function loadList() {
+    $('list').innerHTML = '<div class="note">一覧を取得中…</div>';
+    fetch(API, { headers: { 'Accept': 'application/vnd.github+json' } })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (items) {
+        assets = items
+          .filter(function (i) { return i.type === 'file' && /\.html$/.test(i.name); })
+          .map(function (i) { return parseName(i.name); })
+          .sort(function (a, b) { return b.file.localeCompare(a.file); });
+        var themes = [];
+        assets.forEach(function (a) { if (a.theme && themes.indexOf(a.theme) === -1) themes.push(a.theme); });
+        themes.sort();
+        var sel = $('themeFilter'), cur = sel.value;
+        sel.innerHTML = '<option value="">全テーマ</option>';
+        themes.forEach(function (t) {
+          var o = document.createElement('option');
+          o.value = t; o.textContent = t;
+          sel.appendChild(o);
+        });
+        sel.value = cur;
+        renderList();
+      })
+      .catch(function (e) {
+        $('list').innerHTML = '<div class="note">一覧取得に失敗（' + e.message +
+          '）。GitHub APIのレート制限の可能性。少し待って↻を押してください。</div>';
+      });
+  }
+
+  $('search').addEventListener('input', renderList);
+  $('themeFilter').addEventListener('change', renderList);
+  $('reload').addEventListener('click', loadList);
+  $('openAsset').addEventListener('click', function () {
+    var first = document.querySelector('.asset');
+    if (first) play(first.dataset.file);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-key]'), function (b) {
+    b.addEventListener('click', function () { sendKey(b.dataset.key); });
+  });
+  $('bpmSet').addEventListener('click', function () {
+    var v = parseFloat($('bpmInput').value);
+    if (isFinite(v)) send({ type: 'cmd', cmd: 'bpmSet', value: v });
+  });
+  $('anchorZMinus').addEventListener('click', function () { sendKey('ArrowUp', true); });
+  $('anchorZPlus').addEventListener('click', function () { sendKey('ArrowDown', true); });
+  $('hudToggle').addEventListener('change', function () {
+    send({ type: 'cmd', cmd: 'hud', value: $('hudToggle').checked });
+  });
+  // Forward live keys typed in the control window to the asset window.
+  window.addEventListener('keydown', function (e) {
+    if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+    var keys = ['[', ']', '{', '}', 'x', 'z', 'r', 'b', '1', '2', '3', '0', ' ',
+                'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+    if (keys.indexOf(e.key) !== -1) { e.preventDefault(); sendKey(e.key, e.shiftKey); }
+  });
+
+  loadList();
+})();
+</script>
+</body>
+</html>
