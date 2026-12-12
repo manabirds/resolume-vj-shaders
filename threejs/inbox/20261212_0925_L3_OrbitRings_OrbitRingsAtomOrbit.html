@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OrbitRingsAtomOrbit - VJ Visual</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, html { width: 100%; height: 100%; overflow: hidden; background: #000000; font-family: monospace; }
+        canvas { display: block; width: 100vw; height: 100vh; }
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: rgba(255, 255, 255, 0.8);
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 15px;
+            border-radius: 4px;
+            font-size: 12px;
+            pointer-events: none;
+            transition: opacity 0.5s;
+            opacity: 0;
+            z-index: 10;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        #hud.visible { opacity: 1; }
+    </style>
+    <!-- Import maps polyfill -->
+    <script async src="https://unpkg.com/es-module-shims@1.8.0/dist/es-module-shims.js"></script>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+    <div id="hud"></div>
+    <canvas id="webgl-canvas"></canvas>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
+        import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+        // --- URL Parameters & Configuration --- 
+        const params = new URLSearchParams(window.location.search);
+        let bpm = parseFloat(params.get('bpm')) || 138;
+        let speedMul = parseFloat(params.get('speed')) || 1;
+        const isLayer3 = params.get('layer') === '3';
+        const forceHud = params.get('hud') === '1';
+
+        const LOOP_BEATS = 16;
+        const LOOP_SECONDS = LOOP_BEATS * 60 / 138;
+
+        // --- State --- 
+        let beatTime = 0;
+        let simTime = 0;
+        let boostFactor = 1.0;
+        let hudTimeout = null;
+
+        // Palettes 
+        const palettes = [
+            { name: "Cyan/Magenta", c1: new THREE.Color(0x00f0ff), c2: new THREE.Color(0xff00aa) },
+            { name: "Violet/Emerald", c1: new THREE.Color(0x8800ff), c2: new THREE.Color(0x00ffaa) },
+            { name: "Gold/DeepBlue", c1: new THREE.Color(0xffaa00), c2: new THREE.Color(0x0044ff) }
+        ];
+        let currentPaletteIndex = 0;
+
+        // Camera Control State 
+        const camState = {
+            yaw: 0,
+            pitch: 0,
+            zoom: 1.0,
+            anchor: new THREE.Vector3(0, 0, 0),
+            targetAnchor: new THREE.Vector3(0, 0, 0),
+            distance: 18.0
+        };
+        const baseCamPos = new THREE.Vector3(0, 4, 18);
+
+        // --- HUD Management --- 
+        const hudEl = document.getElementById('hud');
+        if (forceHud) hudEl.classList.add('visible');
+
+        function showHud(msg) {
+            if (forceHud) {
+                hudEl.innerHTML = msg;
+                return;
+            }
+            hudEl.innerHTML = msg;
+            hudEl.classList.add('visible');
+            clearTimeout(hudTimeout);
+            hudTimeout = setTimeout(() => {
+                hudEl.classList.remove('visible');
+            }, 2500);
+        }
+        updateHudText();
+
+        function updateHudText() {
+            const pal = palettes[currentPaletteIndex];
+            showHud(`BPM: ${bpm.toFixed(1)} | SPEED: ${speedMul.toFixed(2)}x | PAL: ${pal.name} | LAYER 3: ${isLayer3 ? 'ON' : 'OFF'}`);
+        }
+
+        // --- Scene & Renderer Setup --- 
+        const canvas = document.getElementById('webgl-canvas');
+        const renderer = new THREE.WebGLRenderer({ 
+            canvas: canvas,
+            antialias: true,
+            alpha: isLayer3,
+            powerPreference: "high-performance"
+        });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 0.9;
+        renderer.setClearColor(0x000000, isLayer3 ? 0 : 1);
+
+        const scene = new THREE.Scene();
+        if (!isLayer3) {
+            scene.fog = new THREE.FogExp2(0x000000, 0.015);
+        }
+
+        const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.copy(baseCamPos);
+
+        // --- Lighting --- 
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+        scene.add(ambientLight);
+
+        const pointLight = new THREE.PointLight(0xffffff, 2.0, 30);
+        pointLight.position.set(0, 0, 0);
+        scene.add(pointLight);
+
+        // --- Post-Processing --- 
+        const composer = new EffectComposer(renderer);
+        const renderPass = new RenderPass(scene, camera);
+        composer.addPass(renderPass);
+
+        const bloomPass = new UnrealBloomPass(
+            new THREE.Vector2(window.innerWidth, window.innerHeight),
+            0.45,  // strength
+            0.4,   // radius
+            0.82   // threshold
+        );
+        composer.addPass(bloomPass);
+
+        const afterimagePass = new AfterimagePass();
+        afterimagePass.uniforms['damp'].value = isLayer3 ? 0.0 : 0.35;
+        afterimagePass.enabled = !isLayer3;
+        composer.addPass(afterimagePass);
+
+        const outputPass = new OutputPass();
+        composer.addPass(outputPass);
+
+        // --- AtomOrbit Shaders & Geometry Architecture --- 
+        // Ashima Simplex Noise GLSL Chunk
+        const snoiseGLSL = `
+            vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+            vec4 permute(vec4 x) { return mod289(((x*34.0)+1.0)*x); }
+            vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
+            float snoise(vec3 v) {
+                const vec2 C = vec2(1.0/6.0, 1.0/3.0);
+                const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+                vec3 i  = floor(v + dot(v, C.yyy));
+                vec3 x0 = v - i + dot(i, C.xxx);
+                vec3 g = step(x0.yzx, x0.xyz);
+                vec3 l = 1.0 - g;
+                vec3 i1 = min(g.xyz, l.zxy);
+                vec3 i2 = max(g.xyz, l.zxy);
+                vec3 x1 = x0 - i1 + C.xxx;
+                vec3 x2 = x0 - i2 + C.yyy;
+                vec3 x3 = x0 - D.yyy;
+                i = mod289(i);
+                vec4 p = permute(permute(permute(
+                            i.z + vec4(0.0, i1.z, i2.z, 1.0))
+                        + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+                        + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+                float n_ = 0.142857142857;
+                vec3  ns = n_ * D.wyz - D.xzx;
+                vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+                vec4 x_ = floor(j * ns.z);
+                vec4 y_ = floor(j - 7.0 * x_);
+                vec4 x = x_ *ns.x + ns.yyyy;
+                vec4 y = y_ *ns.x + ns.yyyy;
+                vec4 h = 1.0 - abs(x) - abs(y);
+                vec4 b0 = vec4(x.xy, y.xy);
+                vec4 b1 = vec4(x.zw, y.zw);
+                vec4 s0 = floor(b0)*2.0 + 1.0;
+                vec4 s1 = floor(b1)*2.0 + 1.0;
+                vec4 sh = -step(h, vec4(0.0));
+                vec4 a0 = b0.xzyw + s0.xzyw*sh.xxyy;
+                vec4 a1 = b1.xzyw + s1.xzyw*sh.zzww;
+                vec3 p0 = vec3(a0.xy, h.x);
+                vec3 p1 = vec3(a0.zw, h.y);
+                vec3 p2 = vec3(a1.xy, h.z);
+                vec3 p3 = vec3(a1.zw, h.w);
+                vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2, p2), dot(p3,p3)));
+                p0 *= norm.x;
+                p1 *= norm.y;
+                p2 *= norm.z;
+                p3 *= norm.w;
+                vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+                m = m * m;
+                return 42.0 * dot(m*m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
+            }
+        `;
+
+        // 1. Central Nucleus Core 
+        const coreGeo = new THREE.IcosahedronGeometry(1.2, 3);
+        const coreMat = new THREE.ShaderMaterial({
+            vertexShader: `
+                uniform float uTime;
+                uniform float uLoopPhase;
+                uniform float uKick;
+                varying vec3 vNormal;
+                varying vec3 vPosition;
+                ${snoiseGLSL}
+                void main() {
+                    vNormal = normal;
+                    vec3 pos = position;
+                    float noise = clamp(snoise(pos * 0.8 + uTime * 0.2), -1.0, 1.0);
+                    pos += normal * noise * (0.15 + uKick * 0.25);
+                    vPosition = pos;
+                    gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+                }
+            `,
+            fragmentShader: `
+                uniform vec3 uColor1;
+                uniform vec3 uColor2;
+                uniform float uKick;
+                varying vec3 vNormal;
+                varying vec3 vPosition;
+                void main() {
+                    float intensity = pow(0.7 - dot(vNormal, vec3(0, 0, 1)), 2.0);
+                    vec3 baseCol = mix(uColor1, uColor2, sin(vPosition.x * 0.5) * 0.5 + 0.5);
+                    vec3 col = baseCol * 0.15 + baseCol * intensity * (1.5 + uKick * 2.0);
+                    col = clamp(col, 0.0, 1.0);
+                    float alpha = 0.85;
+                    gl_FragColor = vec4(col, alpha);
+                }
+            `,
+            uniforms: {
+                uTime: { value: 0 },
+                uLoopPhase: { value: 0 },
+                uKick: { value: 0 },
+                uColor1: { value: palettes[0].c1 },
+                uColor2: { value: palettes[0].c2 }
+            },
+            wireframe: true,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+        const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+        scene.add(coreMesh);
+
+        // 2. Atom Cross-Orbit Rings (Instanced or multiple Tubes) 
+        const ringGroup = new THREE.Group();
+        scene.add(ringGroup);
+
+        const ringCount = 5;
+        const orbitRings = [];
+
+        for (let i = 0; i < ringCount; i++) {
+            const radius = 3.5 + i * 1.2;
+            const tubeGeo = new THREE.TorusGeometry(radius, 0.03, 16, 120);
+            
+            const ringMat = new THREE.ShaderMaterial({
+                vertexShader: `
+                    uniform float uTime;
+                    uniform float uKick;
+                    varying vec2 vUv;
+                    varying vec3 vPosition;
+                    void main() {
+                        vUv = uv;
+                        vPosition = position;
+                        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                    }
+                `,
+                fragmentShader: `
+                    uniform vec3 uColor1;
+                    uniform vec3 uColor2;
+                    uniform float uTime;
+                    uniform float uKick;
+                    varying vec2 vUv;
+                    varying vec3 vPosition;
+                    void main() {
+                        float pattern = sin(vUv.x * 30.0 - uTime * 2.0);
+                        pattern = smoothstep(0.4, 0.6, pattern);
+                        vec3 col = mix(uColor1, uColor2, vUv.x);
+                        col += vec3(pattern * (0.8 + uKick));
+                        col = clamp(col, 0.0, 1.0);
+                        float alpha = 0.6 + pattern * 0.4;
+                        gl_FragColor = vec4(col, alpha);
+                    }
+                `,
+                uniforms: {
+                    uTime: { value: 0 },
+                    uKick: { value: 0 },
+                    uColor1: { value: palettes[0].c1 },
+                    uColor2: { value: palettes[0].c2 }
+                },
+                transparent: true,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            const ringMesh = new THREE.Mesh(tubeGeo, ringMat);
+            // Tilt rings in different atom-like axes
+            ringMesh.rotation.x = (i / ringCount) * Math.PI;
+            ringMesh.rotation.y = (i / ringCount) * Math.PI * 0.5;
+            ringGroup.add(ringMesh);
+            orbitRings.push(ringMesh);
+
+            // Add Glowing Satellite Particle on each ring
+            const dotGeo = new THREE.SphereGeometry(0.15, 16, 16);
+            const dotMat = new THREE.MeshBasicMaterial({ color: palettes[0].c1, transparent: true, blending: THREE.AdditiveBlending });
+            const dot = new THREE.Mesh(dotGeo, dotMat);
+            ringGroup.add(dot);
+            orbitRings.push({ mesh: dot, radius: radius, speed: 0.5 + i * 0.2, index: i });
+        }
+
+        // 3. Electron Dust Field 
+        const particleCount = 1500;
+        const particleGeo = new THREE.BufferGeometry();
+        const particlePos = new Float32Array(particleCount * 3);
+        const particlePhase = new Float32Array(particleCount);
+
+        for (let i = 0; i < particleCount; i++) {
+            const u = Math.random();
+            const v = Math.random();
+            const theta = u * 2.0 * Math.PI;
+            const phi = Math.acos(2.0 * v - 1.0);
+            const r = 4.0 + Math.random() * 8.0;
+
+            particlePos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+            particlePos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+            particlePos[i * 3 + 2] = r * Math.cos(phi);
+            particlePhase[i] = Math.random() * Math.PI * 2;
+        }
+
+        particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
+        
+        const particleMat = new THREE.PointsMaterial({
+            color: 0x00f0ff,
+            size: 0.08,
+            transparent: true,
+            opacity: 0.7,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+
+        const particlePoints = new THREE.Points(particleGeo, particleMat);
+        scene.add(particlePoints);
+
+        // --- Audio/Kick Fallback Envelope --- 
+        const clock = new THREE.Clock();
+
+        // --- Event Listeners --- 
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            composer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Mouse Drag & Wheel Camera Controls 
+        let isDragging = false;
+        let prevMousePos = { x: 0, y: 0 };
+
+        window.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            prevMousePos = { x: e.clientX, y: e.clientY };
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const dx = e.clientX - prevMousePos.x;
+            const dy = e.clientY - prevMousePos.y;
+            camState.yaw -= dx * 0.005;
+            camState.pitch -= dy * 0.005;
+            camState.pitch = Math.max(-Math.PI * 0.45, Math.min(Math.PI * 0.45, camState.pitch));
+            prevMousePos = { x: e.clientX, y: e.clientY };
+        });
+
+        window.addEventListener('mouseup', () => { isDragging = false; });
+
+        window.addEventListener('wheel', (e) => {
+            camState.zoom += e.deltaY * 0.001;
+            camState.zoom = Math.max(0.5, Math.min(2.5, camState.zoom));
+        });
+
+        // Keyboard Shortcuts 
+        window.addEventListener('keydown', (e) => {
+            const key = e.key;
+            if (key === '1') {
+                currentPaletteIndex = 0;
+                updatePaletteUniforms();
+                updateHudText();
+            } else if (key === '2') {
+                currentPaletteIndex = 1;
+                updatePaletteUniforms();
+                updateHudText();
+            } else if (key === '3') {
+                currentPaletteIndex = 2;
+                updatePaletteUniforms();
+                updateHudText();
+            } else if (key === 'b' || key === 'B') {
+                afterimagePass.enabled = !afterimagePass.enabled;
+                showHud(`Afterimage Trails: ${afterimagePass.enabled ? 'ON' : 'OFF'}`);
+            } else if (key === ' ') {
+                e.preventDefault();
+                boostFactor = boostFactor === 1.0 ? 2.5 : 1.0;
+                showHud(`Overdrive Boost: ${boostFactor > 1 ? 'ON' : 'OFF'}`);
+            } else if (key === '[') {
+                bpm = Math.max(60, bpm - 1);
+                updateHudText();
+            } else if (key === ']' || key === '}') {
+                bpm = Math.min(200, bpm + 1);
+                updateHudText();
+            } else if (key === '{') {
+                bpm = Math.max(60, bpm - 10);
+                updateHudText();
+            } else if (key === 'z' || key === 'Z') {
+                speedMul = Math.max(0.125, speedMul / 2);
+                updateHudText();
+            } else if (key === 'x' || key === 'X') {
+                speedMul = Math.min(8.0, speedMul * 2);
+                updateHudText();
+            } else if (key === 'r' || key === 'R') {
+                bpm = 138;
+                speedMul = 1;
+                camState.yaw = 0;
+                camState.pitch = 0;
+                camState.zoom = 1.0;
+                camState.anchor.set(0, 0, 0);
+                camState.targetAnchor.set(0, 0, 0);
+                updateHudText();
+            } else if (key === '0') {
+                camState.yaw = 0;
+                camState.pitch = 0;
+                camState.zoom = 1.0;
+                camState.anchor.set(0, 0, 0);
+                camState.targetAnchor.set(0, 0, 0);
+                showHud("Camera Reset");
+            } else if (key === 'ArrowLeft') {
+                camState.targetAnchor.x -= 0.5;
+            } else if (key === 'ArrowRight') {
+                camState.targetAnchor.x += 0.5;
+            } else if (key === 'ArrowUp') {
+                if (e.shiftKey) camState.targetAnchor.z -= 0.5;
+                else camState.targetAnchor.y += 0.5;
+            } else if (key === 'ArrowDown') {
+                if (e.shiftKey) camState.targetAnchor.z += 0.5;
+                else camState.targetAnchor.y -= 0.5;
+            }
+        });
+
+        function updatePaletteUniforms() {
+            const pal = palettes[currentPaletteIndex];
+            coreMat.uniforms.uColor1.value = pal.c1;
+            coreMat.uniforms.uColor2.value = pal.c2;
+            particleMat.color = pal.c1;
+            orbitRings.forEach(item => {
+                if (item.material && item.material.uniforms) {
+                    item.material.uniforms.uColor1.value = pal.c1;
+                    item.material.uniforms.uColor2.value = pal.c2;
+                } else if (item.mesh) {
+                    item.mesh.material.color = pal.c1;
+                }
+            });
+        }
+
+        // --- Main Animation Loop --- 
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = Math.min(clock.getDelta(), 0.1);
+            beatTime += delta * speedMul * boostFactor;
+            simTime += delta * speedMul * boostFactor * (bpm / 138);
+
+            const loopPhase = ((beatTime * bpm / 60) % LOOP_BEATS) / LOOP_BEATS;
+            const beatPhase = (beatTime * bpm / 60) % 1.0;
+            const kickEnv = Math.max(0, 1.0 - beatPhase * 4.0) * (beatPhase < 0.25 ? 1.0 : 0.0);
+
+            // Smooth anchor transition
+            camState.anchor.lerp(camState.targetAnchor, 0.1);
+
+            // Update Shader Uniforms
+            coreMat.uniforms.uTime.value = simTime;
+            coreMat.uniforms.uLoopPhase.value = loopPhase;
+            coreMat.uniforms.uKick.value = kickEnv;
+
+            orbitRings.forEach(item => {
+                if (item.material && item.material.uniforms) {
+                    item.material.uniforms.uTime.value = simTime;
+                    item.material.uniforms.uKick.value = kickEnv;
+                } else if (item.mesh && item.radius) {
+                    // Satellite movement
+                    const angle = simTime * item.speed;
+                    item.mesh.position.x = Math.cos(angle) * item.radius;
+                    item.mesh.position.y = Math.sin(angle) * item.radius * 0.5;
+                    item.mesh.position.z = Math.sin(angle * 0.5) * item.radius * 0.5;
+                }
+            });
+
+            // Rotate Ring Group slowly with seamless loop phase
+            ringGroup.rotation.y = loopPhase * Math.PI * 2.0 * 1.0;
+            ringGroup.rotation.x = Math.sin(loopPhase * Math.PI * 2.0) * 0.2;
+
+            // Camera positioning & offset matrix application
+            const currentDist = camState.distance / camState.zoom;
+            const camX = camState.anchor.x + Math.sin(camState.yaw) * currentDist * Math.cos(camState.pitch);
+            const camY = camState.anchor.y + Math.sin(camState.pitch) * currentDist;
+            const camZ = camState.anchor.z + Math.cos(camState.yaw) * currentDist * Math.cos(camState.pitch);
+
+            camera.position.set(camX, camY, camZ);
+            camera.lookAt(camState.anchor);
+
+            // Render scene via composer
+            composer.render();
+        }
+
+        animate();
+    </script>
+</body>
+</html>
