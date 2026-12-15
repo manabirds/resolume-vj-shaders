@@ -211,21 +211,21 @@
           float cellId = hex.w;
 
           // Glowing wireframe cell edges (NO REVERSED SMOOTHSTEP)
-          float edgeGlow = 1.0 - smoothstep(0.01, 0.08, abs(distToEdge));
+          float edgeGlow = 1.0 - smoothstep(0.01, 0.045, abs(distToEdge));
           
           // Wave pulses traveling along Z axis
           float wave = sin(cellId * 0.35 + uLoopPhase * 6.2831853 * 4.0 - vWorldPos.z * 0.15) * 0.5 + 0.5;
           float pulse = pow(wave, 5.0) * (0.3 + uKick * 0.7);
 
           // Dark interior base color
-          float darkInterior = 0.06;
+          float darkInterior = 0.012;
           
           // Palette gradient
           float mixFactor = sin(cellId * 0.2 + uLoopPhase * 6.2831853) * 0.5 + 0.5;
           vec3 paletteCol = mix(uColor1, uColor2, mixFactor);
 
           // Final color composition
-          vec3 finalCol = paletteCol * (darkInterior + edgeGlow * 1.8 + pulse * 1.2);
+          vec3 finalCol = paletteCol * (darkInterior + edgeGlow * 0.30 + pulse * 0.07);
           
           // Depth fog fading out into distance
           float fog = clamp(exp((vWorldPos.z + 5.0) * 0.035), 0.0, 1.0);
@@ -271,7 +271,7 @@
           float depthMix = sin(vWorldPos.z * 0.12 + uLoopPhase * 6.2831853) * 0.5 + 0.5;
           vec3 col = mix(uColor1, uColor2, depthMix);
           
-          col *= (0.5 + rim * 1.5 + uKick * 0.6);
+          col *= (0.20 + rim * 0.42 + uKick * 0.25);
           
           float fog = clamp(exp((vWorldPos.z + 5.0) * 0.035), 0.0, 1.0);
           col *= fog;
@@ -318,7 +318,7 @@
 
         void main() {
           float beamWave = sin(vWorldPos.z * 0.2 - uLoopPhase * 6.2831853 * 3.0) * 0.5 + 0.5;
-          vec3 col = mix(uColor1, uColor2, beamWave) * (1.2 + uKick * 0.8);
+          vec3 col = mix(uColor1, uColor2, beamWave) * (0.45 + uKick * 0.3);
           float fog = clamp(exp((vWorldPos.z + 5.0) * 0.035), 0.0, 1.0);
           col *= fog;
           gl_FragColor = vec4(clamp(col, 0.0, 1.0), 0.9);
@@ -387,7 +387,7 @@
           float mixFactor = sin(vDepth * 0.1 + uLoopPhase * 6.2831853) * 0.5 + 0.5;
           vec3 col = mix(uColor1, uColor2, mixFactor);
           float fog = clamp(exp((vDepth + 5.0) * 0.035), 0.0, 1.0);
-          gl_FragColor = vec4(clamp(col * 0.8, 0.0, 1.0), alpha * fog * 0.7);
+          gl_FragColor = vec4(clamp(col * 0.5, 0.0, 1.0), alpha * fog * 0.5);
         }
       `
     });

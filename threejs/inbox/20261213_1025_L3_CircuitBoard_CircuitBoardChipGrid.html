@@ -182,7 +182,7 @@
                     vec3 pos = position;
                     float noise = clamp(snoise(pos * 0.1 + vec3(0.0, 0.0, uTime * 0.1)), -1.0, 1.0);
                     pos.z += noise * (0.5 + uKick * 1.5);
-                    vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+                    vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(pos, 1.0);
                     gl_Position = projectionMatrix * mvPosition;
                 }
             `,
@@ -200,11 +200,11 @@
                     float edge = 1.0 - min(line, 1.0);
                     
                     float pulse = sin(uLoopPhase * 6.2831853 * 2.0 + vId) * 0.5 + 0.5;
-                    vec3 baseCol = vec3(0.05);
+                    vec3 baseCol = vec3(0.012);
                     vec3 col = mix(uColor1, uColor2, pulse);
                     
-                    float intensity = edge + pulse * 0.3 + uKick * 0.5;
-                    vec3 finalCol = mix(baseCol, col * intensity, clamp(edge + 0.2, 0.0, 1.0));
+                    float intensity = edge * 0.45 + pulse * 0.12 + uKick * 0.2;
+                    vec3 finalCol = mix(baseCol, col * intensity, clamp(edge + 0.05, 0.0, 1.0));
                     
                     gl_FragColor = vec4(clamp(finalCol, 0.0, 1.0), 0.85);
                 }

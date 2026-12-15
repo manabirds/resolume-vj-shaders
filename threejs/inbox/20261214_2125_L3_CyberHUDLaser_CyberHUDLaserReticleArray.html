@@ -219,26 +219,26 @@ const fragmentShader = `
     
     // Reticle HUD pattern generator
     float ring1 = abs(dist - 0.45);
-    float reticleCore = 1.0 - smoothstep(0.0, 0.02, ring1);
+    float reticleCore = 1.0 - smoothstep(0.0, 0.03, ring1);
     
     // Dashed ticks around the ring
     float ticks = abs(sin(angle * 12.0 + uLoopPhase * 6.2831));
-    float tickMask = step(0.7, ticks) * step(dist, 0.48) * step(0.42, dist);
+    float tickMask = step(0.65, ticks) * step(dist, 0.49) * step(0.40, dist);
     
     // Scanning line effect
     float scanAngle = uLoopPhase * 6.2831 * 2.0;
-    float scanBeam = smoothstep(0.0, 0.1, abs(mod(angle - scanAngle + 3.14159, 6.2831) - 3.14159));
+    float scanBeam = 1.0 - smoothstep(0.0, 0.1, abs(mod(angle - scanAngle + 3.14159, 6.2831) - 3.14159));
     
     vec3 col = mix(uColor1, uColor2, vRandom + sin(uLoopPhase * 6.2831) * 0.2);
     float intensity = (reticleCore + tickMask * 2.0) * (0.8 + 0.4 * scanBeam);
     intensity += uKick * 0.5 * (1.0 - smoothstep(0.0, 0.5, dist));
     
     // Dark dominant background constraint
-    vec3 finalColor = col * intensity * 0.25;
-    finalColor += col * (reticleCore * 0.8 + tickMask * 0.5);
+    vec3 finalColor = col * intensity * 0.45;
+    finalColor += col * (reticleCore * 0.7 + tickMask * 0.5);
     
-    float alpha = clamp(intensity + tickMask, 0.0, 1.0) * 0.85;
-    gl_FragColor = vec4(clamp(finalColor, 0.0, 1.0), alpha);
+    float alpha = clamp(intensity + tickMask, 0.0, 1.0) * 0.7;
+    gl_FragColor = vec4(clamp(finalColor, 0.0, 0.75), alpha);
   }
 `;
 
@@ -247,7 +247,7 @@ const masterGroup = new THREE.Group();
 scene.add(masterGroup);
 
 // Central Main Reticle Ring
-const mainRingGeo = new THREE.RingGeometry(2.2, 2.25, 64);
+const mainRingGeo = new THREE.RingGeometry(1.55, 2.25, 64);
 const mainMat = new THREE.ShaderMaterial({
   vertexShader,
   fragmentShader,
@@ -271,7 +271,7 @@ const satelliteCount = 8;
 const satelliteGroup = new THREE.Group();
 masterGroup.add(satelliteGroup);
 
-const satGeo = new THREE.RingGeometry(0.5, 0.53, 32);
+const satGeo = new THREE.RingGeometry(0.30, 0.53, 32);
 const satMeshes = [];
 for (let i = 0; i < satelliteCount; i++) {
   const satMat = mainMat.clone();
@@ -300,7 +300,7 @@ const laserMat = new THREE.ShaderMaterial({
       float distFromCenter = abs(vUv.x - 0.5) * 2.0;
       float core = 1.0 - smoothstep(0.0, 0.1, abs(vUv.y - 0.5));
       vec3 col = mix(uColor1, uColor2, vUv.x);
-      vec3 finalCol = vec3(1.0) * core + col * core * 2.0;
+      vec3 finalCol = vec3(0.55) * core + col * core * 1.1;
       float alpha = core * (1.0 - distFromCenter * 0.5) * 0.7;
       gl_FragColor = vec4(clamp(finalCol, 0.0, 1.0), alpha);
     }

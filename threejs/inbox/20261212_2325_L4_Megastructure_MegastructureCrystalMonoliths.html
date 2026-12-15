@@ -163,14 +163,13 @@ window.addEventListener('wheel', (e) => {
 const crystalVertShader = `
   uniform float uTime;
   uniform float uLoopPhase;
-  attribute float aId;
   attribute float aScale;
   varying vec3 vNormal;
   varying vec3 vViewPosition;
   varying vec3 vWorldPosition;
   
   // Standard Ashima Simplex Noise
-  vec4 permute(vec4 x){return mod(((x*34.0)+1.0)*x, 289.0;}
+  vec4 permute(vec4 x){return mod(((x*34.0)+1.0)*x, 289.0);}
   vec4 taylorInvSqrt(vec4 r){return 1.79284291400159 - 0.85373472095314 * r;}
   float snoise(vec3 v){
     const vec2 C = vec2(1.0/6.0, 1.0/3.0);
@@ -219,10 +218,10 @@ const crystalVertShader = `
   }
 
   void main() {
-    vNormal = normalize(normalMatrix * normal);
+    vNormal = normalize(normalMatrix * mat3(instanceMatrix) * normal);
     
     // Instance position variation via aId
-    vec3 pos = position * aScale;
+    vec3 pos = position; // dummy matrix already carries scale (was double-scaled)
     
     vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(pos, 1.0);
     vViewPosition = -mvPosition.xyz;
@@ -246,7 +245,7 @@ const crystalFragShader = `
     vec3 viewDir = normalize(vViewPosition);
     
     // Dark base color (strict rule 3)
-    vec3 baseColor = vec3(0.02, 0.02, 0.03);
+    vec3 baseColor = vec3(0.008, 0.008, 0.014);
     
     // Fresnel Edge Glow
     float fresnel = 1.0 - max(dot(viewDir, normal), 0.0);
@@ -255,14 +254,16 @@ const crystalFragShader = `
     // Mix colors based on world position and phase
     vec3 glowColor = mix(uColor1, uColor2, sin(vWorldPosition.z * 0.1 + uLoopPhase * 6.2831) * 0.5 + 0.5);
     
-    vec3 finalColor = baseColor + glowColor * fresnel * 1.5;
+    float viewDist = length(vViewPosition);
+    float distFade = exp(-0.055 * viewDist) * smoothstep(1.5, 6.0, viewDist);
+    vec3 finalColor = (baseColor + glowColor * (0.02 + fresnel * 0.42)) * distFade;
     
     gl_FragColor = vec4(clamp(finalColor, 0.0, 1.0), 1.0);
   }
 `;
 
 // Create Megastructure / Crystal Monoliths InstancedMesh
-const count = 1200;
+const count = 650;
 const geometry = new THREE.OctahedronGeometry(1.2, 0);
 const material = new THREE.ShaderMaterial({
   vertexShader: crystalVertShader,
@@ -284,12 +285,12 @@ const scales = new Float32Array(count);
 
 for (let i = 0; i < count; i++) {
   const theta = Math.random() * Math.PI * 2;
-  const radius = 6.0 + Math.random() * 12.0;
+  const radius = 9.0 + Math.random() * 14.0;
   const z = (Math.random() - 0.5) * 120.0;
   
   dummy.position.set(Math.cos(theta) * radius, Math.sin(theta) * radius, z);
   dummy.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
-  const sc = 0.5 + Math.random() * 2.5;
+  const sc = 0.4 + Math.random() * 1.4;
   dummy.scale.set(sc, sc * (2.0 + Math.random() * 3.0), sc);
   dummy.updateMatrix();
   instancedMesh.setMatrixAt(i, dummy.matrix);
@@ -312,7 +313,7 @@ const particleMat = new THREE.PointsMaterial({
   size: 0.15,
   color: palettes[0].c1,
   transparent: true,
-  opacity: 0.6,
+  opacity: 0.35,
   blending: THREE.AdditiveBlending
 });
 const particleSystem = new THREE.Points(particleGeo, particleMat);
@@ -405,7 +406,7 @@ function animate() {
   material.uniforms.uLoopPhase.value = loopPhase;
   
   // Camera Flight Along Central Axis with Loop Phase
-  const corridorLength = 120.0;
+  const corridorLength = 60.0; // flight +-30 within +-60 field (was +-60: loop start empty)
   const flightZ = (loopPhase * corridorLength) - (corridorLength * 0.5);
   camera.position.set(0, 0, flightZ);
   

@@ -78,7 +78,7 @@ let simTime = 0;
 let boostFactor = 1.0;
 let currentPaletteIndex = 0;
 let afterimageEnabled = !isLayer3;
-hudVisibleTimer = null;
+let hudVisibleTimer = null;
 
 // Palettes
 const palettes = [
@@ -185,7 +185,7 @@ const streakMaterial = new THREE.ShaderMaterial({
     varying float vAlpha;
     
     // Ashima simplex noise for nebula warp displacement
-    vec4 permute(vec4 x){return mod(((x*34.0)+1.0)*x, 289.0;}
+    vec4 permute(vec4 x){return mod(((x*34.0)+1.0)*x, 289.0);}
     vec4 taylorInvSqrt(vec4 r){return 1.79284291400159 - 0.85373472095314 * r;}
     float snoise(vec3 v){
       const vec2 C = vec2(1.0/6.0, 1.0/3.0);
@@ -249,9 +249,9 @@ const streakMaterial = new THREE.ShaderMaterial({
       vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
       
       // Size attenuation & streak elongation
-      gl_PointSize = clamp((300.0 / -mvPosition.z) * (aLength * 0.2 + uKick * 0.5), 1.0, 15.0);
+      gl_PointSize = clamp((300.0 / -mvPosition.z) * (aLength * 0.35 + uKick * 0.6), 1.0, 14.0);
       
-      vAlpha = smoothstep(-30.0, -5.0, mvPosition.z) * (0.5 + 0.5 * aId);
+      vAlpha = smoothstep(-45.0, -8.0, mvPosition.z) * (0.7 + 0.5 * aId);
       gl_Position = projectionMatrix * mvPosition;
     }
   `,
@@ -270,7 +270,7 @@ const streakMaterial = new THREE.ShaderMaterial({
       float edge = 1.0 - smoothstep(0.0, 0.5, dist);
       
       vec3 col = mix(uColor1, uColor2, uLoopPhase);
-      col *= edge * 1.5;
+      col *= edge * 1.6;
 
       gl_FragColor = vec4(clamp(col, 0.0, 1.0), vAlpha * edge);
     }
@@ -310,8 +310,8 @@ const nebulaMat = new THREE.ShaderMaterial({
 
     void main() {
       float d = length(vUv - 0.5);
-      float alpha = (1.0 - smoothstep(0.0, 0.5, d)) * 0.15;
-      vec3 col = mix(uColor1, uColor2, vUv.x) * (0.2 + uKick * 0.3);
+      float alpha = (1.0 - smoothstep(0.0, 0.5, d)) * 0.22;
+      vec3 col = mix(uColor1, uColor2, vUv.x) * (0.35 + uKick * 0.3);
       gl_FragColor = vec4(clamp(col, 0.0, 1.0), alpha);
     }
   `,

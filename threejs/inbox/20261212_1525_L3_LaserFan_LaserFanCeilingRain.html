@@ -120,7 +120,7 @@
         composer.addPass(outputPass);
 
         // --- LASER FAN CEILING RAIN GEOMETRY & SHADER --- 
-        const laserCount = 120;
+        const laserCount = 440;
         const laserGeometry = new THREE.BufferGeometry();
         
         const positions = [];
@@ -129,17 +129,17 @@
 
         // Build lines running vertically like a rain curtain from top emitter emitterY=25
         const emitterY = 25.0;
-        const dropLength = 40.0;
+        const dropLength = 10.0;
 
         for (let i = 0; i < laserCount; i++) {
             const angle = (i / laserCount) * Math.PI * 2;
-            const radius = 2.0 + Math.random() * 12.0;
+            const radius = 2.0 + Math.random() * 16.0;
             const x = Math.cos(angle) * radius;
             const z = Math.sin(angle) * radius;
 
             // Each laser beam is a vertical line segment (2 vertices)
-            positions.push(x, emitterY, z);
-            positions.push(x, emitterY - dropLength, z);
+            positions.push(x, 0, z);
+            positions.push(x, -dropLength, z);
 
             offsets.push(i / laserCount, radius);
             offsets.push(i / laserCount, radius);
@@ -166,11 +166,10 @@
                 
                 // Ceiling rain flow downward offset modulated by loop phase
                 float fallSpeed = 5.0 + aOffset.y * 0.5;
-                float yMod = mod(uTime * fallSpeed + aOffset.x * 10.0, 40.0);
-                pos.y -= yMod;
-                if(pos.y < -15.0) pos.y += 40.0;
+                float fall = mod(uTime * fallSpeed + aOffset.x * 40.0, 40.0);
+                pos.y += 25.0 - fall;
 
-                vProgress = (25.0 - pos.y) / 40.0;
+                vProgress = clamp(-position.y / 10.0, 0.0, 1.0);
 
                 vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
                 gl_Position = projectionMatrix * mvPosition;
@@ -239,12 +238,12 @@
                 float noise = clamp(snoise(vec3(vOffset.x * 5.0, vProgress * 3.0, uLoopPhase * 6.2831)), -1.0, 1.0);
                 
                 // Core intensity and edge glow
-                float intensity = 0.8 + 0.3 * noise + uKick * 0.5;
+                float intensity = 1.05 + 0.3 * noise + uKick * 0.4;
                 col *= intensity;
                 
                 // Fade out at ends of the laser drop
                 float alpha = smoothstep(0.0, 0.1, vProgress) * (1.0 - smoothstep(0.8, 1.0, vProgress));
-                alpha *= (0.5 + 0.5 * uKick);
+                alpha *= (0.85 + 0.15 * uKick);
 
                 gl_FragColor = vec4(clamp(col, 0.0, 1.0), alpha);
             }
@@ -274,7 +273,7 @@
             color: palettes[0].c1,
             side: THREE.DoubleSide,
             transparent: true,
-            opacity: 0.15,
+            opacity: 0.35,
             blending: THREE.AdditiveBlending
         });
         const floorRing = new THREE.Mesh(ringGeo, ringMat);

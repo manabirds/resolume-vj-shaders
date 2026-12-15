@@ -174,24 +174,25 @@
 
                 void main() {
                     vec2 uv = vUv;
-                    uv.x *= 20.0;
-                    uv.y *= 10.0;
+                    uv.x *= 24.0;
+                    uv.y *= 100.0; // spacing 2 units (was 20: 2.8-wide bright bands)
 
-                    // Grid lines
-                    vec2 grid = abs(fract(uv - 0.5) - 0.5) / fwidth(uv);
-                    float line = min(grid.x, grid.y);
-                    float lineFactor = 1.0 - min(line, 1.0);
+                    // Grid lines (fixed width in uv space; fwidth blew up
+                    // at grazing angles and lit the whole wall)
+                    vec2 grid = abs(fract(uv - 0.5) - 0.5);
+                    float lineFactor = 1.0 - smoothstep(0.0, 0.07, min(grid.x, grid.y));
 
                     // Flowing data pattern
                     float flow = mod(vPosition.z * 0.05 - uTime * 0.5, 1.0);
                     float pulse = smoothstep(0.0, 0.5, flow) * (1.0 - smoothstep(0.5, 1.0, flow));
 
                     vec3 baseColor = mix(uColor1, uColor2, 0.5 + 0.5 * sin(vPosition.z * 0.1));
-                    vec3 col = baseColor * (0.05 + lineFactor * 0.4 + pulse * 0.3 * uKick);
+                    vec3 col = baseColor * (0.012 + lineFactor * 0.30 + pulse * 0.12 * uKick);
 
                     // Vignette depth
                     float depthFade = smoothstep(-100.0, 0.0, vPosition.z);
-                    col *= depthFade;
+                    float nearFade = 0.35 + 0.65 * (1.0 - smoothstep(-10.0, 0.0, vPosition.z));
+                    col *= depthFade * nearFade;
 
                     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
                 }
@@ -203,11 +204,11 @@
 
         // Packet Rings (Instanced Mesh)
         const ringCount = 40;
-        const ringGeo = new THREE.TorusGeometry(tunnelRadius * 0.95, 0.08, 16, 64);
+        const ringGeo = new THREE.TorusGeometry(tunnelRadius * 0.95, 0.055, 16, 64);
         const ringMat = new THREE.MeshBasicMaterial({
             color: palettes[1].c1,
             transparent: true,
-            opacity: 0.8,
+            opacity: 0.38,
             blending: THREE.AdditiveBlending
         });
 
@@ -218,7 +219,7 @@
         const ringData = [];
         const dummy = new THREE.Object3D();
         for(let i = 0; i < ringCount; i++) {
-            ringData({
+            ringData.push({
                 zPos: - (i / ringCount) * tunnelLength,
                 scale: 1.0
             });
@@ -243,9 +244,9 @@
 
         const particleMat = new THREE.PointsMaterial({
             color: palettes[1].c1,
-            size: 0.2,
+            size: 0.15,
             transparent: true,
-            opacity: 0.7,
+            opacity: 0.35,
             blending: THREE.AdditiveBlending
         });
 

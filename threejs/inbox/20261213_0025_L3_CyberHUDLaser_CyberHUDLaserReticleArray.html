@@ -67,7 +67,7 @@ const LOOP_SECONDS = LOOP_BEATS * 60 / 138;
 let beatTime = 0;
 let simTime = 0;
 let boostFactor = 1.0;
-let paletteIndex = 1;
+let paletteIndex = 0;
 let afterimageEnabled = false;
 
 const palettes = [
@@ -113,7 +113,7 @@ dirLight.position.set(5, 5, 5);
 scene.add(dirLight);
 
 const noiseGLSL = `
-vec4 permute(vec4 x){return mod(((x*34.0)+1.0)*x, 289.0;}
+vec4 permute(vec4 x){return mod(((x*34.0)+1.0)*x, 289.0);}
 vec4 taylorInvSqrt(vec4 r){return 1.79284291400159 - 0.85373472095314 * r;}
 float snoise(vec3 v){
   const vec2 C = vec2(1.0/6.0, 1.0/3.0);
@@ -191,19 +191,21 @@ void main() {
   vec2 center = vec2(0.5, 0.5);
   float dist = length(vUv - center);
   
-  float ring = smoothstep(0.4, 0.41, dist) - smoothstep(0.42, 0.43, dist);
-  float innerRing = smoothstep(0.2, 0.205, dist) - smoothstep(0.21, 0.215, dist);
+  float ring = smoothstep(0.38, 0.40, dist) * (1.0 - smoothstep(0.44, 0.46, dist));
+  float innerRing = smoothstep(0.18, 0.20, dist) * (1.0 - smoothstep(0.24, 0.26, dist));
+  float outerRing = smoothstep(0.47, 0.485, dist) * (1.0 - smoothstep(0.495, 0.5, dist));
   
   float angle = atan(vUv.y - 0.5, vUv.x - 0.5);
   float spokes = abs(sin(angle * 12.0 + uLoopPhase * 6.2831 * 2.0));
-  spokes = step(0.9, spokes) * smoothstep(0.2, 0.4, dist) * (1.0 - smoothstep(0.4, 0.42, dist));
+  spokes = step(0.82, spokes) * smoothstep(0.26, 0.29, dist) * (1.0 - smoothstep(0.35, 0.38, dist));
   
   float noiseVal = snoise(vec3(vUv * 5.0, uTime * 0.2));
   
+  float ticks = step(0.7, sin(angle * 36.0 - uLoopPhase * 6.2831)) * smoothstep(0.44, 0.455, dist) * (1.0 - smoothstep(0.465, 0.475, dist));
+  float pattern = clamp(ring + innerRing + outerRing + spokes * 0.8 + ticks * 0.7, 0.0, 1.0);
   vec3 col = mix(uColor1, uColor2, dist + noiseVal * 0.2);
-  float alpha = (ring + innerRing + spokes * 0.5) * (0.5 + uKick * 0.5);
-  
-  col *= 0.15 + 0.85 * (ring + innerRing);
+  float alpha = pattern * (0.55 + 0.12 * uKick) + 0.02 * (1.0 - smoothstep(0.46, 0.5, dist));
+  col *= 0.18 + 0.45 * pattern;
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), clamp(alpha, 0.0, 1.0));
 }
 `;
@@ -211,7 +213,7 @@ void main() {
 const mainGroup = new THREE.Group();
 scene.add(mainGroup);
 
-const mainRingGeo = new THREE.RingGeometry(1.8, 1.85, 64);
+const mainRingGeo = new THREE.CircleGeometry(2.7, 72);
 const mainRingMat = new THREE.ShaderMaterial({
   vertexShader: hudVert,
   fragmentShader: hudFrag,
@@ -230,7 +232,7 @@ const mainRingMat = new THREE.ShaderMaterial({
 const mainRingMesh = new THREE.Mesh(mainRingGeo, mainRingMat);
 mainGroup.add(mainRingMesh);
 
-const smallReticleGeo = new THREE.RingGeometry(0.3, 0.33, 32);
+const smallReticleGeo = new THREE.CircleGeometry(0.45, 40);
 const reticles = [];
 const numReticles = 6;
 for (let i = 0; i < numReticles; i++) {
@@ -248,7 +250,7 @@ for (let i = 0; i < laserCount; i++) {
   laserPositions.push(Math.cos(angle) * 3.5, Math.sin(angle) * 3.5, (Math.random() - 0.5) * 2.0);
 }
 laserGeo.setAttribute('position', new THREE.Float32BufferAttribute(laserPositions, 3));
-const laserMat = new THREE.LineBasicMaterial({ color: 0x00ffff, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending });
+const laserMat = new THREE.LineBasicMaterial({ color: 0x00ffff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending });
 const laserLines = new THREE.LineSegments(laserGeo, laserMat);
 mainGroup.add(laserLines);
 

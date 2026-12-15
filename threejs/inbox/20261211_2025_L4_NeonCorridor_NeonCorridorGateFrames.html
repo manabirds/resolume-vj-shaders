@@ -110,8 +110,8 @@ composer.addPass(renderPass);
 
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.32,
-  0.3,
+  0.48,
+  0.35,
   0.85
 );
 composer.addPass(bloomPass);
@@ -189,8 +189,8 @@ const gateMat = new THREE.ShaderMaterial({
       // teleports to the far end (fewer gates = bigger size jump).
       depthFade *= mix(0.6, 1.0, smoothstep(4.8, 8.0, vViewZ));
 
-      vec3 col = baseColor + neonCol * frame * (0.16 + uKick * 0.14) * depthFade;
-      col += neonCol * core * (0.34 + uKick * 0.24) * depthFade;
+      vec3 col = baseColor + neonCol * frame * (0.46 + uKick * 0.28) * depthFade;
+      col += neonCol * core * (0.92 + uKick * 0.45) * depthFade;
 
       gl_FragColor = vec4(clamp(col, 0.0, 0.85), 1.0);
     }
@@ -260,8 +260,8 @@ const floorMat = new THREE.ShaderMaterial({
       vec3 col = vec3(0.01);
       vec3 neon = mix(uColor1, uColor2, fract(along * 2.0 - uLoopPhase));
 
-      col += neon * strip * (0.26 + uKick * 0.22) * depthFade;
-      col += neon * lineX * (0.06 + uKick * 0.10) * (1.0 - along * 0.75) * depthFade;
+      col += neon * strip * (0.72 + uKick * 0.42) * depthFade;
+      col += neon * lineX * (0.16 + uKick * 0.2) * (1.0 - along * 0.75) * depthFade;
 
       gl_FragColor = vec4(clamp(col, 0.0, 0.85), 1.0);
     }
@@ -324,7 +324,7 @@ const particleMat = new THREE.ShaderMaterial({
       float dist = length(gl_PointCoord - vec2(0.5));
       if (dist > 0.5) discard;
       vec3 col = mix(uColor1, uColor2, vRand);
-      gl_FragColor = vec4(clamp(col * 0.5, 0.0, 1.0), 0.45);
+      gl_FragColor = vec4(clamp(col * 0.85, 0.0, 1.0), 0.6);
     }
   `,
   transparent: true,

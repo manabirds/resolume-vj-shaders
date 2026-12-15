@@ -205,14 +205,14 @@
         
         // Color mix
         vec3 col = mix(uColor1, uColor2, dist + wave * 0.3);
-        col *= (0.4 + ringPattern * 0.6 + uKick * 0.5 * uBoost);
+        col *= (0.13 + ringPattern * 0.34 + uKick * 0.2 * uBoost);
 
         // High contrast rim highlight
         float rim = smoothstep(0.28, 0.30, dist) * (1.0 - smoothstep(0.30, 0.32, dist))
                   + smoothstep(0.94, 0.96, dist) * (1.0 - smoothstep(0.96, 0.98, dist));
-        col += vec3(1.0) * rim * 0.5;
+        col += vec3(1.0) * rim * 0.25;
 
-        float alpha = ringMask * (0.35 + ringPattern * 0.45 + rim * 0.5);
+        float alpha = ringMask * (0.15 + ringPattern * 0.22 + rim * 0.25);
         gl_FragColor = vec4(clamp(col, 0.0, 1.0), alpha);
       }
     `;
@@ -254,7 +254,7 @@
       color: activeC1,
       wireframe: true,
       transparent: true,
-      opacity: 0.25,
+      opacity: 0.12,
       blending: THREE.AdditiveBlending
     });
     const wireRingMesh = new THREE.Mesh(wireRingGeo, wireRingMat);
@@ -267,7 +267,7 @@
     const satMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       emissive: activeC1,
-      emissiveIntensity: 0.8,
+      emissiveIntensity: 0.45,
       roughness: 0.2,
       metalness: 0.8
     });
@@ -306,9 +306,9 @@
 
     const particleMat = new THREE.PointsMaterial({
       color: activeC2,
-      size: 0.08,
+      size: 0.06,
       transparent: true,
-      opacity: 0.6,
+      opacity: 0.4,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     });

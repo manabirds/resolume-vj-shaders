@@ -125,7 +125,7 @@ scene.add(ambientLight);
 
 // Ashima Simplex Noise GLSL
 const snoiseGlsl = `
-vec4 permute(vec4 x){return mod(((x*34.0)+1.0)*x, 289.0;}
+vec4 permute(vec4 x){return mod(((x*34.0)+1.0)*x, 289.0);}
 vec4 taylorInvSqrt(vec4 r){return 1.79284291400159 - 0.85373472095314 * r;
 }
 float snoise(vec3 v){
@@ -154,7 +154,7 @@ float snoise(vec3 v){
   vec4 y = y_ *ns.x + ns.yyyy;
   vec4 h = 1.0 - abs(x) - abs(y);
   vec4 b0 = vec4( x.xy, y.xy );
-  vec4 b1 = vec4( x.z_w, y.z_w );
+  vec4 b1 = vec4( x.zw, y.zw );
   vec4 s0 = vec4( floor(b0)*2.0 + 1.0 );
   vec4 s1 = vec4( floor(b1)*2.0 + 1.0 );
   vec4 sh = -step(h, vec4(0.0));
@@ -210,10 +210,10 @@ const smokeMat = new THREE.ShaderMaterial({
     varying float vElevation;
     void main() {
       float distFromCenter = abs(vUv.y - 0.5) * 2.0;
-      float alpha = (1.0 - smoothstep(0.0, 1.0, distFromCenter)) * 0.12;
-      alpha += uKick * 0.08;
-      vec3 col = uColor * 0.15;
-      gl_FragColor = vec4(clamp(col, 0.0, 1.0), clamp(alpha, 0.0, 0.3);
+      float alpha = (1.0 - smoothstep(0.0, 1.0, distFromCenter)) * 0.012;
+      alpha += uKick * 0.008;
+      vec3 col = uColor * 0.22;
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), clamp(alpha, 0.0, 0.3));
     }
   `,
   transparent: true,
@@ -237,7 +237,7 @@ const laserGroup = new THREE.Group();
 scene.add(laserGroup);
 
 const laserCount = 12;
-const laserGeo = new THREE.CylinderGeometry(0.02, 0.02, 28, 8);
+const laserGeo = new THREE.CylinderGeometry(0.042, 0.042, 28, 8);
 laserGeo.rotateX(Math.PI / 2);
 
 const laserMat = new THREE.ShaderMaterial({
@@ -316,10 +316,10 @@ particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions
 particleGeo.setAttribute('color', new THREE.BufferAttribute(particleColors, 3));
 
 const particleMat = new THREE.PointsMaterial({
-  size: 0.06,
+  size: 0.075,
   vertexColors: true,
   transparent: true,
-  opacity: 0.5,
+  opacity: 0.65,
   blending: THREE.AdditiveBlending,
   depthWrite: false
 });

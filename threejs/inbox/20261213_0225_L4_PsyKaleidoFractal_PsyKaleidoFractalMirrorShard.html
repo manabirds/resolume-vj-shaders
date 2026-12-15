@@ -173,16 +173,16 @@ const fragmentShader = `
 
   void main() {
     vec3 normal = normalize(vNormal);
-    float fresnel = pow(1.0 - abs(dot(normal, vec3(0.0, 0.0, 1.0))), 2.0);
+    float fresnel = pow(1.0 - abs(dot(normal, vec3(0.0, 0.0, 1.0))), 3.5);
     
     float pattern = sin(vUv.x * 20.0 + uLoopPhase * 6.2831853) * cos(vUv.y * 20.0 - uLoopPhase * 6.2831853);
     pattern = smoothstep(0.2, 0.8, abs(pattern));
     
     vec3 baseColor = mix(uColor1, uColor2, 0.5 + 0.5 * sin(uLoopPhase * 6.2831853 + vWorldPos.x * 0.1));
-    baseColor *= 0.12; // Dark base surface rule
+    baseColor *= 0.02; // Dark base surface rule
     
-    vec3 glowColor = mix(uColor1, uColor2, pattern) * (1.2 + uKick * 1.5);
-    vec3 finalCol = baseColor + glowColor * fresnel * 1.5;
+    vec3 glowColor = mix(uColor1, uColor2, pattern) * (0.40 + uKick * 0.45);
+    vec3 finalCol = baseColor + glowColor * fresnel * 1.05;
     
     gl_FragColor = vec4(clamp(finalCol, 0.0, 1.0), 1.0);
   }
@@ -241,9 +241,9 @@ for (let i = 0; i < dustCount * 3; i += 3) {
 dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
 const dustMat = new THREE.PointsMaterial({
   color: 0x00ffff,
-  size: 0.12,
+  size: 0.09,
   transparent: true,
-  opacity: 0.6,
+  opacity: 0.35,
   blending: THREE.AdditiveBlending
 });
 const dustPoints = new THREE.Points(dustGeo, dustMat);

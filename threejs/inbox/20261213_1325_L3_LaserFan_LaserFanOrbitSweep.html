@@ -138,18 +138,12 @@
 
         // --- LASER FAN ORBIT SWEEP GEOMETRY & SHADER ---
         const laserCount = 48;
-        const laserGeo = new THREE.BufferGeometry();
-        const positions = [];
-        const aOffsets = [];
-
-        for (let i = 0; i < laserCount; i++) {
-            // Each laser line stretches from origin out to distance
-            positions.push(0, 0, 0,  0, 0, -40);
-            aOffsets.push(i / laserCount, i / laserCount);
-        }
-
-        laserGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-        laserGeo.setAttribute('aOffset', new THREE.Float32BufferAttribute(aOffsets, 1));
+        // Beam quads (was 1px LineSegments, nearly invisible): unit plane
+        // stretched along the beam in the vertex shader, width across it.
+        const laserGeo = new THREE.PlaneGeometry(1, 1);
+        const aOffsets = new Float32Array(laserCount);
+        for (let i = 0; i < laserCount; i++) aOffsets[i] = i / laserCount;
+        laserGeo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(aOffsets, 1));
 
         const laserMat = new THREE.ShaderMaterial({
             uniforms: {
@@ -166,9 +160,12 @@
                 uniform float uKick;
                 varying vec3 vPosition;
                 varying float vOffset;
+                varying vec2 vUv;
+                varying float vDist;
 
                 void main() {
                     vOffset = aOffset;
+                    vUv = uv;
                     
                     // Orbit sweep fan calculations
                     float orbitAngle = uLoopPhase * 6.2831853 * 1.0;
@@ -180,12 +177,11 @@
                     
                     vec3 dir = vec3(cos(sweepAngle + fanSpread), sin(fanSpread * 0.8), sin(sweepAngle + fanSpread));
                     
-                    vec3 pos = position;
-                    if (position.z < -1.0) {
-                        pos = emitterPos + dir * (35.0 + uKick * 5.0);
-                    } else {
-                        pos = emitterPos;
-                    }
+                    float t = position.x + 0.5; // 0 at emitter, 1 at tip
+                    vec3 side = normalize(cross(dir, normalize(cameraPosition - emitterPos)) + vec3(0.0001));
+                    float width = 0.15 * (1.0 - t * 0.55);
+                    vec3 pos = emitterPos + dir * (t * (18.0 + uKick * 3.0)) + side * (position.y * width);
+                    vDist = length(cameraPosition - pos);
                     
                     vPosition = pos;
                     gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
@@ -197,21 +193,26 @@
                 uniform float uKick;
                 varying vec3 vPosition;
                 varying float vOffset;
+                varying vec2 vUv;
+                varying float vDist;
 
                 void main() {
                     vec3 col = mix(uColor1, uColor2, vOffset);
-                    // White-hot beam core enhancement
-                    col += vec3(0.8, 0.9, 1.0) * (0.3 + uKick * 0.7);
-                    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 0.75);
+                    float across = 1.0 - abs(vUv.y * 2.0 - 1.0);
+                    float core = pow(across, 2.0);
+                    col += vec3(0.8, 0.9, 1.0) * core * (0.18 + uKick * 0.4);
+                    float alpha = (0.045 + core * 0.36) * (1.0 - vUv.x * 0.45) * smoothstep(2.0, 7.0, vDist);
+                    gl_FragColor = vec4(clamp(col, 0.0, 1.0), alpha);
                 }
             `,
             transparent: true,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
-            frustumCulled: false
+            side: THREE.DoubleSide
         });
 
-        const laserFanMesh = new THREE.LineSegments(laserGeo, laserMat);
+        const laserFanMesh = new THREE.InstancedMesh(laserGeo, laserMat, laserCount);
+        laserFanMesh.frustumCulled = false;
         scene.add(laserFanMesh);
 
         // Background Dust Particles for spatial depth
@@ -230,10 +231,10 @@
         }
 
         particleGeo.setAttribute('position', new THREE.Float32BufferAttribute(particlePos, 3));
-        particleGeo.setAttribute('customColor', new THREE.Float32BufferAttribute(particleColors, 3));
+        particleGeo.setAttribute('color', new THREE.Float32BufferAttribute(particleColors, 3));
 
         const particleMat = new THREE.PointsMaterial({
-            size: 0.3,
+            size: 0.35,
             vertexColors: true,
             blending: THREE.AdditiveBlending,
             transparent: true,
@@ -370,7 +371,7 @@
             dustParticles.rotation.y = loopPhase * Math.PI * 2 * 0.25;
 
             // Camera Offset Application
-            const baseCamDist = 25 * orbit.zoom;
+            const baseCamDist = 20 * orbit.zoom;
             const camX = anchor.x + Math.sin(orbit.yaw) * Math.cos(orbit.pitch) * baseCamDist;
             const camY = anchor.y + Math.sin(orbit.pitch) * baseCamDist;
             const camZ = anchor.z + Math.cos(orbit.yaw) * Math.cos(orbit.pitch) * baseCamDist;

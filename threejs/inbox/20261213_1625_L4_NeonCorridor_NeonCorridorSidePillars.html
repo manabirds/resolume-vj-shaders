@@ -228,28 +228,32 @@
     uniform float uKick;
     uniform vec3 uColor1;
     uniform vec3 uColor2;
+    uniform float uBright;
     varying vec2 vUv;
     varying vec3 vPosition;
 
     void main() {
       // Dark architectural base
-      vec3 baseColor = vec3(0.015, 0.015, 0.02);
+      vec3 baseColor = vec3(0.006, 0.006, 0.008);
       
-      // Neon ribs along the tunnel (u coordinate is length)
-      float ribPattern = abs(sin(vUv.x * 40.0 - uTime * 2.0));
-      ribPattern = pow(ribPattern, 16.0) * 2.5;
+      // Cylinder UV: x is around the circumference, y is along the length
+      // (y=1 at the camera end after rotateX). Ribs are rings along the length.
+      float ribPattern = abs(sin(vUv.y * 80.0 - uTime * 2.0));
+      ribPattern = pow(ribPattern, 24.0) * 0.4;
       
-      // Side pillars vertical neon seams (v coordinate is circumference/height)
-      float pillarSeam = smoothstep(0.48, 0.5, abs(vUv.y - 0.5));
-      pillarSeam = (1.0 - pillarSeam) * 2.0;
+      // Narrow neon seams at the two sides (x = +/-radius at u=0.25/0.75).
+      // The old smoothstep(0.48,0.5,abs(vUv.y-0.5)) inverted to ~2.0 over the
+      // whole wall, painting the entire corridor at full neon.
+      float seamDist = min(abs(vUv.x - 0.25), abs(vUv.x - 0.75));
+      float pillarSeam = (1.0 - smoothstep(0.0, 0.012, seamDist)) * 0.38;
       
-      vec3 neonGlow = mix(uColor1, uColor2, sin(vUv.x * 3.0 + uTime * 0.2) * 0.5 + 0.5);
+      vec3 neonGlow = mix(uColor1, uColor2, sin(vUv.y * 3.0 + uTime * 0.2) * 0.5 + 0.5);
       
-      vec3 col = baseColor + neonGlow * (ribPattern + pillarSeam * 0.8) * (1.0 + uKick * 1.5);
+      vec3 col = baseColor + neonGlow * (ribPattern + pillarSeam) * (0.65 + uKick * 0.4);
       
       // Depth fade to pitch black
-      float depthFade = smoothstep(0.0, 1.0, vUv.x);
-      col *= mix(0.2, 1.0, depthFade);
+      float depthFade = smoothstep(0.0, 0.85, vUv.y);
+      col *= mix(0.15, 1.0, depthFade) * uBright;
 
       gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
     }
@@ -263,7 +267,8 @@
       uLoopPhase: { value: 0 },
       uKick: { value: 0 },
       uColor1: { value: new THREE.Color() },
-      uColor2: { value: new THREE.Color() }
+      uColor2: { value: new THREE.Color() },
+      uBright: { value: 1.0 }
     },
     side: THREE.BackSide
   });
@@ -296,7 +301,7 @@
 
   // Neon strips on pillars using InstancedMesh
   const stripGeo = new THREE.BoxGeometry(0.08, 5.0, 0.08);
-  const stripMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const stripMat = new THREE.MeshBasicMaterial({ color: 0x55aacc });
   const instancedStrips = new THREE.InstancedMesh(stripGeo, stripMat, pillarCount * 2);
   instancedStrips.frustumCulled = false;
 
@@ -327,7 +332,7 @@
     color: 0x00ffff,
     blending: THREE.AdditiveBlending,
     transparent: true,
-    opacity: 0.6
+    opacity: 0.45
   });
   const particleSystem = new THREE.Points(particleGeo, particleMat);
   scene.add(particleSystem);
@@ -356,6 +361,7 @@
     corridorMaterial.uniforms.uTime.value = simTime;
     corridorMaterial.uniforms.uLoopPhase.value = loopPhase;
     corridorMaterial.uniforms.uKick.value = kick;
+corridorMaterial.uniforms.uBright.value = camera.aspect < 1 ? 2.6 : 1.0;
 
     // Camera forward movement along central axis with loop wrapping
     const trackLength = 12.8;
