@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>VoxelCitySkylineOrbit</title>
+<style>
+  body, html {
+    margin: 0;
+    padding: 0;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: #000000;
+    font-family: monospace;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+  }
+  #hud {
+    position: absolute;
+    top: 15px;
+    left: 15px;
+    color: #00ffcc;
+    background: rgba(0, 0, 0, 0.7);
+    padding: 8px 12px;
+    border: 1px solid #00ffcc44;
+    font-size: 12px;
+    pointer-events: none;
+    transition: opacity 0.5s ease;
+    opacity: 0;
+    z-index: 10;
+    letter-spacing: 1px;
+  }
+  #hud.visible {
+    opacity: 1;
+  }
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="hud">BPM: 138 | SPD: 1.0x | PAL: 1 | BLOOM: ON</div>
+<canvas id="webgl-canvas"></canvas>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// URL Parameter parsing
+const urlParams = new URLSearchParams(window.location.search);
+let bpm = parseFloat(urlParams.get('bpm')) || 138;
+let speedMul = parseFloat(urlParams.get('speed')) || 1;
+const isTransparentLayer3 = urlParams.get('layer') === '3';
+const forceHud = urlParams.get('hud') === '1';
+const isSpoutMode = urlParams.get('spout') === '1';
+
+// Constants & State
+const LOOP_BEATS = 16;
+const LOOP_SECONDS = LOOP_BEATS * 60 / 138;
+let beatTime = 0;
+let simTime = 0;
+let boostFactor = 1.0;
+let activePalette = 0;
+let afterimageEnabled = true;
+
+// Palettes
+const palettes = [
+  { c1: new THREE.Color(0x00ffcc), c2: new THREE.Color(0xff00aa), name: "Cyan/Magenta" },
+  { c1: new THREE.Color(0x8844ff), c2: new THREE.Color(0x00ff88), name: "Violet/Emerald" },
+  { c1: new THREE.Color(0xffaa00), c2: new THREE.Color(0x0055ff), name: "Gold/DeepBlue" }
+];
+
+// HUD Element
+const hudEl = document.getElementById('hud');
+let hudTimeout = null;
+function showHud(force = false) {
+  if (isSpoutMode && !forceHud) return;
+  hudEl.textContent = `BPM: ${bpm.toFixed(1)} | SPD: ${speedMul.toFixed(2)}x | PAL: ${activePalette + 1} | TRAIL: ${afterimageEnabled ? 'ON' : 'OFF'}`;
+  hudEl.classList.add('visible');
+  if (hudTimeout) clearTimeout(hudTimeout);
+  if (!forceHud) {
+    hudTimeout = setTimeout(() => {
+      hudEl.classList.remove('visible');
+    }, 2500);
+  }
+}
+if (forceHud || isSpoutMode) {
+  hudEl.classList.add('visible');
+}
+
+// Scene, Camera, Renderer
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x000000, 0.015);
+
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 500);
+const renderer = new THREE.WebGLRenderer({
+  canvas: document.getElementById('webgl-canvas'),
+  antialias: true,
+  alpha: isTransparentLayer3,
+  powerPreference: "high-performance"
+});
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.9;
+
+// Post-processing
+const composer = new EffectComposer(renderer);
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
+
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.45, // strength
+  0.4,  // radius
+  0.8   // threshold
+);
+composer.addPass(bloomPass);
+
+const afterimagePass = new AfterimagePass(0.35);
+composer.addPass(afterimagePass);
+
+const outputPass = new OutputPass();
+composer.addPass(outputPass);
+
+// Lighting
+const ambientLight = new THREE.AmbientLight(0x111122, 0.8);
+scene.add(ambientLight);
+const dirLight = new THREE.DirectionalLight(0x00ffcc, 1.5);
+dirLight.position.set(10, 30, 20);
+scene.add(dirLight);
+
+// Voxel City Generation (InstancedMesh)
+const cityRadius = 80;
+const gridDensity = 32;
+const totalBuildings = 2000;
+
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+
+// Custom Shader Material for Neon Edges and Windows
+const cityMaterial = new THREE.ShaderMaterial({
+  uniforms: {
+    uTime: { value: 0 },
+    uLoopPhase: { value: 0 },
+    uKick: { value: 0 },
+    uColor1: { value: new THREE.Color() },
+    uColor2: { value: new THREE.Color() }
+  },
+  vertexString: '',
+  vertexShader: `
+    attribute float aHeight;
+    attribute float aId;
+    uniform float uTime;
+    uniform float uKick;
+    varying vec3 vPosition;
+    varying vec3 vNormal;
+    varying float vId;
+    
+    void main() {
+      vPosition = position;
+      vNormal = normal;
+      vId = aId;
+      
+      vec3 transformed = position;
+      // Subtle pulse on kick
+      transformed.y *= (1.0 + aHeight * 0.05 * uKick);
+      
+      vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(transformed, 1.0);
+      gl_Position = projectionMatrix * mvPosition;
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    uniform float uLoopPhase;
+    uniform float uKick;
+    uniform vec3 uColor1;
+    uniform vec3 uColor2;
+    varying vec3 vPosition;
+    varying vec3 vNormal;
+    varying float vId;
+    
+    void main() {
+      // Dark base color (Rule 3: strict dark base)
+      vec3 baseColor = vec3(0.03, 0.03, 0.05);
+      
+      // Window grid simulation
+      vec2 uv = vPosition.xy * 4.0;
+      vec2 grid = abs(fract(uv - 0.5) - 0.5) / fwidth(uv);
+      float line = min(grid.x, grid.y);
+      float windows = 1.0 - min(line, 1.0);
+      
+      // Mix colors based on position and id
+      vec3 neonColor = mix(uColor1, uColor2, mod(vId * 0.1 + uLoopPhase, 1.0));
+      
+      // Edge glow calculation
+      float edge = abs(vNormal.x) + abs(vNormal.y);
+      vec3 col = baseColor + neonColor * windows * 0.4;
+      
+      // Add bright rim/edge strip
+      if (abs(vPosition.x) > 0.48 || abs(vPosition.z) > 0.48) {
+        col += neonColor * (0.8 + uKick * 0.5);
+      }
+      
+      // Clamp final color safely (Rule 6)
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    }
+  `
+});
+
+// Initialize InstancedMesh
+const instancedCity = new THREE.InstancedMesh(boxGeo, cityMaterial, totalBuildings);
+instancedCity.frustumCulled = false;
+scene.add(instancedCity);
+
+const dummy = new THREE.Object3D();
+const heights = [];
+const ids = [];
+
+for (let i = 0; i < totalBuildings; i++) {
+  // Circular skyline layout with empty center orbit
+  const angle = Math.random() * Math.PI * 2;
+  const dist = 15 + Math.pow(Math.random(), 1.5) * (cityRadius - 15);
+  const x = Math.cos(angle) * dist;
+  const z = Math.sin(angle) * dist;
+  
+  const width = 1.5 + Math.random() * 3.5;
+  const depth = 1.5 + Math.random() * 3.5;
+  const height = 5.0 + Math.pow(Math.random(), 2) * 45.0;
+  
+  dummy.position.set(x, height / 2 - 5, z);
+  dummy.scale.set(width, height, depth);
+  dummy.updateMatrix();
+  
+  instancedCity.setMatrixAt(i, dummy.matrix);
+  heights.push(height / 50.0);
+  ids.push(i);
+}
+
+const heightAttr = new THREE.InstancedBufferAttribute(new Float32Array(heights), 1);
+const idAttr = new THREE.InstancedBufferAttribute(new Float32Array(ids), 1);
+boxGeo.setAttribute('aHeight', heightAttr);
+boxGeo.setAttribute('aId', idAttr);
+instancedCity.instanceMatrix.needsUpdate = true;
+
+// Ground Grid Lines (Streets converging)
+const gridHelper = new THREE.GridHelper(200, 50, 0x00ffcc, 0x112233);
+gridHelper.position.y = -5.0;
+scene.add(gridHelper);
+
+// Volumetric Dust Particles
+const particleCount = 2000;
+const particleGeo = new THREE.BufferGeometry();
+const particlePos = new Float32Array(particleCount * 3);
+const particleColors = new Float32Array(particleCount * 3);
+
+for (let i = 0; i < particleCount * 3; i += 3) {
+  const angle = Math.random() * Math.PI * 2;
+  const dist = 5 + Math.random() * cityRadius;
+  particlePos[i] = Math.cos(angle) * dist;
+  particlePos[i + 1] = -4 + Math.random() * 30;
+  particlePos[i + 2] = Math.sin(angle) * dist;
+  
+  particleColors[i] = 0.0;
+  particleColors[i + 1] = 1.0;
+  particleColors[i + 2] = 0.8;
+}
+
+particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
+particleGeo.setAttribute('color', new THREE.BufferAttribute(particleColors, 3));
+
+const particleMat = new THREE.PointsMaterial({
+  size: 0.4,
+  vertexColors: true,
+  blending: THREE.AdditiveBlending,
+  transparent: true,
+  opacity: 0.6,
+  depthWrite: false
+});
+
+const dustParticles = new THREE.Points(particleGeo, particleMat);
+scene.add(dustParticles);
+
+// Camera Control State
+let yaw = 0;
+let pitch = 0;
+let zoom = 1.0;
+let anchor = new THREE.Vector3(0, 0, 0);
+let isDragging = false;
+let previousMousePosition = { x: 0, y: 0 };
+
+window.addEventListener('mousedown', (e) => {
+  isDragging = true;
+  previousMousePosition = { x: e.clientX, y: e.clientY };
+});
+
+window.addEventListener('mousemove', (e) => {
+  if (!isDragging) return;
+  const deltaX = e.clientX - previousMousePosition.x;
+  const deltaY = e.clientY - previousMousePosition.y;
+  yaw -= deltaX * 0.005;
+  pitch = Math.max(-Math.PI / 3, Math.min(Math.PI / 3, pitch - deltaY * 0.005));
+  previousMousePosition = { x: e.clientX, y: e.clientY };
+});
+
+window.addEventListener('mouseup', () => { isDragging = false; });
+window.addEventListener('wheel', (e) => {
+  zoom = Math.max(0.5, Math.min(2.5, zoom + e.deltaY * 0.001));
+});
+
+// Keyboard Controls
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  if (['1', '2', '3'].includes(e.key)) {
+    activePalette = parseInt(e.key) - 1;
+    showHud();
+  } else if (e.key === 'b' || e.key === 'B') {
+    afterimageEnabled = !afterimageEnabled;
+    afterimagePass.enabled = afterimageEnabled;
+    showHud();
+  } else if (e.key === ' ') {
+    e.preventDefault();
+    boostFactor = boostFactor === 1.0 ? 2.0 : 1.0;
+  } else if (e.key === '[') {
+    bpm = Math.max(60, bpm - 1);
+    showHud();
+  } else if (e.key === ']') {
+    bpm = Math.min(200, bpm + 1);
+    showHud();
+  } else if (e.key === '{') {
+    bpm = Math.max(60, bpm - 10);
+    showHud();
+  } else if (e.key === '}') {
+    bpm = Math.min(200, bpm + 10);
+    showHud();
+  } else if (e.key === 'x' || e.key === 'X') {
+    speedMul = Math.min(8.0, speedMul * 2.0);
+    showHud();
+  } else if (e.key === 'z' || e.key === 'Z') {
+    speedMul = Math.max(0.125, speedMul / 2.0);
+    showHud();
+  } else if (e.key === 'r' || e.key === 'R') {
+    bpm = 138;
+    speedMul = 1.0;
+    yaw = 0;
+    pitch = 0;
+    zoom = 1.0;
+    anchor.set(0, 0, 0);
+    boostFactor = 1.0;
+    showHud(true);
+  } else if (e.key === '0') {
+    anchor.set(0, 0, 0);
+    yaw = 0;
+    pitch = 0;
+    zoom = 1.0;
+  } else if (e.key === 'ArrowLeft') {
+    anchor.x -= 2;
+  } else if (e.key === 'ArrowRight') {
+    anchor.x += 2;
+  } else if (e.key === 'ArrowUp') {
+    if (e.shiftKey) anchor.z -= 2;
+    else anchor.y += 2;
+  } else if (e.key === 'ArrowDown') {
+    if (e.shiftKey) anchor.z += 2;
+    else anchor.y -= 2;
+  }
+});
+
+// Animation Loop
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  
+  const delta = Math.min(clock.getDelta(), 0.1);
+  beatTime += delta * speedMul * boostFactor;
+  simTime += delta * speedMul * boostFactor * (bpm / 138);
+  
+  const loopPhase = ((beatTime * bpm / 60) % LOOP_BEATS) / LOOP_BEATS;
+  const beatPhase = (beatTime * bpm / 60) % 1.0;
+  const kickEnvelope = Math.max(0, 1.0 - beatPhase * 4.0);
+  
+  // Update Uniforms safely
+  const currentPalette = palettes[activePalette];
+  cityMaterial.uniforms.uTime.value = simTime;
+  cityMaterial.uniforms.uLoopPhase.value = loopPhase;
+  cityMaterial.uniforms.uKick.value = kickEnvelope;
+  cityMaterial.uniforms.uColor1.value.copy(currentPalette.c1);
+  cityMaterial.uniforms.uColor2.value.copy(currentPalette.c2);
+  
+  dirLight.color.copy(currentPalette.c1);
+  
+  // Skyline Orbit Camera Animation (Rule 10 & 11)
+  const orbitRadius = 45 * zoom;
+  const orbitSpeed = loopPhase * Math.PI * 2 * 2; // Exactly 2 full orbits per 16-beat loop
+  const camX = anchor.x + Math.cos(orbitSpeed + yaw) * orbitRadius;
+  const camZ = anchor.z + Math.sin(orbitSpeed + yaw) * orbitRadius;
+  const camY = anchor.y + 12 + Math.sin(loopPhase * Math.PI * 2) * 4 + pitch * 15;
+  
+  camera.position.set(camX, camY, camZ);
+  camera.lookAt(anchor.x, anchor.y + 2, anchor.z);
+  
+  // Render
+  composer.render();
+}
+
+// Resize Handler
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// Start Loop immediately (Rule 12: No start gates)
+animate();
+</script>
+<!-- VJ_CONTROL_RUNTIME: popup control window support (BroadcastChannel). Do not remove. -->
+<script>
+(function () {
+  if (window.__vjControlRuntime) return;
+  window.__vjControlRuntime = true;
+  var q = new URLSearchParams(location.search);
+  var spout = q.get('spout') === '1';
+  var state = {
+    bpm: parseFloat(q.get('bpm')) || 138,
+    speed: parseFloat(q.get('speed')) || 1,
+    hud: !spout, // HUD allowed to flash; ?spout=1 or the control window turns it off
+  };
+  var file = decodeURIComponent(location.pathname.split('/').pop() || '');
+
+  // HUD visibility: a style override wins over each asset's own show/hide logic,
+  // so the HUD never appears on the Spout output while hud is off.
+  var hudStyle = document.createElement('style');
+  hudStyle.id = 'vj-control-hud-style';
+  function applyHud() {
+    hudStyle.textContent = state.hud ? '' :
+      '#hud,#vj-hud,#hud-overlay,[id*="hud" i]{display:none !important;}';
+  }
+  (document.head || document.documentElement).appendChild(hudStyle);
+  applyHud();
+
+  function pressKey(key, shift) {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: key, shiftKey: !!shift, bubbles: true }));
+  }
+  // Mirror manual key operation into the reported state.
+  window.addEventListener('keydown', function (e) {
+    if (!e.isTrusted) return;
+    if (e.key === '[') state.bpm = Math.max(40, state.bpm - 1);
+    else if (e.key === ']') state.bpm = Math.min(300, state.bpm + 1);
+    else if (e.key === '{') state.bpm = Math.max(40, state.bpm - 10);
+    else if (e.key === '}') state.bpm = Math.min(300, state.bpm + 10);
+    else if (e.key === 'x' || e.key === 'X') state.speed = Math.min(8, state.speed * 2);
+    else if (e.key === 'z' || e.key === 'Z') state.speed = Math.max(0.125, state.speed / 2);
+    else if (e.key === 'r' || e.key === 'R') { state.bpm = 138; state.speed = 1; }
+    else if (e.key === 'c' || e.key === 'C') openControl();
+    if (e.key === '[' || e.key === ']' || e.key === '{' || e.key === '}' ||
+        e.key === 'x' || e.key === 'X' || e.key === 'z' || e.key === 'Z' ||
+        e.key === 'r' || e.key === 'R') sendState();
+  });
+
+  function openControl() {
+    window.open(new URL('../control.html', location.href).href, 'vj-control',
+      'popup,width=420,height=760');
+  }
+  // Small launcher button: visible briefly after load / when the pointer is in
+  // the bottom-left corner, otherwise fully transparent so it stays off Spout.
+  if (!spout) {
+    var btn = document.createElement('button');
+    btn.textContent = 'CONTROL (C)';
+    btn.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9999;' +
+      'background:rgba(10,10,24,.72);color:#9df;border:1px solid #356;' +
+      'border-radius:6px;padding:6px 10px;font:12px monospace;cursor:pointer;' +
+      'opacity:0;transition:opacity .4s;pointer-events:none';
+    var hideTimer = 0;
+    function showBtn() {
+      btn.style.opacity = '1'; btn.style.pointerEvents = 'auto';
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(function () {
+        btn.style.opacity = '0'; btn.style.pointerEvents = 'none';
+      }, 3000);
+    }
+    btn.addEventListener('click', openControl);
+    window.addEventListener('pointermove', function (e) {
+      if (e.clientX < 180 && e.clientY > window.innerHeight - 90) showBtn();
+    });
+    (document.body || document.documentElement).appendChild(btn);
+    showBtn();
+  }
+
+  var bc = null;
+  try { bc = new BroadcastChannel('vj-control'); } catch (e) { bc = null; }
+  function sendState() {
+    if (bc) bc.postMessage({ type: 'state', file: file, title: document.title,
+      bpm: state.bpm, speed: state.speed, hud: state.hud, spout: spout, ts: Date.now() });
+  }
+  if (bc) {
+    bc.onmessage = function (ev) {
+      var m = ev.data || {};
+      if (m.type !== 'cmd') return;
+      if (m.cmd === 'ping') { sendState(); return; }
+      if (m.cmd === 'key' && typeof m.key === 'string') {
+        // Update mirrored state first, then let the asset's own handler run.
+        if (m.key === '[') state.bpm = Math.max(40, state.bpm - 1);
+        else if (m.key === ']') state.bpm = Math.min(300, state.bpm + 1);
+        else if (m.key === '{') state.bpm = Math.max(40, state.bpm - 10);
+        else if (m.key === '}') state.bpm = Math.min(300, state.bpm + 10);
+        else if (m.key === 'x') state.speed = Math.min(8, state.speed * 2);
+        else if (m.key === 'z') state.speed = Math.max(0.125, state.speed / 2);
+        else if (m.key === 'r') { state.bpm = 138; state.speed = 1; }
+        pressKey(m.key, m.shift);
+        sendState();
+      } else if (m.cmd === 'bpmSet' && isFinite(m.value)) {
+        var target = Math.max(60, Math.min(200, Math.round(m.value)));
+        var diff = target - state.bpm, guard = 0;
+        while (diff !== 0 && guard++ < 40) {
+          if (diff >= 10) { pressKey('}'); diff -= 10; }
+          else if (diff <= -10) { pressKey('{'); diff += 10; }
+          else if (diff > 0) { pressKey(']'); diff -= 1; }
+          else { pressKey('['); diff += 1; }
+        }
+        state.bpm = target;
+        sendState();
+      } else if (m.cmd === 'hud') {
+        state.hud = !!m.value && !spout;
+        applyHud();
+        sendState();
+      } else if (m.cmd === 'navigate' && typeof m.file === 'string' &&
+                 /^[A-Za-z0-9_.-]+.html$/.test(m.file)) {
+        var p = new URLSearchParams();
+        p.set('bpm', String(state.bpm));
+        p.set('speed', String(state.speed));
+        if (q.get('layer')) p.set('layer', q.get('layer'));
+        if (spout) p.set('spout', '1');
+        if (q.get('hud') === '1' && state.hud) p.set('hud', '1');
+        location.href = m.file + '?' + p.toString();
+      }
+    };
+    sendState();
+    setInterval(sendState, 2000);
+  }
+})();
+</script></body>
+</html>
