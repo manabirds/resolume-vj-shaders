@@ -21,6 +21,8 @@
   button:hover { background:#26264a; }
   button:active { background:#33336a; }
   button.wide { flex:1; }
+  button.on { border-color:#4f6; background:#12281a; }
+  button.mini { padding:3px 7px; font-size:11px; }
   input, select { background:#101024; color:#dde6ff; border:1px solid #3a4670;
                   border-radius:6px; padding:7px 9px; font-size:14px; }
   #bpmVal { font-size:30px; font-weight:700; min-width:86px; text-align:center; }
@@ -28,10 +30,20 @@
   #search { flex:1; min-width:120px; }
   #list { margin-top:8px; display:flex; flex-direction:column; gap:4px;
           max-height:46vh; overflow-y:auto; }
-  .asset { text-align:left; padding:7px 9px; font-size:13px; }
-  .asset .theme { color:#8fb7ff; }
-  .asset .meta { color:#8892b0; font-size:11px; }
-  .asset.playing { border-color:#4f6; background:#12281a; }
+  .groupHead { display:flex; gap:6px; align-items:center; margin-top:8px;
+               color:#8fb7ff; font-size:13px; font-weight:700; cursor:pointer;
+               user-select:none; }
+  .groupHead .count { color:#8892b0; font-weight:400; font-size:11px; }
+  .asset { display:flex; gap:4px; align-items:stretch; }
+  .asset .main { flex:1; text-align:left; padding:7px 9px; font-size:13px; }
+  .asset .num { color:#9df; font-weight:700; }
+  .asset .variation { color:#8892b0; font-size:11px; }
+  .asset .layer { color:#c9a; font-size:11px; }
+  .asset.playing .main { border-color:#4f6; background:#12281a; }
+  .plItem, .grpItem { display:flex; gap:4px; align-items:center; padding:3px 0;
+                      font-size:13px; }
+  .plItem .name, .grpItem .name { flex:1; }
+  .plItem.playing .name, .grpItem.playing .name { color:#4f6; }
   .pad { display:grid; grid-template-columns:repeat(3,52px); gap:5px;
          justify-content:center; }
   .pad button { padding:9px 0; }
@@ -44,18 +56,67 @@
 <div id="status"><span class="dot"></span><span id="statusText">素材ウィンドウ未接続</span>
   <div id="current"></div></div>
 
+<h2>自動再生（ランダム／プレイリスト）</h2>
+<div class="row">
+  <button id="modeOff" class="on">停止</button>
+  <button id="modeRandom">🎲 ランダム</button>
+  <button id="modePlaylist">▶ プレイリスト</button>
+  <button id="prevBtn">⏮ 前へ</button>
+  <button id="nextBtn">次へ ⏭</button>
+</div>
+<div class="row" style="margin-top:6px">
+  <label>対象
+    <select id="scopeSel">
+      <option value="all">全素材</option>
+      <option value="filter">現在の絞り込み</option>
+      <option value="group">選択中グループ</option>
+      <option value="playlist">プレイリスト</option>
+    </select></label>
+  <label>間隔
+    <select id="intervalSel">
+      <option value="bars4">4小節</option>
+      <option value="bars8">8小節</option>
+      <option value="bars16" selected>16小節</option>
+      <option value="bars32">32小節</option>
+      <option value="sec15">15秒</option>
+      <option value="sec30">30秒</option>
+      <option value="sec60">60秒</option>
+    </select></label>
+  <label class="chk"><input type="checkbox" id="loopChk" checked> ループ</label>
+</div>
+<div id="autoInfo" class="note"></div>
+
 <h2>素材</h2>
 <div class="row">
-  <input id="search" type="search" placeholder="検索（テーマ・名前）">
+  <input id="search" type="search" placeholder="検索（テーマ・名前・番号）">
   <select id="themeFilter"><option value="">全テーマ</option></select>
+  <select id="layerFilter">
+    <option value="">L3+L4</option><option value="3">L3</option><option value="4">L4</option>
+  </select>
   <button id="reload" title="一覧を再取得">↻</button>
 </div>
 <div id="list"><div class="note">一覧を取得中…</div></div>
 <div class="row" style="margin-top:8px">
   <button id="openAsset" class="wide">素材ウィンドウを開く（?spout=1）</button>
 </div>
-<p class="note">素材名をクリックでSpout側を切り替え（BPM・速度を引き継ぎ）。
+<p class="note">素材名クリックでSpout側を切り替え（BPM・速度を引き継ぎ）。
+「+PL」でプレイリストへ、「+G」で選択中グループへ追加。
 未接続のときは新しい素材ウィンドウで開きます。この窓自体はSpoutに映りません。</p>
+
+<h2>プレイリスト</h2>
+<div id="playlistList"><div class="note">空です。素材の「+PL」で追加。</div></div>
+<div class="row" style="margin-top:6px">
+  <button id="plClear" class="mini">プレイリストを空にする</button>
+</div>
+
+<h2>マイグループ</h2>
+<div class="row">
+  <select id="groupSel"></select>
+  <input id="groupName" placeholder="新しいグループ名" style="width:140px">
+  <button id="groupCreate">作成</button>
+  <button id="groupDelete" class="mini">削除</button>
+</div>
+<div id="groupList"><div class="note">グループがありません。名前を入れて作成してください。</div></div>
 
 <h2>BPM</h2>
 <div class="row">
@@ -103,12 +164,42 @@
   var API = 'https://api.github.com/repos/manabirds/resolume-vj-shaders/contents/threejs/inbox?ref=main';
   var bc = null;
   try { bc = new BroadcastChannel('vj-control'); } catch (e) { bc = null; }
-  var assets = [], lastState = null, lastSeen = 0, hudSent = false;
+  var assets = [], byFile = {}, lastState = null, lastSeen = 0, hudSent = false;
+  var collapsed = {}; // theme -> true
+
+  // ---- persistent user data ----
+  function loadJSON(key, fallback) {
+    try {
+      var v = JSON.parse(localStorage.getItem(key) || 'null');
+      return v == null ? fallback : v;
+    } catch (e) { return fallback; }
+  }
+  function saveJSON(key, v) {
+    try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {}
+  }
+  var playlist = loadJSON('vj-playlist', []);        // [file, ...]
+  var groups = loadJSON('vj-groups', []);            // [{name, files:[...]}]
+  var currentGroup = loadJSON('vj-current-group', '');
+
+  // ---- auto playback state ----
+  var autoMode = 'off'; // off | random | playlist
+  var autoTimer = null, plIndex = -1, recentPlayed = [];
 
   var $ = function (id) { return document.getElementById(id); };
 
   function send(msg) { if (bc) bc.postMessage(msg); }
   function sendKey(key, shift) { send({ type: 'cmd', cmd: 'key', key: key, shift: !!shift }); }
+  function connected() { return Date.now() - lastSeen < 5000; }
+  function currentBpm() {
+    var b = lastState && parseFloat(lastState.bpm);
+    if (isFinite(b) && b > 0) return b;
+    b = parseFloat($('bpmVal').textContent);
+    return isFinite(b) && b > 0 ? b : 138;
+  }
+  function displayName(file) {
+    var a = byFile[file];
+    return a ? a.display : file;
+  }
 
   if (bc) {
     bc.onmessage = function (ev) {
@@ -117,7 +208,7 @@
       lastState = m; lastSeen = Date.now();
       $('bpmVal').textContent = m.bpm;
       $('speedVal').textContent = 'x' + m.speed;
-      $('current').textContent = '▶ ' + m.file;
+      $('current').textContent = '▶ ' + displayName(m.file);
       if (!hudSent) { // first contact: keep HUD off the Spout output by default
         hudSent = true;
         send({ type: 'cmd', cmd: 'hud', value: $('hudToggle').checked });
@@ -127,63 +218,285 @@
     send({ type: 'cmd', cmd: 'ping' });
   }
   setInterval(function () {
-    var on = Date.now() - lastSeen < 5000;
+    var on = connected();
     $('status').className = on ? 'on' : '';
     $('statusText').textContent = on ? '素材ウィンドウ接続中' : '素材ウィンドウ未接続';
     if (!on) $('current').textContent = '';
   }, 1000);
 
+  // 20261211_2025_L4_NeonCorridor_NeonCorridorGateFrames.html
+  // Display name is "<Theme> NN" (numbered in generation order within the
+  // theme); the date/time in the filename is never shown.
   function parseName(name) {
-    // 20261211_2025_L4_NeonCorridor_NeonCorridorGateFrames.html
     var m = name.match(/^(\d{8})_(\d{4})_L(\d)_([^_]+)_(.+)\.html$/);
-    if (!m) return { file: name, theme: '', label: name, meta: '' };
-    return { file: name, theme: m[4], label: m[5],
-             meta: m[1].slice(4, 6) + '/' + m[1].slice(6, 8) + ' ' +
-                   m[2].slice(0, 2) + ':' + m[2].slice(2) + ' L' + m[3] };
+    if (!m) return { file: name, theme: '', layer: '', variation: name, display: name };
+    var variation = m[5].indexOf(m[4]) === 0 ? m[5].slice(m[4].length) : m[5];
+    return { file: name, theme: m[4], layer: m[3], variation: variation, display: '' };
+  }
+  function assignNumbers() {
+    var counters = {};
+    assets.slice().sort(function (a, b) { return a.file.localeCompare(b.file); })
+      .forEach(function (a) {
+        if (!a.theme) { a.display = a.file; return; }
+        counters[a.theme] = (counters[a.theme] || 0) + 1;
+        a.num = counters[a.theme];
+        a.display = a.theme + ' ' + (a.num < 10 ? '0' : '') + a.num;
+      });
+    byFile = {};
+    assets.forEach(function (a) { byFile[a.file] = a; });
   }
 
   function markPlaying() {
-    var cur = lastState && (Date.now() - lastSeen < 5000) ? lastState.file : null;
-    Array.prototype.forEach.call(document.querySelectorAll('.asset'), function (el) {
+    var cur = connected() && lastState ? lastState.file : null;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-file]'), function (el) {
       el.classList.toggle('playing', el.dataset.file === cur);
     });
   }
 
-  function renderList() {
+  function filteredAssets() {
     var q = $('search').value.trim().toLowerCase();
     var theme = $('themeFilter').value;
+    var layer = $('layerFilter').value;
+    return assets.filter(function (a) {
+      if (theme && a.theme !== theme) return false;
+      if (layer && a.layer !== layer) return false;
+      if (!q) return true;
+      var hay = (a.theme + ' ' + a.variation + ' ' + a.display + ' ' +
+                 (a.num || '')).toLowerCase();
+      return hay.indexOf(q) !== -1;
+    });
+  }
+
+  function assetRow(a) {
+    var row = document.createElement('div');
+    row.className = 'asset';
+    row.dataset.file = a.file;
+    var main = document.createElement('button');
+    main.className = 'main';
+    main.innerHTML = '<span class="num"></span> <span class="variation"></span> ' +
+                     '<span class="layer"></span>';
+    main.querySelector('.num').textContent = a.display;
+    main.querySelector('.variation').textContent = a.variation;
+    main.querySelector('.layer').textContent = a.layer ? 'L' + a.layer : '';
+    main.title = a.file;
+    main.addEventListener('click', function () { play(a.file); });
+    var addPl = document.createElement('button');
+    addPl.className = 'mini'; addPl.textContent = '+PL';
+    addPl.title = 'プレイリストに追加';
+    addPl.addEventListener('click', function () {
+      playlist.push(a.file); saveJSON('vj-playlist', playlist); renderPlaylist();
+    });
+    var addG = document.createElement('button');
+    addG.className = 'mini'; addG.textContent = '+G';
+    addG.title = '選択中グループに追加';
+    addG.addEventListener('click', function () {
+      var g = getGroup(currentGroup);
+      if (!g) { $('autoInfo').textContent = '先にマイグループを作成・選択してください。'; return; }
+      if (g.files.indexOf(a.file) === -1) g.files.push(a.file);
+      saveJSON('vj-groups', groups); renderGroups();
+    });
+    row.appendChild(main); row.appendChild(addPl); row.appendChild(addG);
+    return row;
+  }
+
+  function renderList() {
+    var shown = filteredAssets();
     var list = $('list');
     list.innerHTML = '';
-    var shown = assets.filter(function (a) {
-      return (!theme || a.theme === theme) &&
-             (!q || (a.theme + ' ' + a.label + ' ' + a.file).toLowerCase().indexOf(q) !== -1);
-    });
     if (!shown.length) {
       list.innerHTML = '<div class="note">該当なし</div>';
       return;
     }
+    // group by theme, themes alphabetical, assets in numbered order
+    var byTheme = {}, order = [];
     shown.forEach(function (a) {
-      var b = document.createElement('button');
-      b.className = 'asset';
-      b.dataset.file = a.file;
-      b.innerHTML = '<span class="theme"></span> <span class="label"></span> ' +
-                    '<span class="meta"></span>';
-      b.querySelector('.theme').textContent = a.theme;
-      b.querySelector('.label').textContent = a.label;
-      b.querySelector('.meta').textContent = a.meta;
-      b.addEventListener('click', function () { play(a.file); });
-      list.appendChild(b);
+      var t = a.theme || '(その他)';
+      if (!byTheme[t]) { byTheme[t] = []; order.push(t); }
+      byTheme[t].push(a);
+    });
+    order.sort();
+    order.forEach(function (t) {
+      var items = byTheme[t].slice().sort(function (a, b) {
+        return (a.num || 0) - (b.num || 0);
+      });
+      var head = document.createElement('div');
+      head.className = 'groupHead';
+      head.innerHTML = '<span class="arrow"></span><span class="tname"></span>' +
+                       '<span class="count"></span>';
+      head.querySelector('.arrow').textContent = collapsed[t] ? '▶' : '▼';
+      head.querySelector('.tname').textContent = t;
+      head.querySelector('.count').textContent = items.length + '件';
+      head.addEventListener('click', function () {
+        collapsed[t] = !collapsed[t];
+        renderList();
+      });
+      list.appendChild(head);
+      if (!collapsed[t]) items.forEach(function (a) { list.appendChild(assetRow(a)); });
     });
     markPlaying();
   }
 
   function play(file) {
-    if (Date.now() - lastSeen < 5000) {
+    recentPlayed.push(file);
+    if (recentPlayed.length > 12) recentPlayed.shift();
+    if (connected()) {
       send({ type: 'cmd', cmd: 'navigate', file: file });
     } else {
       window.open('inbox/' + file + '?spout=1&bpm=' +
-        encodeURIComponent($('bpmVal').textContent), 'vj-asset');
+        encodeURIComponent(currentBpm()), 'vj-asset');
     }
+  }
+
+  // ---- playlist ----
+  function renderPlaylist() {
+    var box = $('playlistList');
+    box.innerHTML = '';
+    if (!playlist.length) {
+      box.innerHTML = '<div class="note">空です。素材の「+PL」で追加。</div>';
+      return;
+    }
+    playlist.forEach(function (file, i) {
+      var row = document.createElement('div');
+      row.className = 'plItem';
+      row.dataset.file = file;
+      var name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = (i + 1) + '. ' + displayName(file);
+      row.appendChild(name);
+      [['▶', function () { plIndex = i; play(file); scheduleAuto(); }],
+       ['↑', function () { movePl(i, -1); }],
+       ['↓', function () { movePl(i, 1); }],
+       ['✕', function () {
+          playlist.splice(i, 1);
+          if (plIndex >= playlist.length) plIndex = playlist.length - 1;
+          saveJSON('vj-playlist', playlist); renderPlaylist();
+        }]].forEach(function (pair) {
+        var b = document.createElement('button');
+        b.className = 'mini'; b.textContent = pair[0];
+        b.addEventListener('click', pair[1]);
+        row.appendChild(b);
+      });
+      box.appendChild(row);
+    });
+    markPlaying();
+  }
+  function movePl(i, d) {
+    var j = i + d;
+    if (j < 0 || j >= playlist.length) return;
+    var t = playlist[i]; playlist[i] = playlist[j]; playlist[j] = t;
+    if (plIndex === i) plIndex = j; else if (plIndex === j) plIndex = i;
+    saveJSON('vj-playlist', playlist); renderPlaylist();
+  }
+
+  // ---- user groups ----
+  function getGroup(name) {
+    for (var i = 0; i < groups.length; i++) if (groups[i].name === name) return groups[i];
+    return null;
+  }
+  function renderGroups() {
+    var sel = $('groupSel');
+    sel.innerHTML = '';
+    groups.forEach(function (g) {
+      var o = document.createElement('option');
+      o.value = g.name; o.textContent = g.name + ' (' + g.files.length + ')';
+      sel.appendChild(o);
+    });
+    if (!getGroup(currentGroup)) currentGroup = groups.length ? groups[0].name : '';
+    sel.value = currentGroup;
+    var box = $('groupList');
+    box.innerHTML = '';
+    var g = getGroup(currentGroup);
+    if (!g) {
+      box.innerHTML = '<div class="note">グループがありません。名前を入れて作成してください。</div>';
+      return;
+    }
+    if (!g.files.length) {
+      box.innerHTML = '<div class="note">空です。素材の「+G」で追加。</div>';
+      return;
+    }
+    g.files.forEach(function (file, i) {
+      var row = document.createElement('div');
+      row.className = 'grpItem';
+      row.dataset.file = file;
+      var name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = displayName(file);
+      row.appendChild(name);
+      [['▶', function () { play(file); }],
+       ['✕', function () {
+          g.files.splice(i, 1);
+          saveJSON('vj-groups', groups); renderGroups();
+        }]].forEach(function (pair) {
+        var b = document.createElement('button');
+        b.className = 'mini'; b.textContent = pair[0];
+        b.addEventListener('click', pair[1]);
+        row.appendChild(b);
+      });
+      box.appendChild(row);
+    });
+    markPlaying();
+  }
+
+  // ---- auto playback ----
+  function scopeFiles() {
+    var scope = $('scopeSel').value;
+    if (scope === 'playlist') return playlist.slice();
+    if (scope === 'group') {
+      var g = getGroup(currentGroup);
+      return g ? g.files.slice() : [];
+    }
+    if (scope === 'filter') return filteredAssets().map(function (a) { return a.file; });
+    return assets.map(function (a) { return a.file; });
+  }
+  function intervalMs() {
+    var v = $('intervalSel').value;
+    if (v.indexOf('bars') === 0) {
+      var bars = parseInt(v.slice(4), 10);
+      return bars * 4 * 60000 / currentBpm(); // 4 beats per bar
+    }
+    return parseInt(v.slice(3), 10) * 1000;
+  }
+  function setMode(mode, keepInfo) {
+    autoMode = mode;
+    $('modeOff').classList.toggle('on', mode === 'off');
+    $('modeRandom').classList.toggle('on', mode === 'random');
+    $('modePlaylist').classList.toggle('on', mode === 'playlist');
+    if (mode === 'off') {
+      clearTimeout(autoTimer); autoTimer = null;
+      if (!keepInfo) $('autoInfo').textContent = '';
+      return;
+    }
+    stepAuto(1); // switch immediately, then keep the interval
+  }
+  function stepAuto(dir) {
+    if (autoMode === 'playlist') {
+      if (!playlist.length) { $('autoInfo').textContent = 'プレイリストが空です。'; setMode('off', true); return; }
+      plIndex += dir;
+      if (plIndex >= playlist.length) {
+        if (!$('loopChk').checked) { setMode('off'); $('autoInfo').textContent = 'プレイリスト終了。'; return; }
+        plIndex = 0;
+      }
+      if (plIndex < 0) plIndex = $('loopChk').checked ? playlist.length - 1 : 0;
+      play(playlist[plIndex]);
+      $('autoInfo').textContent = 'プレイリスト ' + (plIndex + 1) + '/' + playlist.length +
+        '：' + displayName(playlist[plIndex]);
+    } else if (autoMode === 'random') {
+      var pool = scopeFiles();
+      if (!pool.length) { $('autoInfo').textContent = '対象素材がありません。'; setMode('off', true); return; }
+      var avoid = Math.min(5, pool.length - 1);
+      var recent = recentPlayed.slice(-avoid);
+      var candidates = pool.filter(function (f) { return recent.indexOf(f) === -1; });
+      if (!candidates.length) candidates = pool;
+      var file = candidates[Math.floor(Math.random() * candidates.length)];
+      play(file);
+      $('autoInfo').textContent = 'ランダム（対象' + pool.length + '件）：' + displayName(file);
+    }
+    scheduleAuto();
+  }
+  function scheduleAuto() {
+    clearTimeout(autoTimer); autoTimer = null;
+    if (autoMode === 'off') return;
+    autoTimer = setTimeout(function () { stepAuto(1); }, intervalMs());
   }
 
   function loadList() {
@@ -193,8 +506,8 @@
       .then(function (items) {
         assets = items
           .filter(function (i) { return i.type === 'file' && /\.html$/.test(i.name); })
-          .map(function (i) { return parseName(i.name); })
-          .sort(function (a, b) { return b.file.localeCompare(a.file); });
+          .map(function (i) { return parseName(i.name); });
+        assignNumbers();
         var themes = [];
         assets.forEach(function (a) { if (a.theme && themes.indexOf(a.theme) === -1) themes.push(a.theme); });
         themes.sort();
@@ -206,7 +519,8 @@
           sel.appendChild(o);
         });
         sel.value = cur;
-        renderList();
+        renderList(); renderPlaylist(); renderGroups();
+        if (lastState) $('current').textContent = '▶ ' + displayName(lastState.file);
       })
       .catch(function (e) {
         $('list').innerHTML = '<div class="note">一覧取得に失敗（' + e.message +
@@ -216,10 +530,56 @@
 
   $('search').addEventListener('input', renderList);
   $('themeFilter').addEventListener('change', renderList);
+  $('layerFilter').addEventListener('change', renderList);
   $('reload').addEventListener('click', loadList);
   $('openAsset').addEventListener('click', function () {
-    var first = document.querySelector('.asset');
-    if (first) play(first.dataset.file);
+    var first = filteredAssets()[0];
+    if (first) play(first.file);
+  });
+  $('modeOff').addEventListener('click', function () { setMode('off'); });
+  $('modeRandom').addEventListener('click', function () { setMode('random'); });
+  $('modePlaylist').addEventListener('click', function () { setMode('playlist'); });
+  $('nextBtn').addEventListener('click', function () {
+    if (autoMode === 'off') { // manual next over playlist if any, else random all
+      if (playlist.length) { autoMode = 'playlist'; stepAuto(1); setMode('off', true); }
+      else { autoMode = 'random'; stepAuto(1); setMode('off', true); }
+    } else stepAuto(1);
+  });
+  $('prevBtn').addEventListener('click', function () {
+    if (autoMode === 'random') {
+      $('autoInfo').textContent = 'ランダム中は「前へ」はありません（次へで再抽選）。';
+      return;
+    }
+    if (autoMode === 'playlist' || playlist.length) {
+      var was = autoMode;
+      autoMode = 'playlist'; stepAuto(-1);
+      if (was === 'off') setMode('off', true);
+    }
+  });
+  $('intervalSel').addEventListener('change', scheduleAuto);
+  $('plClear').addEventListener('click', function () {
+    playlist = []; plIndex = -1;
+    saveJSON('vj-playlist', playlist); renderPlaylist();
+  });
+  $('groupCreate').addEventListener('click', function () {
+    var name = $('groupName').value.trim();
+    if (!name || getGroup(name)) return;
+    groups.push({ name: name, files: [] });
+    currentGroup = name;
+    $('groupName').value = '';
+    saveJSON('vj-groups', groups); saveJSON('vj-current-group', currentGroup);
+    renderGroups();
+  });
+  $('groupDelete').addEventListener('click', function () {
+    groups = groups.filter(function (g) { return g.name !== currentGroup; });
+    currentGroup = groups.length ? groups[0].name : '';
+    saveJSON('vj-groups', groups); saveJSON('vj-current-group', currentGroup);
+    renderGroups();
+  });
+  $('groupSel').addEventListener('change', function () {
+    currentGroup = $('groupSel').value;
+    saveJSON('vj-current-group', currentGroup);
+    renderGroups();
   });
   Array.prototype.forEach.call(document.querySelectorAll('[data-key]'), function (b) {
     b.addEventListener('click', function () { sendKey(b.dataset.key); });
@@ -241,6 +601,7 @@
     if (keys.indexOf(e.key) !== -1) { e.preventDefault(); sendKey(e.key, e.shiftKey); }
   });
 
+  renderPlaylist(); renderGroups();
   loadList();
 })();
 </script>
