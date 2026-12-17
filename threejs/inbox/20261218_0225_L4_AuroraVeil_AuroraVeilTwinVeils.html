@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>オーロラヴェール「ツインベール」 - AuroraVeilTwinVeils</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100vw; height: 100vh; overflow: hidden; background-color: #000000; font-family: monospace; }
+    canvas { width: 100vw; height: 100vh; display: block; }
+    #hud {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      color: #00ffcc;
+      font-size: 11px;
+      letter-spacing: 1px;
+      background: rgba(0, 0, 0, 0.75);
+      padding: 6px 10px;
+      border: 1px solid rgba(0, 255, 204, 0.3);
+      border-radius: 4px;
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      font-family: 'Courier New', monospace;
+    }
+    #hud.visible { opacity: 1; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="hud">BPM: <span id="hud-bpm">138</span> | SPEED: <span id="hud-speed">1.00</span>x | LOOP: <span id="hud-loop">16B</span></div>
+  <canvas id="webgl-canvas"></canvas>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    // ------------------------------------------------------------------------
+    // Parameter & Loop Constants
+    // ------------------------------------------------------------------------
+    const LOOP_BEATS = 16;
+    const DEFAULT_BPM = 138;
+    const LOOP_SECONDS = LOOP_BEATS * 60 / DEFAULT_BPM;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    let bpm = parseFloat(urlParams.get('bpm')) || DEFAULT_BPM;
+    let speedMul = parseFloat(urlParams.get('speed')) || 1.0;
+    const isLayer3 = urlParams.get('layer') === '3';
+    const forceHud = urlParams.get('hud') === '1';
+
+    let beatTime = 0;
+    let simTime = 0;
+    let boostFactor = 1.0;
+    let isAfterimageActive = true;
+
+    // HUD Auto-hide state
+    const hudEl = document.getElementById('hud');
+    const hudBpmEl = document.getElementById('hud-bpm');
+    const hudSpeedEl = document.getElementById('hud-speed');
+    let hudTimer = null;
+
+    function updateHUD() {
+      hudBpmEl.textContent = Math.round(bpm);
+      hudSpeedEl.textContent = speedMul.toFixed(2);
+      hudEl.classList.add('visible');
+      if (!forceHud) {
+        if (hudTimer) clearTimeout(hudTimer);
+        hudTimer = setTimeout(() => hudEl.classList.remove('visible'), 2500);
+      }
+    }
+    if (forceHud) hudEl.classList.add('visible');
+
+    // ------------------------------------------------------------------------
+    // Palettes Setup
+    // ------------------------------------------------------------------------
+    const PALETTES = [
+      { // 1: Violet / Emerald / Cyan (Default Trance)
+        color1: new THREE.Color(0x00ff88),
+        color2: new THREE.Color(0x8800ff),
+        color3: new THREE.Color(0x00d9ff),
+        starColor: new THREE.Color(0x77bbff)
+      },
+      { // 2: Cyan / Magenta / Electric Blue
+        color1: new THREE.Color(0x00f0ff),
+        color2: new THREE.Color(0xff00a0),
+        color3: new THREE.Color(0x3344ff),
+        starColor: new THREE.Color(0xddaaff)
+      },
+      { // 3: Gold / Deep Blue / Crimson
+        color1: new THREE.Color(0xffaa00),
+        color2: new THREE.Color(0x0022ff),
+        color3: new THREE.Color(0xff0044),
+        starColor: new THREE.Color(0xffddaa)
+      }
+    ];
+    let currentPaletteIdx = 0;
+
+    // ------------------------------------------------------------------------
+    // Three.js Scene Setup
+    // ------------------------------------------------------------------------
+    const canvas = document.getElementById('webgl-canvas');
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: isLayer3,
+      powerPreference: 'high-performance'
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.90; // Strictly safe <= 0.95
+
+    const scene = new THREE.Scene();
+    scene.background = isLayer3 ? null : new THREE.Color(0x000000);
+
+    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 500);
+    const baseCamPos = new THREE.Vector3(0, 4, 42);
+    camera.position.copy(baseCamPos);
+
+    // Ambient light for base frame visibility
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    scene.add(ambientLight);
+
+    // ------------------------------------------------------------------------
+    // Shaders GLSL Code (Standard Ashima Noise Implementation Included)
+    // ------------------------------------------------------------------------
+    const noiseGLSL = `
+      vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+      vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+      vec4 permute(vec4 x) { return mod289(((x*34.0)+1.0)*x); }
+      vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
+
+      float snoise(vec3 v) {
+        const vec2 C = vec2(1.0/6.0, 1.0/3.0);
+        const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+        vec3 i  = floor(v + dot(v, C.yyy));
+        vec3 x0 = v - i + dot(i, C.xxx);
+        vec3 g = step(x0.yzx, x0.xyz);
+        vec3 l = 1.0 - g;
+        vec3 i1 = min(g.xyz, l.zxy);
+        vec3 i2 = max(g.xyz, l.zxy);
+        vec3 x1 = x0 - i1 + C.xxx;
+        vec3 x2 = x0 - i2 + C.yyy;
+        vec3 x3 = x0 - D.yyy;
+        i = mod289(i);
+        vec4 p = permute(permute(permute(
+                   i.z + vec4(0.0, i1.z, i2.z, 1.0))
+                 + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+                 + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+        float n_ = 0.142857142857;
+        vec3 ns = n_ * D.wyz - D.xzx;
+        vec4 j = p - 49.0 * floor(p * ns.z * ns.z); // ns.z SQUARED strictly maintained!
+        vec4 x_ = floor(j * ns.z);
+        vec4 y_ = floor(j - 7.0 * x_);
+        vec4 x = x_ * ns.x + ns.yyyy;
+        vec4 y = y_ * ns.x + ns.yyyy;
+        vec4 h = 1.0 - abs(x) - abs(y);
+        vec4 b0 = vec4(x.xy, y.xy);
+        vec4 b1 = vec4(x.zw, y.zw);
+        vec4 s0 = floor(b0)*2.0 + 1.0;
+        vec4 s1 = floor(b1)*2.0 + 1.0;
+        vec4 sh = -step(h, vec4(0.0));
+        vec4 a0 = b0.xzyw + s0.xzyw*sh.xxyy;
+        vec4 a1 = b1.xzyw + s1.xzyw*sh.zzww;
+        vec3 p0 = vec3(a0.xy, h.x);
+        vec3 p1 = vec3(a0.zw, h.y);
+        vec3 p2 = vec3(a1.xy, h.z);
+        vec3 p3 = vec3(a1.zw, h.w);
+        vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2,p2), dot(p3,p3)));
+        p0 *= norm.x;
+        p1 *= norm.y;
+        p2 *= norm.z;
+        p3 *= norm.w;
+        vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+        m = m * m;
+        return 42.0 * dot(m*m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
+      }
+    `;
+
+    const auroraVertShader = `
+      uniform float uLoopPhase;
+      uniform float uKick;
+      uniform float uCurtainId;
+      varying vec2 vUv;
+      varying float vDisplacement;
+
+      ${noiseGLSL}
+
+      void main() {
+        vUv = uv;
+        vec3 pos = position;
+
+        // Seamless loop animation using trigonometric circle in noise space
+        float angle = uLoopPhase * 6.28318530718;
+        vec2 circle = vec2(cos(angle), sin(angle)) * 0.7;
+
+        // Undulating wave noise calculation
+        vec3 nPos1 = vec3(pos.x * 0.06 + circle.x + uCurtainId * 4.0, pos.y * 0.04 + circle.y, circle.x * 0.5);
+        float n1 = clamp(snoise(nPos1), -1.0, 1.0);
+
+        vec3 nPos2 = vec3(pos.x * 0.15 - circle.y * 1.2, pos.y * 0.10 + circle.x * 1.2, circle.y * 0.8);
+        float n2 = clamp(snoise(nPos2), -1.0, 1.0);
+
+        float disp = (n1 * 10.0 + n2 * 4.0) * (1.0 + uKick * 0.3);
+        pos.z += disp;
+        vDisplacement = disp;
+
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+      }
+    `;
+
+    const auroraFragShader = `
+      uniform vec3 uColor1;
+      uniform vec3 uColor2;
+      uniform vec3 uColor3;
+      uniform float uLoopPhase;
+      uniform float uKick;
+      varying vec2 vUv;
+      varying float vDisplacement;
+
+      ${noiseGLSL}
+
+      void main() {
+        // Edge Alpha Fading (smoothstep edge0 strictly < edge1)
+        float fadeY = smoothstep(0.0, 0.2, vUv.y) * (1.0 - smoothstep(0.8, 1.0, vUv.y));
+        float fadeX = smoothstep(0.0, 0.15, vUv.x) * (1.0 - smoothstep(0.85, 1.0, vUv.x));
+        float alphaEdge = fadeY * fadeX;
+
+        // Fine vertical aurora ray striations
+        float angle = uLoopPhase * 6.28318530718;
+        vec2 circle = vec2(cos(angle), sin(angle)) * 0.5;
+        float ray = clamp(snoise(vec3(vUv.x * 40.0 + circle.x * 2.0, vUv.y * 2.0, circle.y)), -1.0, 1.0);
+        float striation = smoothstep(-0.2, 0.8, ray) * 0.5 + 0.5;
+
+        // Smooth color blend along height and displacement
+        float mixVal = clamp((vDisplacement + 10.0) / 20.0, 0.0, 1.0);
+        mixVal = clamp(mixVal + sin(vUv.x * 3.14159265 + angle) * 0.2, 0.0, 1.0);
+
+        vec3 col = mix(uColor1, uColor2, mixVal);
+        col = mix(col, uColor3, pow(vUv.y, 1.8) * 0.45 * striation);
+
+        // Kick brightness accent
+        col *= (1.0 + uKick * 0.45 * striation);
+
+        float finalAlpha = alphaEdge * striation * 0.55;
+
+        gl_FragColor = vec4(clamp(col, 0.0, 1.0), clamp(finalAlpha, 0.0, 1.0));
+      }
+    `;
+
+    // ------------------------------------------------------------------------
+    // Geometry & Materials Setup: Twin Aurora Veils
+    // ------------------------------------------------------------------------
+    const veilWidth = 90;
+    const veilHeight = 35;
+    const planeGeo = new THREE.PlaneGeometry(veilWidth, veilHeight, 120, 80);
+
+    function createAuroraMaterial(curtainId) {
+      const pal = PALETTES[currentPaletteIdx];
+      return new THREE.ShaderMaterial({
+        vertexShader: auroraVertShader,
+        fragmentShader: auroraFragShader,
+        uniforms: {
+          uLoopPhase: { value: 0.0 },
+          uKick: { value: 0.0 },
+          uCurtainId: { value: curtainId },
+          uColor1: { value: pal.color1.clone() },
+          uColor2: { value: pal.color2.clone() },
+          uColor3: { value: pal.color3.clone() }
+        },
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+    }
+
+    const veilMat1 = createAuroraMaterial(0.0);
+    const veilMat2 = createAuroraMaterial(1.0);
+
+    const curtainGroup = new THREE.Group();
+    scene.add(curtainGroup);
+
+    // Twin veils crossing configuration
+    const veilMesh1 = new THREE.Mesh(planeGeo, veilMat1);
+    veilMesh1.position.set(0, 2, -6);
+    veilMesh1.rotation.y = 0.35; // ~20 deg turn
+    curtainGroup.add(veilMesh1);
+
+    const veilMesh2 = new THREE.Mesh(planeGeo, veilMat2);
+    veilMesh2.position.set(0, 4, 6);
+    veilMesh2.rotation.y = -0.35; // ~-20 deg cross
+    curtainGroup.add(veilMesh2);
+
+    // ------------------------------------------------------------------------
+    // Starfield Background Mesh
+    // ------------------------------------------------------------------------
+    const STAR_COUNT = 3000;
+    const starGeo = new THREE.BufferGeometry();
+    const starPos = new Float32Array(STAR_COUNT * 3);
+    const starScales = new Float32Array(STAR_COUNT);
+
+    for (let i = 0; i < STAR_COUNT; i++) {
+      starPos[i * 3 + 0] = (Math.random() - 0.5) * 160;
+      starPos[i * 3 + 1] = (Math.random() - 0.3) * 100;
+      starPos[i * 3 + 2] = -30 - Math.random() * 80;
+      starScales[i] = Math.random() * 1.5 + 0.5;
+    }
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    starGeo.setAttribute('aScale', new THREE.BufferAttribute(starScales, 1));
+
+    const starMat = new THREE.PointsMaterial({
+      color: PALETTES[0].starColor.clone(),
+      size: 1.2,
+      transparent: true,
+      opacity: 0.75,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const starPoints = new THREE.Points(starGeo, starMat);
+    scene.add(starPoints);
+
+    // ------------------------------------------------------------------------
+    // Post-Processing Pipeline Setup
+    // ------------------------------------------------------------------------
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+
+    // Bloom Pass: Threshold high (0.82), strength low (0.40) -> strict anti-whiteout
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.40, // Strength
+      0.40, // Radius
+      0.82  // Threshold
+    );
+    composer.addPass(bloomPass);
+
+    // Afterimage Pass: damp <= 0.5
+    const afterimagePass = new AfterimagePass(isLayer3 ? 0.0 : 0.42);
+    if (isLayer3) afterimagePass.enabled = false;
+    composer.addPass(afterimagePass);
+
+    const outputPass = new OutputPass();
+    composer.addPass(outputPass);
+
+    // ------------------------------------------------------------------------
+    // Camera Interactive Offsets & Keyboard Controls
+    // ------------------------------------------------------------------------
+    const cameraAnchor = new THREE.Vector3(0, 4, 0);
+    let camYaw = 0.0;
+    let camPitch = 0.0;
+    let camZoom = 1.0;
+    let isMouseDown = false;
+    let mouseX = 0, mouseY = 0;
+
+    function updatePalette(idx) {
+      currentPaletteIdx = idx;
+      const p = PALETTES[idx];
+      veilMat1.uniforms.uColor1.value.copy(p.color1);
+      veilMat1.uniforms.uColor2.value.copy(p.color2);
+      veilMat1.uniforms.uColor3.value.copy(p.color3);
+
+      veilMat2.uniforms.uColor1.value.copy(p.color1);
+      veilMat2.uniforms.uColor2.value.copy(p.color2);
+      veilMat2.uniforms.uColor3.value.copy(p.color3);
+
+      starMat.color.copy(p.starColor);
+    }
+
+    window.addEventListener('mousedown', (e) => {
+      if (e.button === 0) {
+        isMouseDown = true;
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+      }
+    });
+    window.addEventListener('mouseup', () => { isMouseDown = false; });
+    window.addEventListener('mousemove', (e) => {
+      if (isMouseDown) {
+        const dx = e.clientX - mouseX;
+        const dy = e.clientY - mouseY;
+        camYaw -= dx * 0.005;
+        camPitch = Math.max(-0.6, Math.min(0.6, camPitch - dy * 0.005));
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+      }
+    });
+    window.addEventListener('wheel', (e) => {
+      camZoom += e.deltaY * 0.001;
+      camZoom = Math.max(0.5, Math.min(2.5, camZoom));
+    }, { passive: true });
+
+    window.addEventListener('keydown', (e) => {
+      const key = e.key;
+      // Hotkeys 1, 2, 3: Palette Swap
+      if (key === '1') updatePalette(0);
+      if (key === '2') updatePalette(1);
+      if (key === '3') updatePalette(2);
+
+      // 'b' / 'B': Afterimage Toggle
+      if (key === 'b' || key === 'B') {
+        if (!isLayer3) {
+          isAfterimageActive = !isAfterimageActive;
+          afterimagePass.enabled = isAfterimageActive;
+        }
+      }
+
+      // 'Space': Drop Overdrive
+      if (key === ' ') {
+        e.preventDefault();
+        boostFactor = 2.2;
+      }
+
+      // BPM & Speed controls
+      if (key === '[') { bpm = Math.max(60, bpm - 1); updateHUD(); }
+      if (key === ']') { bpm = Math.min(200, bpm + 1); updateHUD(); }
+      if (key === '{') { bpm = Math.max(60, bpm - 10); updateHUD(); }
+      if (key === '}') { bpm = Math.min(200, bpm + 10); updateHUD(); }
+      if (key === 'x' || key === 'X') { speedMul = Math.min(8.0, speedMul * 2.0); updateHUD(); }
+      if (key === 'z' || key === 'Z') { speedMul = Math.max(0.125, speedMul / 2.0); updateHUD(); }
+      if (key === 'r' || key === 'R') {
+        bpm = DEFAULT_BPM;
+        speedMul = 1.0;
+        camYaw = 0.0;
+        camPitch = 0.0;
+        camZoom = 1.0;
+        cameraAnchor.set(0, 4, 0);
+        updateHUD();
+      }
+
+      // Camera Anchor & Reset
+      const step = 1.0;
+      if (e.shiftKey) {
+        if (key === 'ArrowUp') cameraAnchor.z -= step;
+        if (key === 'ArrowDown') cameraAnchor.z += step;
+      } else {
+        if (key === 'ArrowLeft') cameraAnchor.x -= step;
+        if (key === 'ArrowRight') cameraAnchor.x += step;
+        if (key === 'ArrowUp') cameraAnchor.y += step;
+        if (key === 'ArrowDown') cameraAnchor.y -= step;
+      }
+      if (key === '0') {
+        camYaw = 0.0;
+        camPitch = 0.0;
+        camZoom = 1.0;
+        cameraAnchor.set(0, 4, 0);
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key === ' ') boostFactor = 1.0;
+    });
+
+    // Apply Orbit & Zoom Offsets to Camera
+    function applyCameraOffset() {
+      let pos = baseCamPos.clone().sub(cameraAnchor);
+      pos.applyAxisAngle(new THREE.Vector3(0, 1, 0), camYaw);
+      pos.applyAxisAngle(new THREE.Vector3(1, 0, 0), camPitch);
+      pos.multiplyScalar(camZoom);
+      pos.add(cameraAnchor);
+      camera.position.copy(pos);
+      camera.lookAt(cameraAnchor);
+    }
+
+    // ------------------------------------------------------------------------
+    // Window Resize Handler
+    // ------------------------------------------------------------------------
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+    });
+
+    // ------------------------------------------------------------------------
+    // Main Animation & Seamless Render Loop
+    // ------------------------------------------------------------------------
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const delta = Math.min(clock.getDelta(), 0.1);
+      beatTime += delta * speedMul * boostFactor;
+      simTime += delta * speedMul * boostFactor * (bpm / DEFAULT_BPM);
+
+      // Seamless Loop Phase (0..1 over 16 beats)
+      const loopPhase = ((beatTime * bpm / 60) % LOOP_BEATS) / LOOP_BEATS;
+
+      // Fallback kick envelope
+      const beatPhase = (beatTime * bpm / 60) % 1.0;
+      const kick = Math.pow(Math.max(0.0, 1.0 - beatPhase), 3.0);
+
+      // Update Shader Uniforms
+      veilMat1.uniforms.uLoopPhase.value = loopPhase;
+      veilMat1.uniforms.uKick.value = kick;
+      veilMat2.uniforms.uLoopPhase.value = loopPhase;
+      veilMat2.uniforms.uKick.value = kick;
+
+      // Gentle integer-cycled veil slow rotation for strict seamless loop
+      const loopAngle = loopPhase * Math.PI * 2;
+      curtainGroup.rotation.y = Math.sin(loopAngle) * 0.08;
+      curtainGroup.position.y = Math.cos(loopAngle) * 0.8;
+
+      // Starfield subtle slow rotation
+      starPoints.rotation.y = Math.sin(loopAngle) * 0.04;
+
+      applyCameraOffset();
+      composer.render();
+    }
+
+    // Start rendering immediately on load
+    animate();
+  </script>
+<!-- VJ_CONTROL_RUNTIME: popup control window support (BroadcastChannel). Do not remove. -->
+<script>
+(function () {
+  if (window.__vjControlRuntime) return;
+  window.__vjControlRuntime = true;
+  var q = new URLSearchParams(location.search);
+  var spout = q.get('spout') === '1';
+  var state = {
+    bpm: parseFloat(q.get('bpm')) || 138,
+    speed: parseFloat(q.get('speed')) || 1,
+    hud: !spout, // HUD allowed to flash; ?spout=1 or the control window turns it off
+  };
+  var file = decodeURIComponent(location.pathname.split('/').pop() || '');
+
+  // HUD visibility: a style override wins over each asset's own show/hide logic,
+  // so the HUD never appears on the Spout output while hud is off.
+  var hudStyle = document.createElement('style');
+  hudStyle.id = 'vj-control-hud-style';
+  function applyHud() {
+    hudStyle.textContent = state.hud ? '' :
+      '#hud,#vj-hud,#hud-overlay,[id*="hud" i]{display:none !important;}';
+  }
+  (document.head || document.documentElement).appendChild(hudStyle);
+  applyHud();
+
+  function pressKey(key, shift) {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: key, shiftKey: !!shift, bubbles: true }));
+  }
+  // Mirror manual key operation into the reported state.
+  window.addEventListener('keydown', function (e) {
+    if (!e.isTrusted) return;
+    if (e.key === '[') state.bpm = Math.max(40, state.bpm - 1);
+    else if (e.key === ']') state.bpm = Math.min(300, state.bpm + 1);
+    else if (e.key === '{') state.bpm = Math.max(40, state.bpm - 10);
+    else if (e.key === '}') state.bpm = Math.min(300, state.bpm + 10);
+    else if (e.key === 'x' || e.key === 'X') state.speed = Math.min(8, state.speed * 2);
+    else if (e.key === 'z' || e.key === 'Z') state.speed = Math.max(0.125, state.speed / 2);
+    else if (e.key === 'r' || e.key === 'R') { state.bpm = 138; state.speed = 1; }
+    else if (e.key === 'c' || e.key === 'C') openControl();
+    if (e.key === '[' || e.key === ']' || e.key === '{' || e.key === '}' ||
+        e.key === 'x' || e.key === 'X' || e.key === 'z' || e.key === 'Z' ||
+        e.key === 'r' || e.key === 'R') sendState();
+  });
+
+  function openControl() {
+    window.open(new URL('../control.html', location.href).href, 'vj-control',
+      'popup,width=420,height=760');
+  }
+  // Small launcher button: visible briefly after load / when the pointer is in
+  // the bottom-left corner, otherwise fully transparent so it stays off Spout.
+  if (!spout) {
+    var btn = document.createElement('button');
+    btn.textContent = 'CONTROL (C)';
+    btn.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9999;' +
+      'background:rgba(10,10,24,.72);color:#9df;border:1px solid #356;' +
+      'border-radius:6px;padding:6px 10px;font:12px monospace;cursor:pointer;' +
+      'opacity:0;transition:opacity .4s;pointer-events:none';
+    var hideTimer = 0;
+    function showBtn() {
+      btn.style.opacity = '1'; btn.style.pointerEvents = 'auto';
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(function () {
+        btn.style.opacity = '0'; btn.style.pointerEvents = 'none';
+      }, 3000);
+    }
+    btn.addEventListener('click', openControl);
+    window.addEventListener('pointermove', function (e) {
+      if (e.clientX < 180 && e.clientY > window.innerHeight - 90) showBtn();
+    });
+    (document.body || document.documentElement).appendChild(btn);
+    showBtn();
+  }
+
+  var bc = null;
+  try { bc = new BroadcastChannel('vj-control'); } catch (e) { bc = null; }
+  function sendState() {
+    if (bc) bc.postMessage({ type: 'state', file: file, title: document.title,
+      bpm: state.bpm, speed: state.speed, hud: state.hud, spout: spout, ts: Date.now() });
+  }
+  if (bc) {
+    bc.onmessage = function (ev) {
+      var m = ev.data || {};
+      if (m.type !== 'cmd') return;
+      if (m.cmd === 'ping') { sendState(); return; }
+      if (m.cmd === 'key' && typeof m.key === 'string') {
+        // Update mirrored state first, then let the asset's own handler run.
+        if (m.key === '[') state.bpm = Math.max(40, state.bpm - 1);
+        else if (m.key === ']') state.bpm = Math.min(300, state.bpm + 1);
+        else if (m.key === '{') state.bpm = Math.max(40, state.bpm - 10);
+        else if (m.key === '}') state.bpm = Math.min(300, state.bpm + 10);
+        else if (m.key === 'x') state.speed = Math.min(8, state.speed * 2);
+        else if (m.key === 'z') state.speed = Math.max(0.125, state.speed / 2);
+        else if (m.key === 'r') { state.bpm = 138; state.speed = 1; }
+        pressKey(m.key, m.shift);
+        sendState();
+      } else if (m.cmd === 'bpmSet' && isFinite(m.value)) {
+        var target = Math.max(60, Math.min(200, Math.round(m.value)));
+        var diff = target - state.bpm, guard = 0;
+        while (diff !== 0 && guard++ < 40) {
+          if (diff >= 10) { pressKey('}'); diff -= 10; }
+          else if (diff <= -10) { pressKey('{'); diff += 10; }
+          else if (diff > 0) { pressKey(']'); diff -= 1; }
+          else { pressKey('['); diff += 1; }
+        }
+        state.bpm = target;
+        sendState();
+      } else if (m.cmd === 'hud') {
+        state.hud = !!m.value && !spout;
+        applyHud();
+        sendState();
+      } else if (m.cmd === 'navigate' && typeof m.file === 'string' &&
+                 /^[A-Za-z0-9_.-]+.html$/.test(m.file)) {
+        var p = new URLSearchParams();
+        p.set('bpm', String(state.bpm));
+        p.set('speed', String(state.speed));
+        if (q.get('layer')) p.set('layer', q.get('layer'));
+        if (spout) p.set('spout', '1');
+        if (q.get('hud') === '1' && state.hud) p.set('hud', '1');
+        location.href = m.file + '?' + p.toString();
+      }
+    };
+    sendState();
+    setInterval(sendState, 2000);
+  }
+})();
+</script></body>
+</html>
