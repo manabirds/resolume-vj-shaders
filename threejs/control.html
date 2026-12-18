@@ -49,6 +49,19 @@
   .pad button { padding:9px 0; }
   label.chk { display:flex; gap:6px; align-items:center; cursor:pointer; }
   .note { color:#8892b0; font-size:12px; }
+
+  textarea { background:#101024; color:#dde6ff; border:1px solid #3a4670;
+             border-radius:6px; padding:7px 9px; font-size:13px; width:100%;
+             box-sizing:border-box; }
+  #ttTagGrid { display:flex; flex-wrap:wrap; gap:4px 10px; margin:6px 0; }
+  .ttTag { display:flex; gap:4px; align-items:center; font-size:12px; }
+  .ttTag select { padding:2px 4px; font-size:12px; }
+  .ttRow input, .ttRow select { padding:5px 7px; font-size:13px; }
+  #ttPreview { max-height:40vh; overflow-y:auto; margin-top:6px; }
+  .ttSeg { font-size:12px; color:#aebadd; padding:1px 4px; }
+  .ttSeg.playing { color:#4f6; background:#12281a; border-radius:4px; }
+  #ttStatus { padding:8px 10px; border:1px solid #2a3355; border-radius:8px;
+              background:#101024; font-size:13px; margin-top:6px; }
 </style>
 </head>
 <body>
@@ -117,6 +130,66 @@
   <button id="groupDelete" class="mini">削除</button>
 </div>
 <div id="groupList"><div class="note">グループがありません。名前を入れて作成してください。</div></div>
+
+
+<h2>タイムテーブル＋ジャンルプレイリスト</h2>
+<div id="ttStatus">タイムテーブル停止中（手動モード）。</div>
+<div class="row" style="margin-top:6px">
+  <button id="ttStartClock">▶ 時刻通りに開始</button>
+  <button id="ttStartNow">今から開始</button>
+  <button id="ttPause">一時停止</button>
+  <button id="ttSkip">素材スキップ</button>
+  <button id="ttExtend">枠延長 +10分</button>
+  <button id="ttNextDj">次のDJへ</button>
+  <button id="ttStop">停止</button>
+</div>
+<div class="row" style="margin-top:6px">
+  <label>素材尺
+    <select id="ttMaterialMin">
+      <option value="2">2分</option><option value="3" selected>3分</option>
+      <option value="4">4分</option><option value="5">5分</option>
+    </select></label>
+  <label>セットオフ <input id="ttSetOffMin" type="number" min="0" max="15" value="5" style="width:56px"> 分</label>
+  <button id="ttPreviewBtn">一晩分を編成プレビュー</button>
+</div>
+<div id="ttInfo" class="note"></div>
+<div id="ttRows"></div>
+<div class="row" style="margin-top:6px">
+  <button id="ttAddRow" class="mini">＋ DJ枠を追加</button>
+</div>
+<textarea id="ttPaste" rows="4" placeholder="タイムテーブルを貼り付け（例: 23:00-24:00 DJ NAME (ClassicTrance)）"></textarea>
+<div class="row" style="margin-top:6px">
+  <button id="ttParse" class="mini">貼り付けを解析して反映</button>
+</div>
+<div class="row" style="margin-top:8px">
+  <select id="ttTemplateSel"></select>
+  <button id="ttTemplateLoad" class="mini">読込</button>
+  <button id="ttTemplateDelete" class="mini">削除</button>
+  <input id="ttTemplateName" placeholder="テンプレート名" style="width:130px">
+  <button id="ttTemplateSave" class="mini">保存</button>
+  <button id="ttExport" class="mini">書き出し</button>
+  <label class="mini">読み込み <input id="ttImportFile" type="file" accept=".json" style="width:180px"></label>
+</div>
+<div id="ttPreview"></div>
+
+<h2>ジャンルレシピ編集</h2>
+<div class="row">
+  <select id="ttRecipeSel"></select>
+  <input id="ttRecipeName" style="width:170px">
+  <button id="ttRecipeSave">保存</button>
+  <button id="ttRecipeDup" class="mini">複製</button>
+  <button id="ttRecipeNew" class="mini">新規</button>
+  <button id="ttRecipeDelete" class="mini">削除</button>
+  <button id="ttRecipeReset" class="mini">プリセットに戻す</button>
+</div>
+<div class="row" style="margin-top:6px">
+  <label>勢い <input id="ttRecipeEnergy" type="number" min="1" max="5" step="0.5" style="width:56px"></label>
+  <label>明るさ <input id="ttRecipeBrightness" type="number" min="1" max="5" step="0.5" style="width:56px"></label>
+  <label>動き <input id="ttRecipeMotion" type="number" min="1" max="5" step="0.5" style="width:56px"></label>
+  <label>BPM <input id="ttRecipeBpmLo" type="number" style="width:64px">〜<input id="ttRecipeBpmHi" type="number" style="width:64px"></label>
+</div>
+<div id="ttTagGrid"></div>
+<p class="note">テーマタグの重み（1〜3）でジャンルの素材傾向を決めます。レシピとタイムテーブルはこのブラウザに保存されます。</p>
 
 <h2>BPM</h2>
 <div class="row">
@@ -520,6 +593,7 @@
         });
         sel.value = cur;
         renderList(); renderPlaylist(); renderGroups();
+        document.dispatchEvent(new Event('vj-assets-loaded'));
         if (lastState) $('current').textContent = '▶ ' + displayName(lastState.file);
       })
       .catch(function (e) {
@@ -601,9 +675,464 @@
     if (keys.indexOf(e.key) !== -1) { e.preventDefault(); sendKey(e.key, e.shiftKey); }
   });
 
+  window.__vjControl = {
+    getAssets: function () { return assets; },
+    play: play, displayName: displayName, currentBpm: currentBpm,
+    setAutoOff: function () { setMode('off'); }
+  };
   renderPlaylist(); renderGroups();
   loadList();
 })();
+</script>
+<script src="timetable-logic.js"></script>
+<script>
+(function () {
+  'use strict';
+  var L = window.VJTimetable;
+  if (!L) return;
+  var $ = function (id) { return document.getElementById(id); };
+  function loadJSON(key, fallback) {
+    try {
+      var v = JSON.parse(localStorage.getItem(key) || 'null');
+      return v == null ? fallback : v;
+    } catch (e) { return fallback; }
+  }
+  function saveJSON(key, v) {
+    try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {}
+  }
+  function clone(v) { return JSON.parse(JSON.stringify(v)); }
+
+  var recipes = loadJSON('vj-recipes', null);
+  if (!recipes || !recipes.length) recipes = clone(L.PRESET_RECIPES);
+  var rows = loadJSON('vj-timetable', [
+    { dj: 'DJ A', start: '23:00', end: '24:00', recipeId: 'classic-trance' },
+    { dj: 'DJ B', start: '0:00', end: '1:00', recipeId: 'techno' }
+  ]);
+  var templates = loadJSON('vj-tt-templates', []);
+  var overrides = loadJSON('vj-meta-overrides', {});
+  var editingRecipeId = recipes[0] && recipes[0].id;
+
+  function recipesById() {
+    var m = {};
+    recipes.forEach(function (r) { m[r.id] = r; });
+    return m;
+  }
+  function getRecipe(id) { return recipesById()[id] || recipes[0]; }
+  function assets() {
+    return (window.__vjControl && window.__vjControl.getAssets()) || [];
+  }
+
+  // ---------- recipe editor ----------
+  function renderRecipeOptions() {
+    [$('ttRecipeSel')].forEach(function (sel) {
+      sel.innerHTML = '';
+      recipes.forEach(function (r) {
+        var o = document.createElement('option');
+        o.value = r.id; o.textContent = r.name + (r.preset ? '' : ' *');
+        sel.appendChild(o);
+      });
+      sel.value = editingRecipeId;
+    });
+  }
+  function renderTagGrid(recipe) {
+    var grid = $('ttTagGrid');
+    grid.innerHTML = '';
+    L.TAGS.forEach(function (tag) {
+      var label = document.createElement('label');
+      label.className = 'ttTag';
+      var span = document.createElement('span');
+      span.textContent = tag;
+      var sel = document.createElement('select');
+      sel.dataset.tag = tag;
+      [0, 1, 2, 3].forEach(function (w) {
+        var o = document.createElement('option');
+        o.value = w; o.textContent = w === 0 ? '-' : w;
+        sel.appendChild(o);
+      });
+      sel.value = (recipe.tags && recipe.tags[tag]) || 0;
+      label.appendChild(span); label.appendChild(sel);
+      grid.appendChild(label);
+    });
+  }
+  function renderRecipeEditor() {
+    var r = getRecipe(editingRecipeId);
+    if (!r) return;
+    editingRecipeId = r.id;
+    renderRecipeOptions();
+    $('ttRecipeName').value = r.name;
+    $('ttRecipeEnergy').value = r.energy;
+    $('ttRecipeBrightness').value = r.brightness;
+    $('ttRecipeMotion').value = r.motion;
+    $('ttRecipeBpmLo').value = r.bpm[0];
+    $('ttRecipeBpmHi').value = r.bpm[1];
+    renderTagGrid(r);
+  }
+  function readRecipeEditor() {
+    var r = getRecipe(editingRecipeId);
+    if (!r) return;
+    r.name = $('ttRecipeName').value.trim() || r.name;
+    r.energy = parseFloat($('ttRecipeEnergy').value) || r.energy;
+    r.brightness = parseFloat($('ttRecipeBrightness').value) || r.brightness;
+    r.motion = parseFloat($('ttRecipeMotion').value) || r.motion;
+    r.bpm = [parseInt($('ttRecipeBpmLo').value, 10) || r.bpm[0],
+             parseInt($('ttRecipeBpmHi').value, 10) || r.bpm[1]];
+    r.tags = {};
+    Array.prototype.forEach.call($('ttTagGrid').querySelectorAll('select'), function (sel) {
+      var w = parseInt(sel.value, 10);
+      if (w > 0) r.tags[sel.dataset.tag] = w;
+    });
+    saveJSON('vj-recipes', recipes);
+    renderRecipeOptions(); renderRows();
+    $('ttInfo').textContent = 'レシピ「' + r.name + '」を保存しました。';
+  }
+
+  // ---------- timetable rows ----------
+  function renderRows() {
+    var box = $('ttRows');
+    box.innerHTML = '';
+    rows.forEach(function (row, i) {
+      var div = document.createElement('div');
+      div.className = 'row ttRow';
+      function input(value, width, onChange, type) {
+        var el = document.createElement('input');
+        el.type = type || 'text'; el.value = value; el.style.width = width;
+        el.addEventListener('change', function () { onChange(el.value); persistRows(); });
+        return el;
+      }
+      div.appendChild(input(row.dj, '110px', function (v) { row.dj = v; }));
+      div.appendChild(input(row.start, '72px', function (v) { row.start = v; }));
+      var tilde = document.createElement('span'); tilde.textContent = '〜';
+      div.appendChild(tilde);
+      div.appendChild(input(row.end, '72px', function (v) { row.end = v; }));
+      var sel = document.createElement('select');
+      recipes.forEach(function (r) {
+        var o = document.createElement('option');
+        o.value = r.id; o.textContent = r.name;
+        sel.appendChild(o);
+      });
+      sel.value = getRecipe(row.recipeId) ? row.recipeId : recipes[0].id;
+      sel.addEventListener('change', function () { row.recipeId = sel.value; persistRows(); });
+      div.appendChild(sel);
+      var del = document.createElement('button');
+      del.className = 'mini'; del.textContent = '✕';
+      del.addEventListener('click', function () {
+        rows.splice(i, 1); persistRows(); renderRows();
+      });
+      div.appendChild(del);
+      box.appendChild(div);
+    });
+  }
+  function persistRows() { saveJSON('vj-timetable', rows); }
+  function parseClock(s) {
+    var m = String(s || '').match(/(\d{1,2})[:：](\d{2})/);
+    return m ? (+m[1]) * 60 + (+m[2]) : null;
+  }
+  function currentSlots() {
+    var raw = [];
+    rows.forEach(function (r) {
+      var start = parseClock(r.start), end = parseClock(r.end);
+      if (start == null) return;
+      if (end == null) end = start + 60;
+      raw.push({ dj: r.dj || 'DJ', startMin: start, endMin: end, recipeId: r.recipeId });
+    });
+    return L.normalizeSlots(raw);
+  }
+  function compile() {
+    var slots = currentSlots();
+    if (!slots.length) { $('ttInfo').textContent = 'タイムテーブルが空です。'; return null; }
+    if (!assets().length) { $('ttInfo').textContent = '素材一覧の取得待ちです。少し待ってから再度押してください。'; return null; }
+    var today = new Date();
+    var seed = today.getFullYear() + '-' + (today.getMonth() + 1) + '-' + today.getDate();
+    return L.compilePlan(slots, assets(), recipesById(), {
+      materialMin: parseFloat($('ttMaterialMin').value) || 3,
+      setOffMin: parseFloat($('ttSetOffMin').value),
+      seed: seed, overrides: overrides,
+      bpm: window.__vjControl ? window.__vjControl.currentBpm() : null
+    });
+  }
+  var PHASE_LABEL = { intro: 'イントロ', main: '', cooldown: 'クールダウン' };
+  function renderPreview(segments) {
+    var box = $('ttPreview');
+    box.innerHTML = '';
+    if (!segments || !segments.length) {
+      box.innerHTML = '<div class="note">編成できませんでした。</div>';
+      return;
+    }
+    var lastSlot = -1;
+    segments.forEach(function (seg) {
+      if (seg.slotIndex !== lastSlot) {
+        lastSlot = seg.slotIndex;
+        var head = document.createElement('div');
+        head.className = 'groupHead';
+        head.textContent = L.formatMin(seg.startMin) + ' ' + seg.dj +
+          '（' + seg.recipeName + '）';
+        box.appendChild(head);
+      }
+      var line = document.createElement('div');
+      line.className = 'ttSeg';
+      line.dataset.index = seg.index;
+      line.textContent = L.formatMin(seg.startMin) + '–' + L.formatMin(seg.endMin) +
+        ' ' + seg.display + (PHASE_LABEL[seg.phase] ? ' [' + PHASE_LABEL[seg.phase] + ']' : '') +
+        ' 勢い' + seg.energy;
+      box.appendChild(line);
+    });
+  }
+
+  // ---------- live run ----------
+  var plan = null, epoch = 0, tickTimer = null, pausedAt = 0, playingIndex = -1;
+  function nowMin() { return (Date.now() - epoch) / 60000; }
+  function segmentAt(min) {
+    if (!plan) return null;
+    for (var i = 0; i < plan.length; i++) {
+      if (min >= plan[i].startMin && min < plan[i].endMin) return plan[i];
+    }
+    return null;
+  }
+  function fmtRemain(min) {
+    var sec = Math.max(0, Math.round(min * 60));
+    return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2);
+  }
+  function tick() {
+    if (!plan) return;
+    var min = nowMin();
+    var seg = segmentAt(min);
+    if (!seg) {
+      if (plan.length && min < plan[0].startMin) {
+        $('ttStatus').textContent = '開始待ち ' + L.formatMin(plan[0].startMin) +
+          ' ' + plan[0].dj + '（あと' + fmtRemain(plan[0].startMin - min) + '）';
+        return;
+      }
+      stopRun('タイムテーブル終了。手動モードに戻りました。');
+      return;
+    }
+    if (seg.index !== playingIndex) {
+      playingIndex = seg.index;
+      if (window.__vjControl) window.__vjControl.play(seg.file);
+      Array.prototype.forEach.call($('ttPreview').querySelectorAll('.ttSeg'), function (el) {
+        el.classList.toggle('playing', +el.dataset.index === seg.index);
+      });
+    }
+    var next = plan[seg.index + 1];
+    $('ttStatus').textContent =
+      '▶ ' + seg.dj + '（' + seg.recipeName + '）' +
+      (PHASE_LABEL[seg.phase] ? ' [' + PHASE_LABEL[seg.phase] + ']' : '') +
+      ' ' + seg.display + ' 残り' + fmtRemain(seg.endMin - min) +
+      (next ? ' ／ 次: ' + (next.slotIndex !== seg.slotIndex
+        ? next.dj + '（' + next.recipeName + '）' : next.display) : ' ／ 次: 終了');
+  }
+  function startRun(mode) {
+    var segments = compile();
+    if (!segments || !segments.length) return;
+    plan = segments;
+    renderPreview(plan);
+    if (window.__vjControl) window.__vjControl.setAutoOff();
+    var first = plan[0].startMin;
+    if (mode === 'now') {
+      epoch = Date.now() - first * 60000;
+    } else {
+      // Anchor the plan to today's clock; if that puts the whole plan
+      // in the past, it belongs to last night (overnight timetable).
+      var d = new Date();
+      d.setHours(0, 0, 0, 0);
+      epoch = d.getTime();
+      if (nowMin() > plan[plan.length - 1].endMin ||
+          nowMin() < plan[0].startMin - 720) epoch -= 86400000;
+    }
+    pausedAt = 0; playingIndex = -1;
+    clearInterval(tickTimer);
+    tickTimer = setInterval(tick, 1000);
+    tick();
+    $('ttInfo').textContent = mode === 'now'
+      ? 'タイムテーブルを今から開始しました。' : 'タイムテーブルを時刻通りに開始しました。';
+  }
+  function stopRun(msg) {
+    clearInterval(tickTimer); tickTimer = null;
+    plan = null; playingIndex = -1; pausedAt = 0;
+    $('ttStatus').textContent = msg || 'タイムテーブル停止中（手動モード）。';
+  }
+
+  // ---------- wiring ----------
+  $('ttRecipeSel').addEventListener('change', function () {
+    editingRecipeId = $('ttRecipeSel').value; renderRecipeEditor();
+  });
+  $('ttRecipeSave').addEventListener('click', readRecipeEditor);
+  $('ttRecipeDup').addEventListener('click', function () {
+    var src = getRecipe(editingRecipeId);
+    var copy = clone(src);
+    copy.id = 'recipe-' + Date.now();
+    copy.name = src.name + ' コピー';
+    copy.preset = false;
+    recipes.push(copy); editingRecipeId = copy.id;
+    saveJSON('vj-recipes', recipes);
+    renderRecipeEditor(); renderRows();
+  });
+  $('ttRecipeNew').addEventListener('click', function () {
+    var r = { id: 'recipe-' + Date.now(), name: '新しいレシピ', tags: { '光': 1 },
+              energy: 3, brightness: 3, motion: 3, bpm: [120, 140],
+              aliases: [], preset: false };
+    recipes.push(r); editingRecipeId = r.id;
+    saveJSON('vj-recipes', recipes);
+    renderRecipeEditor(); renderRows();
+  });
+  $('ttRecipeDelete').addEventListener('click', function () {
+    if (recipes.length <= 1) return;
+    var deletedId = editingRecipeId;
+    recipes = recipes.filter(function (r) { return r.id !== deletedId; });
+    editingRecipeId = recipes[0].id;
+    rows.forEach(function (row) {
+      if (row.recipeId === deletedId) row.recipeId = recipes[0].id;
+    });
+    persistRows();
+    saveJSON('vj-recipes', recipes);
+    renderRecipeEditor(); renderRows();
+  });
+  $('ttRecipeReset').addEventListener('click', function () {
+    recipes = clone(L.PRESET_RECIPES);
+    editingRecipeId = recipes[0].id;
+    saveJSON('vj-recipes', recipes);
+    renderRecipeEditor(); renderRows();
+    $('ttInfo').textContent = 'プリセットに戻しました。';
+  });
+  $('ttAddRow').addEventListener('click', function () {
+    var last = rows[rows.length - 1];
+    var startMin = last ? parseClock(last.end) : 1380;
+    if (startMin == null) startMin = 1380;
+    rows.push({ dj: 'DJ', start: L.formatMin(startMin),
+                end: L.formatMin(startMin + 60), recipeId: recipes[0].id });
+    persistRows(); renderRows();
+  });
+  $('ttParse').addEventListener('click', function () {
+    var slots = L.parseTimetableText($('ttPaste').value, recipes);
+    if (!slots.length) { $('ttInfo').textContent = '解析できませんでした。時刻を含む行を貼ってください。'; return; }
+    rows = slots.map(function (s) {
+      return { dj: s.dj, start: L.formatMin(s.startMin),
+               end: L.formatMin(s.endMin), recipeId: s.recipeId };
+    });
+    persistRows(); renderRows();
+    $('ttInfo').textContent = slots.length + '枠を読み取りました。';
+  });
+
+  function renderTemplates() {
+    var sel = $('ttTemplateSel');
+    sel.innerHTML = '';
+    templates.forEach(function (t, i) {
+      var o = document.createElement('option');
+      o.value = i; o.textContent = t.name;
+      sel.appendChild(o);
+    });
+  }
+  $('ttTemplateSave').addEventListener('click', function () {
+    var name = $('ttTemplateName').value.trim() || 'テンプレート' + (templates.length + 1);
+    templates = templates.filter(function (t) { return t.name !== name; });
+    templates.push({ name: name, rows: clone(rows) });
+    saveJSON('vj-tt-templates', templates);
+    renderTemplates();
+    $('ttInfo').textContent = 'テンプレート「' + name + '」を保存しました。';
+  });
+  $('ttTemplateLoad').addEventListener('click', function () {
+    var t = templates[+$('ttTemplateSel').value];
+    if (!t) return;
+    rows = clone(t.rows); persistRows(); renderRows();
+    $('ttInfo').textContent = 'テンプレート「' + t.name + '」を読み込みました。';
+  });
+  $('ttTemplateDelete').addEventListener('click', function () {
+    templates.splice(+$('ttTemplateSel').value, 1);
+    saveJSON('vj-tt-templates', templates);
+    renderTemplates();
+  });
+  $('ttExport').addEventListener('click', function () {
+    var data = JSON.stringify({ rows: rows, recipes: recipes, templates: templates }, null, 2);
+    var blob = new Blob([data], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'vj-timetable.json';
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+  $('ttImportFile').addEventListener('change', function () {
+    var file = $('ttImportFile').files[0];
+    if (!file) return;
+    file.text().then(function (text) {
+      try {
+        var data = JSON.parse(text);
+        if (data.rows) { rows = data.rows; persistRows(); }
+        if (data.recipes && data.recipes.length) {
+          recipes = data.recipes; editingRecipeId = recipes[0].id;
+          saveJSON('vj-recipes', recipes);
+        }
+        if (data.templates) { templates = data.templates; saveJSON('vj-tt-templates', templates); }
+        renderRecipeEditor(); renderRows(); renderTemplates();
+        $('ttInfo').textContent = '読み込みました。';
+      } catch (e) {
+        $('ttInfo').textContent = '読み込みに失敗しました（JSON形式を確認してください）。';
+      }
+    });
+  });
+
+  $('ttPreviewBtn').addEventListener('click', function () {
+    var segments = compile();
+    if (segments) {
+      renderPreview(segments);
+      $('ttInfo').textContent = '一晩分を編成しました（素材' + segments.length + '本）。';
+    }
+  });
+  $('ttStartNow').addEventListener('click', function () { startRun('now'); });
+  $('ttStartClock').addEventListener('click', function () { startRun('clock'); });
+  $('ttPause').addEventListener('click', function () {
+    if (!plan) return;
+    if (pausedAt) {
+      epoch += Date.now() - pausedAt;
+      pausedAt = 0;
+      tickTimer = setInterval(tick, 1000);
+      $('ttPause').textContent = '一時停止';
+      tick();
+    } else {
+      pausedAt = Date.now();
+      clearInterval(tickTimer); tickTimer = null;
+      $('ttPause').textContent = '再開';
+      $('ttStatus').textContent += '（一時停止中）';
+    }
+  });
+  $('ttSkip').addEventListener('click', function () {
+    if (!plan) return;
+    var seg = segmentAt(nowMin());
+    if (seg) { epoch -= (seg.endMin - nowMin()) * 60000; tick(); }
+  });
+  $('ttExtend').addEventListener('click', function () {
+    if (!plan) return;
+    var seg = segmentAt(nowMin());
+    if (!seg) return;
+    seg.endMin += 10;
+    for (var i = seg.index + 1; i < plan.length; i++) {
+      plan[i].startMin += 10; plan[i].endMin += 10;
+    }
+    renderPreview(plan);
+    $('ttInfo').textContent = seg.dj + ' の枠を10分延長しました。';
+    tick();
+  });
+  $('ttNextDj').addEventListener('click', function () {
+    if (!plan) return;
+    var seg = segmentAt(nowMin());
+    var curSlot = seg ? seg.slotIndex : -1;
+    var next = null;
+    for (var i = 0; i < plan.length; i++) {
+      if (plan[i].slotIndex > curSlot) { next = plan[i]; break; }
+    }
+    if (!next) { $('ttInfo').textContent = '次のDJ枠がありません。'; return; }
+    epoch -= (next.startMin - nowMin()) * 60000;
+    tick();
+  });
+  $('ttStop').addEventListener('click', function () { stopRun(); });
+
+  document.addEventListener('vj-assets-loaded', function () {
+    $('ttInfo').textContent = '素材' + assets().length + '件で編成できます。';
+  });
+
+  renderRecipeEditor();
+  renderRows();
+  renderTemplates();
+})();
+
 </script>
 </body>
 </html>
