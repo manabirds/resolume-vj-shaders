@@ -1,0 +1,56 @@
+/*{ "ISFVSN": "2.0", "TYPE": "SOURCE", "DESCRIPTION": "[Layer3 / Blend: Add or Screen] Polar radar sweep with concentric range rings and target blips on a pure pitch-black background with wide negative space for LED overlay.", "INPUTS": [ { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.8, "MIN": 0.0, "MAX": 3.5 }, { "NAME": "uRings", "TYPE": "float", "DEFAULT": 5.0, "MIN": 2.0, "MAX": 10.0 }, { "NAME": "uSweepFade", "TYPE": "float", "DEFAULT": 4.0, "MIN": 1.0, "MAX": 12.0 }, { "NAME": "uBlipCount", "TYPE": "float", "DEFAULT": 6.0, "MIN": 0.0, "MAX": 8.0 }, { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }, { "NAME": "uAlphaMode", "TYPE": "bool", "DEFAULT": true } ] }*/
+const float TWO_PI = 6.28318530718;
+
+float rand(vec2 co){
+    return fract(sin(dot(co.xy ,vec2(12.9898,78.233))) * 43758.5453);
+}
+
+void main() {
+    vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
+    float r = length(uv);
+    float theta = atan(uv.y, uv.x);
+    if (theta < 0.0) theta += TWO_PI;
+
+    float t = mod(TIME * uSpeed, 8.0) / 8.0;
+    float rot = t * TWO_PI;
+
+    vec3 col = vec3(0.0);
+
+    float ringDist = abs(fract(r * uRings) - 0.5);
+    float rings = smoothstep(0.45, 0.48, ringDist) * 0.3;
+    col += vec3(0.0, 0.6, 0.8) * rings;
+
+    float crosshair = step(abs(uv.x), 0.002) + step(abs(uv.y), 0.002);
+    col += vec3(0.0, 0.4, 0.5) * crosshair * step(r, 0.45);
+
+    float angleDiff = mod(theta - rot, TWO_PI);
+    float sweep = exp(-uSweepFade * angleDiff);
+    col += vec3(0.0, 1.0, 0.9) * sweep;
+
+    float audioBoost = pow(clamp(uAudioHigh, 0.0, 1.0), 2.5);
+    
+    for(int i = 0; i < 8; i++) {
+        if(float(i) < uBlipCount) {
+            float id = float(i) + 1.0;
+            float blipAngle = mod(id * 2.45, TWO_PI);
+            float blipDist = 0.15 + 0.25 * rand(vec2(id, 1.3));
+            vec2 blipPos = vec2(blipDist * cos(blipAngle), blipDist * sin(blipAngle));
+            float d = length(uv - blipPos);
+            float timeSinceSweep = mod(rot - blipAngle, TWO_PI);
+            float flash = exp(-5.0 * timeSinceSweep) * step(0.0, timeSinceSweep);
+            flash += audioBoost * 1.5;
+            float blip = smoothstep(0.03, 0.01, d) * clamp(flash, 0.0, 1.0);
+            col += vec3(1.0, 1.0, 1.0) * blip;
+        }
+    }
+
+    float luma = dot(col, vec3(0.299, 0.587, 0.114));
+    col *= smoothstep(0.02, 0.08, luma);
+
+    float alpha = 1.0;
+    if (uAlphaMode) {
+        alpha = clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0);
+    }
+
+    gl_FragColor = vec4(col, alpha);
+}
