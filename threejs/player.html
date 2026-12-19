@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VJ Player</title>
+<style>
+  html, body { margin:0; padding:0; width:100%; height:100%;
+               background:#000; overflow:hidden; }
+  #asset { position:absolute; inset:0; width:100%; height:100%;
+           border:0; display:block; }
+  .fx { position:absolute; inset:0; pointer-events:none; opacity:0; }
+  /* Soft centre glow whose opacity follows the audio level. */
+  #fxGlow { background:radial-gradient(circle at 50% 50%,
+              rgba(255,255,255,.9) 0%, rgba(255,255,255,.35) 42%,
+              rgba(255,255,255,0) 72%);
+            mix-blend-mode:screen; }
+  /* Edge vignette pulse (inset shadow, no layout cost). */
+  #fxEdge { box-shadow:inset 0 0 18vmax 6vmax rgba(255,255,255,.85);
+            mix-blend-mode:screen; }
+  /* Expanding ring on onset pulses. */
+  #fxRing { display:flex; align-items:center; justify-content:center; }
+  #fxRingShape { width:62vmin; height:62vmin; border-radius:50%;
+                 border:1.2vmin solid rgba(255,255,255,.9);
+                 box-sizing:border-box; }
+</style>
+</head>
+<body>
+<iframe id="asset" title="VJ素材"></iframe>
+<div id="fxGlow" class="fx"></div>
+<div id="fxEdge" class="fx"></div>
+<div id="fxRing" class="fx"><div id="fxRingShape"></div></div>
+<script src="audio-fx-logic.js"></script>
+<script>
+(function () {
+  'use strict';
+  var L = window.VJAudioFx;
+  var q = new URLSearchParams(location.search);
+  var file = q.get('file') || '';
+  var bpm = q.get('bpm') || '';
+  // Only plain asset filenames from inbox/ are accepted here.
+  var frame = document.getElementById('asset');
+  if (/^[A-Za-z0-9_.-]+\.html$/.test(file)) {
+    frame.src = 'inbox/' + file + '?spout=1' +
+      (bpm ? '&bpm=' + encodeURIComponent(bpm) : '');
+  }
+
+  var glow = document.getElementById('fxGlow');
+  var edge = document.getElementById('fxEdge');
+  var ring = document.getElementById('fxRing');
+  var ringShape = document.getElementById('fxRingShape');
+  var smoother = L ? new L.FxSmoother() : null;
+  var settings = { enabled: false, mode: 'glow', intensity: 0.6 };
+  var levels = { low: 0, mid: 0, high: 0 };
+  var pendingOnset = false;
+  var lastMsgAt = 0;
+
+  var bc = null;
+  try { bc = new BroadcastChannel('vj-control'); } catch (e) { bc = null; }
+  if (bc) {
+    bc.onmessage = function (ev) {
+      var m = ev.data || {};
+      if (m.type !== 'audiofx') return; // asset cmds/state pass through
+      settings = L ? L.normalizeSettings(m.settings) : settings;
+      if (m.levels) levels = m.levels;
+      if (m.onset) pendingOnset = true;
+      lastMsgAt = performance.now();
+      if (!settings.enabled && smoother) smoother.reset();
+    };
+  }
+
+  function frameLoop(now) {
+    requestAnimationFrame(frameLoop);
+    if (!L || !smoother) return;
+    // If the control window goes away, fade the overlay out instead
+    // of freezing a bright layer on the Spout output.
+    var stale = !lastMsgAt || now - lastMsgAt > 1500;
+    var target = stale ? { low: 0, mid: 0, high: 0 } : levels;
+    var state = smoother.push(target, pendingOnset && !stale, now);
+    pendingOnset = false;
+    var p = L.overlayParams(state,
+      stale ? { enabled: false } : settings);
+    glow.style.opacity = p.glowOpacity.toFixed(3);
+    edge.style.opacity = p.edgeOpacity.toFixed(3);
+    ring.style.opacity = p.ringOpacity.toFixed(3);
+    ringShape.style.transform = 'scale(' + p.ringScale.toFixed(3) + ')';
+    var tint = 'hue-rotate(' + (p.hueDeg - 220) + 'deg)';
+    glow.style.filter = tint;
+    edge.style.filter = tint;
+    ringShape.style.filter = tint;
+  }
+  requestAnimationFrame(frameLoop);
+})();
+</script>
+</body>
+</html>

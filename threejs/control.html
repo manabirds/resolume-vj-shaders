@@ -222,6 +222,19 @@
 </div>
 <p class="note" id="bpmListenStatus">ミキサーのライン入力推奨（会場マイクより安定）。音声はこのブラウザ内だけで処理し、サーバーへ送信しません。信頼度が低い間は自動適用しません。</p>
 
+<h2>音響反映エフェクト</h2>
+<div class="row">
+  <label class="chk"><input type="checkbox" id="fxEnable"> 有効にする</label>
+  <select id="fxMode">
+    <option value="glow">グロー（明るさ）</option>
+    <option value="ring">リング（拍パルス）</option>
+    <option value="edge">エッジ（周辺）</option>
+  </select>
+  <label>強さ <input id="fxIntensity" type="range" min="0" max="100" value="60" style="width:110px"></label>
+  <span id="fxIntensityVal" class="note">60%</span>
+</div>
+<p class="note" id="fxStatus">上の「判定開始」で同じ音声入力から低域・中域・高域を読み、素材ウィンドウ側にオーバーレイを重ねます。点滅は最大3回/秒・明るさ上限付き。有効時は素材をプレイヤーシェル（player.html）で開きます。既に直接開いている素材ウィンドウには重ならないため、一度閉じて素材を選び直してください。</p>
+
 <h2>速度・演出</h2>
 <div class="row">
   <button data-key="z">速度 ÷2 (Z)</button>
@@ -433,6 +446,9 @@
     if (recentPlayed.length > 12) recentPlayed.shift();
     if (connected()) {
       send({ type: 'cmd', cmd: 'navigate', file: file });
+    } else if (loadJSON('vj-audio-fx', {}).enabled) {
+      window.open('player.html?file=' + encodeURIComponent(file) +
+        '&bpm=' + encodeURIComponent(currentBpm()), 'vj-asset');
     } else {
       window.open('inbox/' + file + '?spout=1&bpm=' +
         encodeURIComponent(currentBpm()), 'vj-asset');
@@ -1233,7 +1249,11 @@
     for (var i = lo; i <= hi; i++) sum += bins[i];
     var energy = (sum / (hi - lo + 1)) / 255;
     var now = performance.now();
-    if (detector.push(energy, now)) onsets.push(now);
+    var isOnset = detector.push(energy, now);
+    if (isOnset) onsets.push(now);
+    if (window.__vjAudioFx) {
+      window.__vjAudioFx.send(bins, audioCtx.sampleRate, isOnset, now);
+    }
     while (onsets.length && onsets[0] < now - WINDOW_MS) onsets.shift();
     estimate = L.estimateBpm(onsets);
     showEstimate();
@@ -1305,6 +1325,64 @@
     if (cur) applyBpm(cur * 2);
   });
   refreshDevices();
+})();
+</script>
+<script src="audio-fx-logic.js"></script>
+<script>
+(function () {
+  'use strict';
+  var L = window.VJAudioFx;
+  if (!L) return;
+  var $ = function (id) { return document.getElementById(id); };
+  var bc = null;
+  try { bc = new BroadcastChannel('vj-control'); } catch (e) { bc = null; }
+  var lastSentAt = 0, pendingOnset = false;
+
+  function loadSettings() {
+    try {
+      return L.normalizeSettings(
+        JSON.parse(localStorage.getItem('vj-audio-fx') || 'null') || {});
+    } catch (e) { return L.normalizeSettings({}); }
+  }
+  var settings = loadSettings();
+  $('fxEnable').checked = settings.enabled;
+  $('fxMode').value = settings.mode;
+  $('fxIntensity').value = Math.round(settings.intensity * 100);
+  $('fxIntensityVal').textContent = $('fxIntensity').value + '%';
+
+  function broadcast(levels, onset) {
+    if (!bc) return;
+    bc.postMessage({ type: 'audiofx', settings: settings,
+                     levels: levels || { low: 0, mid: 0, high: 0 },
+                     onset: !!onset });
+  }
+  function save() {
+    settings = L.normalizeSettings({
+      enabled: $('fxEnable').checked,
+      mode: $('fxMode').value,
+      intensity: parseInt($('fxIntensity').value, 10) / 100
+    });
+    $('fxIntensityVal').textContent =
+      Math.round(settings.intensity * 100) + '%';
+    try { localStorage.setItem('vj-audio-fx', JSON.stringify(settings)); }
+    catch (e) {}
+    broadcast(null, false); // apply/clear on the player immediately
+  }
+  $('fxEnable').addEventListener('change', save);
+  $('fxMode').addEventListener('change', save);
+  $('fxIntensity').addEventListener('input', save);
+
+  window.__vjAudioFx = {
+    // Called from the BPM-detection tick with the shared analyser bins.
+    send: function (bins, sampleRate, onset, now) {
+      if (!settings.enabled) return;
+      if (onset) pendingOnset = true;
+      if (now - lastSentAt < 33) return; // ~30fps is plenty for overlay
+      lastSentAt = now;
+      broadcast(L.bandEnergies(bins, sampleRate), pendingOnset);
+      pendingOnset = false;
+    }
+  };
 })();
 </script>
 </body>
