@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PRISMSHARD_L3_ShogunGoldV02 — クリスタル破片楕円軌道</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; }
+    canvas { display: block; width: 100%; height: 100%; }
+  </style>
+</head>
+<body>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(() => {
+  'use strict';
+  const params = new URLSearchParams(window.location.search);
+  const defaultAlpha = 1;
+  const alphaParam = params.get('alpha');
+  const layerParam = params.get('layer');
+  const useAlpha = alphaParam !== null ? alphaParam === '1' : (layerParam === '3' ? true : defaultAlpha === 1);
+  const quality = (params.get('quality') || 'mid').toLowerCase();
+  const qScale = quality === 'low' ? 0.6 : (quality === 'high' ? 1.35 : 1.0);
+  const maxPR = quality === 'low' ? 1.0 : (quality === 'high' ? 2.0 : 1.5);
+  const gainParam = Math.max(0.1, parseFloat(params.get('gain') || '1.0') || 1.0);
+  const speedParam = Math.max(0.0, parseFloat(params.get('speed') || '1.0') || 1.0);
+  let bpm = Math.max(60, Math.min(200, parseFloat(params.get('bpm') || '138') || 138));
+  let speedMul = speedParam;
+  let turboBoost = 1.0;
+
+  if (useAlpha) {
+    document.documentElement.style.background = 'transparent';
+    document.body.style.background = 'transparent';
+  } else {
+    document.body.style.background = '#08040a';
+  }
+
+  const renderer = new THREE.WebGLRenderer({
+    alpha: true,
+    premultipliedAlpha: false,
+    antialias: quality !== 'low',
+    preserveDrawingBuffer: true,
+    powerPreference: 'high-performance'
+  });
+  renderer.debug.checkShaderErrors = false;
+  let currentPR = Math.min(window.devicePixelRatio || 1, maxPR);
+  renderer.setPixelRatio(currentPR);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.95;
+  renderer.setClearColor(0x08040a, useAlpha ? 0 : 1);
+  document.body.appendChild(renderer.domElement);
+
+  let contextLost = false;
+  renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); contextLost = true; }, false);
+  renderer.domElement.addEventListener('webglcontextrestored', () => { contextLost = false; }, false);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.5, 160);
+  camera.position.set(0, 1.2, 13.0);
+
+  // Audio state with exponential smoothing (prev * 0.85 + curr * 0.15)
+  const audio = { bass: 0.25, mid: 0.25, high: 0.15 };
+  let syncedAudio = null;
+  let syncedAudioAt = 0;
+  let liveControlCallbacks = [];
+
+  window.addEventListener('message', (ev) => {
+    const d = ev.data;
+    if (!d || typeof d !== 'object') return;
+    if (d.type === 'threejs-audio' && d.audio) {
+      syncedAudio = d.audio;
+      syncedAudioAt = performance.now();
+      if (d.bpm) bpm = d.bpm;
+    } else if (d.type === 'threejs-control' && d.payload) {
+      if (d.payload.bpm) bpm = d.payload.bpm;
+      liveControlCallbacks.forEach(fn => fn(d.payload));
+    }
+  });
+
+  try {
+    const bc = new BroadcastChannel('vj-threejs-sync');
+    bc.onmessage = (ev) => {
+      const d = ev.data;
+      if (!d || typeof d !== 'object') return;
+      if (d.type === 'threejs-audio' && d.audio) {
+        syncedAudio = d.audio;
+        syncedAudioAt = performance.now();
+        if (d.bpm) bpm = d.bpm;
+      } else if (d.type === 'threejs-control' && d.payload) {
+        if (d.payload.bpm) bpm = d.payload.bpm;
+        liveControlCallbacks.forEach(fn => fn(d.payload));
+      }
+    };
+  } catch (e) {}
+
+  // Optional click-to-enable local mic AudioFFT
+  let analyser = null, freqBins = null;
+  function initMicOnce() {
+    if (analyser || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = ctx.createMediaStreamSource(stream);
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      src.connect(analyser);
+      freqBins = new Uint8Array(analyser.frequencyBinCount);
+    }).catch(() => {});
+  }
+
+  function updateAudio(t, nowMs) {
+    let rb = 0, rm = 0, rh = 0;
+    const ext = (nowMs - syncedAudioAt < 600 && syncedAudio) ? syncedAudio : window.VJ_AUDIO;
+    if (ext) {
+      rb = ext.bass || 0; rm = ext.mid || 0; rh = ext.high || 0;
+    } else if (analyser && freqBins) {
+      analyser.getByteFrequencyData(freqBins);
+      for (let i = 0; i < 8; i++) rb += freqBins[i];
+      for (let i = 8; i < 36; i++) rm += freqBins[i];
+      for (let i = 36; i < 96; i++) rh += freqBins[i];
+      rb /= (8 * 255); rm /= (28 * 255); rh /= (60 * 255);
+    } else {
+      const beat = t * (bpm / 60.0);
+      const frac = beat - Math.floor(beat);
+      rb = Math.pow(1.0 - frac, 2.5);
+      rm = 0.45 + 0.45 * Math.sin(beat * Math.PI * 0.5 + 0.6);
+      rh = Math.pow(0.5 + 0.5 * Math.sin(beat * Math.PI * 2.0 + 1.1), 3.5);
+    }
+    audio.bass = audio.bass * 0.85 + Math.min(1, Math.max(0, rb * gainParam)) * 0.15;
+    audio.mid  = audio.mid  * 0.85 + Math.min(1, Math.max(0, rm * gainParam)) * 0.15;
+    audio.high = audio.high * 0.85 + Math.min(1, Math.max(0, rh * gainParam)) * 0.15;
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') turboBoost = turboBoost > 1.2 ? 1.0 : 2.1;
+    if (e.key === 'x') speedMul = Math.min(4.0, speedMul * 1.35);
+    if (e.key === 'z') speedMul = Math.max(0.2, speedMul * 0.75);
+    if (e.key === 'r' || e.key === 'R') { speedMul = speedParam; turboBoost = 1.0; }
+    if (e.key === 'm' || e.key === 'M') initMicOnce();
+  });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // Adaptive FPS safety guard (<55fps for 2s while visible -> step down pixelRatio to 1.0)
+  let lowFpsAccum = 0;
+  let prevNow = performance.now();
+
+
+  camera.position.set(0, 0.6, 13.5);
+  const total = Math.round(100 * qScale);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 0 }, uMid: { value: 0 }, uHigh: { value: 0 } },
+    vertexShader: `varying vec3 vN, vV; void main(){ mat4 m = modelMatrix * instanceMatrix; vec4 wp = m * vec4(position,1.0); vN = normalize(mat3(m)*normal); vV = normalize(cameraPosition-wp.xyz); gl_Position = projectionMatrix*viewMatrix*wp; }`,
+    fragmentShader: `uniform float uTime,uMid,uHigh; varying vec3 vN,vV;
+      vec3 pal(float x){ return 0.48 + 0.44*cos(6.28318*(x + vec3(0.05,0.33,0.67))); }
+      void main(){ vec3 N=normalize(vN), V=normalize(vV); float f=pow(1.0-clamp(abs(dot(N,V)),0.0,1.0),2.3);
+        vec3 col = mix(vec3(1.0,0.84,0.0), pal(f*1.5 + uMid*1.2 + uTime*0.15), 0.65) * (0.3 + f*0.85);
+        float sp = pow(max(dot(N, normalize(vec3(0.6,0.8,0.7)+V)),0.0),36.0)*(0.4+uHigh*1.6);
+        col = clamp(col + vec3(0.0,0.94,1.0)*sp + vec3(0.85,0.95,1.0)*smoothstep(0.6,0.98,f)*0.55, 0.0, 0.90);
+        gl_FragColor = vec4(col, clamp(0.30 + f*0.6 + sp*0.3, 0.0, 0.92)); }`
+  });
+  const half = Math.floor(total / 2);
+  const m1 = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.44, 0), mat, half);
+  const m2 = new THREE.InstancedMesh(new THREE.CylinderGeometry(0, 0.36, 0.82, 3), mat, total - half);
+  scene.add(m1, m2);
+  const items = [];
+  for (let i = 0; i < total; i++) items.push({
+    a: (i/total)*Math.PI*2, rx: 4.6 + Math.sin(i*2.1+0.79)*1.1, rz: 2.7 + Math.cos(i*1.7)*0.9,
+    y: Math.sin(i*3.3+0.79)*1.8, sp: 0.6 + (i%7)*0.12,
+    ax: new THREE.Vector3(Math.sin(i+1), Math.cos(i*2), Math.sin(i*3)).normalize(),
+    ra: i*0.7, bs: 0.55 + (i%5)*0.16
+  });
+  const dum = new THREE.Object3D();
+  function updateScene(t, dt) {
+    mat.uniforms.uTime.value = t; mat.uniforms.uMid.value = audio.mid; mat.uniforms.uHigh.value = audio.high;
+    const rp = 1.0 + audio.bass * 0.25, sp = 1.0 + audio.bass * 0.38, spin = 1.0 + audio.mid * 2.5;
+    for (let i = 0; i < total; i++) {
+      const s = items[i]; s.a += dt * 0.42 * s.sp * 1.12; s.ra += dt * spin;
+      dum.position.set(Math.cos(s.a)*s.rx*rp, s.y + Math.sin(s.a*2+t)*0.35, Math.sin(s.a)*s.rz*rp);
+      dum.quaternion.setFromAxisAngle(s.ax, s.ra); dum.scale.setScalar(s.bs * sp); dum.updateMatrix();
+      if (i < half) m1.setMatrixAt(i, dum.matrix); else m2.setMatrixAt(i - half, dum.matrix);
+    }
+    m1.instanceMatrix.needsUpdate = true; m2.instanceMatrix.needsUpdate = true;
+  }
+
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    if (contextLost || renderer.getContext().isContextLost()) return;
+    const dt = Math.min(0.05, Math.max(0.001, (now - prevNow) * 0.001));
+    prevNow = now;
+    if (!document.hidden) {
+      const fps = 1.0 / dt;
+      if (fps < 55.0) {
+        lowFpsAccum += dt;
+        if (lowFpsAccum >= 2.0 && currentPR > 1.0) {
+          currentPR = Math.max(1.0, +(currentPR - 0.25).toFixed(2));
+          renderer.setPixelRatio(currentPR);
+          lowFpsAccum = 0;
+        }
+      } else {
+        lowFpsAccum = Math.max(0, lowFpsAccum - dt * 0.5);
+      }
+    }
+    const t = now * 0.001 * speedMul * turboBoost;
+    updateAudio(t, now);
+    updateScene(t, dt, now);
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>

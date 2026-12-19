@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Three.js VJ Live Output Stage (Sync / OBS / MJPEG / Fullscreen)</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: transparent;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #e2e8f0;
+      user-select: none;
+    }
+    body.opaque { background: #000000; }
+    #stage {
+      position: fixed; inset: 0; width: 100vw; height: 100vh;
+      border: none; background: transparent; display: block;
+    }
+    #hud {
+      position: fixed; top: 12px; left: 12px; z-index: 50;
+      background: rgba(8, 12, 24, 0.82); backdrop-filter: blur(10px);
+      border: 1px solid rgba(0, 240, 255, 0.35); border-radius: 8px;
+      padding: 8px 12px; font-size: 12px;
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      transition: opacity 0.25s;
+    }
+    body.clean #hud { opacity: 0; pointer-events: none; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; display: inline-block; }
+    .dot.on { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+    .dot.stream { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+    .dot.rec { background: #ef4444; box-shadow: 0 0 10px #ef4444; }
+    kbd { background: rgba(255,255,255,0.14); padding: 1px 5px; border-radius: 3px; font-size: 11px; }
+    button.mini {
+      background: rgba(0, 240, 255, 0.16); border: 1px solid rgba(0, 240, 255, 0.45);
+      color: #e2e8f0; font-size: 11px; padding: 3px 8px; border-radius: 4px; cursor: pointer;
+    }
+    button.mini.active { background: rgba(255, 0, 128, 0.32); border-color: #ff0080; color: #fff; }
+  </style>
+</head>
+<body class="opaque">
+  <iframe id="stage" allow="autoplay; microphone"></iframe>
+  <div id="hud">
+    <span class="dot" id="syncDot"></span>
+    <span id="syncLabel">WAITING FOR THREE.JS LAUNCHER...</span>
+    <span id="assetLabel" style="color:#00f0ff;font-weight:700;"></span>
+    <button class="mini" id="btnMjpeg">MJPEG Stream: OFF</button>
+    <button class="mini" id="btnRec">Rec WebM</button>
+    <span style="color:#94a3b8"><kbd>H</kbd> HUD · <kbd>F</kbd> Fullscreen · <kbd>T</kbd> Alpha · <kbd>M</kbd> MJPEG · <kbd>R</kbd> Rec</span>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+    const q = new URLSearchParams(location.search);
+    const clean = q.get('clean') === '1' || q.get('spout') === '1';
+    const mjpegChannel = q.get('mjpeg') || 'threejs';
+    const autoMjpeg = q.get('stream') === '1' || q.has('mjpeg');
+    let alphaMode = q.get('alpha') === '1' || q.get('layer') === '3';
+
+    if (clean) document.body.classList.add('clean');
+    document.body.classList.toggle('opaque', !alphaMode);
+
+    const stage = document.getElementById('stage');
+    const syncDot = document.getElementById('syncDot');
+    const syncLabel = document.getElementById('syncLabel');
+    const assetLabel = document.getElementById('assetLabel');
+    const btnMjpeg = document.getElementById('btnMjpeg');
+    const btnRec = document.getElementById('btnRec');
+
+    let currentState = {
+      url: q.get('src') || '',
+      title: '',
+      alpha: alphaMode,
+      bpm: Number(q.get('bpm') || 138),
+      speed: Number(q.get('speed') || 1.0),
+      gain: Number(q.get('gain') || 1.0),
+      quality: q.get('quality') || 'mid',
+      text: q.get('text') || '',
+      sub: q.get('sub') || '',
+      palette: Number(q.get('palette') || 0)
+    };
+
+    function buildUrl(st) {
+      if (!st.url) return '';
+      const u = new URL(st.url, location.href);
+      u.searchParams.set('alpha', st.alpha ? '1' : '0');
+      u.searchParams.set('layer', st.alpha ? '3' : '4');
+      u.searchParams.set('spout', '1');
+      u.searchParams.set('clean', '1');
+      u.searchParams.set('quality', st.quality || 'mid');
+      u.searchParams.set('bpm', String(st.bpm || 138));
+      u.searchParams.set('gain', String(st.gain || 1.0));
+      if (st.text) u.searchParams.set('text', st.text);
+      if (st.sub) u.searchParams.set('sub', st.sub);
+      return u.toString();
+    }
+
+    function forwardToIframe(msg) {
+      try {
+        if (stage.contentWindow) {
+          stage.contentWindow.postMessage(msg, '*');
+          if (msg.type === 'threejs-audio' && msg.audio) {
+            stage.contentWindow.VJ_AUDIO = msg.audio;
+          }
+        }
+      } catch (e) {}
+    }
+
+    let lastLoadedKey = '';
+    function applySnapshot(payload, via) {
+      if (!payload) return;
+      syncDot.classList.add('on');
+      syncLabel.textContent = `SYNCED (${via})`;
+      Object.assign(currentState, payload);
+      alphaMode = !!currentState.alpha;
+      document.body.classList.toggle('opaque', !alphaMode);
+      assetLabel.textContent = currentState.title || '';
+
+      const loadKey = `${currentState.url}|${currentState.alpha}|${currentState.quality}`;
+      if (currentState.url && loadKey !== lastLoadedKey) {
+        lastLoadedKey = loadKey;
+        stage.src = buildUrl(currentState);
+        stage.onload = () => {
+          forwardToIframe({ type: 'threejs-control', payload: currentState });
+        };
+      } else {
+        forwardToIframe({ type: 'threejs-control', payload: currentState });
+      }
+    }
+
+    function handleMsg(msg, via) {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'threejs-snapshot') {
+        applySnapshot(msg.payload, via);
+      } else if (msg.type === 'threejs-audio') {
+        forwardToIframe(msg);
+      } else if (msg.type === 'threejs-control') {
+        Object.assign(currentState, msg.payload || {});
+        forwardToIframe(msg);
+      } else if (msg.type === 'threejs-key') {
+        try {
+          if (stage.contentWindow && msg.key) {
+            stage.contentWindow.dispatchEvent(new KeyboardEvent('keydown', { key: msg.key, bubbles: true }));
+          }
+        } catch (e) {}
+      }
+    }
+
+    // 1. BroadcastChannel (0ms same-browser multi-window / second monitor sync)
+    let bc = null;
+    try {
+      bc = new BroadcastChannel('vj-threejs-sync');
+      bc.onmessage = (ev) => handleMsg(ev.data, 'BroadcastChannel');
+      bc.postMessage({ type: 'hello-threejs-output' });
+    } catch (e) {}
+
+    // 2. WebSocket Sync Hub (OBS Browser Source / Resolume / LAN multi-PC sync)
+    const wsUrl = q.get('ws') || (location.protocol.startsWith('http')
+      ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws` : '');
+    let ws = null;
+    function connectWS() {
+      if (!wsUrl) return;
+      try {
+        ws = new WebSocket(wsUrl);
+        ws.onopen = () => {
+          ws.send(JSON.stringify({ type: 'hello-threejs-output' }));
+        };
+        ws.onmessage = (ev) => {
+          try { handleMsg(JSON.parse(ev.data), 'WebSocket'); } catch (e) {}
+        };
+        ws.onclose = () => setTimeout(connectWS, 1500);
+        ws.onerror = () => {};
+      } catch (e) {}
+    }
+    connectWS();
+
+    // If ?src=... was passed directly, load immediately
+    if (currentState.url) {
+      applySnapshot(currentState, 'DirectURL');
+    }
+
+    // 3. Non-Spout HTTP Live MJPEG Streamer (push iframe WebGL canvas frames -> /api/frame/<channel>)
+    let mjpegRunning = false;
+    let mjpegInFlight = false;
+    let mjpegTimer = null;
+    const snapCanvas = document.createElement('canvas');
+    const snapCtx = snapCanvas.getContext('2d');
+
+    function getInnerCanvas() {
+      try {
+        return stage.contentDocument && stage.contentDocument.querySelector('canvas');
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function pushMjpegFrame() {
+      if (!mjpegRunning || mjpegInFlight) return;
+      const srcCanvas = getInnerCanvas();
+      if (!srcCanvas || !srcCanvas.width || !srcCanvas.height) return;
+      const tw = Math.min(1280, srcCanvas.width);
+      const th = Math.round(tw * (srcCanvas.height / srcCanvas.width));
+      if (snapCanvas.width !== tw || snapCanvas.height !== th) {
+        snapCanvas.width = tw;
+        snapCanvas.height = th;
+      }
+      try {
+        snapCtx.fillStyle = '#000000';
+        snapCtx.fillRect(0, 0, tw, th);
+        snapCtx.drawImage(srcCanvas, 0, 0, tw, th);
+        mjpegInFlight = true;
+        snapCanvas.toBlob((blob) => {
+          if (!blob) { mjpegInFlight = false; return; }
+          fetch(`/api/frame/${encodeURIComponent(mjpegChannel)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'image/jpeg' },
+            body: blob
+          }).catch(() => {}).finally(() => { mjpegInFlight = false; });
+        }, 'image/jpeg', 0.78);
+      } catch (e) {
+        mjpegInFlight = false;
+      }
+    }
+
+    function toggleMjpeg(forceState) {
+      mjpegRunning = typeof forceState === 'boolean' ? forceState : !mjpegRunning;
+      btnMjpeg.textContent = mjpegRunning ? `MJPEG Stream: ON (/${mjpegChannel})` : 'MJPEG Stream: OFF';
+      btnMjpeg.classList.toggle('active', mjpegRunning);
+      if (mjpegTimer) { clearInterval(mjpegTimer); mjpegTimer = null; }
+      if (mjpegRunning) {
+        mjpegTimer = setInterval(pushMjpegFrame, 33); // ~30fps low-latency MJPEG
+      }
+    }
+    btnMjpeg.addEventListener('click', () => toggleMjpeg());
+    if (autoMjpeg) toggleMjpeg(true);
+
+    // 4. Direct 60fps WebM Video Exporter (MediaRecorder + captureStream)
+    let recorder = null;
+    let recChunks = [];
+    function toggleRec() {
+      if (recorder && recorder.state === 'recording') {
+        recorder.stop();
+        btnRec.textContent = 'Rec WebM';
+        btnRec.classList.remove('active');
+        return;
+      }
+      const srcCanvas = getInnerCanvas();
+      if (!srcCanvas || !srcCanvas.captureStream) {
+        alert('Canvas captureStream is unavailable (same-origin local server required).');
+        return;
+      }
+      const stream = srcCanvas.captureStream(60);
+      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+      recChunks = [];
+      recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 12000000 });
+      recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) recChunks.push(ev.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(recChunks, { type: mime });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${(currentState.title || 'vj_threejs').replace(/[^a-zA-Z0-9_-]/g, '_')}_${Date.now()}.webm`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      };
+      recorder.start();
+      btnRec.textContent = 'STOP REC';
+      btnRec.classList.add('active');
+    }
+    btnRec.addEventListener('click', toggleRec);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'h' || e.key === 'H') {
+        document.body.classList.toggle('clean');
+      } else if (e.key === 'f' || e.key === 'F') {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+        else document.exitFullscreen().catch(() => {});
+      } else if (e.key === 't' || e.key === 'T') {
+        alphaMode = !alphaMode;
+        currentState.alpha = alphaMode;
+        document.body.classList.toggle('opaque', !alphaMode);
+        lastLoadedKey = '';
+        applySnapshot(currentState, 'LocalKey');
+      } else if (e.key === 'm' || e.key === 'M') {
+        toggleMjpeg();
+      } else if (e.key === 'r' || e.key === 'R') {
+        toggleRec();
+      }
+    });
+  })();
+  </script>
+</body>
+</html>
