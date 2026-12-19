@@ -203,6 +203,25 @@
   <button data-key="r">リセット (R)</button>
 </div>
 
+<h2>音声入力BPM判定</h2>
+<div class="row">
+  <select id="bpmDevSel" style="max-width:220px"><option value="">既定の入力デバイス</option></select>
+  <button id="bpmDevRefresh">デバイス一覧</button>
+  <button id="bpmListenToggle">判定開始</button>
+</div>
+<div class="row" style="margin-top:6px">
+  <div>推定 <span id="bpmEstVal">--</span> BPM（信頼度 <span id="bpmEstConf">--</span>%）</div>
+  <div id="bpmEstAlt" class="note"></div>
+</div>
+<div class="row" style="margin-top:6px">
+  <button id="bpmApply">推定BPMを適用</button>
+  <button id="bpmHalf">÷2</button>
+  <button id="bpmDouble">×2</button>
+  <label class="chk"><input type="checkbox" id="bpmAutoFollow"> 自動追従</label>
+  <label class="chk"><input type="checkbox" id="bpmLock"> 手動ロック</label>
+</div>
+<p class="note" id="bpmListenStatus">ミキサーのライン入力推奨（会場マイクより安定）。音声はこのブラウザ内だけで処理し、サーバーへ送信しません。信頼度が低い間は自動適用しません。</p>
+
 <h2>速度・演出</h2>
 <div class="row">
   <button data-key="z">速度 ÷2 (Z)</button>
@@ -678,6 +697,7 @@
   window.__vjControl = {
     getAssets: function () { return assets; },
     play: play, displayName: displayName, currentBpm: currentBpm,
+    setBpm: function (v) { if (isFinite(v)) send({ type: 'cmd', cmd: 'bpmSet', value: v }); },
     setAutoOff: function () { setMode('off'); }
   };
   renderPlaylist(); renderGroups();
@@ -1133,6 +1153,159 @@
   renderTemplates();
 })();
 
+</script>
+<script src="bpm-detect-logic.js"></script>
+<script>
+(function () {
+  'use strict';
+  var L = window.VJBpmDetect;
+  if (!L) return;
+  var $ = function (id) { return document.getElementById(id); };
+  var CONF_MIN = 0.55;          // below this, never auto-apply
+  var WINDOW_MS = 20000;        // onset history kept for estimation
+  var stream = null, audioCtx = null, analyser = null, rafId = null;
+  var detector = new L.OnsetDetector();
+  var onsets = [], estimate = null, lastAutoApplied = 0;
+
+  function status(msg) { $('bpmListenStatus').textContent = msg; }
+
+  function refreshDevices() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+      status('このブラウザは音声入力デバイス一覧に対応していません。');
+      return;
+    }
+    navigator.mediaDevices.enumerateDevices().then(function (devs) {
+      var sel = $('bpmDevSel'), cur = sel.value;
+      sel.innerHTML = '<option value="">既定の入力デバイス</option>';
+      devs.filter(function (d) { return d.kind === 'audioinput'; })
+        .forEach(function (d, i) {
+          var o = document.createElement('option');
+          o.value = d.deviceId;
+          o.textContent = d.label || ('入力デバイス ' + (i + 1) + '（判定開始後に名前が出ます）');
+          sel.appendChild(o);
+        });
+      sel.value = cur;
+    }).catch(function () { status('デバイス一覧を取得できませんでした。'); });
+  }
+
+  function applyBpm(v) {
+    if (!isFinite(v) || v <= 0) return;
+    if (window.__vjControl && window.__vjControl.setBpm) {
+      window.__vjControl.setBpm(Math.round(v * 10) / 10);
+    }
+  }
+
+  function showEstimate() {
+    if (!estimate) {
+      $('bpmEstVal').textContent = '--';
+      $('bpmEstConf').textContent = '--';
+      $('bpmEstAlt').textContent = onsets.length ? 'オンセット ' + onsets.length + ' 件（解析中）' : '';
+      return;
+    }
+    $('bpmEstVal').textContent = estimate.bpm;
+    $('bpmEstConf').textContent = Math.round(estimate.confidence * 100);
+    $('bpmEstAlt').textContent =
+      '半分 ' + estimate.half + ' / 倍 ' + estimate.double +
+      '（オンセット ' + estimate.onsetCount + ' 件）' +
+      (estimate.confidence < CONF_MIN ? ' ※信頼度不足のため自動適用しません' : '');
+  }
+
+  function maybeAutoFollow(now) {
+    if (!$('bpmAutoFollow').checked || $('bpmLock').checked) return;
+    if (!estimate || estimate.confidence < CONF_MIN) return;
+    if (now - lastAutoApplied < 4000) return; // at most every 4s
+    var cur = window.__vjControl ? window.__vjControl.currentBpm() : null;
+    if (cur && Math.abs(cur - estimate.bpm) < 0.6) return;
+    lastAutoApplied = now;
+    applyBpm(estimate.bpm);
+  }
+
+  function tick() {
+    rafId = requestAnimationFrame(tick);
+    if (!analyser) return;
+    var bins = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteFrequencyData(bins);
+    // Low band (~40-160Hz) carries the kick in club music.
+    var nyquist = audioCtx.sampleRate / 2;
+    var lo = Math.max(1, Math.floor(40 / nyquist * bins.length));
+    var hi = Math.min(bins.length - 1, Math.ceil(160 / nyquist * bins.length));
+    var sum = 0;
+    for (var i = lo; i <= hi; i++) sum += bins[i];
+    var energy = (sum / (hi - lo + 1)) / 255;
+    var now = performance.now();
+    if (detector.push(energy, now)) onsets.push(now);
+    while (onsets.length && onsets[0] < now - WINDOW_MS) onsets.shift();
+    estimate = L.estimateBpm(onsets);
+    showEstimate();
+    maybeAutoFollow(now);
+  }
+
+  function stop() {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+    if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+    stream = null; analyser = null;
+    if (audioCtx) audioCtx.close();
+    audioCtx = null;
+    onsets = []; estimate = null; detector.reset();
+    showEstimate();
+    $('bpmListenToggle').textContent = '判定開始';
+    status('判定を停止しました。ミキサーのライン入力推奨。音声はこのブラウザ内だけで処理し、サーバーへ送信しません。');
+  }
+
+  function start() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      status('このブラウザ／接続では音声入力を使えません（HTTPSが必要です）。');
+      return;
+    }
+    var deviceId = $('bpmDevSel').value;
+    var constraints = { audio: {
+      echoCancellation: false, noiseSuppression: false, autoGainControl: false
+    } };
+    if (deviceId) constraints.audio.deviceId = { exact: deviceId };
+    navigator.mediaDevices.getUserMedia(constraints).then(function (s) {
+      stream = s;
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 2048;
+      analyser.smoothingTimeConstant = 0.35;
+      audioCtx.createMediaStreamSource(s).connect(analyser);
+      onsets = []; estimate = null; detector.reset();
+      $('bpmListenToggle').textContent = '判定停止';
+      status('判定中… 低域のキックからオンセットを拾っています。信頼度が上がるまで数小節かかります。');
+      refreshDevices(); // labels become available after permission
+      tick();
+    }).catch(function (err) {
+      var name = err && err.name;
+      status(name === 'NotAllowedError'
+        ? '音声入力の権限が拒否されました。ブラウザのサイト設定でマイクを許可してください。'
+        : name === 'NotFoundError' || name === 'OverconstrainedError'
+          ? '使える音声入力デバイスが見つかりません。ライン入力の接続を確認してください。'
+          : '音声入力を開始できませんでした（' + (name || '不明なエラー') + '）。');
+    });
+  }
+
+  $('bpmListenToggle').addEventListener('click', function () {
+    if (stream) stop(); else start();
+  });
+  $('bpmDevRefresh').addEventListener('click', refreshDevices);
+  $('bpmApply').addEventListener('click', function () {
+    if ($('bpmLock').checked) { status('手動ロック中のため適用しません。ロックを外してください。'); return; }
+    if (!estimate) { status('まだ推定できていません。判定を開始して数小節待ってください。'); return; }
+    applyBpm(estimate.bpm);
+    status('推定BPM ' + estimate.bpm + ' を適用しました（信頼度 ' +
+      Math.round(estimate.confidence * 100) + '%）。');
+  });
+  $('bpmHalf').addEventListener('click', function () {
+    var cur = window.__vjControl ? window.__vjControl.currentBpm() : null;
+    if (cur) applyBpm(cur / 2);
+  });
+  $('bpmDouble').addEventListener('click', function () {
+    var cur = window.__vjControl ? window.__vjControl.currentBpm() : null;
+    if (cur) applyBpm(cur * 2);
+  });
+  refreshDevices();
+})();
 </script>
 </body>
 </html>
