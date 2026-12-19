@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>VJ Remote — Smartphone / iPad Wireless Controller</title>
+<style>
+  :root {
+    --bg: #07090f; --panel: #101522; --border: #25314d; --text: #edf2ff; --muted: #8b9bb8;
+    --cyan: #00e5ff; --mag: #ff1f8e; --amber: #ffb703; --green: #22c55e; --red: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, sans-serif; padding: 10px; max-width: 720px; margin: 0 auto; user-select: none; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; }
+  .title { font-weight: 800; color: var(--cyan); letter-spacing: .06em; font-size: 14px; }
+  .status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); }
+  .dot.on { background: var(--green); box-shadow: 0 0 10px var(--green); }
+  .sec { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 10px; }
+  .sec h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); margin-bottom: 8px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+  button {
+    background: #171f33; color: var(--text); border: 1px solid var(--border); border-radius: 9px;
+    padding: 13px 6px; font-size: 12.5px; font-weight: 700; cursor: pointer; touch-action: manipulation;
+  }
+  button:active, button.active { transform: scale(0.96); border-color: var(--cyan); background: rgba(0,229,255,0.22); color: #fff; }
+  button.mag { border-color: rgba(255,31,142,0.6); color: #ff85c0; }
+  button.amber { border-color: rgba(255,183,3,0.6); color: #fde68a; }
+  button.ok { border-color: rgba(34,197,94,0.6); color: #86efac; }
+  button.warn { border-color: rgba(239,68,68,0.6); color: #fca5a5; }
+  .row { display: flex; gap: 7px; align-items: center; }
+  input[type="range"] { width: 100%; height: 28px; accent-color: var(--cyan); }
+  input[type="text"], select {
+    flex: 1; background: #0a0e18; color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px; font-size: 15px;
+  }
+  .sl-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <span class="title">📱 VJ WIRELESS REMOTE</span>
+  <span class="status"><span class="dot" id="dot"></span><span id="stTxt">Connecting...</span></span>
+</header>
+
+<div class="sec">
+  <h2>🎛 8 SCENE COLUMNS (Resolume Column Trigger)</h2>
+  <div class="grid4" id="colGrid"></div>
+</div>
+
+<div class="sec">
+  <h2>🎹 LIVE PERFORMANCE PADS</h2>
+  <div class="grid4">
+    <button class="amber" id="pFlash">⚡ FLASH</button>
+    <button class="warn" id="pStrobe">💥 STROBE</button>
+    <button class="mag" id="pGlitch">📡 GLITCH</button>
+    <button id="pChroma">🌈 RGB</button>
+    <button id="pInvert">🌓 INVERT</button>
+    <button class="warn" id="pBlack">⬛ BLACK</button>
+    <button class="ok" id="pRand">🎲 COMBO</button>
+    <button id="pKaleido">🌀 KALEIDO</button>
+  </div>
+</div>
+
+<div class="sec">
+  <h2>🎚 MIX / FEEDBACK / BPM</h2>
+  <div class="sl-label"><span>A/B MIX</span><span id="mixV">0.85</span></div>
+  <input type="range" id="mixSl" min="0" max="1" step="0.01" value="0.85">
+  <div class="sl-label"><span>FEEDBACK TRAIL</span><span id="fbV">0.00</span></div>
+  <input type="range" id="fbSl" min="0" max="0.92" step="0.02" value="0">
+  <div class="row" style="margin-top:8px;">
+    <button class="ok" style="flex:1;" id="btnTap">🥁 TAP BPM (<span id="bpmDisp">138</span>)</button>
+    <button class="mag" id="btnTextTog">📝 TEXT</button>
+    <button class="amber" id="btnLogoTog">🏷 LOGO</button>
+  </div>
+</div>
+
+<div class="sec">
+  <h2>📝 LIVE TEXT SHOUTBOX (会場スクリーンへ即出し)</h2>
+  <div class="row" style="margin-bottom:7px;">
+    <input type="text" id="shoutTxt" placeholder="日本語 / ENGLISH (例: ありがとう TOKYO!)">
+  </div>
+  <div class="row">
+    <select id="shoutStyle">
+      <option value="50">50 Festival Laser</option>
+      <option value="3">03 金箔 Gold Leaf</option>
+      <option value="10">10 Cyber Glitch RGB</option>
+      <option value="20">20 Inferno Magma</option>
+      <option value="51">51 Supernova Burst</option>
+      <option value="8">08 桜箔 Sakura Foil</option>
+      <option value="15">15 Electric Plasma</option>
+      <option value="17">17 Synthwave Chrome</option>
+    </select>
+    <button class="ok" id="btnFireTxt" style="padding:10px 14px;">🚀 FIRE!</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const dot = document.getElementById('dot');
+  const stTxt = document.getElementById('stTxt');
+  let ws = null, bc = null;
+  try { bc = new BroadcastChannel('vj-shader-studio'); } catch (e) {}
+
+  function send(msg) {
+    if (bc) { try { bc.postMessage(msg); } catch (e) {} }
+    if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify(msg)); } catch (e) {} }
+  }
+
+  function connect() {
+    if (!location.protocol.startsWith('http')) { stTxt.textContent = 'BC Mode'; return; }
+    const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+    ws = new WebSocket(url);
+    ws.onopen = () => { dot.classList.add('on'); stTxt.textContent = 'LIVE SYNCED'; };
+    ws.onclose = () => { dot.classList.remove('on'); stTxt.textContent = 'Reconnecting...'; setTimeout(connect, 1500); };
+    ws.onerror = () => {};
+  }
+  connect();
+
+  const cols = ['1: Ambient', '2: Trance', '3: Cyber', '4: Drop!', '5: 和/幽玄', '6: Acid', '7: Warp', '8: Finale'];
+  const grid = document.getElementById('colGrid');
+  cols.forEach((label, idx) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.onclick = () => {
+      grid.querySelectorAll('button').forEach((x) => x.classList.remove('active'));
+      b.classList.add('active');
+      send({ type: 'remote-cmd', cmd: 'column', index: idx });
+    };
+    grid.appendChild(b);
+  });
+
+  const bindHold = (id, cmdDown, cmdUp) => {
+    const b = document.getElementById(id);
+    const dn = (e) => { e.preventDefault(); b.classList.add('active'); send({ type: 'remote-cmd', cmd: cmdDown }); };
+    const up = (e) => { e.preventDefault(); b.classList.remove('active'); send({ type: 'remote-cmd', cmd: cmdUp }); };
+    b.addEventListener('pointerdown', dn);
+    b.addEventListener('pointerup', up);
+    b.addEventListener('pointercancel', up);
+    b.addEventListener('pointerleave', up);
+  };
+
+  document.getElementById('pFlash').onclick = () => send({ type: 'remote-cmd', cmd: 'flash' });
+  bindHold('pStrobe', 'strobe-on', 'strobe-off');
+  bindHold('pGlitch', 'glitch-on', 'glitch-off');
+  bindHold('pChroma', 'chroma-on', 'chroma-off');
+  document.getElementById('pInvert').onclick = () => send({ type: 'remote-cmd', cmd: 'toggle-invert' });
+  document.getElementById('pBlack').onclick = () => send({ type: 'remote-cmd', cmd: 'toggle-blackout' });
+  document.getElementById('pRand').onclick = () => send({ type: 'remote-cmd', cmd: 'random-combo' });
+  document.getElementById('pKaleido').onclick = () => send({ type: 'remote-cmd', cmd: 'cycle-kaleido' });
+  document.getElementById('btnTextTog').onclick = () => send({ type: 'remote-cmd', cmd: 'toggle-text' });
+  document.getElementById('btnLogoTog').onclick = () => send({ type: 'remote-cmd', cmd: 'toggle-logo' });
+
+  document.getElementById('mixSl').oninput = (e) => {
+    const v = parseFloat(e.target.value);
+    document.getElementById('mixV').textContent = v.toFixed(2);
+    send({ type: 'remote-cmd', cmd: 'mix', value: v });
+  };
+  document.getElementById('fbSl').oninput = (e) => {
+    const v = parseFloat(e.target.value);
+    document.getElementById('fbV').textContent = v.toFixed(2);
+    send({ type: 'remote-cmd', cmd: 'feedback', value: v });
+  };
+
+  let taps = [];
+  document.getElementById('btnTap').onclick = () => {
+    const now = performance.now();
+    if (taps.length && now - taps[taps.length - 1] > 2000) taps = [];
+    taps.push(now);
+    if (taps.length > 6) taps.shift();
+    if (taps.length >= 2) {
+      const bpm = Math.max(60, Math.min(220, Math.round(60000 / ((taps[taps.length - 1] - taps[0]) / (taps.length - 1)))));
+      document.getElementById('bpmDisp').textContent = bpm;
+      send({ type: 'remote-cmd', cmd: 'bpm', value: bpm });
+    }
+  };
+
+  document.getElementById('btnFireTxt').onclick = () => {
+    const txt = document.getElementById('shoutTxt').value.trim();
+    const st = parseInt(document.getElementById('shoutStyle').value, 10);
+    if (!txt) return;
+    send({ type: 'remote-cmd', cmd: 'fire-text', text: txt, style: st });
+  };
+})();
+</script>
+</body>
+</html>

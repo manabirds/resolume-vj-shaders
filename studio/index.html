@@ -1,0 +1,1553 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VJ Shader Studio Pro — Material Catalog, Composite Mixer, Mapping &amp; Hyper Text</title>
+<style>
+  :root {
+    --bg: #07090f; --panel: #0e121c; --panel2: #141927; --border: #232c42;
+    --text: #e6edf7; --muted: #8b9bb8;
+    --cyan: #00e5ff; --magenta: #ff1f8e; --amber: #ffb703; --green: #22c55e; --violet: #a855f7; --red: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font: 12px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-thumb { background: #2c3854; border-radius: 3px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  header {
+    height: 46px; padding: 0 12px; background: #0a0d16; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; letter-spacing: .05em; font-size: 13px; color: var(--cyan); }
+  .brand small { color: var(--muted); font-weight: 500; font-size: 11px; }
+  .top-actions { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; font-size: 11px; background: var(--panel2); border: 1px solid var(--border); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+  button, input, select, textarea {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 8px; font-size: 11.5px; font-family: inherit;
+  }
+  button { cursor: pointer; font-weight: 600; transition: all .12s; white-space: nowrap; }
+  button:hover { border-color: var(--cyan); background: #1a2235; }
+  button.active, button.on { background: rgba(0,229,255,0.18); border-color: var(--cyan); color: var(--cyan); }
+  button.mag { background: rgba(255,31,142,0.16); border-color: var(--magenta); color: #ff85c0; }
+  button.mag:hover, button.mag.active { background: rgba(255,31,142,0.32); color: #fff; }
+  button.ok { background: rgba(34,197,94,0.18); border-color: var(--green); color: #86efac; }
+  button.warn { background: rgba(239,68,68,0.18); border-color: var(--red); color: #fca5a5; }
+  button.amber { background: rgba(255,183,3,0.16); border-color: var(--amber); color: #fde68a; }
+  button.sm { padding: 3px 6px; font-size: 10.5px; }
+
+  .layout { display: grid; grid-template-columns: 356px 1fr 404px; height: calc(100vh - 46px); }
+  .col { display: flex; flex-direction: column; overflow: hidden; border-right: 1px solid var(--border); background: var(--panel); }
+  .col:last-child { border-right: none; }
+  .col-center { background: #06080d; }
+
+  .section-head {
+    padding: 7px 9px; background: #0c101a; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 700; font-size: 11px; letter-spacing: .05em; color: var(--cyan); text-transform: uppercase;
+  }
+
+  .cat-filters { padding: 7px; display: flex; flex-direction: column; gap: 5px; border-bottom: 1px solid var(--border); background: #0b0f18; }
+  .row { display: flex; gap: 5px; align-items: center; }
+  .row.wrap { flex-wrap: wrap; }
+  .grow { flex: 1; min-width: 0; }
+  .chips { display: flex; gap: 4px; flex-wrap: wrap; max-height: 54px; overflow-y: auto; }
+  .chip { padding: 2px 6px; border-radius: 999px; font-size: 10px; border: 1px solid var(--border); background: var(--panel2); cursor: pointer; color: var(--muted); }
+  .chip.active { border-color: var(--cyan); color: var(--cyan); background: rgba(0,229,255,0.14); }
+
+  .media-bar { padding: 6px 7px; border-bottom: 1px solid var(--border); background: #0d1322; display: flex; flex-direction: column; gap: 5px; }
+  #catalogList { flex: 1; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 5px; }
+  .sh-card {
+    padding: 6px 7px; border-radius: 7px; border: 1px solid var(--border); background: var(--panel2);
+    display: flex; flex-direction: column; gap: 4px; transition: border-color .12s;
+  }
+  .sh-card:hover { border-color: #3b4f7a; }
+  .sh-card.in-a { border-color: var(--cyan); box-shadow: inset 3px 0 0 var(--cyan); }
+  .sh-card.in-b { border-color: var(--magenta); box-shadow: inset 3px 0 0 var(--magenta); }
+  .sh-card.in-fx { border-color: var(--amber); box-shadow: inset 3px 0 0 var(--amber); }
+  .sh-body { display: flex; gap: 7px; align-items: center; }
+  .sh-thumb { width: 76px; height: 43px; border-radius: 4px; background: #05070d; border: 1px solid var(--border); object-fit: cover; flex-shrink: 0; display: none; }
+  .show-thumbs .sh-thumb { display: block; }
+  .sh-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .sh-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .sh-name { font-weight: 700; font-size: 11px; color: #f1f5f9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sh-desc { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tag { font-size: 9px; padding: 1px 4px; border-radius: 3px; font-weight: 700; background: #1e293b; color: #94a3b8; }
+  .tag.l3 { background: rgba(255,31,142,0.22); color: #ff85c0; }
+  .tag.l4 { background: rgba(0,229,255,0.20); color: #67e8f9; }
+  .tag.fx { background: rgba(255,183,3,0.22); color: #fde68a; }
+
+  .stage-wrap {
+    position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 41vh;
+    background: #000;
+    background-image: linear-gradient(45deg, #121622 25%, transparent 25%), linear-gradient(-45deg, #121622 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #121622 75%), linear-gradient(-45deg, transparent 75%, #121622 75%);
+    background-size: 18px 18px; background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+    border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  #previewCanvas { width: 100%; height: 100%; display: block; }
+  .stage-overlay { position: absolute; top: 7px; left: 7px; right: 7px; display: flex; justify-content: space-between; pointer-events: none; }
+  .stage-badge { background: rgba(6,8,14,0.8); backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,0.12); border-radius: 5px; padding: 2px 7px; font-size: 10px; font-family: monospace; color: #cbd5e1; }
+
+  /* Resolume 8-Column Scene Launcher Bar */
+  .col-deck {
+    display: grid; grid-template-columns: repeat(8, 1fr) auto; gap: 4px;
+    padding: 6px 10px; background: #0a0e18; border-bottom: 1px solid var(--border);
+  }
+  .col-btn { padding: 6px 3px; font-size: 10px; display: flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.15; }
+  .col-btn b { font-size: 11px; color: var(--cyan); }
+  .col-btn.active { background: rgba(0,229,255,0.22); border-color: var(--cyan); box-shadow: 0 0 10px rgba(0,229,255,0.2); }
+
+  .mixer-scroll { flex: 1; overflow-y: auto; padding: 9px 11px; display: flex; flex-direction: column; gap: 8px; }
+  .card-box { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 9px; display: flex; flex-direction: column; gap: 6px; }
+  .card-box h3 { font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+
+  .crossfader-wrap { display: grid; grid-template-columns: 64px 1fr 64px; gap: 8px; align-items: center; }
+  input[type="range"] { width: 100%; accent-color: var(--cyan); padding: 0; height: 6px; border: none; background: #1e273d; cursor: pointer; }
+  .slider-row { display: grid; grid-template-columns: 96px 1fr 40px; gap: 6px; align-items: center; font-size: 11px; }
+  .slider-row .val { font-family: monospace; color: var(--cyan); text-align: right; font-size: 10.5px; }
+
+  .perf-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .perf-grid button { padding: 7px 4px; font-size: 10.5px; }
+
+  .beat-leds { display: flex; gap: 4px; align-items: center; }
+  .led { width: 9px; height: 9px; border-radius: 50%; background: #1e293b; border: 1px solid #334155; }
+  .led.lit { background: var(--cyan); box-shadow: 0 0 9px var(--cyan); }
+  .meter-bar { height: 6px; flex: 1; background: #141c2f; border-radius: 4px; overflow: hidden; }
+  .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--magenta)); transition: width 40ms linear; }
+
+  /* 5 Right Inspector Tabs */
+  .tabs { display: grid; grid-template-columns: repeat(5, 1fr); border-bottom: 1px solid var(--border); background: #0a0e17; }
+  .tab-btn {
+    border: none; border-radius: 0; padding: 8px 3px; font-size: 10.5px; font-weight: 700;
+    background: transparent; color: var(--muted); border-bottom: 2px solid transparent;
+  }
+  .tab-btn.active { color: var(--cyan); border-bottom-color: var(--cyan); background: rgba(0,229,255,0.06); }
+  .tab-pane { display: none; flex: 1; overflow-y: auto; padding: 9px; flex-direction: column; gap: 8px; }
+  .tab-pane.active { display: flex; }
+
+  .style-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; max-height: 195px; overflow-y: auto; }
+  .style-btn { text-align: left; padding: 4px 6px; font-size: 10.5px; display: flex; align-items: center; gap: 5px; overflow: hidden; }
+  .swatch { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.25); }
+  .preset-card { padding: 7px; border-radius: 7px; border: 1px solid var(--border); background: var(--panel2); cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+  .preset-card:hover { border-color: var(--cyan); }
+  .preset-card strong { color: #f8fafc; font-size: 11px; }
+  .preset-card span { color: var(--muted); font-size: 10px; }
+  .mono-box { background: #070a11; border: 1px solid var(--border); border-radius: 6px; padding: 6px; font-family: monospace; font-size: 10px; color: #93c5fd; word-break: break-all; }
+
+  /* Projection Mapping Pad */
+  #mapPad { width: 100%; aspect-ratio: 16/9; background: #050811; border: 1px solid var(--cyan); border-radius: 7px; cursor: crosshair; display: block; }
+
+  /* Live GLSL Editor Modal */
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.78); backdrop-filter: blur(5px); display: none; align-items: center; justify-content: center; z-index: 200; }
+  .modal-bg.open { display: flex; }
+  .modal { width: 820px; max-width: 94vw; height: 82vh; background: #0c101b; border: 1px solid var(--cyan); border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; }
+  .modal-head { padding: 10px 14px; background: #111728; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  #glslCodeArea { flex: 1; width: 100%; border: none; border-radius: 0; background: #060810; color: #dbeafe; font: 12.5px/1.45 "Cascadia Code", Consolas, monospace; padding: 12px; resize: none; outline: none; }
+  .modal-foot { padding: 8px 14px; background: #111728; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span>⚡ VJ SHADER STUDIO PRO</span>
+    <small id="catalogStats">Loading...</small>
+  </div>
+  <div class="top-actions">
+    <span class="pill"><span class="dot" id="wsDot"></span><span id="wsText">BC</span></span>
+    <button id="btnTransparent" title="背景透過RGBAモード (Spout L3用)">🏁 透過</button>
+    <button id="btnOpenGlsl" class="sm" title="現在DeckのGLSLをリアルタイム編集">&lt;/&gt; Live GLSL</button>
+    <button id="btnOpenRemote" class="sm" title="スマホ/タブレット用リモコン画面を開く">📱 Remote</button>
+    <button id="btnOutput" class="ok">📺 Output</button>
+    <button id="btnSpout" class="amber">⚡ Spout送出</button>
+    <button id="btnRec" class="mag">⏺ REC</button>
+    <button id="btnSnap" class="sm">📷 PNG</button>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- LEFT COLUMN: 1,696+ Shader Catalog + Non-Shader Live Media Sources -->
+  <section class="col">
+    <div class="section-head">
+      <span>🎞 Material Catalog &amp; Media</span>
+      <div class="row">
+        <button id="btnThumbs" class="sm" title="WebGLライブサムネイル描画">🖼 Thumbs</button>
+        <button id="btnReloadCat" class="sm" title="再読込">↻</button>
+        <button id="btnFavOnly" class="sm" title="お気に入り">★</button>
+      </div>
+    </div>
+
+    <!-- NON-SHADER LIVE MEDIA SOURCES (Webcam / Screen / Local Video / Audio Visualizers) -->
+    <div class="media-bar">
+      <div class="row" style="justify-content:space-between;">
+        <strong style="font-size:10px;color:var(--amber);letter-spacing:.04em;">🎥 LIVE MEDIA &amp; AUDIO VIZ →</strong>
+        <select id="mediaTargetDeck" style="padding:2px 5px;font-size:10px;">
+          <option value="A">Deck A へ投入</option>
+          <option value="B" selected>Deck B へ投入</option>
+        </select>
+      </div>
+      <div class="row wrap">
+        <button id="btnCamSrc" class="sm">📹 Webcam</button>
+        <button id="btnScrSrc" class="sm">🖥 Screen</button>
+        <button id="btnFileSrc" class="sm ok">🎬 Video/IMG</button>
+        <input type="file" id="mediaFileInput" accept="video/*,image/*" style="display:none">
+        <button class="sm mag" data-viz="viz-radial">⭕ FFT Ring</button>
+        <button class="sm mag" data-viz="viz-bars">📊 EQ Bars</button>
+        <button class="sm mag" data-viz="viz-scope">〰 Scope</button>
+        <button class="sm mag" data-viz="viz-radar">📡 Radar</button>
+      </div>
+    </div>
+
+    <div class="cat-filters">
+      <div class="row">
+        <input id="searchInput" class="grow" type="search" placeholder="検索 (CYBERJAPAN, PULSAR, FX_...)">
+        <select id="layerFilter" style="width:76px">
+          <option value="ALL">全Layer</option>
+          <option value="4">L4 Main</option>
+          <option value="3">L3 Over</option>
+          <option value="2">L2 BG</option>
+          <option value="1">L1 FX</option>
+        </select>
+      </div>
+      <div class="chips" id="catChips"></div>
+      <div class="row" style="justify-content:space-between; font-size:10px; color:var(--muted);">
+        <span id="filterCount">0 items</span>
+        <div class="row">
+          <button id="btnRandA" class="sm">🎲 A</button>
+          <button id="btnRandB" class="sm mag">🎲 B</button>
+        </div>
+      </div>
+    </div>
+    <div id="catalogList"></div>
+  </section>
+
+  <!-- CENTER COLUMN: Live Stage + 8-Column Scene Launcher + Composite Mixer + BPM -->
+  <section class="col col-center">
+    <div class="stage-wrap" id="stageDropZone" title="動画(MP4/WebM)や画像(PNG)をここにドラッグ＆ドロップ可能">
+      <canvas id="previewCanvas"></canvas>
+      <div class="stage-overlay">
+        <div class="stage-badge" id="activeBadge">A: - | B: - | FX: OFF</div>
+        <div class="stage-badge" id="fpsBadge">60 FPS</div>
+      </div>
+    </div>
+
+    <!-- Resolume-Style 8 Scene Columns (Keys 1..8) -->
+    <div class="col-deck" id="colDeck"></div>
+
+    <div class="mixer-scroll">
+      <!-- Composite Shader Mixer -->
+      <div class="card-box">
+        <h3>
+          <span>🔀 複合シェーダー・ミキサー (Deck A + Deck B + FX)</span>
+          <div class="row">
+            <button id="btnSwapAB" class="sm">⇄ Swap</button>
+            <button id="btnClearB" class="sm">✕ B</button>
+            <button id="btnClearFx" class="sm">✕ FX</button>
+          </div>
+        </h3>
+        <div class="row">
+          <select id="blendModeSel" class="grow"></select>
+          <label style="display:flex;align-items:center;gap:4px;font-size:10.5px;cursor:pointer;">
+            <input type="checkbox" id="lumaKeyB" checked> B黒透過
+          </label>
+        </div>
+        <div class="crossfader-wrap">
+          <span style="color:var(--cyan);font-weight:700;font-size:10.5px;">DECK A</span>
+          <input type="range" id="mixSlider" min="0" max="1" step="0.01" value="0.85">
+          <span style="color:var(--magenta);font-weight:700;font-size:10.5px;text-align:right;">B / MIX</span>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+          <div class="slider-row"><span>A Opacity</span><input type="range" id="opA" min="0" max="1" step="0.01" value="1"><span class="val" id="opAVal">1.00</span></div>
+          <div class="slider-row"><span>B Opacity</span><input type="range" id="opB" min="0" max="1" step="0.01" value="0.9"><span class="val" id="opBVal">0.90</span></div>
+          <div class="slider-row"><span>A Speed</span><input type="range" id="spdA" min="0" max="3" step="0.05" value="1"><span class="val" id="spdAVal">1.00</span></div>
+          <div class="slider-row"><span>B Speed</span><input type="range" id="spdB" min="0" max="3" step="0.05" value="1"><span class="val" id="spdBVal">1.00</span></div>
+          <div class="slider-row"><span>FX Dry/Wet</span><input type="range" id="fxMix" min="0" max="1" step="0.01" value="0.65"><span class="val" id="fxMixVal">0.65</span></div>
+          <div class="slider-row"><span>Feedback残像</span><input type="range" id="fbQuick" min="0" max="0.92" step="0.02" value="0"><span class="val" id="fbQuickVal">0.00</span></div>
+        </div>
+      </div>
+
+      <!-- Performance Pads -->
+      <div class="card-box">
+        <h3><span>🎹 LIVE PERFORMANCE PADS</span><span style="font-size:10px;">1-8: Scenes · Space: Flash · B: Blackout</span></h3>
+        <div class="perf-grid">
+          <button id="padFlash" class="amber">⚡ FLASH</button>
+          <button id="padStrobe" class="warn">💥 STROBE</button>
+          <button id="padGlitch" class="mag">📡 GLITCH</button>
+          <button id="padChroma">🌈 RGB SPLIT</button>
+          <button id="padInvert">🌓 INVERT</button>
+          <button id="padBlackout" class="warn">⬛ BLACKOUT</button>
+          <button id="padRandCombo" class="ok">🎲 COMBO</button>
+          <button id="padKaleido">🌀 KALEIDO:0</button>
+        </div>
+      </div>
+
+      <!-- BPM + Audio FFT + Auto VJ -->
+      <div class="card-box">
+        <h3>
+          <span>🥁 BPM・AUDIO FFT・AUTO-VJ</span>
+          <div class="beat-leds">
+            <span class="led" id="led0"></span><span class="led" id="led1"></span>
+            <span class="led" id="led2"></span><span class="led" id="led3"></span>
+          </div>
+        </h3>
+        <div class="row wrap">
+          <button id="btnTapBpm" class="ok">TAP BPM</button>
+          <input id="bpmInput" type="number" min="60" max="220" value="138" style="width:62px;text-align:center;font-weight:700;">
+          <button id="btnBpmHalf" class="sm">÷2</button>
+          <button id="btnBpmDouble" class="sm">×2</button>
+          <button id="btnMicAudio" class="sm">🎙 Mic</button>
+          <button id="btnSysAudio" class="sm">🔊 System</button>
+          <button id="btnPulseSim" class="sm active">💓 Sim</button>
+          <button id="btnAutoVj" class="sm">▶ Auto OFF</button>
+          <select id="autoBarsSel" style="width:74px;padding:3px;">
+            <option value="4">4 Bar</option>
+            <option value="8">8 Bar</option>
+            <option value="16" selected>16 Bar</option>
+            <option value="32">32 Bar</option>
+          </select>
+        </div>
+        <div class="row" style="gap:7px; font-size:10px; color:var(--muted);">
+          <span>BASS</span><div class="meter-bar"><div class="meter-fill" id="mBass"></div></div>
+          <span>MID</span><div class="meter-bar"><div class="meter-fill" id="mMid"></div></div>
+          <span>HIGH</span><div class="meter-bar"><div class="meter-fill" id="mHigh"></div></div>
+          <span id="autoCountdown" style="min-width:68px;text-align:right;"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT COLUMN: 5 Inspector Tabs -->
+  <section class="col">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="tabText">📝文字52</button>
+      <button class="tab-btn" data-tab="tabParams">🎛Params</button>
+      <button class="tab-btn" data-tab="tabLogoFx">🏷Logo/FX</button>
+      <button class="tab-btn" data-tab="tabMap">🗺Map</button>
+      <button class="tab-btn" data-tab="tabPresets">🔗複合/同期</button>
+    </div>
+
+    <!-- TAB 1: 52-Style Hyper Typography -->
+    <div class="tab-pane active" id="tabText">
+      <div class="row" style="justify-content:space-between;">
+        <label style="display:flex;align-items:center;gap:5px;font-weight:700;color:var(--cyan);cursor:pointer;">
+          <input type="checkbox" id="txtEnabled"> 文字シェーダー (Layer T)
+        </label>
+        <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
+          <input type="checkbox" id="txtVertical"> 縦書き
+        </label>
+      </div>
+      <textarea id="txtInput" rows="2" placeholder="日本語・英語テキスト入力">幽玄
+YUGEN</textarea>
+      <div class="row wrap" id="phraseBank"></div>
+      <div class="row">
+        <select id="txtFontSel" class="grow">
+          <option value='"Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif'>明朝体 (Yu Mincho)</option>
+          <option value='"Yu Gothic", "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif'>ゴシック太字 (Yu Gothic)</option>
+          <option value='"HGSGyoshotai", "HGSeikaishotaiPRO", "Yu Mincho", serif'>毛筆・行書</option>
+          <option value='"Impact", "Arial Black", "Yu Gothic", sans-serif'>極太インパクト (Impact)</option>
+          <option value='"Consolas", "Courier New", "Meiryo", monospace'>サイバー等幅 (Mono)</option>
+        </select>
+        <input type="color" id="txtMainColor" value="#ffd75e" style="width:32px;padding:1px;height:26px;">
+        <input type="color" id="txtAccentColor" value="#ff1f8e" style="width:32px;padding:1px;height:26px;">
+      </div>
+      <div class="row" style="justify-content:space-between;">
+        <strong style="font-size:10.5px;color:var(--amber);">🎨 52種スタイル</strong>
+        <select id="styleGroupSel" style="width:136px;font-size:10.5px;padding:2px 5px;">
+          <option value="ALL">全52スタイル</option>
+          <option value="和風・伝統">和風・伝統 (00-09)</option>
+          <option value="サイバー・LED">サイバー・LED (10-19)</option>
+          <option value="炎・自然・宇宙">炎・自然・宇宙 (20-29)</option>
+          <option value="メタル・宝石">メタル・宝石 (30-39)</option>
+          <option value="アニメ・フェスVJ">アニメ・フェスVJ (40-51)</option>
+        </select>
+      </div>
+      <div class="style-grid" id="styleGrid"></div>
+      <div class="row">
+        <label style="font-size:10.5px;color:var(--muted);width:76px;">モーション:</label>
+        <select id="txtMotionSel" class="grow"></select>
+      </div>
+      <div class="card-box" style="padding:7px;">
+        <h3><span>✨ HYPER FX (超派手テキスト)</span><button id="btnHyperMax" class="sm mag">🔥 MAX派手</button></h3>
+        <div class="slider-row"><span>Opacity</span><input type="range" id="txtOpTop" min="0" max="1" step="0.01" value="1"><span class="val" id="txtOpTopVal">1.00</span></div>
+        <div class="slider-row"><span>Font Size</span><input type="range" id="txtSize" min="0.06" max="0.45" step="0.01" value="0.22"><span class="val" id="txtSizeVal">0.22</span></div>
+        <div class="slider-row"><span>3D Extrude</span><input type="range" id="txtExtrude" min="0" max="1" step="0.02" value="0.55"><span class="val" id="txtExtrudeVal">0.55</span></div>
+        <div class="slider-row"><span>God Rays 光条</span><input type="range" id="txtRays" min="0" max="1" step="0.02" value="0.65"><span class="val" id="txtRaysVal">0.65</span></div>
+        <div class="slider-row"><span>Chromatic RGB</span><input type="range" id="txtChroma" min="0" max="1" step="0.02" value="0.30"><span class="val" id="txtChromaVal">0.30</span></div>
+        <div class="slider-row"><span>Bloom Glow</span><input type="range" id="txtBloom" min="0" max="1.2" step="0.02" value="0.70"><span class="val" id="txtBloomVal">0.70</span></div>
+        <div class="slider-row"><span>Glitch Tear</span><input type="range" id="txtGlitch" min="0" max="1" step="0.02" value="0.00"><span class="val" id="txtGlitchVal">0.00</span></div>
+        <div class="slider-row"><span>Neon Outline</span><input type="range" id="txtOutline" min="0" max="1" step="0.02" value="0.25"><span class="val" id="txtOutlineVal">0.25</span></div>
+        <div class="slider-row"><span>3D Tilt X</span><input type="range" id="txtTiltX" min="-1" max="1" step="0.02" value="0"><span class="val" id="txtTiltXVal">0.00</span></div>
+        <div class="slider-row"><span>3D Tilt Y</span><input type="range" id="txtTiltY" min="-1" max="1" step="0.02" value="0"><span class="val" id="txtTiltYVal">0.00</span></div>
+        <div class="slider-row"><span>Motion Speed</span><input type="range" id="txtSpeed" min="0" max="3" step="0.05" value="1.0"><span class="val" id="txtSpeedVal">1.00</span></div>
+        <div class="slider-row"><span>Motion Amp</span><input type="range" id="txtAmp" min="0" max="1.2" step="0.02" value="0.65"><span class="val" id="txtAmpVal">0.65</span></div>
+        <div class="slider-row"><span>Audio React</span><input type="range" id="txtAudio" min="0" max="1.5" step="0.05" value="0.85"><span class="val" id="txtAudioVal">0.85</span></div>
+      </div>
+    </div>
+
+    <!-- TAB 2: Active Deck ISF Parameters -->
+    <div class="tab-pane" id="tabParams">
+      <div class="row">
+        <button class="sm active grow" id="slotTabA">DECK A</button>
+        <button class="sm grow" id="slotTabB">DECK B</button>
+        <button class="sm grow" id="slotTabFX">FX SLOT</button>
+        <button class="sm amber" id="btnEditSlotGlsl">&lt;/&gt; GLSL</button>
+      </div>
+      <div id="slotStatus" class="mono-box">No shader loaded</div>
+      <div class="card-box">
+        <h3><span>Color / Gain / BlackCut</span></h3>
+        <div class="slider-row"><span>Hue Shift</span><input type="range" id="slHue" min="0" max="1" step="0.01" value="0"><span class="val" id="slHueVal">0.00</span></div>
+        <div class="slider-row"><span>Black Cut</span><input type="range" id="slBlack" min="0" max="0.5" step="0.01" value="0.02"><span class="val" id="slBlackVal">0.02</span></div>
+        <div class="slider-row"><span>Output Gain</span><input type="range" id="slGain" min="0.2" max="2.5" step="0.05" value="1.0"><span class="val" id="slGainVal">1.00</span></div>
+      </div>
+      <div class="card-box">
+        <h3><span>ISF 2.0 Shader Uniforms</span></h3>
+        <div id="isfParamsBox" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+    </div>
+
+    <!-- TAB 3: DJ Logo Overlay + Master Post-FX Rack & Color Grade -->
+    <div class="tab-pane" id="tabLogoFx">
+      <div class="card-box">
+        <h3>
+          <span>🏷 DJロゴ / フライヤー オーバーレイ (Layer L)</span>
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--cyan);">
+            <input type="checkbox" id="logoEnabled"> 有効
+          </label>
+        </h3>
+        <div class="row wrap">
+          <button id="btnUploadLogo" class="sm ok">📂 PNG/SVG読込</button>
+          <input type="file" id="logoFileInput" accept="image/*" style="display:none">
+          <button class="sm" data-builtin-logo="cyber-ring">🔵 Cyber</button>
+          <button class="sm amber" data-builtin-logo="wa-crest">🟡 和紋 響</button>
+          <button class="sm mag" data-builtin-logo="neon-tri">🔺 Triangle</button>
+        </div>
+        <div class="row">
+          <select id="logoMotionSel" class="grow">
+            <option value="0">0: Static</option>
+            <option value="1" selected>1: Beat Pump (ビート鼓動)</option>
+            <option value="2">2: 3D Coin Spin (立体回転)</option>
+            <option value="3">3: Float Sway (浮遊)</option>
+            <option value="4">4: Neon Audio Pulse</option>
+          </select>
+          <label style="display:flex;align-items:center;gap:4px;font-size:10.5px;"><input type="checkbox" id="logoAdd"> Add</label>
+        </div>
+        <div class="slider-row"><span>Logo Scale</span><input type="range" id="lgScale" min="0.1" max="1.2" step="0.02" value="0.36"><span class="val" id="lgScaleVal">0.36</span></div>
+        <div class="slider-row"><span>Opacity</span><input type="range" id="lgOp" min="0" max="1" step="0.02" value="0.95"><span class="val" id="lgOpVal">0.95</span></div>
+        <div class="slider-row"><span>Pos X</span><input type="range" id="lgX" min="-1" max="1" step="0.02" value="0"><span class="val" id="lgXVal">0.00</span></div>
+        <div class="slider-row"><span>Pos Y</span><input type="range" id="lgY" min="-1" max="1" step="0.02" value="0"><span class="val" id="lgYVal">0.00</span></div>
+        <div class="slider-row"><span>Glow Boost</span><input type="range" id="lgGlow" min="0" max="1.5" step="0.05" value="0.35"><span class="val" id="lgGlowVal">0.35</span></div>
+      </div>
+
+      <div class="card-box">
+        <h3><span>🎛 Master Post-FX Rack (常時GPU適用)</span><button id="btnResetMfx" class="sm">↺ Reset</button></h3>
+        <div class="row wrap">
+          <label style="font-size:10.5px;color:var(--muted);">Kaleido:</label>
+          <select id="mfxKaleido" style="width:92px;">
+            <option value="0">OFF</option><option value="2">2 Mirror</option><option value="4">4 Quad</option>
+            <option value="6">6 Hex</option><option value="8">8 Octa</option><option value="12">12 Star</option>
+          </select>
+          <label style="display:flex;align-items:center;gap:3px;font-size:10.5px;"><input type="checkbox" id="mfxMirrorX"> Mirror X</label>
+          <label style="display:flex;align-items:center;gap:3px;font-size:10.5px;"><input type="checkbox" id="mfxMirrorY"> Mirror Y</label>
+        </div>
+        <div class="slider-row"><span>Feedback残像</span><input type="range" id="mfxFb" min="0" max="0.92" step="0.02" value="0"><span class="val" id="mfxFbVal">0.00</span></div>
+        <div class="slider-row"><span>FB Zoom</span><input type="range" id="mfxFbZoom" min="-0.05" max="0.05" step="0.002" value="0.015"><span class="val" id="mfxFbZoomVal">0.015</span></div>
+        <div class="slider-row"><span>FB Rotate</span><input type="range" id="mfxFbRot" min="-0.08" max="0.08" step="0.002" value="0"><span class="val" id="mfxFbRotVal">0.000</span></div>
+        <div class="slider-row"><span>Pixelate</span><input type="range" id="mfxPix" min="0" max="1" step="0.02" value="0"><span class="val" id="mfxPixVal">0.00</span></div>
+        <div class="slider-row"><span>Scanlines</span><input type="range" id="mfxScan" min="0" max="1" step="0.02" value="0"><span class="val" id="mfxScanVal">0.00</span></div>
+        <div class="slider-row"><span>Vignette</span><input type="range" id="mfxVig" min="0" max="1" step="0.02" value="0"><span class="val" id="mfxVigVal">0.00</span></div>
+      </div>
+
+      <div class="card-box">
+        <h3><span>🎨 LED会場用 カラーキャリブレーション</span></h3>
+        <div class="slider-row"><span>Brightness</span><input type="range" id="mfxBri" min="0.2" max="2.0" step="0.05" value="1.0"><span class="val" id="mfxBriVal">1.00</span></div>
+        <div class="slider-row"><span>Contrast</span><input type="range" id="mfxCon" min="0.5" max="2.0" step="0.05" value="1.0"><span class="val" id="mfxConVal">1.00</span></div>
+        <div class="slider-row"><span>Saturation</span><input type="range" id="mfxSat" min="0.0" max="2.2" step="0.05" value="1.0"><span class="val" id="mfxSatVal">1.00</span></div>
+        <div class="slider-row"><span>Master Hue</span><input type="range" id="mfxHue" min="0.0" max="1.0" step="0.01" value="0.0"><span class="val" id="mfxHueVal">0.00</span></div>
+      </div>
+    </div>
+
+    <!-- TAB 4: Projection Mapping & Geometric Masks -->
+    <div class="tab-pane" id="tabMap">
+      <div class="card-box">
+        <h3>
+          <span>🗺 4-Corner Projection Mapping (Output同期)</span>
+          <label style="display:flex;align-items:center;gap:4px;color:var(--cyan);cursor:pointer;">
+            <input type="checkbox" id="mapEnabled"> Warp有効
+          </label>
+        </h3>
+        <canvas id="mapPad" width="360" height="202"></canvas>
+        <div class="row">
+          <button id="btnMapReset" class="sm grow">↺ 4隅リセット</button>
+          <button id="btnMapGrid" class="sm amber grow">📐 調整グリッド表示</button>
+        </div>
+        <div style="font-size:10px;color:var(--muted);">四隅の青丸(TL/TR/BR/BL)をドラッグすると、Output画面・Spout出力がリアルタイムで射影変換されます。</div>
+      </div>
+      <div class="card-box">
+        <h3><span>✂ 出力ジオメトリマスク (LED / ステージ形状)</span></h3>
+        <select id="mapMaskSel"></select>
+      </div>
+    </div>
+
+    <!-- TAB 5: Composite Presets, 12-Template Local Generator & Wireless Remote -->
+    <div class="tab-pane" id="tabPresets">
+      <div class="card-box">
+        <h3><span>🎛 複合シェーダー・プリセット</span><button id="btnSaveUserPreset" class="sm ok">+ 保存</button></h3>
+        <div id="presetList" style="display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto;"></div>
+      </div>
+
+      <div class="card-box">
+        <h3><span>⚡ ローカル自動生成 (12種テンプレート / GAS置換)</span></h3>
+        <div class="row">
+          <select id="genCatSel" class="grow">
+            <option value="CYBERJAPAN">CYBERJAPAN (L4 ネオ東京鳥居)</option>
+            <option value="LASERFAN">LASERFAN (L3 フェスレーザー)</option>
+            <option value="SAKURAFLOW">SAKURAFLOW (L3 発光桜吹雪)</option>
+            <option value="HYPERTUNNEL">HYPERTUNNEL (L4 3Dトンネル)</option>
+            <option value="LIQUIDCHROME">LIQUIDCHROME (L4 Y2K水銀)</option>
+            <option value="SHOCKRING">SHOCKRING (L3 マンダラ衝撃波)</option>
+            <option value="PULSAR">PULSAR (L3 パルサー)</option>
+            <option value="AURORA">AURORA (L4 オーロラ)</option>
+            <option value="KINETICBAR">KINETICBAR (L3 照明バー)</option>
+            <option value="COMPOSITE">COMPOSITE (複合融合)</option>
+            <option value="FX_KALEIDOGLITCH">FX_KALEIDOGLITCH (L1 万華鏡FX)</option>
+            <option value="FX_LIQUIDWARP">FX_LIQUIDWARP (L1 液体屈折FX)</option>
+          </select>
+          <button id="btnLocalGen" class="ok">⚙ 生成</button>
+        </div>
+        <div id="genLog" class="mono-box" style="min-height:30px;">start_shader_studio.py 起動時にワンクリック生成＆GLSL検証します</div>
+      </div>
+
+      <div class="card-box">
+        <h3><span>📡 Spout / OBS / スマホRemote / MIDI 同期</span></h3>
+        <div style="font-size:10px;color:var(--muted);">Output (OBS / Spout) URL:</div>
+        <div class="mono-box" id="syncUrlBox"></div>
+        <div style="font-size:10px;color:var(--muted);">📱 スマホ / iPad リモコン URL (同一Wi-Fi / --host 0.0.0.0):</div>
+        <div class="mono-box" id="remoteUrlBox"></div>
+        <div class="row">
+          <button id="btnCopyUrl" class="sm grow">📋 Outputコピー</button>
+          <button id="btnCopyRemote" class="sm grow ok">📋 Remoteコピー</button>
+          <button id="btnCopySpoutCmd" class="sm grow amber">📋 Spoutコマンド</button>
+        </div>
+        <div id="midiStatus" style="font-size:10px;color:var(--muted);">🎹 WebMIDI: 待機中</div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- LIVE GLSL SHADER CODE EDITOR MODAL -->
+<div class="modal-bg" id="glslModal">
+  <div class="modal">
+    <div class="modal-head">
+      <strong style="color:var(--cyan);" id="glslModalTitle">&lt;/&gt; LIVE ISF 2.0 GLSL EDITOR</strong>
+      <div class="row">
+        <button id="btnGlslCompile" class="ok">▶ Compile (Ctrl+Enter)</button>
+        <button id="btnGlslSaveDisk" class="amber">💾 Save to inbox (.fs)</button>
+        <button id="btnGlslDownload" class="sm">⬇ Download</button>
+        <button id="btnGlslClose" class="warn sm">✕ 閉じる</button>
+      </div>
+    </div>
+    <textarea id="glslCodeArea" spellcheck="false"></textarea>
+    <div class="modal-foot">
+      <span id="glslMsg" style="font-family:monospace;font-size:11px;color:#86efac;flex:1;">Ready — Ctrl+Enter で即座にホットリコンパイル＆Spout出力へ反映されます</span>
+    </div>
+  </div>
+</div>
+
+<script src="text-styles.js"></script>
+<script src="media-sources.js"></script>
+<script src="isf-engine.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  const TC = window.VJTextCatalog;
+  const MK = window.VJMediaKit;
+  const canvas = document.getElementById('previewCanvas');
+  const engine = new window.VJShaderEngine.Engine(canvas);
+  const thumbRenderer = new window.VJShaderEngine.ThumbnailRenderer();
+
+  // Initialize default built-in DJ Logo
+  engine.setLogoDataUrl(MK.makeBuiltInLogoDataUrl('cyber-ring'));
+
+  function fitPreview() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    engine.resize(Math.max(640, Math.round(rect.width * devicePixelRatio * 0.72)), Math.max(360, Math.round(rect.height * devicePixelRatio * 0.72)));
+  }
+  fitPreview();
+  window.addEventListener('resize', fitPreview);
+
+  let catalog = { items: [], categories: {}, total: 0 };
+  let activeCategory = 'ALL';
+  let favOnly = false;
+  let showThumbs = false;
+  let activeSlotTab = 'A';
+  let activeColumn = -1;
+  let favorites = new Set(JSON.parse(localStorage.getItem('vj_studio_favs') || '[]'));
+  let userPresets = JSON.parse(localStorage.getItem('vj_studio_presets') || '[]');
+  let customCols = JSON.parse(localStorage.getItem('vj_studio_cols') || '{}');
+
+  // 8 Default Curated Festival Scene Columns (Keys 1..8 & Mobile Remote!)
+  const DEFAULT_COLUMNS = [
+    { label: 'Ambient',  catA: 'AURORA',       catB: 'SAKURAFLOW', blend: 1, mix: 0.85, kaleido: 0, text: { enabled: false } },
+    { label: 'Trance',   catA: 'HYPERTUNNEL',  catB: 'PULSAR',     blend: 1, mix: 0.90, kaleido: 0, text: { enabled: false } },
+    { label: 'Cyber',    catA: 'CYBERJAPAN',   catB: 'KINETICBAR', blend: 1, mix: 0.95, kaleido: 0, text: { enabled: true, text: '電脳\nTOKYO', style: 10, motion: 4 } },
+    { label: 'DROP!',    catA: 'COMPOSITE',    catB: 'LASERFAN',   blend: 1, mix: 1.00, kaleido: 0, text: { enabled: true, text: '轟音\nBASS DROP', style: 50, motion: 10 } },
+    { label: '和・幽玄',  catA: 'LIQUIDCHROME', catB: 'SAKURAFLOW', blend: 2, mix: 0.90, kaleido: 0, text: { enabled: true, text: '幽玄\nYUGEN', style: 3, motion: 1 } },
+    { label: 'Acid',     catA: 'THERMAL',      catB: 'SHOCKRING',  blend: 8, mix: 0.80, kaleido: 6, text: { enabled: false } },
+    { label: 'Warp',     catA: 'CAUSTICS',     catB: 'CHLADNI',    blend: 8, mix: 0.85, kaleido: 4, text: { enabled: false } },
+    { label: 'Finale',   catA: 'AURORA',       catB: 'LASERFAN',   blend: 1, mix: 0.95, kaleido: 8, text: { enabled: true, text: '無限\nINFINITY', style: 51, motion: 5 } },
+  ];
+
+  // ---------------- Sync Channels (BroadcastChannel + WebSocket) ----------------
+  const wsDot = document.getElementById('wsDot');
+  const wsText = document.getElementById('wsText');
+  let bc = null;
+  try {
+    bc = new BroadcastChannel('vj-shader-studio');
+    bc.onmessage = (ev) => handleIncomingSync(ev.data);
+  } catch (e) {}
+
+  let ws = null, wsConnected = false;
+  function connectWS() {
+    if (!location.protocol.startsWith('http')) return;
+    try {
+      ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+      ws.onopen = () => { wsConnected = true; wsDot.classList.add('on'); wsText.textContent = 'WS+Spout'; broadcastFullSnapshot(); };
+      ws.onmessage = (ev) => { try { handleIncomingSync(JSON.parse(ev.data)); } catch (e) {} };
+      ws.onclose = () => { wsConnected = false; wsDot.classList.remove('on'); wsText.textContent = 'BC'; setTimeout(connectWS, 2500); };
+      ws.onerror = () => {};
+    } catch (e) {}
+  }
+  connectWS();
+
+  function sendSync(msg) {
+    if (bc) { try { bc.postMessage(msg); } catch (e) {} }
+    if (ws && wsConnected && ws.readyState === 1) { try { ws.send(JSON.stringify(msg)); } catch (e) {} }
+  }
+
+  let _snapTimer = null;
+  function broadcastFullSnapshot() {
+    clearTimeout(_snapTimer);
+    _snapTimer = setTimeout(() => sendSync({ type: 'snapshot', payload: engine.exportStateSnapshot() }), 15);
+  }
+
+  // Handle commands from Wireless Mobile Remote (remote.html) & hello-output
+  function handleIncomingSync(m) {
+    if (!m || typeof m !== 'object') return;
+    if (m.type === 'hello-output') { broadcastFullSnapshot(); return; }
+    if (m.type !== 'remote-cmd') return;
+    const c = m.cmd;
+    if (c === 'column') triggerColumn(m.index | 0);
+    else if (c === 'flash') { engine.state.perf.flash = 1.0; sendSync({ type: 'perf', perf: engine.state.perf }); }
+    else if (c === 'strobe-on') { engine.state.perf.strobe = true; sendSync({ type: 'perf', perf: engine.state.perf }); }
+    else if (c === 'strobe-off') { engine.state.perf.strobe = false; sendSync({ type: 'perf', perf: engine.state.perf }); }
+    else if (c === 'glitch-on') { engine.state.perf.glitch = 1.0; sendSync({ type: 'perf', perf: engine.state.perf }); }
+    else if (c === 'glitch-off') { engine.state.perf.glitch = 0.0; sendSync({ type: 'perf', perf: engine.state.perf }); }
+    else if (c === 'chroma-on') { engine.state.perf.chroma = 1.0; sendSync({ type: 'perf', perf: engine.state.perf }); }
+    else if (c === 'chroma-off') { engine.state.perf.chroma = 0.0; sendSync({ type: 'perf', perf: engine.state.perf }); }
+    else if (c === 'toggle-invert') document.getElementById('padInvert').click();
+    else if (c === 'toggle-blackout') document.getElementById('padBlackout').click();
+    else if (c === 'random-combo') randomizeCombo();
+    else if (c === 'cycle-kaleido') document.getElementById('padKaleido').click();
+    else if (c === 'toggle-text') { engine.state.text.enabled = !engine.state.text.enabled; syncTextUIFromState(); broadcastFullSnapshot(); }
+    else if (c === 'toggle-logo') { engine.state.logo.enabled = !engine.state.logo.enabled; document.getElementById('logoEnabled').checked = engine.state.logo.enabled; broadcastFullSnapshot(); }
+    else if (c === 'mix') { engine.state.mix = Number(m.value) || 0; document.getElementById('mixSlider').value = engine.state.mix; broadcastFullSnapshot(); }
+    else if (c === 'feedback') { engine.state.masterFx.feedback = Number(m.value) || 0; syncMfxUI(); broadcastFullSnapshot(); }
+    else if (c === 'bpm') { engine.state.bpm = Math.max(60, Math.min(220, Number(m.value) || 138)); document.getElementById('bpmInput').value = engine.state.bpm; }
+    else if (c === 'fire-text') {
+      engine.state.text.enabled = true;
+      engine.state.text.text = String(m.text || '');
+      if (m.style !== undefined) {
+        engine.state.text.style = m.style | 0;
+        const st = TC.STYLES[engine.state.text.style];
+        if (st) { engine.state.text.mainColor = st.main; engine.state.text.accentColor = st.accent; }
+      }
+      syncTextUIFromState();
+      broadcastFullSnapshot();
+    }
+  }
+
+  // ---------------- Build 8 Scene Columns Bar ----------------
+  function renderColumnDeck() {
+    const deck = document.getElementById('colDeck');
+    deck.innerHTML = '';
+    DEFAULT_COLUMNS.forEach((col, i) => {
+      const saved = customCols[i];
+      const b = document.createElement('button');
+      b.className = 'col-btn' + (activeColumn === i ? ' active' : '');
+      b.innerHTML = `<b>${i + 1}${saved ? '★' : ''}</b><span>${saved ? saved.label : col.label}</span>`;
+      b.onclick = () => triggerColumn(i);
+      deck.appendChild(b);
+    });
+    const pinBtn = document.createElement('button');
+    pinBtn.className = 'sm amber';
+    pinBtn.title = '現在の合成シーンを選択中カラムにピン留め保存';
+    pinBtn.textContent = '📌 Pin';
+    pinBtn.onclick = () => {
+      const idx = activeColumn >= 0 ? activeColumn : 0;
+      const lbl = prompt(`Column ${idx + 1} に現在のシーンを保存します。ラベル名:`, DEFAULT_COLUMNS[idx].label);
+      if (!lbl) return;
+      customCols[idx] = { label: lbl.slice(0, 10), snapshot: engine.exportStateSnapshot() };
+      localStorage.setItem('vj_studio_cols', JSON.stringify(customCols));
+      renderColumnDeck();
+    };
+    deck.appendChild(pinBtn);
+  }
+
+  async function triggerColumn(i) {
+    activeColumn = i;
+    renderColumnDeck();
+    if (customCols[i] && customCols[i].snapshot) {
+      await engine.applyStateSnapshot(customCols[i].snapshot);
+      syncTextUIFromState();
+      syncMfxUI();
+      updateActiveBadges();
+      renderSlotInspector();
+      broadcastFullSnapshot();
+      return;
+    }
+    const c = DEFAULT_COLUMNS[i];
+    if (!c) return;
+    const findCat = (cat) => catalog.items.find((x) => x.cat.toUpperCase() === cat.toUpperCase());
+    await assignSlot('A', findCat(c.catA) || catalog.items[0]);
+    await assignSlot('B', findCat(c.catB) || catalog.items.find((x) => x.layer === 3));
+    engine.state.blendMode = c.blend;
+    engine.state.mix = c.mix;
+    engine.state.masterFx.kaleido = c.kaleido || 0;
+    blendSel.value = c.blend;
+    document.getElementById('mixSlider').value = c.mix;
+    if (c.text) {
+      Object.assign(engine.state.text, c.text);
+      if (c.text.style !== undefined && TC.STYLES[c.text.style]) {
+        engine.state.text.mainColor = TC.STYLES[c.text.style].main;
+        engine.state.text.accentColor = TC.STYLES[c.text.style].accent;
+      }
+      syncTextUIFromState();
+    }
+    syncMfxUI();
+    broadcastFullSnapshot();
+  }
+  renderColumnDeck();
+
+  // ---------------- Populate Selects & Phrase Bank ----------------
+  const blendSel = document.getElementById('blendModeSel');
+  TC.BLEND_MODES.forEach((b) => {
+    const opt = document.createElement('option');
+    opt.value = b.id; opt.textContent = b.name;
+    if (b.id === engine.state.blendMode) opt.selected = true;
+    blendSel.appendChild(opt);
+  });
+  const motionSel = document.getElementById('txtMotionSel');
+  TC.MOTION_MODES.forEach((m) => {
+    const opt = document.createElement('option');
+    opt.value = m.id; opt.textContent = m.name;
+    if (m.id === engine.state.text.motion) opt.selected = true;
+    motionSel.appendChild(opt);
+  });
+  const mapMaskSel = document.getElementById('mapMaskSel');
+  for (const [k, def] of Object.entries(MK.OUTPUT_MASKS)) {
+    const opt = document.createElement('option');
+    opt.value = k; opt.textContent = def.name;
+    mapMaskSel.appendChild(opt);
+  }
+
+  const phraseBank = document.getElementById('phraseBank');
+  TC.PHRASES.forEach((ph) => {
+    const btn = document.createElement('button');
+    btn.className = 'sm'; btn.textContent = ph.label;
+    btn.onclick = () => {
+      Object.assign(engine.state.text, { enabled: true, text: ph.text, style: ph.style, motion: ph.motion, vertical: ph.vertical });
+      const st = TC.STYLES[ph.style];
+      if (st) { engine.state.text.mainColor = st.main; engine.state.text.accentColor = st.accent; }
+      syncTextUIFromState();
+      broadcastFullSnapshot();
+    };
+    phraseBank.appendChild(btn);
+  });
+
+  function renderStyleGrid() {
+    const grp = document.getElementById('styleGroupSel').value;
+    const grid = document.getElementById('styleGrid');
+    grid.innerHTML = '';
+    TC.STYLES.filter((s) => grp === 'ALL' || s.group === grp).forEach((s) => {
+      const btn = document.createElement('button');
+      btn.className = 'style-btn' + (engine.state.text.style === s.id ? ' active' : '');
+      btn.innerHTML = `<span class="swatch" style="background:linear-gradient(135deg,${s.main},${s.accent})"></span><span style="overflow:hidden;text-overflow:ellipsis;">${s.name}</span>`;
+      btn.onclick = () => {
+        Object.assign(engine.state.text, { enabled: true, style: s.id, mainColor: s.main, accentColor: s.accent });
+        syncTextUIFromState();
+        broadcastFullSnapshot();
+      };
+      grid.appendChild(btn);
+    });
+  }
+
+  function syncTextUIFromState() {
+    const tc = engine.state.text;
+    document.getElementById('txtEnabled').checked = tc.enabled;
+    document.getElementById('txtVertical').checked = tc.vertical;
+    document.getElementById('txtInput').value = tc.text;
+    document.getElementById('txtMainColor').value = tc.mainColor;
+    document.getElementById('txtAccentColor').value = tc.accentColor;
+    document.getElementById('txtMotionSel').value = tc.motion;
+    const map = [
+      ['txtOpTop', 'opacity'], ['txtSize', 'size'], ['txtExtrude', 'extrude'], ['txtRays', 'godRays'],
+      ['txtChroma', 'chroma'], ['txtBloom', 'bloom'], ['txtGlitch', 'glitch'],
+      ['txtOutline', 'outline'], ['txtTiltX', 'tiltX'], ['txtTiltY', 'tiltY'],
+      ['txtSpeed', 'speed'], ['txtAmp', 'amp'], ['txtAudio', 'audioReact'],
+    ];
+    for (const [id, key] of map) {
+      document.getElementById(id).value = tc[key];
+      document.getElementById(id + 'Val').textContent = Number(tc[key]).toFixed(2);
+    }
+    renderStyleGrid();
+  }
+
+  [
+    ['txtOpTop', 'opacity'], ['txtSize', 'size'], ['txtExtrude', 'extrude'], ['txtRays', 'godRays'],
+    ['txtChroma', 'chroma'], ['txtBloom', 'bloom'], ['txtGlitch', 'glitch'],
+    ['txtOutline', 'outline'], ['txtTiltX', 'tiltX'], ['txtTiltY', 'tiltY'],
+    ['txtSpeed', 'speed'], ['txtAmp', 'amp'], ['txtAudio', 'audioReact'],
+  ].forEach(([id, key]) => {
+    const el = document.getElementById(id), valEl = document.getElementById(id + 'Val');
+    el.oninput = () => { engine.state.text[key] = parseFloat(el.value); valEl.textContent = Number(el.value).toFixed(2); broadcastFullSnapshot(); };
+  });
+  document.getElementById('txtEnabled').onchange = (e) => { engine.state.text.enabled = e.target.checked; broadcastFullSnapshot(); };
+  document.getElementById('txtVertical').onchange = (e) => { engine.state.text.vertical = e.target.checked; broadcastFullSnapshot(); };
+  document.getElementById('txtInput').oninput = (e) => { engine.state.text.text = e.target.value; broadcastFullSnapshot(); };
+  document.getElementById('txtFontSel').onchange = (e) => { engine.state.text.font = e.target.value; broadcastFullSnapshot(); };
+  document.getElementById('txtMainColor').oninput = (e) => { engine.state.text.mainColor = e.target.value; broadcastFullSnapshot(); };
+  document.getElementById('txtAccentColor').oninput = (e) => { engine.state.text.accentColor = e.target.value; broadcastFullSnapshot(); };
+  document.getElementById('txtMotionSel').onchange = (e) => { engine.state.text.motion = parseInt(e.target.value, 10); broadcastFullSnapshot(); };
+  document.getElementById('styleGroupSel').onchange = renderStyleGrid;
+  document.getElementById('btnHyperMax').onclick = () => {
+    Object.assign(engine.state.text, { enabled: true, extrude: 0.85, godRays: 0.95, chroma: 0.65, bloom: 1.05, glitch: 0.25, outline: 0.45, amp: 0.95, audioReact: 1.3 });
+    syncTextUIFromState();
+    broadcastFullSnapshot();
+  };
+
+  // ---------------- Live Non-Shader Media Sources (Webcam / Screen / Video / Audio Viz) ----------------
+  function targetMediaDeck() { return document.getElementById('mediaTargetDeck').value; }
+  async function attachStreamToDeck(deck, stream, label) {
+    const video = document.createElement('video');
+    video.srcObject = stream; video.muted = true; video.playsInline = true; video.loop = true;
+    await video.play();
+    video._vjStop = () => stream.getTracks().forEach((t) => t.stop());
+    engine.setMediaSource(deck, { type: 'video', id: label, element: video });
+    updateActiveBadges();
+    renderSlotInspector();
+  }
+  document.getElementById('btnCamSrc').onclick = async () => {
+    try { await attachStreamToDeck(targetMediaDeck(), await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: false }), 'WEBCAM_LIVE'); }
+    catch (e) { alert('Webcam error: ' + e.message); }
+  };
+  document.getElementById('btnScrSrc').onclick = async () => {
+    try { await attachStreamToDeck(targetMediaDeck(), await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }), 'SCREEN_CAPTURE'); }
+    catch (e) { alert('Screen capture cancelled: ' + e.message); }
+  };
+  function loadLocalMediaFile(file, deck) {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    if (file.type.startsWith('video/')) {
+      const v = document.createElement('video');
+      v.src = url; v.muted = true; v.loop = true; v.playsInline = true;
+      v.play();
+      v._vjStop = () => URL.revokeObjectURL(url);
+      engine.setMediaSource(deck, { type: 'video', id: 'VID_' + file.name.slice(0, 14), element: v });
+    } else if (file.type.startsWith('image/')) {
+      const img = new Image();
+      img.onload = () => engine.setMediaSource(deck, { type: 'image', id: 'IMG_' + file.name.slice(0, 14), element: img });
+      img.src = url;
+    }
+    updateActiveBadges();
+  }
+  document.getElementById('btnFileSrc').onclick = () => document.getElementById('mediaFileInput').click();
+  document.getElementById('mediaFileInput').onchange = (e) => loadLocalMediaFile(e.target.files[0], targetMediaDeck());
+  const dropZone = document.getElementById('stageDropZone');
+  dropZone.ondragover = (e) => e.preventDefault();
+  dropZone.ondrop = (e) => { e.preventDefault(); if (e.dataTransfer.files[0]) loadLocalMediaFile(e.dataTransfer.files[0], targetMediaDeck()); };
+
+  document.querySelectorAll('[data-viz]').forEach((btn) => {
+    btn.onclick = () => {
+      const deck = targetMediaDeck();
+      const mode = btn.dataset.viz;
+      engine.setMediaSource(deck, { type: 'viz', id: 'AUDIO_' + mode.toUpperCase(), vizMode: mode });
+      updateActiveBadges();
+      renderSlotInspector();
+      broadcastFullSnapshot();
+    };
+  });
+
+  // ---------------- DJ Logo Overlay & Master Post-FX ----------------
+  document.getElementById('logoEnabled').onchange = (e) => { engine.state.logo.enabled = e.target.checked; broadcastFullSnapshot(); };
+  document.getElementById('logoAdd').onchange = (e) => { engine.state.logo.addBlend = e.target.checked; broadcastFullSnapshot(); };
+  document.getElementById('logoMotionSel').onchange = (e) => { engine.state.logo.motion = parseInt(e.target.value, 10); broadcastFullSnapshot(); };
+  document.getElementById('btnUploadLogo').onclick = () => document.getElementById('logoFileInput').click();
+  document.getElementById('logoFileInput').onchange = (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => { engine.state.logo.enabled = true; document.getElementById('logoEnabled').checked = true; engine.setLogoDataUrl(rd.result); broadcastFullSnapshot(); };
+    rd.readAsDataURL(f);
+  };
+  document.querySelectorAll('[data-builtin-logo]').forEach((b) => {
+    b.onclick = () => {
+      engine.state.logo.enabled = true;
+      document.getElementById('logoEnabled').checked = true;
+      engine.setLogoDataUrl(MK.makeBuiltInLogoDataUrl(b.dataset.builtinLogo));
+      broadcastFullSnapshot();
+    };
+  });
+  [['lgScale', 'scale'], ['lgOp', 'opacity'], ['lgX', 'x'], ['lgY', 'y'], ['lgGlow', 'glow']].forEach(([id, k]) => {
+    const el = document.getElementById(id), vEl = document.getElementById(id + 'Val');
+    el.oninput = () => { engine.state.logo[k] = parseFloat(el.value); vEl.textContent = Number(el.value).toFixed(2); broadcastFullSnapshot(); };
+  });
+
+  function syncMfxUI() {
+    const m = engine.state.masterFx;
+    document.getElementById('mfxKaleido').value = m.kaleido;
+    document.getElementById('padKaleido').textContent = `🌀 KALEIDO:${m.kaleido}`;
+    document.getElementById('padKaleido').classList.toggle('active', m.kaleido > 0);
+    document.getElementById('mfxMirrorX').checked = m.mirrorX;
+    document.getElementById('mfxMirrorY').checked = m.mirrorY;
+    document.getElementById('fbQuick').value = m.feedback;
+    document.getElementById('fbQuickVal').textContent = m.feedback.toFixed(2);
+    const map = [
+      ['mfxFb', 'feedback', 2], ['mfxFbZoom', 'fbZoom', 3], ['mfxFbRot', 'fbRot', 3],
+      ['mfxPix', 'pixelate', 2], ['mfxScan', 'scanlines', 2], ['mfxVig', 'vignette', 2],
+      ['mfxBri', 'brightness', 2], ['mfxCon', 'contrast', 2], ['mfxSat', 'saturation', 2], ['mfxHue', 'masterHue', 2],
+    ];
+    for (const [id, k, dec] of map) {
+      document.getElementById(id).value = m[k];
+      document.getElementById(id + 'Val').textContent = Number(m[k]).toFixed(dec);
+    }
+  }
+  [
+    ['mfxFb', 'feedback', 2], ['mfxFbZoom', 'fbZoom', 3], ['mfxFbRot', 'fbRot', 3],
+    ['mfxPix', 'pixelate', 2], ['mfxScan', 'scanlines', 2], ['mfxVig', 'vignette', 2],
+    ['mfxBri', 'brightness', 2], ['mfxCon', 'contrast', 2], ['mfxSat', 'saturation', 2], ['mfxHue', 'masterHue', 2],
+  ].forEach(([id, k, dec]) => {
+    const el = document.getElementById(id), vEl = document.getElementById(id + 'Val');
+    el.oninput = () => {
+      engine.state.masterFx[k] = parseFloat(el.value);
+      vEl.textContent = Number(el.value).toFixed(dec);
+      if (k === 'feedback') { document.getElementById('fbQuick').value = el.value; document.getElementById('fbQuickVal').textContent = Number(el.value).toFixed(2); }
+      broadcastFullSnapshot();
+    };
+  });
+  document.getElementById('fbQuick').oninput = (e) => { engine.state.masterFx.feedback = parseFloat(e.target.value); syncMfxUI(); broadcastFullSnapshot(); };
+  document.getElementById('mfxKaleido').onchange = (e) => { engine.state.masterFx.kaleido = parseInt(e.target.value, 10); syncMfxUI(); broadcastFullSnapshot(); };
+  document.getElementById('mfxMirrorX').onchange = (e) => { engine.state.masterFx.mirrorX = e.target.checked; broadcastFullSnapshot(); };
+  document.getElementById('mfxMirrorY').onchange = (e) => { engine.state.masterFx.mirrorY = e.target.checked; broadcastFullSnapshot(); };
+  document.getElementById('btnResetMfx').onclick = () => {
+    Object.assign(engine.state.masterFx, { kaleido: 0, mirrorX: false, mirrorY: false, pixelate: 0, scanlines: 0, vignette: 0, feedback: 0, fbZoom: 0.015, fbRot: 0, brightness: 1, contrast: 1, saturation: 1, masterHue: 0 });
+    syncMfxUI();
+    broadcastFullSnapshot();
+  };
+  document.getElementById('padKaleido').onclick = () => {
+    const steps = [0, 4, 6, 8, 12];
+    const idx = steps.indexOf(engine.state.masterFx.kaleido);
+    engine.state.masterFx.kaleido = steps[(idx + 1) % steps.length];
+    syncMfxUI();
+    broadcastFullSnapshot();
+  };
+
+  // ---------------- Interactive 4-Corner Projection Mapping Pad ----------------
+  const mapPad = document.getElementById('mapPad');
+  const mapCtx = mapPad.getContext('2d');
+  let dragCorner = -1;
+  function drawMapPad() {
+    const W = mapPad.width, H = mapPad.height;
+    const cs = engine.state.mapping.corners;
+    mapCtx.clearRect(0, 0, W, H);
+    mapCtx.strokeStyle = 'rgba(255,255,255,0.12)'; mapCtx.lineWidth = 1;
+    mapCtx.strokeRect(12, 12, W - 24, H - 24);
+    const toPx = (c) => [12 + c.x * (W - 24), 12 + c.y * (H - 24)];
+    const pts = cs.map(toPx);
+    mapCtx.fillStyle = 'rgba(0, 229, 255, 0.16)';
+    mapCtx.strokeStyle = '#00e5ff'; mapCtx.lineWidth = 2;
+    mapCtx.beginPath();
+    pts.forEach(([x, y], i) => i === 0 ? mapCtx.moveTo(x, y) : mapCtx.lineTo(x, y));
+    mapCtx.closePath(); mapCtx.fill(); mapCtx.stroke();
+    const names = ['TL', 'TR', 'BR', 'BL'];
+    pts.forEach(([x, y], i) => {
+      mapCtx.fillStyle = i === dragCorner ? '#ff1f8e' : '#00e5ff';
+      mapCtx.beginPath(); mapCtx.arc(x, y, 7, 0, Math.PI * 2); mapCtx.fill();
+      mapCtx.fillStyle = '#fff'; mapCtx.font = 'bold 10px monospace';
+      mapCtx.fillText(names[i], x - 6, y - 10);
+    });
+  }
+  drawMapPad();
+  mapPad.onpointerdown = (e) => {
+    const r = mapPad.getBoundingClientRect();
+    const mx = (e.clientX - r.left) * (mapPad.width / r.width);
+    const my = (e.clientY - r.top) * (mapPad.height / r.height);
+    const W = mapPad.width, H = mapPad.height;
+    let best = -1, bestD = 26;
+    engine.state.mapping.corners.forEach((c, i) => {
+      const d = Math.hypot(12 + c.x * (W - 24) - mx, 12 + c.y * (H - 24) - my);
+      if (d < bestD) { bestD = d; best = i; }
+    });
+    dragCorner = best;
+    if (best >= 0) { engine.state.mapping.enabled = true; document.getElementById('mapEnabled').checked = true; }
+  };
+  window.addEventListener('pointermove', (e) => {
+    if (dragCorner < 0) return;
+    const r = mapPad.getBoundingClientRect();
+    const nx = ((e.clientX - r.left) * (mapPad.width / r.width) - 12) / (mapPad.width - 24);
+    const ny = ((e.clientY - r.top) * (mapPad.height / r.height) - 12) / (mapPad.height - 24);
+    engine.state.mapping.corners[dragCorner] = { x: Math.max(-0.2, Math.min(1.2, nx)), y: Math.max(-0.2, Math.min(1.2, ny)) };
+    drawMapPad();
+    sendSync({ type: 'mapping', mapping: engine.state.mapping });
+  });
+  window.addEventListener('pointerup', () => { if (dragCorner >= 0) { dragCorner = -1; drawMapPad(); broadcastFullSnapshot(); } });
+  document.getElementById('mapEnabled').onchange = (e) => { engine.state.mapping.enabled = e.target.checked; sendSync({ type: 'mapping', mapping: engine.state.mapping }); broadcastFullSnapshot(); };
+  document.getElementById('btnMapGrid').onclick = (e) => { engine.state.mapping.grid = !engine.state.mapping.grid; e.target.classList.toggle('active', engine.state.mapping.grid); sendSync({ type: 'mapping', mapping: engine.state.mapping }); broadcastFullSnapshot(); };
+  document.getElementById('btnMapReset').onclick = () => {
+    engine.state.mapping.corners = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+    engine.state.mapping.enabled = false;
+    document.getElementById('mapEnabled').checked = false;
+    drawMapPad();
+    sendSync({ type: 'mapping', mapping: engine.state.mapping });
+    broadcastFullSnapshot();
+  };
+  mapMaskSel.onchange = (e) => { engine.state.mapping.mask = e.target.value; sendSync({ type: 'mapping', mapping: engine.state.mapping }); broadcastFullSnapshot(); };
+
+  // ---------------- Live GLSL Code Editor Modal ----------------
+  const glslModal = document.getElementById('glslModal');
+  const glslArea = document.getElementById('glslCodeArea');
+  const glslMsg = document.getElementById('glslMsg');
+  function openGlslEditor() {
+    const s = engine.slots[activeSlotTab];
+    document.getElementById('glslModalTitle').textContent = `</> LIVE ISF 2.0 GLSL EDITOR — [${activeSlotTab}] ${s.id || 'NEW'}`;
+    glslArea.value = s.rawSource || '/*{\n  "ISFVSN": "2.0",\n  "INPUTS": [\n    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 4.0 }\n  ]\n}*/\nvoid main() {\n  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);\n  float g = exp(-abs(length(uv) - 0.35 - 0.1 * sin(TIME * uSpeed * 3.0)) * 30.0);\n  gl_FragColor = vec4(vec3(0.0, 0.9, 1.0) * g, 1.0);\n}\n';
+    glslMsg.style.color = '#86efac';
+    glslMsg.textContent = 'Ctrl+Enter でホットリコンパイル＆Spoutへ即反映';
+    glslModal.classList.add('open');
+  }
+  function compileGlslEditor() {
+    try {
+      engine.compileCustomSource(activeSlotTab, glslArea.value, engine.slots[activeSlotTab].id || 'LIVE_CUSTOM');
+      glslMsg.style.color = '#86efac';
+      glslMsg.textContent = `Compiled OK at ${new Date().toLocaleTimeString()}!`;
+      updateActiveBadges();
+      renderSlotInspector();
+      broadcastFullSnapshot();
+    } catch (e) {
+      glslMsg.style.color = '#fca5a5';
+      glslMsg.textContent = 'Compile Error: ' + e.message;
+    }
+  }
+  document.getElementById('btnOpenGlsl').onclick = openGlslEditor;
+  document.getElementById('btnEditSlotGlsl').onclick = openGlslEditor;
+  document.getElementById('btnGlslClose').onclick = () => glslModal.classList.remove('open');
+  document.getElementById('btnGlslCompile').onclick = compileGlslEditor;
+  glslArea.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); compileGlslEditor(); } });
+  document.getElementById('btnGlslDownload').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([glslArea.value], { type: 'text/plain' }));
+    a.download = (engine.slots[activeSlotTab].id || 'custom_shader') + '.fs';
+    a.click();
+  };
+  document.getElementById('btnGlslSaveDisk').onclick = async () => {
+    const name = prompt('shaders/inbox/ へ保存するファイル名 (.fs):', (engine.slots[activeSlotTab].id || 'Custom_Live') + '_edit');
+    if (!name) return;
+    try {
+      const r = await fetch('/api/save-shader', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, code: glslArea.value }) });
+      const d = await r.json();
+      glslMsg.style.color = d.ok ? '#86efac' : '#fca5a5';
+      glslMsg.textContent = d.ok ? `Saved to ${d.file} & catalog refreshed!` : d.error;
+      if (d.ok) await loadCatalog();
+    } catch (e) {
+      glslMsg.style.color = '#fca5a5';
+      glslMsg.textContent = 'ローカルブリッジ未接続（Download .fs をご利用ください）';
+    }
+  };
+
+  // ---------------- Tabs ----------------
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.onclick = () => {
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).classList.add('active');
+      if (btn.dataset.tab === 'tabMap') drawMapPad();
+    };
+  });
+
+  // ---------------- Catalog Loading, Filtering & Live WebGL Thumbnails ----------------
+  async function loadCatalog() {
+    try {
+      const resp = await fetch('catalog.json?t=' + Date.now());
+      catalog = await resp.json();
+      document.getElementById('catalogStats').textContent = `${catalog.total} Shaders · ${Object.keys(catalog.categories).length} Cats · 52 Text`;
+      renderCategoryChips();
+      renderCatalogList();
+      renderPresets();
+      if (!engine.slots.A.id && !engine.slots.A.mediaType) {
+        const a = catalog.items.find((i) => i.cat.toUpperCase() === 'CYBERJAPAN') || catalog.items.find((i) => i.cat.toUpperCase() === 'AURORA') || catalog.items[0];
+        const b = catalog.items.find((i) => i.cat.toUpperCase() === 'PULSAR') || catalog.items.find((i) => i.layer === 3);
+        if (a) await assignSlot('A', a);
+        if (b) await assignSlot('B', b);
+      }
+    } catch (e) {
+      document.getElementById('catalogStats').textContent = 'catalog.json load failed';
+    }
+  }
+
+  function renderCategoryChips() {
+    const wrap = document.getElementById('catChips');
+    wrap.innerHTML = '';
+    const mk = (code, label) => {
+      const el = document.createElement('span');
+      el.className = 'chip' + (activeCategory === code ? ' active' : '');
+      el.textContent = label;
+      el.onclick = () => { activeCategory = code; renderCategoryChips(); renderCatalogList(); };
+      wrap.appendChild(el);
+    };
+    mk('ALL', `ALL (${catalog.total})`);
+    for (const [cat, cnt] of Object.entries(catalog.categories)) mk(cat, `${cat} (${cnt})`);
+  }
+
+  function getFilteredItems() {
+    const q = document.getElementById('searchInput').value.trim().toLowerCase();
+    const lyr = document.getElementById('layerFilter').value;
+    return catalog.items.filter((it) => {
+      if (favOnly && !favorites.has(it.id)) return false;
+      if (activeCategory !== 'ALL' && it.cat !== activeCategory) return false;
+      if (lyr !== 'ALL' && String(it.layer) !== lyr) return false;
+      if (q && !(it.id.toLowerCase().includes(q) || it.cat.toLowerCase().includes(q) || (it.desc || '').toLowerCase().includes(q))) return false;
+      return true;
+    });
+  }
+
+  let thumbGenToken = 0;
+  function renderCatalogList() {
+    const list = document.getElementById('catalogList');
+    list.classList.toggle('show-thumbs', showThumbs);
+    const items = getFilteredItems();
+    document.getElementById('filterCount').textContent = `${items.length} / ${catalog.total} (top 120)`;
+    list.innerHTML = '';
+    const slice = items.slice(0, 120);
+    const frag = document.createDocumentFragment();
+    const thumbQueue = [];
+
+    for (const it of slice) {
+      const card = document.createElement('div');
+      let cls = 'sh-card';
+      if (engine.slots.A.id === it.id) cls += ' in-a';
+      else if (engine.slots.B.id === it.id) cls += ' in-b';
+      else if (engine.slots.FX.id === it.id) cls += ' in-fx';
+      card.className = cls;
+
+      const lTag = it.fx ? '<span class="tag fx">FX</span>' : (it.layer === 3 ? '<span class="tag l3">L3</span>' : `<span class="tag l4">L${it.layer}</span>`);
+      const isFav = favorites.has(it.id);
+      const cachedUrl = thumbRenderer.cache.get(it.id) || '';
+      card.innerHTML = `
+        <div class="sh-body">
+          <img class="sh-thumb" ${cachedUrl ? `src="${cachedUrl}"` : ''} alt="">
+          <div class="sh-info">
+            <div class="sh-top">
+              <span class="sh-name" title="${it.id}">${it.id}</span>
+              <div class="row">${lTag}<span class="tag">${it.cat}</span></div>
+            </div>
+            ${it.desc ? `<div class="sh-desc" title="${it.desc}">${it.desc}</div>` : ''}
+            <div class="row" style="justify-content:space-between;">
+              <div class="row">
+                ${!it.fx ? `<button class="sm" data-act="A">→ A</button><button class="sm mag" data-act="B">→ B</button>` : ''}
+                ${it.fx ? `<button class="sm amber" data-act="FX">→ FX</button>` : `<button class="sm" data-act="FX">FX</button>`}
+              </div>
+              <button class="sm ${isFav ? 'amber' : ''}" data-act="fav">${isFav ? '★' : '☆'}</button>
+            </div>
+          </div>
+        </div>
+      `;
+      if (showThumbs && !cachedUrl && !it.fx) {
+        thumbQueue.push({ item: it, img: card.querySelector('.sh-thumb') });
+      }
+      card.querySelectorAll('button').forEach((b) => {
+        b.onclick = (e) => {
+          e.stopPropagation();
+          const act = b.dataset.act;
+          if (act === 'fav') {
+            if (favorites.has(it.id)) favorites.delete(it.id); else favorites.add(it.id);
+            localStorage.setItem('vj_studio_favs', JSON.stringify([...favorites]));
+            renderCatalogList();
+          } else {
+            assignSlot(act, it);
+          }
+        };
+      });
+      frag.appendChild(card);
+    }
+    list.appendChild(frag);
+
+    if (showThumbs && thumbQueue.length) {
+      const myToken = ++thumbGenToken;
+      (async () => {
+        for (const job of thumbQueue.slice(0, 24)) {
+          if (myToken !== thumbGenToken) break;
+          const url = await thumbRenderer.render(job.item);
+          if (url && myToken === thumbGenToken) job.img.src = url;
+          await new Promise((r) => setTimeout(r, 15));
+        }
+      })();
+    }
+  }
+
+  document.getElementById('btnThumbs').onclick = (e) => {
+    showThumbs = !showThumbs;
+    e.target.classList.toggle('active', showThumbs);
+    renderCatalogList();
+  };
+
+  async function assignSlot(slotName, item) {
+    await engine.loadShader(slotName, item);
+    if (slotName === 'FX' && item) {
+      engine.slots.FX.mix = Math.max(engine.slots.FX.mix, 0.65);
+      document.getElementById('fxMix').value = engine.slots.FX.mix;
+      document.getElementById('fxMixVal').textContent = engine.slots.FX.mix.toFixed(2);
+    }
+    updateActiveBadges();
+    renderCatalogList();
+    renderSlotInspector();
+    broadcastFullSnapshot();
+  }
+
+  function updateActiveBadges() {
+    const a = engine.slots.A.id ? engine.slots.A.id.slice(0, 20) : 'NONE';
+    const b = engine.slots.B.id ? engine.slots.B.id.slice(0, 20) : 'NONE';
+    const fx = engine.slots.FX.id ? engine.slots.FX.id.slice(0, 14) : 'OFF';
+    document.getElementById('activeBadge').textContent = `A: ${a} | B: ${b} | FX: ${fx}`;
+  }
+
+  function renderSlotInspector() {
+    const s = engine.slots[activeSlotTab];
+    document.getElementById('slotStatus').textContent = s.id
+      ? `[${activeSlotTab}] ${s.id}` + (s.mediaType ? ` (${s.mediaType})` : (s.error ? `\nERR: ${s.error}` : ` (${s.params.length} uniforms)`))
+      : `[${activeSlotTab}] Empty`;
+
+    document.getElementById('slHue').value = s.hueShift || 0;
+    document.getElementById('slHueVal').textContent = (s.hueShift || 0).toFixed(2);
+    document.getElementById('slBlack').value = s.blackCut ?? 0.02;
+    document.getElementById('slBlackVal').textContent = (s.blackCut ?? 0.02).toFixed(2);
+    document.getElementById('slGain').value = s.gain ?? 1.0;
+    document.getElementById('slGainVal').textContent = (s.gain ?? 1.0).toFixed(2);
+
+    const box = document.getElementById('isfParamsBox');
+    box.innerHTML = '';
+    if (!s.params || !s.params.length) { box.innerHTML = '<div style="color:var(--muted);font-size:10.5px;">パラメータなし</div>'; return; }
+    for (const p of s.params) {
+      if (p.type === 'bool') {
+        const lbl = document.createElement('label');
+        lbl.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:11px;cursor:pointer;';
+        lbl.innerHTML = `<input type="checkbox" ${p.value ? 'checked' : ''}> ${p.name}`;
+        lbl.querySelector('input').onchange = (e) => { p.value = e.target.checked; broadcastFullSnapshot(); };
+        box.appendChild(lbl);
+      } else if (p.type === 'color') {
+        const row = document.createElement('div');
+        row.className = 'row';
+        const c = p.value || [0, 0.9, 1, 1];
+        const hex = '#' + [0, 1, 2].map((i) => Math.round(Math.max(0, Math.min(1, c[i])) * 255).toString(16).padStart(2, '0')).join('');
+        row.innerHTML = `<span style="width:96px;font-size:11px;">${p.name}</span><input type="color" value="${hex}" style="width:40px;height:22px;padding:1px;">`;
+        row.querySelector('input').oninput = (e) => {
+          const h = e.target.value.slice(1);
+          p.value = [parseInt(h.slice(0,2),16)/255, parseInt(h.slice(2,4),16)/255, parseInt(h.slice(4,6),16)/255, 1];
+          broadcastFullSnapshot();
+        };
+        box.appendChild(row);
+      } else {
+        const row = document.createElement('div');
+        row.className = 'slider-row';
+        const step = (p.max - p.min) / 200 || 0.01;
+        row.innerHTML = `<span title="${p.name}" style="overflow:hidden;text-overflow:ellipsis;">${p.name}</span><input type="range" min="${p.min}" max="${p.max}" step="${step}" value="${p.value}"><span class="val">${Number(p.value).toFixed(2)}</span>`;
+        const inp = row.querySelector('input'), val = row.querySelector('.val');
+        inp.oninput = () => { p.value = parseFloat(inp.value); val.textContent = p.value.toFixed(2); broadcastFullSnapshot(); };
+        box.appendChild(row);
+      }
+    }
+  }
+
+  ['A', 'B', 'FX'].forEach((k) => {
+    document.getElementById('slotTab' + k).onclick = () => {
+      activeSlotTab = k;
+      ['A', 'B', 'FX'].forEach((x) => document.getElementById('slotTab' + x).classList.toggle('active', x === k));
+      renderSlotInspector();
+    };
+  });
+  document.getElementById('slHue').oninput = (e) => { engine.slots[activeSlotTab].hueShift = parseFloat(e.target.value); document.getElementById('slHueVal').textContent = Number(e.target.value).toFixed(2); broadcastFullSnapshot(); };
+  document.getElementById('slBlack').oninput = (e) => { engine.slots[activeSlotTab].blackCut = parseFloat(e.target.value); document.getElementById('slBlackVal').textContent = Number(e.target.value).toFixed(2); broadcastFullSnapshot(); };
+  document.getElementById('slGain').oninput = (e) => { engine.slots[activeSlotTab].gain = parseFloat(e.target.value); document.getElementById('slGainVal').textContent = Number(e.target.value).toFixed(2); broadcastFullSnapshot(); };
+
+  // ---------------- Mixer & Performance ----------------
+  blendSel.onchange = (e) => { engine.state.blendMode = parseInt(e.target.value, 10); broadcastFullSnapshot(); };
+  document.getElementById('lumaKeyB').onchange = (e) => { engine.state.lumaKeyB = e.target.checked; broadcastFullSnapshot(); };
+  document.getElementById('mixSlider').oninput = (e) => { engine.state.mix = parseFloat(e.target.value); broadcastFullSnapshot(); };
+  document.getElementById('opA').oninput = (e) => { engine.slots.A.opacity = parseFloat(e.target.value); document.getElementById('opAVal').textContent = Number(e.target.value).toFixed(2); broadcastFullSnapshot(); };
+  document.getElementById('opB').oninput = (e) => { engine.slots.B.opacity = parseFloat(e.target.value); document.getElementById('opBVal').textContent = Number(e.target.value).toFixed(2); broadcastFullSnapshot(); };
+  document.getElementById('spdA').oninput = (e) => { engine.slots.A.speed = parseFloat(e.target.value); document.getElementById('spdAVal').textContent = Number(e.target.value).toFixed(2); broadcastFullSnapshot(); };
+  document.getElementById('spdB').oninput = (e) => { engine.slots.B.speed = parseFloat(e.target.value); document.getElementById('spdBVal').textContent = Number(e.target.value).toFixed(2); broadcastFullSnapshot(); };
+  document.getElementById('fxMix').oninput = (e) => { engine.slots.FX.mix = parseFloat(e.target.value); document.getElementById('fxMixVal').textContent = Number(e.target.value).toFixed(2); broadcastFullSnapshot(); };
+
+  document.getElementById('btnSwapAB').onclick = async () => {
+    const aItem = catalog.items.find((i) => i.id === engine.slots.A.id) || null;
+    const bItem = catalog.items.find((i) => i.id === engine.slots.B.id) || null;
+    await assignSlot('A', bItem);
+    await assignSlot('B', aItem);
+  };
+  document.getElementById('btnClearB').onclick = () => assignSlot('B', null);
+  document.getElementById('btnClearFx').onclick = () => assignSlot('FX', null);
+  document.getElementById('btnRandA').onclick = () => { const p = catalog.items.filter((i) => !i.fx && i.layer !== 3); if (p.length) assignSlot('A', p[Math.floor(Math.random() * p.length)]); };
+  document.getElementById('btnRandB').onclick = () => { const p = catalog.items.filter((i) => !i.fx && i.layer === 3); if (p.length) assignSlot('B', p[Math.floor(Math.random() * p.length)]); };
+
+  function randomizeCombo() {
+    const l4 = catalog.items.filter((i) => !i.fx && i.layer !== 3);
+    const l3 = catalog.items.filter((i) => !i.fx && i.layer === 3);
+    if (l4.length) assignSlot('A', l4[Math.floor(Math.random() * l4.length)]);
+    if (l3.length) assignSlot('B', l3[Math.floor(Math.random() * l3.length)]);
+    const bm = [1, 2, 3, 8][Math.floor(Math.random() * 4)];
+    engine.state.blendMode = bm; blendSel.value = bm;
+    broadcastFullSnapshot();
+  }
+
+  document.getElementById('padFlash').onclick = () => { engine.state.perf.flash = 1.0; sendSync({ type: 'perf', perf: engine.state.perf }); };
+  const bindHoldPad = (id, dn, up) => {
+    const b = document.getElementById(id);
+    b.onpointerdown = () => { b.classList.add('active'); dn(); sendSync({ type: 'perf', perf: engine.state.perf }); };
+    const end = () => { b.classList.remove('active'); up(); sendSync({ type: 'perf', perf: engine.state.perf }); };
+    b.onpointerup = end; b.onpointerleave = end;
+  };
+  bindHoldPad('padStrobe', () => { engine.state.perf.strobe = true; }, () => { engine.state.perf.strobe = false; });
+  bindHoldPad('padGlitch', () => { engine.state.perf.glitch = 1.0; }, () => { engine.state.perf.glitch = 0.0; });
+  bindHoldPad('padChroma', () => { engine.state.perf.chroma = 1.0; }, () => { engine.state.perf.chroma = 0.0; });
+  document.getElementById('padInvert').onclick = (e) => { engine.state.perf.invert = !engine.state.perf.invert; e.target.classList.toggle('active', engine.state.perf.invert); sendSync({ type: 'perf', perf: engine.state.perf }); };
+  document.getElementById('padBlackout').onclick = (e) => { engine.state.perf.blackout = !engine.state.perf.blackout; e.target.classList.toggle('active', engine.state.perf.blackout); sendSync({ type: 'perf', perf: engine.state.perf }); };
+  document.getElementById('padRandCombo').onclick = randomizeCombo;
+
+  // ---------------- Presets, Generator, Sync URLs ----------------
+  function renderPresets() {
+    const list = document.getElementById('presetList');
+    list.innerHTML = '';
+    const all = [...userPresets.map((p) => ({ ...p, isUser: true })), ...TC.COMPOSITE_PRESETS];
+    for (const pr of all) {
+      const el = document.createElement('div');
+      el.className = 'preset-card';
+      el.innerHTML = `<strong>${pr.isUser ? '⭐ ' : '⚡ '}${pr.name}</strong><span>${pr.desc || ''}</span>`;
+      el.onclick = async () => {
+        if (pr.isUser && pr.snapshot) {
+          await engine.applyStateSnapshot(pr.snapshot);
+          syncTextUIFromState(); syncMfxUI(); updateActiveBadges(); renderSlotInspector(); broadcastFullSnapshot();
+          return;
+        }
+        const findByCat = (c) => c ? catalog.items.find((i) => i.cat.toUpperCase() === c.toUpperCase()) : null;
+        await assignSlot('A', findByCat(pr.catA));
+        await assignSlot('B', findByCat(pr.catB));
+        engine.state.blendMode = pr.blend ?? 1; engine.state.mix = pr.mix ?? 0.85; engine.state.transparent = Boolean(pr.transparent);
+        blendSel.value = engine.state.blendMode; document.getElementById('mixSlider').value = engine.state.mix;
+        document.getElementById('btnTransparent').classList.toggle('active', engine.state.transparent);
+        if (pr.text) {
+          Object.assign(engine.state.text, pr.text);
+          if (pr.text.style !== undefined && TC.STYLES[pr.text.style]) {
+            engine.state.text.mainColor = TC.STYLES[pr.text.style].main; engine.state.text.accentColor = TC.STYLES[pr.text.style].accent;
+          }
+          syncTextUIFromState();
+        }
+        broadcastFullSnapshot();
+      };
+      list.appendChild(el);
+    }
+  }
+  document.getElementById('btnSaveUserPreset').onclick = () => {
+    const name = prompt('複合プリセット名:', `${engine.slots.A.id || 'Empty'} + ${engine.slots.B.id || 'Text'}`);
+    if (!name) return;
+    userPresets.unshift({ name, desc: `Blend ${engine.state.blendMode}`, snapshot: engine.exportStateSnapshot() });
+    localStorage.setItem('vj_studio_presets', JSON.stringify(userPresets.slice(0, 30)));
+    renderPresets();
+  };
+  document.getElementById('btnLocalGen').onclick = async () => {
+    const cats = document.getElementById('genCatSel').value;
+    const log = document.getElementById('genLog');
+    log.textContent = `Generating ${cats}...`;
+    try {
+      const resp = await fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ categories: cats, count: 1 }) });
+      const data = await resp.json();
+      log.textContent = data.output || JSON.stringify(data);
+      if (data.ok) await loadCatalog();
+    } catch (e) { log.textContent = 'ローカルブリッジ未接続: python scripts/start_shader_studio.py'; }
+  };
+
+  let outputUrl = new URL('output.html?clean=1', location.href).href;
+  let remoteUrl = new URL('remote.html', location.href).href;
+  const spoutCmd = `python spout-web-deck\\spout_web_deck.py --url "${outputUrl}" --name VJ_Shader_Studio --clean`;
+  document.getElementById('syncUrlBox').textContent = outputUrl;
+  document.getElementById('remoteUrlBox').textContent = remoteUrl;
+  // Query local server for true LAN IP so iPhone/iPad can connect over Wi-Fi!
+  fetch('/api/health').then((r) => r.json()).then((h) => {
+    if (h && h.remoteUrl) { remoteUrl = h.remoteUrl; document.getElementById('remoteUrlBox').textContent = remoteUrl; }
+    if (h && h.outputUrl) { document.getElementById('syncUrlBox').textContent = h.outputUrl; }
+  }).catch(() => {});
+
+  document.getElementById('btnCopyUrl').onclick = () => navigator.clipboard?.writeText(document.getElementById('syncUrlBox').textContent);
+  document.getElementById('btnCopyRemote').onclick = () => navigator.clipboard?.writeText(remoteUrl);
+  document.getElementById('btnCopySpoutCmd').onclick = () => navigator.clipboard?.writeText(spoutCmd);
+  document.getElementById('btnOpenRemote').onclick = () => window.open('remote.html', 'VJRemote', 'width=440,height=780');
+  document.getElementById('btnTransparent').onclick = (e) => { engine.state.transparent = !engine.state.transparent; e.target.classList.toggle('active', engine.state.transparent); broadcastFullSnapshot(); };
+  document.getElementById('btnOutput').onclick = () => {
+    window.open('output.html?clean=1' + (engine.state.transparent ? '&transparent=1' : ''), 'VJShaderOutput', 'width=1280,height=720');
+    setTimeout(broadcastFullSnapshot, 600);
+  };
+  document.getElementById('btnSpout').onclick = async () => {
+    try {
+      const resp = await fetch('/api/launch-spout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ transparent: engine.state.transparent }) });
+      const d = await resp.json();
+      alert(d.ok ? `Spout Web Deck 起動完了 (${d.sender})\nResolume Arena -> Spout Servers から選択してください` : `エラー: ${d.error}`);
+    } catch (e) { prompt('Spoutコマンド:', spoutCmd); }
+  };
+
+  let mediaRec = null, recChunks = [];
+  document.getElementById('btnRec').onclick = (e) => {
+    const btn = e.target;
+    if (mediaRec && mediaRec.state === 'recording') { mediaRec.stop(); btn.textContent = '⏺ REC'; btn.classList.remove('active'); return; }
+    recChunks = [];
+    mediaRec = new MediaRecorder(canvas.captureStream(60), { mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm' });
+    mediaRec.ondataavailable = (ev) => { if (ev.data.size) recChunks.push(ev.data); };
+    mediaRec.onstop = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(recChunks, { type: 'video/webm' })); a.download = `vj_${Date.now()}.webm`; a.click(); };
+    mediaRec.start(); btn.textContent = '⏹ STOP'; btn.classList.add('active');
+  };
+  document.getElementById('btnSnap').onclick = () => { const a = document.createElement('a'); a.href = canvas.toDataURL('image/png'); a.download = `vj_${Date.now()}.png`; a.click(); };
+
+  // ---------------- BPM, Audio FFT, WebMIDI & Shortcuts ----------------
+  let tapTimes = [];
+  document.getElementById('btnTapBpm').onclick = () => {
+    const now = performance.now();
+    if (tapTimes.length && now - tapTimes[tapTimes.length - 1] > 2000) tapTimes = [];
+    tapTimes.push(now); if (tapTimes.length > 6) tapTimes.shift();
+    if (tapTimes.length >= 2) {
+      engine.state.bpm = Math.max(60, Math.min(220, Math.round(60000 / ((tapTimes[tapTimes.length - 1] - tapTimes[0]) / (tapTimes.length - 1)))));
+      document.getElementById('bpmInput').value = engine.state.bpm;
+    }
+  };
+  document.getElementById('bpmInput').onchange = (e) => { engine.state.bpm = Math.max(60, Math.min(220, parseFloat(e.target.value) || 138)); };
+  document.getElementById('btnBpmHalf').onclick = () => { engine.state.bpm = Math.max(60, Math.round(engine.state.bpm / 2)); document.getElementById('bpmInput').value = engine.state.bpm; };
+  document.getElementById('btnBpmDouble').onclick = () => { engine.state.bpm = Math.min(220, Math.round(engine.state.bpm * 2)); document.getElementById('bpmInput').value = engine.state.bpm; };
+
+  let audioCtx = null, analyser = null, freqData = null, audioMode = 'sim';
+  async function startLiveAudio(useDisplay) {
+    try {
+      const stream = useDisplay ? await navigator.mediaDevices.getDisplayMedia({ audio: true, video: true }) : await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioCtx = new AudioContext();
+      const src = audioCtx.createMediaStreamSource(stream);
+      analyser = audioCtx.createAnalyser(); analyser.fftSize = 256;
+      src.connect(analyser);
+      freqData = new Uint8Array(analyser.frequencyBinCount);
+      engine.freqBins = freqData;
+      audioMode = 'live';
+      document.getElementById('btnPulseSim').classList.remove('active');
+      document.getElementById(useDisplay ? 'btnSysAudio' : 'btnMicAudio').classList.add('active');
+    } catch (e) { alert('Audio error: ' + e.message); }
+  }
+  document.getElementById('btnMicAudio').onclick = () => startLiveAudio(false);
+  document.getElementById('btnSysAudio').onclick = () => startLiveAudio(true);
+  document.getElementById('btnPulseSim').onclick = (e) => { audioMode = audioMode === 'sim' ? 'off' : 'sim'; e.target.classList.toggle('active', audioMode === 'sim'); };
+
+  let autoVj = false, lastBeatIdx = -1;
+  document.getElementById('btnAutoVj').onclick = (e) => { autoVj = !autoVj; e.target.textContent = autoVj ? '⏸ Auto ON' : '▶ Auto OFF'; e.target.classList.toggle('ok', autoVj); };
+
+  if (navigator.requestMIDIAccess) {
+    navigator.requestMIDIAccess().then((access) => {
+      document.getElementById('midiStatus').textContent = `🎹 WebMIDI: ${access.inputs.size} device(s) (CC1:Mix CC2:OpA CC3:OpB CC4:Rays CC5:Feedback)`;
+      access.inputs.forEach((inp) => {
+        inp.onmidimessage = (ev) => {
+          const [st, d1, d2] = ev.data; const v = d2 / 127;
+          if ((st & 0xf0) === 0xb0) {
+            if (d1 === 1) { engine.state.mix = v; document.getElementById('mixSlider').value = v; }
+            if (d1 === 2) { engine.slots.A.opacity = v; document.getElementById('opA').value = v; }
+            if (d1 === 3) { engine.slots.B.opacity = v; document.getElementById('opB').value = v; }
+            if (d1 === 4) { engine.state.text.godRays = v; syncTextUIFromState(); }
+            if (d1 === 5) { engine.state.masterFx.feedback = v * 0.9; syncMfxUI(); }
+            broadcastFullSnapshot();
+          } else if ((st & 0xf0) === 0x90 && d2 > 0) {
+            if (d1 >= 36 && d1 < 44) triggerColumn(d1 - 36);
+            else engine.state.perf.flash = 0.95;
+          }
+        };
+      });
+    }).catch(() => {});
+  }
+
+  document.getElementById('searchInput').oninput = renderCatalogList;
+  document.getElementById('layerFilter').onchange = renderCatalogList;
+  document.getElementById('btnReloadCat').onclick = loadCatalog;
+  document.getElementById('btnFavOnly').onclick = (e) => { favOnly = !favOnly; e.target.classList.toggle('amber', favOnly); renderCatalogList(); };
+
+  window.addEventListener('keydown', (e) => {
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+    if (e.key >= '1' && e.key <= '8') { triggerColumn(parseInt(e.key, 10) - 1); return; }
+    if (e.code === 'Space') { e.preventDefault(); engine.state.perf.flash = 1.0; sendSync({ type: 'perf', perf: engine.state.perf }); }
+    if (e.key === 'b' || e.key === 'B') document.getElementById('padBlackout').click();
+  });
+
+  // ---------------- 60fps Main Render Loop ----------------
+  const leds = [0, 1, 2, 3].map((i) => document.getElementById('led' + i));
+  const mBass = document.getElementById('mBass'), mMid = document.getElementById('mMid'), mHigh = document.getElementById('mHigh');
+  const fpsBadge = document.getElementById('fpsBadge');
+
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const beatsTotal = (now * 0.001) * (engine.state.bpm / 60);
+    const beatIdx = Math.floor(beatsTotal);
+    const beatPhase = beatsTotal % 1.0;
+
+    if (beatIdx !== lastBeatIdx) {
+      lastBeatIdx = beatIdx;
+      leds.forEach((l, i) => l.classList.toggle('lit', i === (beatIdx % 4)));
+      if (autoVj) {
+        const bars = parseInt(document.getElementById('autoBarsSel').value, 10) || 16;
+        const bps = bars * 4;
+        document.getElementById('autoCountdown').textContent = `Next ${Math.ceil((bps - (beatIdx % bps)) / 4)}b`;
+        if (beatIdx % bps === 0) randomizeCombo();
+      }
+    }
+
+    if (audioMode === 'live' && analyser && freqData) {
+      analyser.getByteFrequencyData(freqData);
+      const avg = (s, e) => { let sum = 0; for (let i = s; i < e; i++) sum += freqData[i]; return sum / ((e - s) * 255); };
+      engine.state.audio.bass = Math.min(1, avg(0, 8) * 1.4);
+      engine.state.audio.mid = Math.min(1, avg(8, 36) * 1.3);
+      engine.state.audio.high = Math.min(1, avg(36, 96) * 1.5);
+      engine.state.audio.volume = (engine.state.audio.bass + engine.state.audio.mid + engine.state.audio.high) / 3;
+    } else if (audioMode === 'sim') {
+      engine.state.audio.bass = Math.pow(Math.max(0, 1.0 - beatPhase * 2.8), 2.2);
+      engine.state.audio.mid = Math.pow(Math.max(0, 1.0 - ((beatPhase + 0.5) % 1.0) * 2.6), 2.0) * 0.75;
+      engine.state.audio.high = Math.pow(Math.max(0, 1.0 - ((beatPhase * 2.0) % 1.0) * 3.0), 2.5) * 0.65;
+      engine.state.audio.volume = Math.max(engine.state.audio.bass, engine.state.audio.mid);
+    } else {
+      engine.state.audio.bass = engine.state.audio.mid = engine.state.audio.high = engine.state.audio.volume = 0;
+    }
+
+    mBass.style.width = `${Math.round(engine.state.audio.bass * 100)}%`;
+    mMid.style.width = `${Math.round(engine.state.audio.mid * 100)}%`;
+    mHigh.style.width = `${Math.round(engine.state.audio.high * 100)}%`;
+
+    engine.render(now);
+
+    if ((engine._frame & 3) === 0) {
+      sendSync({ type: 'audio', audio: engine.state.audio, bpm: engine.state.bpm });
+    }
+    if ((engine._frame & 15) === 0) {
+      fpsBadge.textContent = `${engine.fps} FPS · ${engine.width}x${engine.height}`;
+    }
+  }
+
+  syncTextUIFromState();
+  syncMfxUI();
+  loadCatalog();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
