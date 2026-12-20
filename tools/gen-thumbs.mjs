@@ -21,7 +21,7 @@
 // push used for the JS/HTML side.
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -110,5 +110,13 @@ for (const file of assets) {
     console.error('FAIL', file, String(e.message || e).slice(0, 200));
   }
 }
+// Publish the index control.html uses to avoid requesting missing
+// thumbnails: stems of the .webp files that actually exist now.
+const index = readdirSync(thumbsDir)
+  .filter((f) => f.endsWith('.webp'))
+  .map((f) => f.replace(/\.webp$/i, ''))
+  .sort();
+writeFileSync(join(thumbsDir, 'index.json'), JSON.stringify(index) + '\n');
+console.log(`thumbs/index.json: ${index.length} entries`);
 console.log(`done: made=${made} skipped=${skipped} failed=${failed} unconverted=${unconverted} total=${assets.length}`);
 if (failed || unconverted) process.exitCode = 2;

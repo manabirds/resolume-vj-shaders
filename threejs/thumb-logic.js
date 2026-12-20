@@ -6,8 +6,11 @@
  *
  * Thumbnails are pre-generated still images (see design-thumbnail-list.md):
  * headless capture -> threejs/thumbs/<asset basename>.webp, lazy-loaded
- * in the list, with a CSS placeholder fallback when the image is missing
- * (404). No extra WebGL contexts are created for previews.
+ * in the list. control.html first fetches thumbs/index.json (the list of
+ * generated stems, written by tools/gen-thumbs.mjs) and only requests
+ * images that exist, so ungenerated assets show a CSS placeholder
+ * without firing a 404 per row. No extra WebGL contexts are created
+ * for previews.
  */
 (function (root) {
 'use strict';
@@ -48,12 +51,44 @@ function thumbView(file, state) {
   return { kind: 'image', src: path };
 }
 
+// Validate a parsed thumbs/index.json payload. Returns an array of safe
+// stems, or null when the payload is not a usable index (caller then
+// shows placeholders for everything instead of guessing URLs).
+var SAFE_STEM = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+function parseThumbIndex(data) {
+  if (!Array.isArray(data)) return null;
+  var out = [];
+  for (var i = 0; i < data.length; i++) {
+    var stem = data[i];
+    if (typeof stem !== 'string') continue;
+    stem = stem.trim();
+    if (!SAFE_STEM.test(stem) || stem.indexOf('..') !== -1) continue;
+    if (out.indexOf(stem) === -1) out.push(stem);
+  }
+  return out;
+}
+
+// Index-aware view: index is the parseThumbIndex result, or null while
+// the index is still loading / failed to load. Only stems present in
+// the index get an <img>; everything else is a placeholder, so the
+// browser never requests a thumbnail that does not exist.
+function thumbIndexView(file, index) {
+  var path = thumbPath(file);
+  if (!path || !Array.isArray(index)) return { kind: 'placeholder', src: null };
+  var stem = file.trim().replace(/\.html$/i, '');
+  if (index.indexOf(stem) === -1) return { kind: 'placeholder', src: null };
+  return { kind: 'image', src: path };
+}
+
 var api = {
   THUMB_DIR: THUMB_DIR,
   THUMB_EXT: THUMB_EXT,
+  THUMB_INDEX: THUMB_DIR + 'index.json',
   thumbPath: thumbPath,
   placeholderHue: placeholderHue,
-  thumbView: thumbView
+  thumbView: thumbView,
+  parseThumbIndex: parseThumbIndex,
+  thumbIndexView: thumbIndexView
 };
 
 if (typeof module !== 'undefined' && module.exports) {
