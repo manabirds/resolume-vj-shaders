@@ -40,6 +40,14 @@
   .asset .variation { color:#8892b0; font-size:11px; }
   .asset .layer { color:#c9a; font-size:11px; }
   .asset.playing .main { border-color:#4f6; background:#12281a; }
+  .asset .thumb { width:64px; min-height:36px; flex:0 0 64px; padding:0;
+                  overflow:hidden; border-radius:6px; position:relative; }
+  .asset .thumb img { width:64px; height:100%; min-height:36px; display:block;
+                      object-fit:cover; }
+  .asset .thumb .ph { position:absolute; inset:0; display:flex;
+                      align-items:center; justify-content:center;
+                      font-size:10px; color:rgba(255,255,255,.85);
+                      letter-spacing:.05em; }
   .plItem, .grpItem { display:flex; gap:4px; align-items:center; padding:3px 0;
                       font-size:13px; }
   .plItem .name, .grpItem .name { flex:1; }
@@ -264,6 +272,7 @@
 <h2>表示</h2>
 <label class="chk"><input type="checkbox" id="hudToggle"> Spout側にHUDを表示する（既定OFF）</label>
 
+<script src="thumb-logic.js"></script>
 <script>
 (function () {
   var API = 'https://api.github.com/repos/manabirds/resolume-vj-shaders/contents/threejs/inbox?ref=main';
@@ -385,6 +394,35 @@
     main.querySelector('.layer').textContent = a.layer ? 'L' + a.layer : '';
     main.title = a.file;
     main.addEventListener('click', function () { play(a.file); });
+    var thumb = document.createElement('button');
+    thumb.className = 'thumb';
+    thumb.title = a.file;
+    thumb.setAttribute('aria-label', a.display + ' を再生');
+    var view = (window.VjThumbLogic)
+      ? VjThumbLogic.thumbView(a.file, 'pending')
+      : { kind: 'placeholder', src: null };
+    var hue = (window.VjThumbLogic)
+      ? VjThumbLogic.placeholderHue(a.theme) : 220;
+    function showPlaceholder() {
+      thumb.innerHTML = '';
+      var ph = document.createElement('span');
+      ph.className = 'ph';
+      ph.style.background = 'linear-gradient(135deg, hsl(' + hue +
+        ',55%,32%), hsl(' + ((hue + 60) % 360) + ',55%,18%))';
+      ph.textContent = (a.theme || '?').slice(0, 2);
+      thumb.appendChild(ph);
+    }
+    if (view.kind === 'image') {
+      var img = document.createElement('img');
+      img.loading = 'lazy';
+      img.alt = '';
+      img.src = view.src;
+      img.addEventListener('error', showPlaceholder);
+      thumb.appendChild(img);
+    } else {
+      showPlaceholder();
+    }
+    thumb.addEventListener('click', function () { play(a.file); });
     var addPl = document.createElement('button');
     addPl.className = 'mini'; addPl.textContent = '+PL';
     addPl.title = 'プレイリストに追加';
@@ -400,7 +438,7 @@
       if (g.files.indexOf(a.file) === -1) g.files.push(a.file);
       saveJSON('vj-groups', groups); renderGroups();
     });
-    row.appendChild(main); row.appendChild(addPl); row.appendChild(addG);
+    row.appendChild(thumb); row.appendChild(main); row.appendChild(addPl); row.appendChild(addG);
     return row;
   }
 
