@@ -162,6 +162,11 @@
   <label>セットオフ <input id="ttSetOffMin" type="number" min="0" max="15" value="5" style="width:56px" name="ttSetOffMin"> 分</label>
   <button id="ttPreviewBtn">一晩分を編成プレビュー</button>
 </div>
+<div class="row" style="margin-top:6px">
+  <label class="chk"><input type="checkbox" id="ttTelopEnable" name="ttTelopEnable" checked> セットオフ時にDJ名テロップを表示</label>
+  <button id="ttTelopTest" class="mini">テロップ表示テスト</button>
+</div>
+<p class="note">イントロで現在のDJ、クールダウンで次のDJ名を素材ウィンドウ下部に表示します（本編では出しません）。テロップはプレイヤーシェル経由のため、既に直接開いている素材ウィンドウには出ません。一度閉じて素材を選び直してください。</p>
 <div id="ttInfo" class="note"></div>
 <div id="ttRows"></div>
 <div class="row" style="margin-top:6px">
@@ -534,7 +539,8 @@
     if (recentPlayed.length > 12) recentPlayed.shift();
     if (connected()) {
       send({ type: 'cmd', cmd: 'navigate', file: file });
-    } else if (loadJSON('vj-audio-fx', {}).enabled) {
+    } else if (loadJSON('vj-audio-fx', {}).enabled ||
+               loadJSON('vj-dj-telop', { enabled: true }).enabled !== false) {
       window.open('player.html?file=' + encodeURIComponent(file) +
         '&bpm=' + encodeURIComponent(currentBpm()), 'vj-asset');
     } else {
@@ -810,6 +816,7 @@
   loadList();
 })();
 </script>
+<script src="telop-logic.js"></script>
 <script src="timetable-logic.js"></script>
 <script src="meta-override-logic.js"></script>
 <script>
@@ -828,6 +835,35 @@
     try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {}
   }
   function clone(v) { return JSON.parse(JSON.stringify(v)); }
+
+  // ---------- DJ name telop (set-off) ----------
+  var Telop = window.VjDjTelop;
+  var telopSettings = Telop ? Telop.normalizeSettings(loadJSON('vj-dj-telop', null))
+                            : { enabled: true };
+  var telopBc = null;
+  try { telopBc = new BroadcastChannel('vj-control'); } catch (e) { telopBc = null; }
+  function sendTelop(state) {
+    if (!telopBc) return;
+    telopBc.postMessage({ type: 'telop', visible: !!state.visible,
+      label: state.label || '', dj: state.dj || '',
+      recipeName: state.recipeName || '', phase: state.phase || '' });
+  }
+  function hideTelop() { sendTelop({ visible: false }); }
+  $('ttTelopEnable').checked = telopSettings.enabled;
+  $('ttTelopEnable').addEventListener('change', function () {
+    telopSettings = { enabled: $('ttTelopEnable').checked };
+    saveJSON('vj-dj-telop', telopSettings);
+    if (!telopSettings.enabled) hideTelop();
+    else tick();
+  });
+  $('ttTelopTest').addEventListener('click', function () {
+    var first = rows[0] || {};
+    sendTelop({ visible: true, label: 'NOW PLAYING',
+      dj: Telop ? Telop.sanitizeName(first.dj) || 'DJ' : 'DJ',
+      recipeName: '', phase: 'intro' });
+    setTimeout(function () { if (!plan) hideTelop(); else tick(); }, 5000);
+    $('ttInfo').textContent = 'テロップ表示テストを送りました（素材ウィンドウ側で5秒表示）。出ない場合は素材ウィンドウを閉じて選び直してください。';
+  });
 
   var recipes = loadJSON('vj-recipes', null);
   if (!recipes || !recipes.length) recipes = clone(L.PRESET_RECIPES);
@@ -1140,6 +1176,7 @@
       if (plan.length && min < plan[0].startMin) {
         $('ttStatus').textContent = '開始待ち ' + L.formatMin(plan[0].startMin) +
           ' ' + plan[0].dj + '（あと' + fmtRemain(plan[0].startMin - min) + '）';
+        hideTelop();
         return;
       }
       stopRun('タイムテーブル終了。手動モードに戻りました。');
@@ -1153,6 +1190,7 @@
       });
     }
     var next = plan[seg.index + 1];
+    if (Telop) sendTelop(Telop.telopForSegment(seg, next, telopSettings));
     $('ttStatus').textContent =
       '▶ ' + seg.dj + '（' + seg.recipeName + '）' +
       (PHASE_LABEL[seg.phase] ? ' [' + PHASE_LABEL[seg.phase] + ']' : '') +
@@ -1187,6 +1225,7 @@
   }
   function stopRun(msg) {
     clearInterval(tickTimer); tickTimer = null;
+    hideTelop();
     plan = null; playingIndex = -1; pausedAt = 0;
     $('ttStatus').textContent = msg || 'タイムテーブル停止中（手動モード）。';
   }
@@ -1329,6 +1368,7 @@
     } else {
       pausedAt = Date.now();
       clearInterval(tickTimer); tickTimer = null;
+      hideTelop();
       $('ttPause').textContent = '再開';
       $('ttStatus').textContent += '（一時停止中）';
     }

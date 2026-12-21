@@ -23,6 +23,19 @@
   #fxRingShape { width:62vmin; height:62vmin; border-radius:50%;
                  border:1.2vmin solid rgba(255,255,255,.9);
                  box-sizing:border-box; }
+  /* DJ name telop during timetable set-off (intro / cooldown).
+     Lower-third, fades in/out, never intercepts input. */
+  #telop { position:absolute; left:6vw; bottom:7vh; pointer-events:none;
+           opacity:0; transform:translateY(1.2vh);
+           transition:opacity .8s ease, transform .8s ease;
+           color:#fff; text-shadow:0 .2vh 1.2vh rgba(0,0,0,.85),
+             0 0 2.4vh rgba(0,0,0,.6);
+           font-family:system-ui, sans-serif; }
+  #telop.on { opacity:1; transform:translateY(0); }
+  #telopLabel { font-size:2.2vmin; letter-spacing:.42em; opacity:.85; }
+  #telopDj { font-size:6.4vmin; font-weight:700; line-height:1.15;
+             letter-spacing:.04em; }
+  #telopRecipe { font-size:2.6vmin; letter-spacing:.18em; opacity:.9; }
 </style>
 </head>
 <body>
@@ -30,6 +43,7 @@
 <div id="fxGlow" class="fx"></div>
 <div id="fxEdge" class="fx"></div>
 <div id="fxRing" class="fx"><div id="fxRingShape"></div></div>
+<div id="telop"><div id="telopLabel"></div><div id="telopDj"></div><div id="telopRecipe"></div></div>
 <script src="audio-fx-logic.js"></script>
 <script>
 (function () {
@@ -55,11 +69,33 @@
   var pendingOnset = false;
   var lastMsgAt = 0;
 
+  var telop = document.getElementById('telop');
+  var telopTimer = null;
+  function hideTelop() {
+    telop.classList.remove('on');
+    if (telopTimer) { clearTimeout(telopTimer); telopTimer = null; }
+  }
+  function showTelop(m) {
+    // Names are user-edited timetable text: textContent only.
+    document.getElementById('telopLabel').textContent = m.label || '';
+    document.getElementById('telopDj').textContent = m.dj || '';
+    document.getElementById('telopRecipe').textContent = m.recipeName || '';
+    telop.classList.add('on');
+    // Control re-sends every second during set-off; if it goes away,
+    // do not leave a stale name on the Spout output.
+    if (telopTimer) clearTimeout(telopTimer);
+    telopTimer = setTimeout(hideTelop, 3500);
+  }
+
   var bc = null;
   try { bc = new BroadcastChannel('vj-control'); } catch (e) { bc = null; }
   if (bc) {
     bc.onmessage = function (ev) {
       var m = ev.data || {};
+      if (m.type === 'telop') {
+        if (m.visible && m.dj) showTelop(m); else hideTelop();
+        return;
+      }
       if (m.type !== 'audiofx') return; // asset cmds/state pass through
       settings = L ? L.normalizeSettings(m.settings) : settings;
       if (m.levels) levels = m.levels;
