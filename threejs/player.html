@@ -71,23 +71,45 @@
 
   var telop = document.getElementById('telop');
   var telopTimer = null;
+  var bc = null;
+  // Rebuild the label/DJ/recipe lines if the markup is ever missing
+  // them, so a shown telop can never be an empty .on box.
+  function telopLine(id) {
+    var el = document.getElementById(id);
+    if (!el) {
+      el = document.createElement('div');
+      el.id = id;
+      telop.appendChild(el);
+    }
+    return el;
+  }
   function hideTelop() {
     telop.classList.remove('on');
+    telopLine('telopLabel').textContent = '';
+    telopLine('telopDj').textContent = '';
+    telopLine('telopRecipe').textContent = '';
     if (telopTimer) { clearTimeout(telopTimer); telopTimer = null; }
   }
   function showTelop(m) {
+    var dj = String(m.dj == null ? '' : m.dj).trim();
+    if (!dj) { hideTelop(); return; }
     // Names are user-edited timetable text: textContent only.
-    document.getElementById('telopLabel').textContent = m.label || '';
-    document.getElementById('telopDj').textContent = m.dj || '';
-    document.getElementById('telopRecipe').textContent = m.recipeName || '';
+    telopLine('telopLabel').textContent = m.label || '';
+    telopLine('telopDj').textContent = dj;
+    telopLine('telopRecipe').textContent = m.recipeName || '';
     telop.classList.add('on');
+    // Let control confirm the telop actually rendered here; the
+    // asset-window status only tracks the asset iframe, not this shell.
+    if (bc) {
+      try { bc.postMessage({ type: 'telop-ack', dj: dj,
+                             label: m.label || '' }); } catch (e) {}
+    }
     // Control re-sends every second during set-off; if it goes away,
     // do not leave a stale name on the Spout output.
     if (telopTimer) clearTimeout(telopTimer);
     telopTimer = setTimeout(hideTelop, 3500);
   }
 
-  var bc = null;
   try { bc = new BroadcastChannel('vj-control'); } catch (e) { bc = null; }
   if (bc) {
     bc.onmessage = function (ev) {

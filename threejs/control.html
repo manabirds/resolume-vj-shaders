@@ -856,13 +856,37 @@
     if (!telopSettings.enabled) hideTelop();
     else tick();
   });
+  var telopTestTimer = null;
+  if (telopBc) {
+    telopBc.onmessage = function (ev) {
+      var m = ev.data || {};
+      if (m.type === 'telop-ack' && telopTestTimer) {
+        $('ttInfo').textContent = 'テロップを素材ウィンドウで表示中（' +
+          (m.label ? m.label + ' ' : '') + m.dj + '）。';
+      }
+    };
+  }
   $('ttTelopTest').addEventListener('click', function () {
     var first = rows[0] || {};
-    sendTelop({ visible: true, label: 'NOW PLAYING',
+    var state = { visible: true, label: 'NOW PLAYING',
       dj: Telop ? Telop.sanitizeName(first.dj) || 'DJ' : 'DJ',
-      recipeName: '', phase: 'intro' });
-    setTimeout(function () { if (!plan) hideTelop(); else tick(); }, 5000);
-    $('ttInfo').textContent = 'テロップ表示テストを送りました（素材ウィンドウ側で5秒表示）。出ない場合は素材ウィンドウを閉じて選び直してください。';
+      recipeName: '', phase: 'intro' };
+    // Re-send once a second like the live tick does: a single shot is
+    // lost if the player shell was still loading, and the shell
+    // auto-hides 3.5s after the last message it receives.
+    sendTelop(state);
+    clearInterval(telopTestTimer);
+    var sent = 1;
+    telopTestTimer = setInterval(function () {
+      sent++;
+      if (sent > 5) {
+        clearInterval(telopTestTimer); telopTestTimer = null;
+        if (!plan) hideTelop(); else tick();
+        return;
+      }
+      sendTelop(state);
+    }, 1000);
+    $('ttInfo').textContent = 'テロップ表示テストを送りました（素材ウィンドウ側で5秒表示）。表示されるとここに確認が出ます。出ない場合は素材ウィンドウを閉じて選び直してください。';
   });
 
   var recipes = loadJSON('vj-recipes', null);
