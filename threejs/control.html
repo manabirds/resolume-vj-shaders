@@ -261,6 +261,12 @@
   <label class="chk"><input type="checkbox" id="bpmLock" name="bpmLock"> 手動ロック</label>
 </div>
 <p class="note" id="bpmListenStatus">ミキサーのライン入力推奨（会場マイクより安定）。音声はこのブラウザ内だけで処理し、サーバーへ送信しません。信頼度が低い間は自動適用しません。</p>
+<div class="row" style="margin-top:6px">
+  <label class="chk"><input type="checkbox" id="genreEnable" name="genreEnable" checked> 推定ジャンルを表示</label>
+  <div>推定ジャンル <strong id="genreEstVal">--</strong></div>
+  <div id="genreEstDetail" class="note"></div>
+</div>
+<p class="note">上の音声入力から勢い・明るさ・密度とBPMを読み、ジャンルレシピに近い順を表示します（表示のみで、タイムテーブルや素材は自動切替しません）。タイムテーブル実行中は現在の枠のジャンルを事前情報として少し優先します。</p>
 
 <h2>音響反映エフェクト</h2>
 <div class="row">
@@ -1432,6 +1438,17 @@
     $('ttInfo').textContent = '素材' + assets().length + '件で編成できます。';
   });
 
+  // Bridge for genre estimation: current recipes (incl. user edits)
+  // and the running timetable's current recipe as a prior.
+  window.__vjTimetable = {
+    recipes: function () { return clone(recipes); },
+    currentRecipeId: function () {
+      if (!plan) return null;
+      var seg = segmentAt(nowMin());
+      return seg ? seg.recipeId : null;
+    }
+  };
+
   renderRecipeEditor();
   renderRows();
   renderTemplates();
@@ -1524,6 +1541,9 @@
     }
     while (onsets.length && onsets[0] < now - WINDOW_MS) onsets.shift();
     estimate = L.estimateBpm(onsets);
+    if (window.__vjGenreFeed) {
+      window.__vjGenreFeed(bins, audioCtx.sampleRate, isOnset, now, estimate);
+    }
     showEstimate();
     maybeAutoFollow(now);
   }
@@ -1536,6 +1556,7 @@
     if (audioCtx) audioCtx.close();
     audioCtx = null;
     onsets = []; estimate = null; detector.reset();
+    if (window.__vjGenreFeed) window.__vjGenreFeed(null);
     showEstimate();
     $('bpmListenToggle').textContent = '判定開始';
     status('判定を停止しました。ミキサーのライン入力推奨。音声はこのブラウザ内だけで処理し、サーバーへ送信しません。');
@@ -1651,6 +1672,94 @@
       pendingOnset = false;
     }
   };
+})();
+</script>
+<script src="genre-logic.js"></script>
+<script>
+(function () {
+  'use strict';
+  var G = window.VJGenre;
+  if (!G) return;
+  var $ = function (id) { return document.getElementById(id); };
+  var CONF_MIN = 0.55; // same floor as BPM auto-follow for trusting BPM
+  var enabled = true;
+  try {
+    var saved = JSON.parse(localStorage.getItem('vj-genre-estimate') || 'null');
+    if (saved && typeof saved.enabled === 'boolean') enabled = saved.enabled;
+  } catch (e) {}
+  $('genreEnable').checked = enabled;
+
+  var win = new G.StatsWindow(20000, 4000);
+  var tracker = new G.GenreTracker(3);
+  var pendingOnsets = 0, lastSampleAt = 0, lastEvalAt = 0, lastBpm = null;
+  var lastEstimate = null;
+
+  function showIdle(msg) {
+    $('genreEstVal').textContent = '--';
+    $('genreEstDetail').textContent = msg || '';
+  }
+  function reset() {
+    win.reset(); tracker = new G.GenreTracker(3);
+    pendingOnsets = 0; lastSampleAt = 0; lastEvalAt = 0;
+    lastBpm = null; lastEstimate = null;
+  }
+  function recipes() {
+    if (window.__vjTimetable && window.__vjTimetable.recipes) {
+      return window.__vjTimetable.recipes();
+    }
+    return (window.VJTimetable && window.VJTimetable.PRESET_RECIPES) || [];
+  }
+  function evaluate(now) {
+    var stats = win.stats(now);
+    if (!stats) { showIdle('判定中…（数秒の音声が必要です）'); return; }
+    var feat = G.featuresFromStats(stats);
+    if (!feat) { showIdle('無音または入力が小さいため判定できません'); return; }
+    var priorId = window.__vjTimetable
+      ? window.__vjTimetable.currentRecipeId() : null;
+    var est = G.estimateGenre(recipes(), feat,
+      { bpm: lastBpm, priorRecipeId: priorId });
+    if (!est) { showIdle(''); return; }
+    lastEstimate = est;
+    var adoptedId = tracker.push(est);
+    var shown = est.ranked.filter(function (r) {
+      return r.id === (adoptedId || est.best.id);
+    })[0] || est.best;
+    $('genreEstVal').textContent = shown.name +
+      (adoptedId ? '' : '（判定中）');
+    $('genreEstDetail').textContent =
+      '信頼度 ' + Math.round(est.confidence * 100) + '%' +
+      (est.second ? ' ／ 次点 ' + est.second.name : '') +
+      ' ／ 勢い' + feat.energy.toFixed(1) +
+      ' 明るさ' + feat.brightness.toFixed(1) +
+      ' 動き' + feat.motion.toFixed(1) +
+      (priorId ? ' ／ 現在枠を事前情報に使用' : '');
+  }
+
+  // Called from the BPM-detection tick with the shared analyser bins,
+  // regardless of whether the audio-fx overlay is enabled.
+  // bins === null means listening stopped.
+  window.__vjGenreFeed = function (bins, sampleRate, isOnset, now, bpmEst) {
+    if (!bins) { reset(); if (enabled) showIdle(''); return; }
+    if (!enabled) return;
+    if (isOnset) pendingOnsets++;
+    lastBpm = (bpmEst && bpmEst.confidence >= CONF_MIN) ? bpmEst.bpm : null;
+    if (now - lastSampleAt < 100) return; // 10 samples/s is plenty
+    lastSampleAt = now;
+    win.push(G.bandEnergies(bins, sampleRate), pendingOnsets, now);
+    pendingOnsets = 0;
+    if (now - lastEvalAt >= 2000) { lastEvalAt = now; evaluate(now); }
+  };
+
+  $('genreEnable').addEventListener('change', function () {
+    enabled = $('genreEnable').checked;
+    try {
+      localStorage.setItem('vj-genre-estimate',
+        JSON.stringify({ enabled: enabled }));
+    } catch (e) {}
+    reset();
+    showIdle(enabled ? '' : '表示オフ');
+  });
+  if (!enabled) showIdle('表示オフ');
 })();
 </script>
 </body>
