@@ -268,6 +268,18 @@
 </div>
 <p class="note">上の音声入力から勢い・明るさ・密度とBPMを読み、ジャンルレシピに近い順を表示します（表示のみで、タイムテーブルや素材は自動切替しません）。タイムテーブル実行中は現在の枠のジャンルを事前情報として少し優先します。</p>
 
+<h2>MIDIクロック同期</h2>
+<div class="row">
+  <select id="midiDevSel" style="max-width:220px" name="midiDevSel"><option value="">入力デバイス未接続</option></select>
+  <button id="midiConnectToggle">MIDI接続</button>
+  <label class="chk"><input type="checkbox" id="midiAutoFollow" name="midiAutoFollow"> MIDIクロックに自動追従</label>
+</div>
+<div class="row" style="margin-top:6px">
+  <div>受信 <span id="midiClockVal">--</span></div>
+  <div>MTC <span id="midiMtcVal">--</span></div>
+</div>
+<p class="note" id="midiStatus">DAWやDJ機材のMIDIクロック（24ppqn）でBPMを同期します。MTCは表示のみです。自動追従は音声判定の自動追従と排他で、手動ロック中は適用しません。Chrome系ブラウザ＋HTTPSが必要です。</p>
+
 <h2>音響反映エフェクト</h2>
 <div class="row">
   <label class="chk"><input type="checkbox" id="fxEnable" name="fxEnable"> 有効にする</label>
@@ -1760,6 +1772,156 @@
     showIdle(enabled ? '' : '表示オフ');
   });
   if (!enabled) showIdle('表示オフ');
+})();
+</script>
+<script src="midi-clock-logic.js"></script>
+<script>
+(function () {
+  'use strict';
+  var M = window.VJMidiClock;
+  if (!M) return;
+  var $ = function (id) { return document.getElementById(id); };
+  var tracker = new M.MidiClockTracker();
+  var access = null, input = null, lastAppliedAt = null, lastShownAt = 0;
+
+  function status(msg) { $('midiStatus').textContent = msg; }
+  function loadSaved() {
+    try { return JSON.parse(localStorage.getItem('vj-midi-clock') || 'null') || {}; }
+    catch (e) { return {}; }
+  }
+  var saved = loadSaved();
+  $('midiAutoFollow').checked = !!saved.autoFollow;
+  function save() {
+    try {
+      localStorage.setItem('vj-midi-clock', JSON.stringify({
+        deviceId: $('midiDevSel').value || '',
+        autoFollow: $('midiAutoFollow').checked
+      }));
+    } catch (e) {}
+  }
+
+  function show(now) {
+    if (now - lastShownAt < 100) return; // clock can arrive ~120/s
+    lastShownAt = now;
+    var st = tracker.state();
+    if (st.bpm) {
+      $('midiClockVal').textContent = st.bpm + ' BPM（信頼度 ' +
+        Math.round(st.confidence * 100) + '%、' +
+        (st.running ? '再生中' : '停止') + '、小節内 ' +
+        Math.round(st.barPhase * 100) + '%）';
+    } else {
+      $('midiClockVal').textContent = tracker.isStale(now, 1000)
+        ? '--（クロック未受信）' : '--（解析中）';
+    }
+    $('midiMtcVal').textContent = st.mtcText
+      ? st.mtcText + '（' + st.mtc.rate + 'fps' +
+        (st.mtc.dropFrame ? ' DF' : '') + '）' : '--';
+  }
+
+  function onMessage(ev) {
+    var tag = tracker.feed(ev.data, ev.timeStamp);
+    if (!tag) return;
+    var st = tracker.state();
+    if (tag === 'clock' && M.shouldApply({
+          locked: $('bpmLock').checked,
+          autoFollow: $('midiAutoFollow').checked,
+          bpm: st.bpm, confidence: st.confidence,
+          currentBpm: window.__vjControl
+            ? window.__vjControl.currentBpm() : null,
+          now: ev.timeStamp, lastAppliedAt: lastAppliedAt })) {
+      lastAppliedAt = ev.timeStamp;
+      if (window.__vjControl) window.__vjControl.setBpm(st.bpm);
+    }
+    show(ev.timeStamp);
+  }
+
+  function attach() {
+    if (input) input.onmidimessage = null;
+    input = null;
+    if (!access) return;
+    var id = $('midiDevSel').value;
+    access.inputs.forEach(function (inp) {
+      if (inp.id === id) input = inp;
+    });
+    if (input) {
+      input.onmidimessage = onMessage;
+      status('接続中: ' + (input.name || 'MIDI入力') +
+        '。クロック送信を開始してください。');
+    } else {
+      status('入力デバイスが見つかりません。接続を確認してください。');
+    }
+    save();
+  }
+
+  function refreshDevices() {
+    var sel = $('midiDevSel'), prev = sel.value || saved.deviceId || '';
+    sel.innerHTML = '';
+    var found = false;
+    if (access) access.inputs.forEach(function (inp) {
+      var opt = document.createElement('option');
+      opt.value = inp.id;
+      opt.textContent = inp.name || inp.id;
+      sel.appendChild(opt);
+      if (inp.id === prev) found = true;
+    });
+    if (!sel.options.length) {
+      var opt = document.createElement('option');
+      opt.value = ''; opt.textContent = '入力デバイスなし';
+      sel.appendChild(opt);
+    } else if (found) {
+      sel.value = prev;
+    }
+    attach();
+  }
+
+  function disconnect() {
+    if (input) input.onmidimessage = null;
+    input = null; access = null;
+    $('midiConnectToggle').textContent = 'MIDI接続';
+    $('midiClockVal').textContent = '--';
+    status('切断しました。');
+  }
+
+  function connect() {
+    if (!navigator.requestMIDIAccess) {
+      status('このブラウザはWebMIDIに対応していません（Chrome系＋HTTPSが必要です）。');
+      return;
+    }
+    status('MIDIアクセスを要求中…');
+    // SysEx is only for the MTC full-frame message; fall back without it
+    // (quarter-frame MTC and clock still work) if permission is denied.
+    navigator.requestMIDIAccess({ sysex: true }).catch(function () {
+      return navigator.requestMIDIAccess({ sysex: false });
+    }).then(function (acc) {
+      access = acc;
+      acc.onstatechange = refreshDevices;
+      $('midiConnectToggle').textContent = 'MIDI切断';
+      refreshDevices();
+    }).catch(function () {
+      status('MIDIアクセスが許可されませんでした。ブラウザの権限を確認してください。');
+    });
+  }
+
+  $('midiConnectToggle').addEventListener('click', function () {
+    if (access) disconnect(); else connect();
+  });
+  $('midiDevSel').addEventListener('change', attach);
+  $('midiAutoFollow').addEventListener('change', function () {
+    // Exclusive with audio auto-follow: two BPM sources fighting is worse
+    // than either one alone. Manual lock still wins over both.
+    if ($('midiAutoFollow').checked) $('bpmAutoFollow').checked = false;
+    save();
+  });
+  $('bpmAutoFollow').addEventListener('change', function () {
+    if ($('bpmAutoFollow').checked && $('midiAutoFollow').checked) {
+      $('midiAutoFollow').checked = false;
+      save();
+    }
+  });
+  setInterval(function () { if (access) show(performance.now()); }, 500);
+  if (!navigator.requestMIDIAccess) {
+    status('このブラウザはWebMIDIに対応していません（Chrome系＋HTTPSが必要です）。他の機能はそのまま使えます。');
+  }
 })();
 </script>
 </body>
