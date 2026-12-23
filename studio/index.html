@@ -119,8 +119,8 @@
   .meter-bar { height: 6px; flex: 1; background: #141c2f; border-radius: 4px; overflow: hidden; }
   .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--magenta)); transition: width 40ms linear; }
 
-  /* 5 Right Inspector Tabs */
-  .tabs { display: grid; grid-template-columns: repeat(5, 1fr); border-bottom: 1px solid var(--border); background: #0a0e17; }
+  /* 6 Right Inspector Tabs (Studio UI整理 stage1: media moved into tabs) */
+  .tabs { display: grid; grid-template-columns: repeat(6, 1fr); border-bottom: 1px solid var(--border); background: #0a0e17; }
   .tab-btn {
     border: none; border-radius: 0; padding: 8px 3px; font-size: 10.5px; font-weight: 700;
     background: transparent; color: var(--muted); border-bottom: 2px solid transparent;
@@ -178,27 +178,6 @@
         <button id="btnThumbs" class="sm" title="WebGLライブサムネイル描画">🖼 Thumbs</button>
         <button id="btnReloadCat" class="sm" title="再読込">↻</button>
         <button id="btnFavOnly" class="sm" title="お気に入り">★</button>
-      </div>
-    </div>
-
-    <!-- NON-SHADER LIVE MEDIA SOURCES (Webcam / Screen / Local Video / Audio Visualizers) -->
-    <div class="media-bar">
-      <div class="row" style="justify-content:space-between;">
-        <strong style="font-size:10px;color:var(--amber);letter-spacing:.04em;">🎥 LIVE MEDIA &amp; AUDIO VIZ →</strong>
-        <select id="mediaTargetDeck" style="padding:2px 5px;font-size:10px;">
-          <option value="A">Deck A へ投入</option>
-          <option value="B" selected>Deck B へ投入</option>
-        </select>
-      </div>
-      <div class="row wrap">
-        <button id="btnCamSrc" class="sm">📹 Webcam</button>
-        <button id="btnScrSrc" class="sm">🖥 Screen</button>
-        <button id="btnFileSrc" class="sm ok">🎬 Video/IMG</button>
-        <input type="file" id="mediaFileInput" accept="video/*,image/*" style="display:none">
-        <button class="sm mag" data-viz="viz-radial">⭕ FFT Ring</button>
-        <button class="sm mag" data-viz="viz-bars">📊 EQ Bars</button>
-        <button class="sm mag" data-viz="viz-scope">〰 Scope</button>
-        <button class="sm mag" data-viz="viz-radar">📡 Radar</button>
       </div>
     </div>
 
@@ -320,13 +299,14 @@
     </div>
   </section>
 
-  <!-- RIGHT COLUMN: 5 Inspector Tabs -->
+  <!-- RIGHT COLUMN: 6 Inspector Tabs -->
   <section class="col">
-    <div class="tabs">
+    <div class="tabs" role="tablist">
       <button class="tab-btn active" data-tab="tabText">📝文字52</button>
       <button class="tab-btn" data-tab="tabParams">🎛Params</button>
       <button class="tab-btn" data-tab="tabLogoFx">🏷Logo/FX</button>
       <button class="tab-btn" data-tab="tabMap">🗺Map</button>
+      <button class="tab-btn" data-tab="tabMedia">🎥メディア</button>
       <button class="tab-btn" data-tab="tabPresets">🔗複合/同期</button>
     </div>
 
@@ -492,7 +472,31 @@ YUGEN</textarea>
       </div>
     </div>
 
-    <!-- TAB 5: Composite Presets, 12-Template Local Generator & Wireless Remote -->
+    <!-- TAB 5: Live Media Sources (moved from left column, ids/wiring unchanged) -->
+    <div class="tab-pane" id="tabMedia" role="tabpanel">
+      <div class="media-bar">
+        <div class="row" style="justify-content:space-between;">
+          <strong style="font-size:10px;color:var(--amber);letter-spacing:.04em;">🎥 LIVE MEDIA &amp; AUDIO VIZ →</strong>
+          <select id="mediaTargetDeck" style="padding:2px 5px;font-size:10px;">
+            <option value="A">Deck A へ投入</option>
+            <option value="B" selected>Deck B へ投入</option>
+          </select>
+        </div>
+        <div class="row wrap">
+          <button id="btnCamSrc" class="sm">📹 Webcam</button>
+          <button id="btnScrSrc" class="sm">🖥 Screen</button>
+          <button id="btnFileSrc" class="sm ok">🎬 Video/IMG</button>
+          <input type="file" id="mediaFileInput" accept="video/*,image/*" style="display:none">
+          <button class="sm mag" data-viz="viz-radial">⭕ FFT Ring</button>
+          <button class="sm mag" data-viz="viz-bars">📊 EQ Bars</button>
+          <button class="sm mag" data-viz="viz-scope">〰 Scope</button>
+          <button class="sm mag" data-viz="viz-radar">📡 Radar</button>
+        </div>
+      </div>
+      <div style="font-size:10px;color:var(--muted);">投入先デッキを選んでからソースを押してください。動画/画像は中央プレビューへのドラッグ＆ドロップでも投入できます。</div>
+    </div>
+
+    <!-- TAB 6: Composite Presets, 12-Template Local Generator & Wireless Remote -->
     <div class="tab-pane" id="tabPresets">
       <div class="card-box">
         <h3><span>🎛 複合シェーダー・プリセット</span><button id="btnSaveUserPreset" class="sm ok">+ 保存</button></h3>
@@ -1068,16 +1072,28 @@ YUGEN</textarea>
     }
   };
 
-  // ---------------- Tabs ----------------
+  // ---------------- Tabs (Studio UI整理 stage1) ----------------
+  function activateTab(tabId, save = true) {
+    const btn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+    const pane = document.getElementById(tabId);
+    if (!btn || !pane) return false;
+    document.querySelectorAll('.tab-btn').forEach((b) => {
+      b.classList.toggle('active', b === btn);
+      b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+    });
+    document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('active', p === pane));
+    if (save) { try { localStorage.setItem('vj-studio-tab', tabId); } catch (e) {} }
+    if (tabId === 'tabMap') drawMapPad();
+    return true;
+  }
   document.querySelectorAll('.tab-btn').forEach((btn) => {
-    btn.onclick = () => {
-      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
-      document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
-      btn.classList.add('active');
-      document.getElementById(btn.dataset.tab).classList.add('active');
-      if (btn.dataset.tab === 'tabMap') drawMapPad();
-    };
+    btn.setAttribute('role', 'tab');
+    btn.onclick = () => activateTab(btn.dataset.tab);
   });
+  try {
+    const savedTab = localStorage.getItem('vj-studio-tab');
+    if (savedTab) activateTab(savedTab, false);
+  } catch (e) {}
 
   // ---------------- Catalog Loading, Filtering & Live WebGL Thumbnails ----------------
   async function loadCatalog() {
