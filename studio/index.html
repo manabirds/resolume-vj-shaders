@@ -20,9 +20,14 @@
     height: 46px; padding: 0 12px; background: #0a0d16; border-bottom: 1px solid var(--border);
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
   }
-  .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; letter-spacing: .05em; font-size: 13px; color: var(--cyan); }
-  .brand small { color: var(--muted); font-weight: 500; font-size: 11px; }
-  .top-actions { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; letter-spacing: .05em; font-size: 13px; color: var(--cyan); min-width: 0; white-space: nowrap; }
+  .brand small { color: var(--muted); font-weight: 500; font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
+  .top-actions { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; min-width: 0; }
+  /* Studio UI整理 stage2: top bar groups (status / output / tools) */
+  .top-group { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; }
+  .top-group + .top-group { border-left: 1px solid var(--border); padding-left: 8px; margin-left: 3px; }
+  @media (max-width: 1180px) { #catalogStats { display: none; } }
+  @media (max-width: 980px) { .top-actions { overflow-x: auto; scrollbar-width: none; } .top-actions::-webkit-scrollbar { display: none; } }
   .pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; font-size: 11px; background: var(--panel2); border: 1px solid var(--border); }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
   .dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
@@ -158,14 +163,20 @@
     <small id="catalogStats">Loading...</small>
   </div>
   <div class="top-actions">
-    <span class="pill"><span class="dot" id="wsDot"></span><span id="wsText">BC</span></span>
-    <button id="btnTransparent" title="背景透過RGBAモード (Spout L3用)">🏁 透過</button>
-    <button id="btnOpenGlsl" class="sm" title="現在DeckのGLSLをリアルタイム編集">&lt;/&gt; Live GLSL</button>
-    <button id="btnOpenRemote" class="sm" title="スマホ/タブレット用リモコン画面を開く">📱 Remote</button>
-    <button id="btnOutput" class="ok">📺 Output</button>
-    <button id="btnSpout" class="amber">⚡ Spout送出</button>
-    <button id="btnRec" class="mag">⏺ REC</button>
-    <button id="btnSnap" class="sm">📷 PNG</button>
+    <div class="top-group" role="group" aria-label="接続状態">
+      <span class="pill" title="同期状態: BC=BroadcastChannelのみ / WS+Spout=WebSocket接続中"><span class="dot" id="wsDot"></span><span id="wsText">BC</span></span>
+    </div>
+    <div class="top-group" role="group" aria-label="送出">
+      <button id="btnTransparent" title="背景透過RGBAモード (Spout L3用)" aria-pressed="false">🏁 透過</button>
+      <button id="btnOutput" class="ok" title="出力ウィンドウを開く (透過ON時は透過付き)">📺 Output</button>
+      <button id="btnSpout" class="amber" title="Spout送出を起動 (Resolume ArenaのSpout Serversから選択)">⚡ Spout送出</button>
+    </div>
+    <div class="top-group" role="group" aria-label="記録・道具">
+      <button id="btnRec" class="mag sm" title="プレビューをWebM録画 (もう一度押すと停止して保存)" aria-pressed="false">⏺ REC</button>
+      <button id="btnSnap" class="sm" title="プレビューをPNG保存">📷 PNG</button>
+      <button id="btnOpenGlsl" class="sm" title="現在DeckのGLSLをリアルタイム編集">&lt;/&gt; Live GLSL</button>
+      <button id="btnOpenRemote" class="sm" title="スマホ/タブレット用リモコン画面を開く">📱 Remote</button>
+    </div>
   </div>
 </header>
 
@@ -1364,7 +1375,7 @@ YUGEN</textarea>
         await assignSlot('B', findByCat(pr.catB));
         engine.state.blendMode = pr.blend ?? 1; engine.state.mix = pr.mix ?? 0.85; engine.state.transparent = Boolean(pr.transparent);
         blendSel.value = engine.state.blendMode; document.getElementById('mixSlider').value = engine.state.mix;
-        document.getElementById('btnTransparent').classList.toggle('active', engine.state.transparent);
+        { const bt = document.getElementById('btnTransparent'); bt.classList.toggle('active', engine.state.transparent); bt.setAttribute('aria-pressed', String(engine.state.transparent)); }
         if (pr.text) {
           Object.assign(engine.state.text, pr.text);
           if (pr.text.style !== undefined && TC.STYLES[pr.text.style]) {
@@ -1411,7 +1422,7 @@ YUGEN</textarea>
   document.getElementById('btnCopyRemote').onclick = () => navigator.clipboard?.writeText(remoteUrl);
   document.getElementById('btnCopySpoutCmd').onclick = () => navigator.clipboard?.writeText(spoutCmd);
   document.getElementById('btnOpenRemote').onclick = () => window.open('remote.html', 'VJRemote', 'width=440,height=780');
-  document.getElementById('btnTransparent').onclick = (e) => { engine.state.transparent = !engine.state.transparent; e.target.classList.toggle('active', engine.state.transparent); broadcastFullSnapshot(); };
+  document.getElementById('btnTransparent').onclick = (e) => { engine.state.transparent = !engine.state.transparent; e.currentTarget.classList.toggle('active', engine.state.transparent); e.currentTarget.setAttribute('aria-pressed', String(engine.state.transparent)); broadcastFullSnapshot(); };
   document.getElementById('btnOutput').onclick = () => {
     window.open('output.html?clean=1' + (engine.state.transparent ? '&transparent=1' : ''), 'VJShaderOutput', 'width=1280,height=720');
     setTimeout(broadcastFullSnapshot, 600);
@@ -1426,13 +1437,13 @@ YUGEN</textarea>
 
   let mediaRec = null, recChunks = [];
   document.getElementById('btnRec').onclick = (e) => {
-    const btn = e.target;
-    if (mediaRec && mediaRec.state === 'recording') { mediaRec.stop(); btn.textContent = '⏺ REC'; btn.classList.remove('active'); return; }
+    const btn = e.currentTarget;
+    if (mediaRec && mediaRec.state === 'recording') { mediaRec.stop(); btn.textContent = '⏺ REC'; btn.classList.remove('active'); btn.setAttribute('aria-pressed', 'false'); return; }
     recChunks = [];
     mediaRec = new MediaRecorder(canvas.captureStream(60), { mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm' });
     mediaRec.ondataavailable = (ev) => { if (ev.data.size) recChunks.push(ev.data); };
     mediaRec.onstop = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(recChunks, { type: 'video/webm' })); a.download = `vj_${Date.now()}.webm`; a.click(); };
-    mediaRec.start(); btn.textContent = '⏹ STOP'; btn.classList.add('active');
+    mediaRec.start(); btn.textContent = '⏹ STOP'; btn.classList.add('active'); btn.setAttribute('aria-pressed', 'true');
   };
   document.getElementById('btnSnap').onclick = () => { const a = document.createElement('a'); a.href = canvas.toDataURL('image/png'); a.download = `vj_${Date.now()}.png`; a.click(); };
 
