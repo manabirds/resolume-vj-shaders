@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VJ Shader Studio Pro — Material Catalog, Composite Mixer, Mapping &amp; Hyper Text</title>
+<title>Kiwami VJ-Deck</title>
 <style>
   :root {
     --bg: #07090f; --panel: #0e121c; --panel2: #141927; --border: #232c42;
@@ -159,7 +159,7 @@
 
 <header>
   <div class="brand">
-    <span>⚡ VJ SHADER STUDIO PRO</span>
+    <span>⚡ Kiwami VJ-Deck</span>
     <small id="catalogStats">Loading...</small>
   </div>
   <div class="top-actions">
@@ -601,9 +601,16 @@ YUGEN</textarea>
   let showThumbs = false;
   let activeSlotTab = 'A';
   let activeColumn = -1;
-  let favorites = new Set(JSON.parse(localStorage.getItem('vj_studio_favs') || '[]'));
-  let userPresets = JSON.parse(localStorage.getItem('vj_studio_presets') || '[]');
-  let customCols = JSON.parse(localStorage.getItem('vj_studio_cols') || '{}');
+  function migrateStorageKey(newKey, oldKey) {
+    if (localStorage.getItem(newKey) === null && localStorage.getItem(oldKey) !== null) {
+      localStorage.setItem(newKey, localStorage.getItem(oldKey));
+    }
+    return localStorage.getItem(newKey);
+  }
+
+  let favorites = new Set(JSON.parse(migrateStorageKey('kiwami_vj_deck_favs', 'vj_studio_favs') || '[]'));
+  let userPresets = JSON.parse(migrateStorageKey('kiwami_vj_deck_presets', 'vj_studio_presets') || '[]');
+  let customCols = JSON.parse(migrateStorageKey('kiwami_vj_deck_cols', 'vj_studio_cols') || '{}');
 
   // 8 Default Curated Festival Scene Columns (Keys 1..8 & Mobile Remote!)
   const DEFAULT_COLUMNS = [
@@ -707,7 +714,7 @@ YUGEN</textarea>
       const lbl = prompt(`Column ${idx + 1} に現在のシーンを保存します。ラベル名:`, DEFAULT_COLUMNS[idx].label);
       if (!lbl) return;
       customCols[idx] = { label: lbl.slice(0, 10), snapshot: engine.exportStateSnapshot() };
-      localStorage.setItem('vj_studio_cols', JSON.stringify(customCols));
+      localStorage.setItem('kiwami_vj_deck_cols', JSON.stringify(customCols));
       renderColumnDeck();
     };
     deck.appendChild(pinBtn);
@@ -1202,7 +1209,7 @@ YUGEN</textarea>
           const act = b.dataset.act;
           if (act === 'fav') {
             if (favorites.has(it.id)) favorites.delete(it.id); else favorites.add(it.id);
-            localStorage.setItem('vj_studio_favs', JSON.stringify([...favorites]));
+            localStorage.setItem('kiwami_vj_deck_favs', JSON.stringify([...favorites]));
             renderCatalogList();
           } else {
             assignSlot(act, it);
@@ -1392,7 +1399,7 @@ YUGEN</textarea>
     const name = prompt('複合プリセット名:', `${engine.slots.A.id || 'Empty'} + ${engine.slots.B.id || 'Text'}`);
     if (!name) return;
     userPresets.unshift({ name, desc: `Blend ${engine.state.blendMode}`, snapshot: engine.exportStateSnapshot() });
-    localStorage.setItem('vj_studio_presets', JSON.stringify(userPresets.slice(0, 30)));
+    localStorage.setItem('kiwami_vj_deck_presets', JSON.stringify(userPresets.slice(0, 30)));
     renderPresets();
   };
   document.getElementById('btnLocalGen').onclick = async () => {

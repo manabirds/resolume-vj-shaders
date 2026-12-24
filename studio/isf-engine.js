@@ -1,5 +1,5 @@
 /**
- * VJ Shader Studio — WebGL2 Multi-Layer Composite ISF 2.0 + 52-Style Hyper Text Engine
+ * Kiwami VJ-Deck (極・VJ-Deck) — WebGL2 Multi-Layer Composite ISF 2.0 + 52-Style Hyper Text Engine
  * Runs at 60fps in both Control Preview and Fullscreen/Spout Output (RGBA transparent supported).
  */
 window.VJShaderEngine = (function () {
@@ -186,6 +186,10 @@ window.VJShaderEngine = (function () {
     uniform sampler2D u_fxTex;
     uniform sampler2D u_textTex; // Canvas2D alpha mask (RGBA white on transparent)
     uniform sampler2D u_logoTex; // DJ Logo / Flyer RGBA texture
+    uniform sampler2D u_overlayTex; // Topmost External Source / Audio Viz Overlay
+    uniform float u_overlayEnabled;
+    uniform float u_overlayOpacity;
+    uniform float u_tonemap;
     uniform vec2  u_resolution;
     uniform float u_time;
     uniform float u_useFx;
@@ -681,6 +685,23 @@ window.VJShaderEngine = (function () {
       col = (col - 0.5) * u_contrast + 0.5;
       col *= u_brightness;
 
+      // Topmost External Source / Audio Viz Overlay
+      if (u_overlayEnabled > 0.5 && u_overlayOpacity > 0.005) {
+        vec4 ov = texture(u_overlayTex, vec2(uv.x, 1.0 - uv.y));
+        float ovA = clamp(max(ov.a, max(ov.r, max(ov.g, ov.b))) * u_overlayOpacity, 0.0, 1.0);
+        if (u_transparent > 0.5) {
+          float outA = clamp(alpha + ovA * (1.0 - alpha), 0.0, 1.0);
+          col = (outA > 0.001) ? (col * alpha * (1.0 - ovA) + ov.rgb * ovA) / outA : vec3(0.0);
+          alpha = outA;
+        } else {
+          col = mix(col, col + ov.rgb, ovA);
+        }
+      }
+
+      if (u_tonemap > 0.5) {
+        col = acesTone(col);
+      }
+
       // Master Performance FX
       if (u_invert > 0.5) col = 1.0 - col;
       if (u_strobe > 0.5) {
@@ -762,6 +783,7 @@ window.VJShaderEngine = (function () {
     body = body.replace(/^\s*precision\s+(?:lowp|mediump|highp)\s+float\s*;.*$/gm, '');
 
     // GLSL 120 -> ES 300 compatibility rewrites
+    body = body.replace(/\bsmoothStep\s*\(/g, 'smoothstep(');
     body = body.replace(/\btexture2D\s*\(/g, 'texture(');
     body = body.replace(/\bgl_FragColor\b/g, 'fragColor');
 
@@ -879,20 +901,22 @@ void main() {
       this.textTex = makeTex();
       this._lastTextKey = '';
 
-      // DJ Logo Texture + Live Media Textures for Deck A & Deck B
+      // DJ Logo Texture + Live Media Textures for Deck A, Deck B, and Topmost Overlay
       this.logoTex = makeTex();
       this._logoLoadedUrl = '';
-      this.mediaTex = { A: makeTex(), B: makeTex() };
+      this.mediaTex = { A: makeTex(), B: makeTex(), OVERLAY: makeTex() };
       this.audioViz = window.VJMediaKit ? {
         A: new window.VJMediaKit.AudioVisualizer(960, 540),
         B: new window.VJMediaKit.AudioVisualizer(960, 540),
-      } : { A: null, B: null };
+        OVERLAY: new window.VJMediaKit.AudioVisualizer(960, 540),
+      } : { A: null, B: null, OVERLAY: null };
       this.freqBins = null;
 
       this.slots = {
         A: { prog: null, params: [], id: null, file: null, rawSource: '', mediaType: null, mediaEl: null, vizMode: null, time: 0, speed: 1.0, opacity: 1.0, blackCut: 0.02, gain: 1.0, hueShift: 0.0, error: null },
         B: { prog: null, params: [], id: null, file: null, rawSource: '', mediaType: null, mediaEl: null, vizMode: null, time: 0, speed: 1.0, opacity: 0.9, blackCut: 0.02, gain: 1.0, hueShift: 0.0, error: null },
         FX: { prog: null, params: [], id: null, file: null, rawSource: '', mediaType: null, mediaEl: null, vizMode: null, time: 0, speed: 1.0, mix: 0.0, blackCut: 0.0, gain: 1.0, hueShift: 0.0, error: null },
+        OVERLAY: { prog: null, params: [], id: null, mediaType: null, mediaEl: null, vizMode: null, opacity: 0.85 },
       };
 
       this.state = {
@@ -900,6 +924,7 @@ void main() {
         mix: 0.85,
         lumaKeyB: true,
         transparent: false,
+        tonemap: false,
         bpm: 138,
         audio: { volume: 0, bass: 0, mid: 0, high: 0 },
         perf: { blackout: false, flash: 0, strobe: false, invert: false, glitch: 0, chroma: 0 },
@@ -937,7 +962,7 @@ void main() {
         },
         text: {
           enabled: false,
-          text: '幽玄\nYUGEN',
+          text: 'VJ極楽鳥\nVJ.Manabirds',
           font: '"Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif',
           weight: '900',
           size: 0.22,
@@ -1065,16 +1090,32 @@ void main() {
         slot.mediaType = null;
         slot.mediaEl = null;
         slot.vizMode = null;
+        if (this.audioViz[slotName]) this.audioViz[slotName].clear();
+        const gl = this.gl;
+        if (this.mediaTex[slotName]) {
+          gl.bindTexture(gl.TEXTURE_2D, this.mediaTex[slotName]);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
+        }
         return;
       }
       slot.id = opts.id || ('MEDIA_' + opts.type.toUpperCase());
       slot.mediaType = opts.type; // 'video' | 'image' | 'viz'
       slot.mediaEl = opts.element || null;
       slot.vizMode = opts.vizMode || null;
+      if (opts.opacity !== undefined) slot.opacity = opts.opacity;
       if (opts.type === 'image' && opts.element) {
         const gl = this.gl;
         gl.bindTexture(gl.TEXTURE_2D, this.mediaTex[slotName]);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, opts.element);
+      }
+    }
+
+    clearAllSources() {
+      for (const k of ['A', 'B', 'OVERLAY']) {
+        const s = this.slots[k];
+        if (s && s.mediaType) {
+          this.setMediaSource(k, null);
+        }
       }
     }
 
@@ -1180,7 +1221,7 @@ void main() {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
-      const px = Math.round(H * Math.max(0.04, Math.min(0.55, tc.size)));
+      const px = Math.round(H * Math.max(0.015, Math.min(0.95, tc.size)));
       ctx.font = `${tc.weight || '900'} ${px}px ${tc.font}`;
       const lines = String(tc.text || '').replace(/\\n/g, '\n').split('\n');
       const cx = W * (0.5 + (tc.posX || 0) * 0.45);
@@ -1374,10 +1415,24 @@ void main() {
         this._drawSlot('FX', this.slots.FX, this.fboFx, bgSourceTex, dt, beatPhase);
       }
 
-      // 4. Update Text & Logo Textures + Final Master + Post-FX + Logo + Typography Pass -> Screen
+      // 4. Update Text, Logo, & Topmost Overlay Textures
       this._updateTextTextureIfNeeded();
       if (this.state.logo.dataUrl && this.state.logo.dataUrl !== this._logoLoadedUrl) {
         this.setLogoDataUrl(this.state.logo.dataUrl);
+      }
+
+      const ovSlot = this.slots.OVERLAY;
+      const ovActive = Boolean(ovSlot && ovSlot.mediaType);
+      if (ovActive) {
+        const oTex = this.mediaTex.OVERLAY;
+        if (ovSlot.mediaType === 'video' && ovSlot.mediaEl && ovSlot.mediaEl.readyState >= 2) {
+          gl.bindTexture(gl.TEXTURE_2D, oTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ovSlot.mediaEl);
+        } else if (ovSlot.mediaType === 'viz' && this.audioViz.OVERLAY) {
+          const vCan = this.audioViz.OVERLAY.draw(ovSlot.vizMode, this.freqBins, this.state.audio, this.state.bpm, this._masterTime);
+          gl.bindTexture(gl.TEXTURE_2D, oTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, vCan);
+        }
       }
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1391,6 +1446,10 @@ void main() {
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.fboFx.tex); gl.uniform1i(um('u_fxTex'), 1);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.textTex); gl.uniform1i(um('u_textTex'), 2);
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.logoTex); gl.uniform1i(um('u_logoTex'), 3);
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.mediaTex.OVERLAY); gl.uniform1i(um('u_overlayTex'), 4);
+      gl.uniform1f(um('u_overlayEnabled'), ovActive ? 1.0 : 0.0);
+      gl.uniform1f(um('u_overlayOpacity'), ovSlot ? ovSlot.opacity : 0.85);
+      gl.uniform1f(um('u_tonemap'), this.state.tonemap ? 1.0 : 0.0);
       gl.uniform2f(um('u_resolution'), this.width, this.height);
       gl.uniform1f(um('u_time'), this._masterTime);
       gl.uniform1f(um('u_useFx'), useFx ? 1.0 : 0.0);
