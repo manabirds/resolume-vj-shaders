@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>NeonCorridorGateFrames - VJ Visual</title>
+<style>
+  body, html {
+    margin: 0;
+    padding: 0;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background-color: #000000;
+    font-family: monospace;
+    user-select: none;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+  }
+  #hud {
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    color: rgba(255, 255, 255, 0.7);
+    background: rgba(0, 0, 0, 0.6);
+    padding: 10px 15px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    font-size: 12px;
+    letter-spacing: 1px;
+    pointer-events: none;
+    transition: opacity 0.5s ease;
+    opacity: 0;
+    z-index: 100;
+  }
+  #hud.visible {
+    opacity: 1;
+  }
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="hud">BPM: 138 | SPEED: 1.0x | PALETTE: 1 | AFTERIMAGE: OFF | BOOST: 1.0</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// URL Parameter Parsing
+const urlParams = new URLSearchParams(window.location.search);
+let bpm = parseFloat(urlParams.get('bpm')) || 138;
+let speedMul = parseFloat(urlParams.get('speed')) || 1.0;
+const isLayer3 = urlParams.get('layer') === '3';
+const forceHud = urlParams.get('hud') === '1';
+const isSpout = urlParams.get('spout') === '1';
+
+// Constants & Loop Setup
+const LOOP_BEATS = 16;
+const LOOP_SECONDS = LOOP_BEATS * 60 / 138;
+
+// State variables
+let beatTime = 0;
+let simTime = 0;
+let boostFactor = 1.0;
+let currentPaletteIndex = 0;
+let afterimageEnabled = false;
+let hudTimeout = null;
+
+// Palettes
+const palettes = [
+  {
+    color1: new THREE.Color(0x00ffff),
+    color2: new THREE.Color(0xff00ff),
+    fog: 0x000000
+  },
+  {
+    color1: new THREE.Color(0x8a2be2),
+    color2: new THREE.Color(0x00ff7f),
+    fog: 0x000000
+  },
+  {
+    color1: new THREE.Color(0xffd700),
+    color2: new THREE.Color(0x00bfff),
+    fog: 0x000000
+  }
+];
+
+// Setup Scene, Camera, Renderer
+const scene = new THREE.Scene();
+scene.background = isLayer3 ? null : new THREE.Color(0x000000);
+scene.fog = new THREE.FogExp2(0x000000, 0.035);
+
+const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(0, 0, 5);
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  alpha: isLayer3,
+  powerPreference: "high-performance"
+});
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.9;
+document.body.appendChild(renderer.domElement);
+
+// Post-Processing Composer
+const composer = new EffectComposer(renderer);
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
+
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.45, 
+  0.4,  
+  0.82  
+);
+composer.addPass(bloomPass);
+
+const afterimagePass = new AfterimagePass(0.3);
+afterimagePass.enabled = false;
+composer.addPass(afterimagePass);
+
+const outputPass = new OutputPass();
+composer.addPass(outputPass);
+
+// Lighting
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+scene.add(ambientLight);
+const pointLight = new THREE.PointLight(0xffffff, 1.0, 20);
+pointLight.position.set(0, 0, 2);
+scene.add(pointLight);
+
+// --- Geometry Creation: Neon Gate Frames ---
+const corridorLength = 60;
+const gateCount = 30;
+const gateSpacing = corridorLength / gateCount;
+
+// Custom Shader for Gates with Edge Neon Glow
+const gateVertexShader = `
+  attribute float aInstanceId;
+  uniform float uTime;
+  uniform float uLoopPhase;
+  uniform float uKick;
+  varying vec2 vUv;
+  varying float vInstanceId;
+  varying vec3 vPosition;
+
+  void main() {
+    vUv = uv;
+    vInstanceId = aInstanceId;
+    
+    vec3 pos = position;
+    
+    // Slight vertex pulse from kick and time
+    float pulse = sin(uLoopPhase * 6.2831853 * 4.0 + aInstanceId * 0.5) * 0.05 * uKick;
+    pos *= (1.0 + pulse);
+
+    vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(pos, 1.0);
+    vPosition = mvPosition.xyz;
+    gl_Position = projectionMatrix * mvPosition;
+  }
+`;
+
+const gateFragmentShader = `
+  uniform vec3 uColor1;
+  uniform vec3 uColor2;
+  uniform float uLoopPhase;
+  uniform float uKick;
+  varying vec2 vUv;
+  varying float vInstanceId;
+  varying vec3 vPosition;
+
+  void main() {
+    // Base dark surface
+    vec3 baseColor = vec3(0.02, 0.02, 0.03);
+    
+    // Edge detection for neon strips
+    float edgeDistX = min(vUv.x, 1.0 - vUv.x);
+    float edgeDistY = min(vUv.y, 1.0 - vUv.y);
+    float edgeDist = min(edgeDistX, edgeDistY);
+    
+    float edge = 1.0 - smoothstep(0.0, 0.06, edgeDist);
+    
+    vec3 neonColor = mix(uColor1, uColor2, mod(vInstanceId * 0.1 + uLoopPhase, 1.0));
+    
+    // Glow intensity boosted by kick
+    float glow = edge * (2.0 + uKick * 3.0);
+    
+    vec3 finalColor = baseColor + neonColor * glow;
+    
+    // Distance fade fog simulation
+    float depthFade = clamp(1.0 - (-vPosition.z / 50.0), 0.0, 1.0);
+    
+    gl_FragColor = vec4(clamp(finalColor * depthFade, 0.0, 1.0), 1.0);
+  }
+`;
+
+// Create Instanced Gate Frames
+const gateWidth = 3.5;
+const gateHeight = 3.5;
+const gateBoxGeometry = new THREE.BoxGeometry(gateWidth, gateHeight, 0.1);
+
+// We will use a BufferGeometry derived from Box or custom frame lines
+// For precise edge control, create a thin rectangular frame geometry
+const shape = new THREE.Shape();
+shape.moveTo(-gateWidth/2, -gateHeight/2);
+shape.lineTo(gateWidth/2, -gateHeight/2);
+shape.lineTo(gateWidth/2, gateHeight/2);
+shape.lineTo(-gateWidth/2, gateHeight/2);
+shape.path.closePath();
+
+const hole = new THREE.Path();
+const innerW = gateWidth - 0.2;
+const innerH = gateHeight - 0.2;
+hole.moveTo(-innerW/2, -innerH/2);
+hole.lineTo(-innerW/2, innerH/2);
+hole.lineTo(innerW/2, innerH/2);
+hole.lineTo(innerW/2, -innerH/2);
+shape.holes.push(hole);
+
+const extrudeSettings = { depth: 0.1, bevelEnabled: true, bevelSegments: 1, steps: 1, bevelSize: 0.02, bevelThickness: 0.02 };
+const frameGeo = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+frameGeo.center();
+
+const instancedGateMat = new THREE.ShaderMaterial({
+  vertexShader: gateVertexShader,
+  fragmentShader: gateFragmentShader,
+  uniforms: {
+    uTime: { value: 0 },
+    uLoopPhase: { value: 0 },
+    uKick: { value: 0 },
+    uColor1: { value: palettes[0].color1 },
+    uColor2: { value: palettes[0].color2 }
+  },
+  side: THREE.DoubleSide
+});
+
+const instancedGates = new THREE.InstancedMesh(frameGeo, instancedGateMat, gateCount);
+instancedGates.frustumCulled = false;
+
+const instanceIds = new Float32Array(gateCount);
+const dummy = new THREE.Object3D();
+
+for (let i = 0; i < gateCount; i++) {
+  instanceIds[i] = i;
+  dummy.position.set(0, 0, -i * gateSpacing);
+  dummy.updateMatrix();
+  instancedGates.setMatrixAt(i, dummy.matrix);
+}
+frameGeo.setAttribute('aInstanceId', new THREE.InstancedBufferAttribute(instanceIds, 1));
+scene.add(instancedGates);
+
+// --- Floor Reflection Grid ---
+const floorGeo = new THREE.PlaneGeometry(10, corridorLength, 20, 100);
+floorGeo.rotateX(-Math.PI / 2);
+const floorMat = new THREE.MeshBasicMaterial({
+  color: 0x050508,
+  wireframe: true,
+  transparent: true,
+  opacity: 0.15
+});
+const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+floorMesh.position.set(0, -gateHeight/2, -corridorLength/2);
+scene.add(floorMesh);
+
+// --- Dust Particles ---
+const particleCount = 1000;
+const particleGeo = new THREE.BufferGeometry();
+const particlePositions = new Float32Array(particleCount * 3);
+
+for (let i = 0; i < particleCount * 3; i += 3) {
+  particlePositions[i] = (Math.random() - 0.5) * 8.0;
+  particlePositions[i+1] = (Math.random() - 0.5) * 6.0;
+  particlePositions[i+2] = -Math.random() * corridorLength;
+}
+particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+
+const particleMat = new THREE.PointsMaterial({
+  color: palettes[0].color1,
+  size: 0.05,
+  transparent: true,
+  opacity: 0.4,
+  blending: THREE.AdditiveBlending
+});
+const particleSystem = new THREE.Points(particleGeo, particleMat);
+scene.add(particleSystem);
+
+// --- Camera Offset Controls State ---
+let mouseX = 0, mouseY = 0;
+let targetYaw = 0, targetPitch = 0;
+let currentYaw = 0, currentPitch = 0;
+let zoomScale = 1.0;
+let targetZoom = 1.0;
+const anchor = new THREE.Vector3(0, 0, 0);
+const targetAnchor = new THREE.Vector3(0, 0, 0);
+
+let isDragging = false;
+let previousMousePosition = { x: 0, y: 0 };
+
+window.addEventListener('mousedown', (e) => {
+  isDragging = true;
+  previousMousePosition = { x: e.clientX, y: e.clientY };
+});
+
+window.addEventListener('mousemove', (e) => {
+  if (!isDragging) return;
+  const deltaX = e.clientX - previousMousePosition.x;
+  const deltaY = e.clientY - previousMousePosition.y;
+  targetYaw -= deltaX * 0.005;
+  targetPitch -= deltaY * 0.005;
+  targetPitch = Math.max(-Math.PI/3, Math.min(Math.PI/3, targetPitch));
+  previousMousePosition = { x: e.clientX, y: e.clientY };
+});
+
+window.addEventListener('mouseup', () => { isDragging = false; });
+window.addEventListener('wheel', (e) => {
+  targetZoom += e.deltaY * 0.001;
+  targetZoom = Math.max(0.5, Math.min(2.5, targetZoom));
+}, { passive: true });
+
+// --- Keyboard Handling ---
+function showHud() {
+  if (isSpout) return;
+  const hud = document.getElementById('hud');
+  hud.classList.add('visible');
+  clearTimeout(hudTimeout);
+  hudTimeout = setTimeout(() => {
+    if (!forceHud) hud.classList.remove('visible');
+  }, 2500);
+}
+
+if (forceHud && !isSpout) {
+  document.getElementById('hud').classList.add('visible');
+}
+
+function updateHudText() {
+  if (isSpout) return;
+  const hud = document.getElementById('hud');
+  const trailStr = afterimageEnabled ? 'ON' : 'OFF';
+  hud.innerText = `BPM: ${Math.round(bpm)} | SPEED: ${speedMul.toFixed(2)}x | PALETTE: ${currentPaletteIndex + 1} | AFTERIMAGE: ${trailStr} | BOOST: ${boostFactor.toFixed(1)}`;
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === '[') {
+    bpm = Math.max(60, bpm - 1);
+    showHud(); updateHudText();
+  } else if (e.key === ']') {
+    bpm = Math.min(200, bpm + 1);
+    showHud(); updateHudText();
+  } else if (e.key === '{') {
+    bpm = Math.max(60, bpm - 10);
+    showHud(); updateHudText();
+  } else if (e.key === '}') {
+    bpm = Math.min(200, bpm + 10);
+    showHud(); updateHudText();
+  } else if (e.key === 'z') {
+    speedMul = Math.max(0.125, speedMul / 2);
+    showHud(); updateHudText();
+  } else if (e.key === 'x') {
+    speedMul = Math.min(8.0, speedMul * 2);
+    showHud(); updateHudText();
+  } else if (e.key === '1' || e.key === '2' || e.key === '3') {
+    currentPaletteIndex = parseInt(e.key) - 1;
+    const p = palettes[currentPaletteIndex];
+    instancedGateMat.uniforms.uColor1.value.copy(p.color1);
+    instancedGateMat.uniforms.uColor2.value.copy(p.color2);
+    particleMat.color.copy(p.color1);
+    showHud(); updateHudText();
+  } else if (e.key === 'b' || e.key === 'B') {
+    afterimageEnabled = !afterimageEnabled;
+    afterimagePass.enabled = afterimageEnabled;
+    showHud(); updateHudText();
+  } else if (e.key === ' ') {
+    e.preventDefault();
+    boostFactor = boostFactor === 1.0 ? 2.0 : 1.0;
+    showHud(); updateHudText();
+  } else if (e.key === 'r') {
+    bpm = 138;
+    speedMul = 1.0;
+    boostFactor = 1.0;
+    targetYaw = 0;
+    targetPitch = 0;
+    targetZoom = 1.0;
+    targetAnchor.set(0, 0, 0);
+    showHud(); updateHudText();
+  } else if (e.key === '0') {
+    targetYaw = 0;
+    targetPitch = 0;
+    targetZoom = 1.0;
+    targetAnchor.set(0, 0, 0);
+  } else if (e.key === 'ArrowUp') {
+    if (e.shiftKey) targetAnchor.z -= 0.5;
+    else targetAnchor.y += 0.5;
+  } else if (e.key === 'ArrowDown') {
+    if (e.shiftKey) targetAnchor.z += 0.5;
+    else targetAnchor.y -= 0.5;
+  } else if (e.key === 'ArrowLeft') {
+    targetAnchor.x -= 0.5;
+  } else if (e.key === 'ArrowRight') {
+    targetAnchor.x += 0.5;
+  }
+});
+
+// --- Animation Loop ---
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  const delta = Math.min(clock.getDelta(), 0.1);
+  beatTime += delta * speedMul * boostFactor;
+  simTime += delta * speedMul * boostFactor * (bpm / 138);
+
+  const loopPhase = ((beatTime * bpm / 60) % LOOP_BEATS) / LOOP_BEATS;
+  const beatPhase = (beatTime * bpm / 60) % 1.0;
+  const kickEnv = Math.max(0, 1.0 - beatPhase * 4.0) * (isLayer3 ? 0.8 : 1.0);
+
+  // Uniform updates
+  instancedGateMat.uniforms.uTime.value = simTime;
+  instancedGateMat.uniforms.uLoopPhase.value = loopPhase;
+  instancedGateMat.uniforms.uKick.value = kickEnv;
+
+  // Camera movement down corridor axis with seamless loop wrap
+  const totalTravel = gateSpacing;
+  const currentZ = -(loopPhase * totalTravel);
+
+  // Interpolate camera offsets
+  currentYaw += (targetYaw - currentYaw) * 0.1;
+  currentPitch += (targetPitch - currentPitch) * 0.1;
+  zoomScale += (targetZoom - zoomScale) * 0.1;
+  anchor.lerp(targetAnchor, 0.1);
+
+  const camBasePos = new THREE.Vector3(anchor.x, anchor.y, anchor.z + currentZ);
+  camera.position.copy(camBasePos);
+
+  // Apply rotation offsets
+  const lookTarget = new THREE.Vector3(anchor.x, anchor.y, anchor.z + currentZ - 5.0);
+  camera.lookAt(lookTarget);
+  camera.rotateY(currentYaw);
+  camera.rotateX(currentPitch);
+  camera.zoom = zoomScale;
+  camera.updateProjectionMatrix();
+
+  // Animate dust particles forward
+  const positions = particleGeo.attributes.position.array;
+  for (let i = 2; i < positions.length; i += 3) {
+    positions[i] += delta * 3.0 * speedMul * boostFactor;
+    if (positions[i] > currentZ + 2.0) {
+      positions[i] = currentZ - corridorLength;
+    }
+  }
+  particleGeo.attributes.position.needsUpdate = true;
+
+  composer.render();
+}
+
+// --- Resize Handling ---
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// Start Loop immediately without click locks
+animate();
+
+</script>
+<!-- VJ_CONTROL_RUNTIME: popup control window support (BroadcastChannel). Do not remove. -->
+<script>
+(function () {
+  if (window.__vjControlRuntime) return;
+  window.__vjControlRuntime = true;
+  var q = new URLSearchParams(location.search);
+  var spout = q.get('spout') === '1';
+  var state = {
+    bpm: parseFloat(q.get('bpm')) || 138,
+    speed: parseFloat(q.get('speed')) || 1,
+    hud: !spout, // HUD allowed to flash; ?spout=1 or the control window turns it off
+  };
+  var file = decodeURIComponent(location.pathname.split('/').pop() || '');
+
+  // HUD visibility: a style override wins over each asset's own show/hide logic,
+  // so the HUD never appears on the Spout output while hud is off.
+  var hudStyle = document.createElement('style');
+  hudStyle.id = 'vj-control-hud-style';
+  function applyHud() {
+    hudStyle.textContent = state.hud ? '' :
+      '#hud,#vj-hud,#hud-overlay,[id*="hud" i]{display:none !important;}';
+  }
+  (document.head || document.documentElement).appendChild(hudStyle);
+  applyHud();
+
+  function pressKey(key, shift) {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: key, shiftKey: !!shift, bubbles: true }));
+  }
+  // Mirror manual key operation into the reported state.
+  window.addEventListener('keydown', function (e) {
+    if (!e.isTrusted) return;
+    if (e.key === '[') state.bpm = Math.max(40, state.bpm - 1);
+    else if (e.key === ']') state.bpm = Math.min(300, state.bpm + 1);
+    else if (e.key === '{') state.bpm = Math.max(40, state.bpm - 10);
+    else if (e.key === '}') state.bpm = Math.min(300, state.bpm + 10);
+    else if (e.key === 'x' || e.key === 'X') state.speed = Math.min(8, state.speed * 2);
+    else if (e.key === 'z' || e.key === 'Z') state.speed = Math.max(0.125, state.speed / 2);
+    else if (e.key === 'r' || e.key === 'R') { state.bpm = 138; state.speed = 1; }
+    else if (e.key === 'c' || e.key === 'C') openControl();
+    if (e.key === '[' || e.key === ']' || e.key === '{' || e.key === '}' ||
+        e.key === 'x' || e.key === 'X' || e.key === 'z' || e.key === 'Z' ||
+        e.key === 'r' || e.key === 'R') sendState();
+  });
+
+  function openControl() {
+    window.open(new URL('../control.html', location.href).href, 'vj-control',
+      'popup,width=420,height=760');
+  }
+  // Small launcher button: visible briefly after load / when the pointer is in
+  // the bottom-left corner, otherwise fully transparent so it stays off Spout.
+  if (!spout) {
+    var btn = document.createElement('button');
+    btn.textContent = 'CONTROL (C)';
+    btn.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9999;' +
+      'background:rgba(10,10,24,.72);color:#9df;border:1px solid #356;' +
+      'border-radius:6px;padding:6px 10px;font:12px monospace;cursor:pointer;' +
+      'opacity:0;transition:opacity .4s;pointer-events:none';
+    var hideTimer = 0;
+    function showBtn() {
+      btn.style.opacity = '1'; btn.style.pointerEvents = 'auto';
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(function () {
+        btn.style.opacity = '0'; btn.style.pointerEvents = 'none';
+      }, 3000);
+    }
+    btn.addEventListener('click', openControl);
+    window.addEventListener('pointermove', function (e) {
+      if (e.clientX < 180 && e.clientY > window.innerHeight - 90) showBtn();
+    });
+    (document.body || document.documentElement).appendChild(btn);
+    showBtn();
+  }
+
+  var bc = null;
+  try { bc = new BroadcastChannel('vj-control'); } catch (e) { bc = null; }
+  function sendState() {
+    if (bc) bc.postMessage({ type: 'state', file: file, title: document.title,
+      bpm: state.bpm, speed: state.speed, hud: state.hud, spout: spout, ts: Date.now() });
+  }
+  if (bc) {
+    bc.onmessage = function (ev) {
+      var m = ev.data || {};
+      if (m.type !== 'cmd') return;
+      if (m.cmd === 'ping') { sendState(); return; }
+      if (m.cmd === 'key' && typeof m.key === 'string') {
+        // Update mirrored state first, then let the asset's own handler run.
+        if (m.key === '[') state.bpm = Math.max(40, state.bpm - 1);
+        else if (m.key === ']') state.bpm = Math.min(300, state.bpm + 1);
+        else if (m.key === '{') state.bpm = Math.max(40, state.bpm - 10);
+        else if (m.key === '}') state.bpm = Math.min(300, state.bpm + 10);
+        else if (m.key === 'x') state.speed = Math.min(8, state.speed * 2);
+        else if (m.key === 'z') state.speed = Math.max(0.125, state.speed / 2);
+        else if (m.key === 'r') { state.bpm = 138; state.speed = 1; }
+        pressKey(m.key, m.shift);
+        sendState();
+      } else if (m.cmd === 'bpmSet' && isFinite(m.value)) {
+        var target = Math.max(60, Math.min(200, Math.round(m.value)));
+        var diff = target - state.bpm, guard = 0;
+        while (diff !== 0 && guard++ < 40) {
+          if (diff >= 10) { pressKey('}'); diff -= 10; }
+          else if (diff <= -10) { pressKey('{'); diff += 10; }
+          else if (diff > 0) { pressKey(']'); diff -= 1; }
+          else { pressKey('['); diff += 1; }
+        }
+        state.bpm = target;
+        sendState();
+      } else if (m.cmd === 'hud') {
+        state.hud = !!m.value && !spout;
+        applyHud();
+        sendState();
+      } else if (m.cmd === 'navigate' && typeof m.file === 'string' &&
+                 /^[A-Za-z0-9_.-]+.html$/.test(m.file)) {
+        var p = new URLSearchParams();
+        p.set('bpm', String(state.bpm));
+        p.set('speed', String(state.speed));
+        if (q.get('layer')) p.set('layer', q.get('layer'));
+        if (spout) p.set('spout', '1');
+        if (q.get('hud') === '1' && state.hud) p.set('hud', '1');
+        location.href = m.file + '?' + p.toString();
+      }
+    };
+    sendState();
+    setInterval(sendState, 2000);
+  }
+})();
+</script></body>
+</html>
