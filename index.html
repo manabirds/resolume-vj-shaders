@@ -24,6 +24,15 @@
       transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s;
     }
     #hud.hidden { transform: translateX(-100%); opacity: 0; pointer-events: none; }
+    #hud.ops-open { width: min(760px, 96vw); }
+    .shell-tabs { display: flex; gap: 5px; padding: 8px 14px 0; }
+    .shell-tab { flex: 1; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16); color: #cbd5e1; font-size: 12px; font-weight: 700; padding: 7px 8px; border-radius: 6px 6px 0 0; cursor: pointer; }
+    .shell-tab.active { background: rgba(0,240,255,0.22); border-color: #00f0ff; color: #fff; }
+    #ops-pane { flex: 1; display: none; flex-direction: column; min-height: 0; }
+    #ops-pane.active { display: flex; }
+    #ops-frame { flex: 1; width: 100%; border: none; background: #0a0f1c; }
+    #assets-pane { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    #assets-pane.hidden-pane { display: none; }
     .hud-header {
       padding: 12px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.1);
       display: flex; flex-direction: column; gap: 8px;
@@ -103,6 +112,12 @@
       </div>
     </div>
 
+    <div class="shell-tabs" role="tablist" aria-label="Stage">
+      <button class="shell-tab active" id="tab-assets" role="tab" aria-selected="true">素材</button>
+      <button class="shell-tab" id="tab-ops" role="tab" aria-selected="false" title="タイムテーブル・DJ名テロップ・ジャンル判定・MIDIクロック・BPM判定・音響反映">運用コンソール</button>
+    </div>
+
+    <div id="assets-pane">
     <div class="panel-box">
       <div class="row">
         <span style="min-width:46px;color:#94a3b8;">Text 3D</span>
@@ -119,7 +134,7 @@
           <option value="mid" selected>mid</option>
           <option value="high">high</option>
         </select>
-        <button class="btn" id="btn-studio" title="Shader Studio (GLSL + 60種文字) へ移動">Shader Studio</button>
+        <button class="btn" id="btn-studio" title="極・VJ-Deck (GLSL + 60種文字) へ移動">VJ-Deck</button>
       </div>
       <div class="row">
         <input type="text" id="searchInput" placeholder="検索 (例: RICHTEXT, SAKURA, MOBIUS, ECHORIDGE...)" />
@@ -138,6 +153,11 @@
 
     <div id="asset-list">
       <div class="status-msg">カタログを読み込み中...</div>
+    </div>
+    </div>
+
+    <div id="ops-pane">
+      <iframe id="ops-frame" title="Kiwami VJ-Stage 運用コンソール" allow="autoplay; microphone; midi; fullscreen"></iframe>
     </div>
   </aside>
 
@@ -495,6 +515,30 @@
     });
 
     fetchAssets();
+  })();
+  </script>
+  <script>
+  // Stage shell tabs (2026-12-25): assets launcher + ops console (threejs/control.html, lazy-loaded)
+  (() => {
+    const hud = document.getElementById('hud');
+    const tabAssets = document.getElementById('tab-assets');
+    const tabOps = document.getElementById('tab-ops');
+    const assetsPane = document.getElementById('assets-pane');
+    const opsPane = document.getElementById('ops-pane');
+    const opsFrame = document.getElementById('ops-frame');
+    function select(ops) {
+      tabAssets.classList.toggle('active', !ops);
+      tabOps.classList.toggle('active', ops);
+      tabAssets.setAttribute('aria-selected', String(!ops));
+      tabOps.setAttribute('aria-selected', String(ops));
+      assetsPane.classList.toggle('hidden-pane', ops);
+      opsPane.classList.toggle('active', ops);
+      hud.classList.toggle('ops-open', ops);
+      if (ops && !opsFrame.getAttribute('src')) opsFrame.setAttribute('src', './threejs/control.html');
+    }
+    tabAssets.addEventListener('click', () => select(false));
+    tabOps.addEventListener('click', () => select(true));
+    if (new URLSearchParams(location.search).get('ops') === '1') select(true);
   })();
   </script>
 </body>

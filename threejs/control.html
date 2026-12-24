@@ -322,6 +322,20 @@
 <h2>表示</h2>
 <label class="chk"><input type="checkbox" id="hudToggle" name="hudToggle"> Spout側にHUDを表示する（既定OFF）</label>
 
+<script>
+  // Storage key migration (2026-12-25): vj-* -> kiwami_vj_stage_* (old keys kept for rollback)
+  (function () {
+    var map = {'vj-playlist': 'kiwami_vj_stage_playlist', 'vj-groups': 'kiwami_vj_stage_groups', 'vj-current-group': 'kiwami_vj_stage_current_group', 'vj-meta-overrides': 'kiwami_vj_stage_meta_overrides', 'vj-dj-telop': 'kiwami_vj_stage_dj_telop', 'vj-recipes': 'kiwami_vj_stage_recipes', 'vj-timetable': 'kiwami_vj_stage_timetable', 'vj-tt-templates': 'kiwami_vj_stage_tt_templates', 'vj-audio-fx': 'kiwami_vj_stage_audio_fx', 'vj-genre-estimate': 'kiwami_vj_stage_genre_estimate', 'vj-midi-clock': 'kiwami_vj_stage_midi_clock'};
+    Object.keys(map).forEach(function (oldKey) {
+      try {
+        if (localStorage.getItem(map[oldKey]) === null) {
+          var v = localStorage.getItem(oldKey);
+          if (v !== null) { JSON.parse(v); localStorage.setItem(map[oldKey], v); }
+        }
+      } catch (e) {}
+    });
+  })();
+</script>
 <script src="thumb-logic.js"></script>
 <script>
 (function () {
@@ -341,9 +355,9 @@
   function saveJSON(key, v) {
     try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {}
   }
-  var playlist = loadJSON('vj-playlist', []);        // [file, ...]
-  var groups = loadJSON('vj-groups', []);            // [{name, files:[...]}]
-  var currentGroup = loadJSON('vj-current-group', '');
+  var playlist = loadJSON('kiwami_vj_stage_playlist', []);        // [file, ...]
+  var groups = loadJSON('kiwami_vj_stage_groups', []);            // [{name, files:[...]}]
+  var currentGroup = loadJSON('kiwami_vj_stage_current_group', '');
 
   // ---- auto playback state ----
   var autoMode = 'off'; // off | random | playlist
@@ -491,7 +505,7 @@
     addPl.className = 'mini'; addPl.textContent = '+PL';
     addPl.title = 'プレイリストに追加';
     addPl.addEventListener('click', function () {
-      playlist.push(a.file); saveJSON('vj-playlist', playlist); renderPlaylist();
+      playlist.push(a.file); saveJSON('kiwami_vj_stage_playlist', playlist); renderPlaylist();
     });
     var addG = document.createElement('button');
     addG.className = 'mini'; addG.textContent = '+G';
@@ -500,12 +514,12 @@
       var g = getGroup(currentGroup);
       if (!g) { $('autoInfo').textContent = '先にマイグループを作成・選択してください。'; return; }
       if (g.files.indexOf(a.file) === -1) g.files.push(a.file);
-      saveJSON('vj-groups', groups); renderGroups();
+      saveJSON('kiwami_vj_stage_groups', groups); renderGroups();
     });
     var metaBtn = document.createElement('button');
     metaBtn.className = 'mini';
     var hasOverride = false;
-    try { hasOverride = !!(loadJSON('vj-meta-overrides', {}) || {})[a.file]; } catch (e) {}
+    try { hasOverride = !!(loadJSON('kiwami_vj_stage_meta_overrides', {}) || {})[a.file]; } catch (e) {}
     metaBtn.textContent = hasOverride ? '●メタ' : 'メタ';
     metaBtn.title = 'メタデータ（タグ・勢い・明るさ等）を手動上書き';
     metaBtn.addEventListener('click', function () {
@@ -557,8 +571,8 @@
     if (recentPlayed.length > 12) recentPlayed.shift();
     if (connected()) {
       send({ type: 'cmd', cmd: 'navigate', file: file });
-    } else if (loadJSON('vj-audio-fx', {}).enabled ||
-               loadJSON('vj-dj-telop', { enabled: true }).enabled !== false) {
+    } else if (loadJSON('kiwami_vj_stage_audio_fx', {}).enabled ||
+               loadJSON('kiwami_vj_stage_dj_telop', { enabled: true }).enabled !== false) {
       window.open('player.html?file=' + encodeURIComponent(file) +
         '&bpm=' + encodeURIComponent(currentBpm()), 'vj-asset');
     } else {
@@ -589,7 +603,7 @@
        ['✕', function () {
           playlist.splice(i, 1);
           if (plIndex >= playlist.length) plIndex = playlist.length - 1;
-          saveJSON('vj-playlist', playlist); renderPlaylist();
+          saveJSON('kiwami_vj_stage_playlist', playlist); renderPlaylist();
         }]].forEach(function (pair) {
         var b = document.createElement('button');
         b.className = 'mini'; b.textContent = pair[0];
@@ -605,7 +619,7 @@
     if (j < 0 || j >= playlist.length) return;
     var t = playlist[i]; playlist[i] = playlist[j]; playlist[j] = t;
     if (plIndex === i) plIndex = j; else if (plIndex === j) plIndex = i;
-    saveJSON('vj-playlist', playlist); renderPlaylist();
+    saveJSON('kiwami_vj_stage_playlist', playlist); renderPlaylist();
   }
 
   // ---- user groups ----
@@ -645,7 +659,7 @@
       [['▶', function () { play(file); }],
        ['✕', function () {
           g.files.splice(i, 1);
-          saveJSON('vj-groups', groups); renderGroups();
+          saveJSON('kiwami_vj_stage_groups', groups); renderGroups();
         }]].forEach(function (pair) {
         var b = document.createElement('button');
         b.className = 'mini'; b.textContent = pair[0];
@@ -781,7 +795,7 @@
   $('intervalSel').addEventListener('change', scheduleAuto);
   $('plClear').addEventListener('click', function () {
     playlist = []; plIndex = -1;
-    saveJSON('vj-playlist', playlist); renderPlaylist();
+    saveJSON('kiwami_vj_stage_playlist', playlist); renderPlaylist();
   });
   $('groupCreate').addEventListener('click', function () {
     var name = $('groupName').value.trim();
@@ -789,18 +803,18 @@
     groups.push({ name: name, files: [] });
     currentGroup = name;
     $('groupName').value = '';
-    saveJSON('vj-groups', groups); saveJSON('vj-current-group', currentGroup);
+    saveJSON('kiwami_vj_stage_groups', groups); saveJSON('kiwami_vj_stage_current_group', currentGroup);
     renderGroups();
   });
   $('groupDelete').addEventListener('click', function () {
     groups = groups.filter(function (g) { return g.name !== currentGroup; });
     currentGroup = groups.length ? groups[0].name : '';
-    saveJSON('vj-groups', groups); saveJSON('vj-current-group', currentGroup);
+    saveJSON('kiwami_vj_stage_groups', groups); saveJSON('kiwami_vj_stage_current_group', currentGroup);
     renderGroups();
   });
   $('groupSel').addEventListener('change', function () {
     currentGroup = $('groupSel').value;
-    saveJSON('vj-current-group', currentGroup);
+    saveJSON('kiwami_vj_stage_current_group', currentGroup);
     renderGroups();
   });
   Array.prototype.forEach.call(document.querySelectorAll('[data-key]'), function (b) {
@@ -856,7 +870,7 @@
 
   // ---------- DJ name telop (set-off) ----------
   var Telop = window.VjDjTelop;
-  var telopSettings = Telop ? Telop.normalizeSettings(loadJSON('vj-dj-telop', null))
+  var telopSettings = Telop ? Telop.normalizeSettings(loadJSON('kiwami_vj_stage_dj_telop', null))
                             : { enabled: true };
   var telopBc = null;
   try { telopBc = new BroadcastChannel('vj-control'); } catch (e) { telopBc = null; }
@@ -870,7 +884,7 @@
   $('ttTelopEnable').checked = telopSettings.enabled;
   $('ttTelopEnable').addEventListener('change', function () {
     telopSettings = { enabled: $('ttTelopEnable').checked };
-    saveJSON('vj-dj-telop', telopSettings);
+    saveJSON('kiwami_vj_stage_dj_telop', telopSettings);
     if (!telopSettings.enabled) hideTelop();
     else tick();
   });
@@ -907,14 +921,14 @@
     $('ttInfo').textContent = 'テロップ表示テストを送りました（素材ウィンドウ側で5秒表示）。表示されるとここに確認が出ます。出ない場合は素材ウィンドウを閉じて選び直してください。';
   });
 
-  var recipes = loadJSON('vj-recipes', null);
+  var recipes = loadJSON('kiwami_vj_stage_recipes', null);
   if (!recipes || !recipes.length) recipes = clone(L.PRESET_RECIPES);
-  var rows = loadJSON('vj-timetable', [
+  var rows = loadJSON('kiwami_vj_stage_timetable', [
     { dj: 'DJ A', start: '23:00', end: '24:00', recipeId: 'classic-trance' },
     { dj: 'DJ B', start: '0:00', end: '1:00', recipeId: 'techno' }
   ]);
-  var templates = loadJSON('vj-tt-templates', []);
-  var overrides = loadJSON('vj-meta-overrides', {});
+  var templates = loadJSON('kiwami_vj_stage_tt_templates', []);
+  var overrides = loadJSON('kiwami_vj_stage_meta_overrides', {});
   var editingRecipeId = recipes[0] && recipes[0].id;
 
   function recipesById() {
@@ -937,7 +951,7 @@
     if (el) el.textContent = '上書き ' + Object.keys(overrides || {}).length + '件';
   }
   function metaPersist() {
-    saveJSON('vj-meta-overrides', overrides);
+    saveJSON('kiwami_vj_stage_meta_overrides', overrides);
     metaCount();
     if (window.__vjControl && window.__vjControl.renderList) window.__vjControl.renderList();
   }
@@ -1095,7 +1109,7 @@
       var w = parseInt(sel.value, 10);
       if (w > 0) r.tags[sel.dataset.tag] = w;
     });
-    saveJSON('vj-recipes', recipes);
+    saveJSON('kiwami_vj_stage_recipes', recipes);
     renderRecipeOptions(); renderRows();
     $('ttInfo').textContent = 'レシピ「' + r.name + '」を保存しました。';
   }
@@ -1140,7 +1154,7 @@
       box.appendChild(div);
     });
   }
-  function persistRows() { saveJSON('vj-timetable', rows); }
+  function persistRows() { saveJSON('kiwami_vj_stage_timetable', rows); }
   function parseClock(s) {
     var m = String(s || '').match(/(\d{1,2})[:：](\d{2})/);
     return m ? (+m[1]) * 60 + (+m[2]) : null;
@@ -1284,7 +1298,7 @@
     copy.name = src.name + ' コピー';
     copy.preset = false;
     recipes.push(copy); editingRecipeId = copy.id;
-    saveJSON('vj-recipes', recipes);
+    saveJSON('kiwami_vj_stage_recipes', recipes);
     renderRecipeEditor(); renderRows();
   });
   $('ttRecipeNew').addEventListener('click', function () {
@@ -1292,7 +1306,7 @@
               energy: 3, brightness: 3, motion: 3, bpm: [120, 140],
               aliases: [], preset: false };
     recipes.push(r); editingRecipeId = r.id;
-    saveJSON('vj-recipes', recipes);
+    saveJSON('kiwami_vj_stage_recipes', recipes);
     renderRecipeEditor(); renderRows();
   });
   $('ttRecipeDelete').addEventListener('click', function () {
@@ -1304,13 +1318,13 @@
       if (row.recipeId === deletedId) row.recipeId = recipes[0].id;
     });
     persistRows();
-    saveJSON('vj-recipes', recipes);
+    saveJSON('kiwami_vj_stage_recipes', recipes);
     renderRecipeEditor(); renderRows();
   });
   $('ttRecipeReset').addEventListener('click', function () {
     recipes = clone(L.PRESET_RECIPES);
     editingRecipeId = recipes[0].id;
-    saveJSON('vj-recipes', recipes);
+    saveJSON('kiwami_vj_stage_recipes', recipes);
     renderRecipeEditor(); renderRows();
     $('ttInfo').textContent = 'プリセットに戻しました。';
   });
@@ -1346,7 +1360,7 @@
     var name = $('ttTemplateName').value.trim() || 'テンプレート' + (templates.length + 1);
     templates = templates.filter(function (t) { return t.name !== name; });
     templates.push({ name: name, rows: clone(rows) });
-    saveJSON('vj-tt-templates', templates);
+    saveJSON('kiwami_vj_stage_tt_templates', templates);
     renderTemplates();
     $('ttInfo').textContent = 'テンプレート「' + name + '」を保存しました。';
   });
@@ -1358,7 +1372,7 @@
   });
   $('ttTemplateDelete').addEventListener('click', function () {
     templates.splice(+$('ttTemplateSel').value, 1);
-    saveJSON('vj-tt-templates', templates);
+    saveJSON('kiwami_vj_stage_tt_templates', templates);
     renderTemplates();
   });
   $('ttExport').addEventListener('click', function () {
@@ -1379,9 +1393,9 @@
         if (data.rows) { rows = data.rows; persistRows(); }
         if (data.recipes && data.recipes.length) {
           recipes = data.recipes; editingRecipeId = recipes[0].id;
-          saveJSON('vj-recipes', recipes);
+          saveJSON('kiwami_vj_stage_recipes', recipes);
         }
-        if (data.templates) { templates = data.templates; saveJSON('vj-tt-templates', templates); }
+        if (data.templates) { templates = data.templates; saveJSON('kiwami_vj_stage_tt_templates', templates); }
         renderRecipeEditor(); renderRows(); renderTemplates();
         $('ttInfo').textContent = '読み込みました。';
       } catch (e) {
@@ -1642,7 +1656,7 @@
   function loadSettings() {
     try {
       return L.normalizeSettings(
-        JSON.parse(localStorage.getItem('vj-audio-fx') || 'null') || {});
+        JSON.parse(localStorage.getItem('kiwami_vj_stage_audio_fx') || 'null') || {});
     } catch (e) { return L.normalizeSettings({}); }
   }
   var settings = loadSettings();
@@ -1665,7 +1679,7 @@
     });
     $('fxIntensityVal').textContent =
       Math.round(settings.intensity * 100) + '%';
-    try { localStorage.setItem('vj-audio-fx', JSON.stringify(settings)); }
+    try { localStorage.setItem('kiwami_vj_stage_audio_fx', JSON.stringify(settings)); }
     catch (e) {}
     broadcast(null, false); // apply/clear on the player immediately
   }
@@ -1696,7 +1710,7 @@
   var CONF_MIN = 0.55; // same floor as BPM auto-follow for trusting BPM
   var enabled = true;
   try {
-    var saved = JSON.parse(localStorage.getItem('vj-genre-estimate') || 'null');
+    var saved = JSON.parse(localStorage.getItem('kiwami_vj_stage_genre_estimate') || 'null');
     if (saved && typeof saved.enabled === 'boolean') enabled = saved.enabled;
   } catch (e) {}
   $('genreEnable').checked = enabled;
@@ -1765,7 +1779,7 @@
   $('genreEnable').addEventListener('change', function () {
     enabled = $('genreEnable').checked;
     try {
-      localStorage.setItem('vj-genre-estimate',
+      localStorage.setItem('kiwami_vj_stage_genre_estimate',
         JSON.stringify({ enabled: enabled }));
     } catch (e) {}
     reset();
@@ -1786,14 +1800,14 @@
 
   function status(msg) { $('midiStatus').textContent = msg; }
   function loadSaved() {
-    try { return JSON.parse(localStorage.getItem('vj-midi-clock') || 'null') || {}; }
+    try { return JSON.parse(localStorage.getItem('kiwami_vj_stage_midi_clock') || 'null') || {}; }
     catch (e) { return {}; }
   }
   var saved = loadSaved();
   $('midiAutoFollow').checked = !!saved.autoFollow;
   function save() {
     try {
-      localStorage.setItem('vj-midi-clock', JSON.stringify({
+      localStorage.setItem('kiwami_vj_stage_midi_clock', JSON.stringify({
         deviceId: $('midiDevSel').value || '',
         autoFollow: $('midiAutoFollow').checked
       }));
