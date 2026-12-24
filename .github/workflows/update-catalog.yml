@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'shaders/inbox/**'
+      - 'threejs/inbox/**'
   workflow_dispatch:
 
 permissions:
@@ -24,17 +25,19 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Rebuild studio/catalog.json
-        run: python tools/build_catalog.py
+      - name: Rebuild studio/catalog.json and threejs/catalog.json
+        run: |
+          python tools/build_catalog.py
+          python tools/build_threejs_catalog.py
 
       - name: Commit and push if changed
         run: |
-          if [ -n "$(git status --porcelain studio/catalog.json)" ]; then
+          if [ -n "$(git status --porcelain studio/catalog.json threejs/catalog.json)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add studio/catalog.json
-            git commit -m "chore(catalog): auto-rebuild studio/catalog.json [skip ci]"
+            git add studio/catalog.json threejs/catalog.json
+            git commit -m "chore(catalog): auto-rebuild catalog.json [skip ci]"
             git push
           else
-            echo "No changes to studio/catalog.json"
+            echo "No changes to catalog files"
           fi
