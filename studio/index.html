@@ -117,6 +117,18 @@
 
   .perf-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
   .perf-grid button { padding: 7px 4px; font-size: 10.5px; }
+  /* Studio UI整理 stage3: bottom performance row (BLACKOUT separated, BPM groups) */
+  .perf-layout { display: grid; grid-template-columns: 1fr 118px; gap: 10px; align-items: stretch; }
+  #padBlackout {
+    height: 100%; min-height: 64px; padding: 7px 4px; font-size: 11px;
+    background: #0b0b10; border: 2px dashed var(--red); color: #fca5a5;
+  }
+  #padBlackout:hover { background: rgba(239,68,68,0.22); border-color: var(--red); }
+  #padBlackout.active { background: rgba(239,68,68,0.5); border: 2px solid #fff; color: #fff; }
+  .perf-note { font-size: 10px; color: var(--muted); }
+  .bpm-group { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; }
+  .bpm-group + .bpm-group { border-left: 1px solid var(--border); padding-left: 8px; margin-left: 3px; }
+  @media (max-width: 1100px) { .perf-layout { grid-template-columns: 1fr 96px; } }
 
   .beat-leds { display: flex; gap: 4px; align-items: center; }
   .led { width: 9px; height: 9px; border-radius: 50%; background: #1e293b; border: 1px solid #334155; }
@@ -263,16 +275,19 @@
       <!-- Performance Pads -->
       <div class="card-box">
         <h3><span>🎹 LIVE PERFORMANCE PADS</span><span style="font-size:10px;">1-8: Scenes · Space: Flash · B: Blackout</span></h3>
-        <div class="perf-grid">
-          <button id="padFlash" class="amber">⚡ FLASH</button>
-          <button id="padStrobe" class="warn">💥 STROBE</button>
-          <button id="padGlitch" class="mag">📡 GLITCH</button>
-          <button id="padChroma">🌈 RGB SPLIT</button>
-          <button id="padInvert">🌓 INVERT</button>
-          <button id="padBlackout" class="warn">⬛ BLACKOUT</button>
-          <button id="padRandCombo" class="ok">🎲 COMBO</button>
-          <button id="padKaleido">🌀 KALEIDO:0</button>
+        <div class="perf-layout">
+          <div class="perf-grid" role="group" aria-label="演奏エフェクト">
+            <button id="padFlash" class="amber" title="一瞬フラッシュ (Spaceキー)">⚡ FLASH</button>
+            <button id="padStrobe" class="warn" title="押している間だけストロボ">💥 STROBE</button>
+            <button id="padGlitch" class="mag" title="押している間だけグリッチ">📡 GLITCH</button>
+            <button id="padChroma" title="押している間だけRGBスプリット">🌈 RGB SPLIT</button>
+            <button id="padInvert" title="色反転のON/OFF" aria-pressed="false">🌓 INVERT</button>
+            <button id="padRandCombo" class="ok" title="素材とブレンドをランダムに組み替える">🎲 COMBO</button>
+            <button id="padKaleido" title="万華鏡の分割数を切り替える">🌀 KALEIDO:0</button>
+          </div>
+          <button id="padBlackout" class="warn" title="緊急用: 出力を真っ黒にするON/OFF (Bキー)" aria-pressed="false">⬛ BLACKOUT</button>
         </div>
+        <div class="perf-note">押しっぱなし: STROBE / GLITCH / RGB SPLIT · トグル: INVERT / BLACKOUT（誤爆防止のため右端に分離）</div>
       </div>
 
       <!-- BPM + Audio FFT + Auto VJ -->
@@ -285,20 +300,26 @@
           </div>
         </h3>
         <div class="row wrap">
-          <button id="btnTapBpm" class="ok">TAP BPM</button>
-          <input id="bpmInput" type="number" min="60" max="220" value="138" style="width:62px;text-align:center;font-weight:700;">
-          <button id="btnBpmHalf" class="sm">÷2</button>
-          <button id="btnBpmDouble" class="sm">×2</button>
-          <button id="btnMicAudio" class="sm">🎙 Mic</button>
-          <button id="btnSysAudio" class="sm">🔊 System</button>
-          <button id="btnPulseSim" class="sm active">💓 Sim</button>
-          <button id="btnAutoVj" class="sm">▶ Auto OFF</button>
-          <select id="autoBarsSel" style="width:74px;padding:3px;">
-            <option value="4">4 Bar</option>
-            <option value="8">8 Bar</option>
-            <option value="16" selected>16 Bar</option>
-            <option value="32">32 Bar</option>
-          </select>
+          <div class="bpm-group" role="group" aria-label="テンポ">
+            <button id="btnTapBpm" class="ok" title="拍に合わせて数回タップしてBPMを測る">TAP BPM</button>
+            <input id="bpmInput" type="number" min="60" max="220" value="138" aria-label="BPM" title="BPM (60〜220)" style="width:62px;text-align:center;font-weight:700;">
+            <button id="btnBpmHalf" class="sm" title="BPMを半分にする">÷2</button>
+            <button id="btnBpmDouble" class="sm" title="BPMを倍にする">×2</button>
+          </div>
+          <div class="bpm-group" role="group" aria-label="音声入力">
+            <button id="btnMicAudio" class="sm" title="マイク入力で音に反応させる" aria-pressed="false">🎙 Mic</button>
+            <button id="btnSysAudio" class="sm" title="システム音声で音に反応させる" aria-pressed="false">🔊 System</button>
+            <button id="btnPulseSim" class="sm active" title="BPMに合わせた疑似パルスで反応させる" aria-pressed="true">💓 Sim</button>
+          </div>
+          <div class="bpm-group" role="group" aria-label="自動編成">
+            <button id="btnAutoVj" class="sm" title="指定小節ごとに素材を自動で組み替える" aria-pressed="false">▶ Auto OFF</button>
+            <select id="autoBarsSel" aria-label="自動編成の間隔" title="自動編成の間隔" style="width:74px;padding:3px;">
+              <option value="4">4 Bar</option>
+              <option value="8">8 Bar</option>
+              <option value="16" selected>16 Bar</option>
+              <option value="32">32 Bar</option>
+            </select>
+          </div>
         </div>
         <div class="row" style="gap:7px; font-size:10px; color:var(--muted);">
           <span>BASS</span><div class="meter-bar"><div class="meter-fill" id="mBass"></div></div>
@@ -1358,8 +1379,8 @@ YUGEN</textarea>
   bindHoldPad('padStrobe', () => { engine.state.perf.strobe = true; }, () => { engine.state.perf.strobe = false; });
   bindHoldPad('padGlitch', () => { engine.state.perf.glitch = 1.0; }, () => { engine.state.perf.glitch = 0.0; });
   bindHoldPad('padChroma', () => { engine.state.perf.chroma = 1.0; }, () => { engine.state.perf.chroma = 0.0; });
-  document.getElementById('padInvert').onclick = (e) => { engine.state.perf.invert = !engine.state.perf.invert; e.target.classList.toggle('active', engine.state.perf.invert); sendSync({ type: 'perf', perf: engine.state.perf }); };
-  document.getElementById('padBlackout').onclick = (e) => { engine.state.perf.blackout = !engine.state.perf.blackout; e.target.classList.toggle('active', engine.state.perf.blackout); sendSync({ type: 'perf', perf: engine.state.perf }); };
+  document.getElementById('padInvert').onclick = (e) => { engine.state.perf.invert = !engine.state.perf.invert; e.currentTarget.classList.toggle('active', engine.state.perf.invert); e.currentTarget.setAttribute('aria-pressed', String(engine.state.perf.invert)); sendSync({ type: 'perf', perf: engine.state.perf }); };
+  document.getElementById('padBlackout').onclick = (e) => { engine.state.perf.blackout = !engine.state.perf.blackout; e.currentTarget.classList.toggle('active', engine.state.perf.blackout); e.currentTarget.setAttribute('aria-pressed', String(engine.state.perf.blackout)); sendSync({ type: 'perf', perf: engine.state.perf }); };
   document.getElementById('padRandCombo').onclick = randomizeCombo;
 
   // ---------------- Presets, Generator, Sync URLs ----------------
@@ -1481,15 +1502,17 @@ YUGEN</textarea>
       engine.freqBins = freqData;
       audioMode = 'live';
       document.getElementById('btnPulseSim').classList.remove('active');
+      document.getElementById('btnPulseSim').setAttribute('aria-pressed', 'false');
       document.getElementById(useDisplay ? 'btnSysAudio' : 'btnMicAudio').classList.add('active');
+      document.getElementById(useDisplay ? 'btnSysAudio' : 'btnMicAudio').setAttribute('aria-pressed', 'true');
     } catch (e) { alert('Audio error: ' + e.message); }
   }
   document.getElementById('btnMicAudio').onclick = () => startLiveAudio(false);
   document.getElementById('btnSysAudio').onclick = () => startLiveAudio(true);
-  document.getElementById('btnPulseSim').onclick = (e) => { audioMode = audioMode === 'sim' ? 'off' : 'sim'; e.target.classList.toggle('active', audioMode === 'sim'); };
+  document.getElementById('btnPulseSim').onclick = (e) => { audioMode = audioMode === 'sim' ? 'off' : 'sim'; e.currentTarget.classList.toggle('active', audioMode === 'sim'); e.currentTarget.setAttribute('aria-pressed', String(audioMode === 'sim')); };
 
   let autoVj = false, lastBeatIdx = -1;
-  document.getElementById('btnAutoVj').onclick = (e) => { autoVj = !autoVj; e.target.textContent = autoVj ? '⏸ Auto ON' : '▶ Auto OFF'; e.target.classList.toggle('ok', autoVj); };
+  document.getElementById('btnAutoVj').onclick = (e) => { autoVj = !autoVj; e.currentTarget.textContent = autoVj ? '⏸ Auto ON' : '▶ Auto OFF'; e.currentTarget.classList.toggle('ok', autoVj); e.currentTarget.setAttribute('aria-pressed', String(autoVj)); };
 
   if (navigator.requestMIDIAccess) {
     navigator.requestMIDIAccess().then((access) => {
