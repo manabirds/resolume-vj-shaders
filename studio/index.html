@@ -917,8 +917,8 @@
   .meter-bar { height: 9px; flex: 1; min-width: 36px; background: #141c2f; border: 1px solid rgba(255,255,255,0.08); border-radius: 5px; overflow: hidden; }
   .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--magenta)); transition: width 40ms linear; }
 
-  /* 6 Right Inspector Tabs (MAP first, AUDIO VIZ standalone) */
-  .tabs { display: grid; grid-template-columns: repeat(6, 1fr); border-bottom: 1px solid var(--border); background: #0a0e17; }
+  /* 5 Right Inspector Tabs (TEXT first, AUDIO VIZ standalone) */
+  .tabs { display: grid; grid-template-columns: repeat(5, 1fr); border-bottom: 1px solid var(--border); background: #0a0e17; }
   .tab-btn {
     border: none; border-radius: 0; padding: 9px 2px; font-size: 11px; font-weight: 700;
     background: transparent; color: var(--muted); border-bottom: 2px solid transparent;
@@ -1060,7 +1060,47 @@
   .preset-card span { color: var(--muted); font-size: 10px; }
   .mono-box { background: #070a11; border: 1px solid var(--border); border-radius: 6px; padding: 6px; font-family: monospace; font-size: 10px; color: #93c5fd; word-break: break-all; }
 
-  /* Projection Mapping Pad */
+  /* Projection Mapping Pad & Top Toolbar Popover */
+  #btnMap { display: inline-flex; align-items: center; gap: 5px; }
+  #btnMap .map-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--muted); opacity: 0.55; flex-shrink: 0;
+    transition: background-color .15s, box-shadow .15s, opacity .15s;
+  }
+  #btnMap.warp-on {
+    border-color: var(--cyan);
+    background: rgba(0, 229, 255, 0.14);
+    color: #cffafe;
+    box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.25);
+  }
+  #btnMap.warp-on .map-dot {
+    background: var(--cyan);
+    opacity: 1;
+    box-shadow: 0 0 8px var(--cyan);
+  }
+  #btnMap.pop-open {
+    border-color: var(--cyan);
+    background: rgba(0, 229, 255, 0.22);
+    color: #fff;
+  }
+  .map-pop {
+    position: fixed; top: 52px; right: 12px; z-index: 230;
+    width: 364px; max-width: calc(100vw - 24px);
+    background: #0f1623; border: 1px solid var(--cyan); border-radius: 10px;
+    padding: 11px 12px; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
+    display: none; flex-direction: column; gap: 9px;
+  }
+  .map-pop.open { display: flex; }
+  .map-pop-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 11.5px; font-weight: 700; color: var(--cyan); letter-spacing: .04em;
+  }
+  .map-pop-close {
+    width: 24px; height: 24px; padding: 0; border-radius: 6px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 13px; line-height: 1; color: var(--muted);
+  }
+  .map-pop-close:hover { color: #fff; border-color: var(--cyan); }
   #mapPad { width: 100%; aspect-ratio: 16/9; background: #050811; border: 1px solid var(--cyan); border-radius: 7px; cursor: crosshair; display: block; }
 
   /* Video Export / REC Controls & Popover */
@@ -1101,13 +1141,27 @@
   }
   .export-modal-overlay.open { display: flex; }
   .export-modal {
-    width: min(400px, 92vw); background: #0f1623;
+    width: min(460px, 94vw); max-height: 92vh; overflow-y: auto; background: #0f1623;
     border: 1px solid var(--cyan); border-radius: 12px;
     padding: 18px 20px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
     display: flex; flex-direction: column; gap: 12px;
   }
-  .export-modal-title { font-size: 14px; font-weight: 700; color: var(--cyan); display: flex; align-items: center; justify-content: space-between; }
+  .export-modal-title { font-size: 14px; font-weight: 700; color: var(--cyan); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .export-modal-meta { font-size: 11px; color: var(--muted); word-break: break-all; }
+  .export-cfg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+  .export-cfg-row { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); }
+  .export-cfg-row.full { grid-column: 1 / -1; }
+  .export-cfg-row select { width: 100%; padding: 5px 7px; font-size: 11.5px; }
+  .export-toggle-box {
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+    background: rgba(15, 23, 42, 0.55); display: flex; flex-direction: column; gap: 6px;
+  }
+  .export-toggle-title { font-size: 11px; font-weight: 700; color: #cbd5e1; }
+  .export-toggle-item { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: #e2e8f0; cursor: pointer; }
+  .export-toggle-item.disabled { opacity: 0.45; cursor: not-allowed; }
+  .export-note { font-size: 10.5px; color: #93c5fd; background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 6px; padding: 6px 8px; line-height: 1.4; }
+  .export-guide-warn { font-size: 11px; color: #fde047; background: rgba(234, 179, 8, 0.14); border: 1px solid rgba(234, 179, 8, 0.4); border-radius: 6px; padding: 7px 9px; line-height: 1.45; display: none; }
+  .export-guide-warn.show { display: block; }
   .export-progress-track { width: 100%; height: 10px; background: #1e293b; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
   .export-progress-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #06b6d4, #ec4899); transition: width 0.08s linear; }
   .export-modal-stats { display: flex; justify-content: space-between; font-size: 11.5px; color: #e2e8f0; font-family: monospace; }
@@ -1907,6 +1961,7 @@
       <button id="btnTransparent" title="背景透過RGBAモード (Spout L3用)" aria-pressed="false">🏁 透過</button>
       <button id="btnOutput" class="ok" title="出力ウィンドウを開く (透過ON時は透過付き)">📺 Output</button>
       <button id="btnSpout" class="amber" title="Spout送出を起動 (Resolume ArenaのSpout Serversから選択)">⚡ Spout送出</button>
+      <button id="btnMap" type="button" title="4-Corner Projection Mapping (Output同期)" aria-haspopup="dialog" aria-expanded="false" aria-controls="mapPopover"><span class="map-dot" id="mapWarpDot" aria-hidden="true"></span>🗺 MAP</button>
     </div>
     <div class="top-group" role="group" aria-label="記録・道具">
       <div class="rec-wrap">
@@ -1925,9 +1980,10 @@
           <label class="rec-pop-row">
             <span>解像度</span>
             <select id="recResSel">
+              <option value="1280x720">1280x720 (720p)</option>
+              <option value="1920x1080" selected>1920x1080 (1080p)</option>
+              <option value="3840x2160">3840x2160 (4K)</option>
               <option value="canvas">Canvas (Live)</option>
-              <option value="1280x720" selected>1280x720 (720p)</option>
-              <option value="1920x1080">1920x1080 (1080p)</option>
             </select>
           </label>
           <label class="rec-pop-row">
@@ -1950,13 +2006,16 @@
             <span>自動停止 / 尺</span>
             <select id="recTimerSel">
               <option value="0" selected>Manual (Live)</option>
-              <option value="4">4s</option>
-              <option value="8">8s</option>
-              <option value="16">16s</option>
+              <option value="4s">4s</option>
+              <option value="8s">8s</option>
+              <option value="16s">16s</option>
+              <option value="4b">4 Beat</option>
+              <option value="8b">8 Beat</option>
+              <option value="16b">16 Beat</option>
             </select>
           </label>
           <div class="rec-pop-actions">
-            <button id="btnOfflineExport" type="button" class="ok" title="ライブ描画を一時停止して高品質オフライン書き出し (WebCodecs)">🎬 Offline Export</button>
+            <button id="btnOfflineExport" type="button" class="ok" title="書き出し設定モーダルを開く (単体素材 / 120fps Offline 対応)">🎬 Export Modal...</button>
           </div>
           <div class="rec-pop-fmt" id="recFmtHint">形式: 検出中...</div>
         </div>
@@ -1966,6 +2025,32 @@
     </div>
   </div>
 </header>
+
+<!-- Floating 4-Corner Projection Mapping Popover (opened from top toolbar MAP button) -->
+<div id="mapPopover" class="map-pop" role="dialog" aria-label="4-Corner Projection Mapping" aria-modal="false">
+  <div class="map-pop-head">
+    <span>🗺 4-Corner Projection Mapping (Output同期)</span>
+    <button id="btnMapClose" class="map-pop-close" type="button" title="閉じる (Esc)" aria-label="閉じる">✕</button>
+  </div>
+  <div class="card-box">
+    <h3>
+      <span>WARP / 射影変換</span>
+      <label style="display:flex;align-items:center;gap:4px;color:var(--cyan);cursor:pointer;">
+        <input type="checkbox" id="mapEnabled"> Warp有効
+      </label>
+    </h3>
+    <canvas id="mapPad" width="360" height="202"></canvas>
+    <div class="row">
+      <button id="btnMapReset" class="sm grow">↺ 4隅リセット</button>
+      <button id="btnMapGrid" class="sm amber grow">📐 調整グリッド表示</button>
+    </div>
+    <div style="font-size:10px;color:var(--muted);">四隅の青丸(TL/TR/BR/BL)をドラッグすると、Output画面・Spout出力がリアルタイムで射影変換されます。</div>
+  </div>
+  <div class="card-box">
+    <h3><span>✂ 出力ジオメトリマスク (LED / ステージ形状)</span></h3>
+    <select id="mapMaskSel"></select>
+  </div>
+</div>
 
 <div class="layout">
   <!-- LEFT COLUMN: 2,700+ Shader Catalog + Genre Browser -->
@@ -2283,41 +2368,18 @@
     </div>
   </section>
 
-  <!-- RIGHT COLUMN: 6 Inspector Tabs + Persistent Master Post-FX Dock -->
+  <!-- RIGHT COLUMN: 5 Inspector Tabs + Persistent Master Post-FX Dock -->
   <section class="col col-right">
     <div class="tabs" role="tablist">
-      <button class="tab-btn active" data-tab="tabMap">🗺 MAP</button>
-      <button class="tab-btn" data-tab="tabText">📝 TEXT</button>
+      <button class="tab-btn active" data-tab="tabText">📝 TEXT</button>
       <button class="tab-btn" data-tab="tabLogoFx">🏷 LOGO</button>
       <button class="tab-btn" data-tab="tabMedia">🎥 MEDIA</button>
       <button class="tab-btn" data-tab="tabAudioViz">🎵 VIZ</button>
       <button class="tab-btn" data-tab="tabPresets">🔗 SYNC</button>
     </div>
 
-    <!-- TAB 1: Projection Mapping & Geometric Masks (First Tab) -->
-    <div class="tab-pane active" id="tabMap">
-      <div class="card-box">
-        <h3>
-          <span>🗺 4-Corner Projection Mapping (Output同期)</span>
-          <label style="display:flex;align-items:center;gap:4px;color:var(--cyan);cursor:pointer;">
-            <input type="checkbox" id="mapEnabled"> Warp有効
-          </label>
-        </h3>
-        <canvas id="mapPad" width="360" height="202"></canvas>
-        <div class="row">
-          <button id="btnMapReset" class="sm grow">↺ 4隅リセット</button>
-          <button id="btnMapGrid" class="sm amber grow">📐 調整グリッド表示</button>
-        </div>
-        <div style="font-size:10px;color:var(--muted);">四隅の青丸(TL/TR/BR/BL)をドラッグすると、Output画面・Spout出力がリアルタイムで射影変換されます。</div>
-      </div>
-      <div class="card-box">
-        <h3><span>✂ 出力ジオメトリマスク (LED / ステージ形状)</span></h3>
-        <select id="mapMaskSel"></select>
-      </div>
-    </div>
-
-    <!-- TAB 2: 52-Style Hyper Typography -->
-    <div class="tab-pane" id="tabText">
+    <!-- TAB 1: 52-Style Hyper Typography -->
+    <div class="tab-pane active" id="tabText">
       <div class="row" style="justify-content:space-between;padding-right:2px;">
         <label style="display:flex;align-items:center;gap:5px;font-weight:700;color:var(--cyan);cursor:pointer;">
           <input type="checkbox" id="txtEnabled"> TEXT LAYER
@@ -2742,23 +2804,95 @@ YUGEN</textarea>
   </div>
 </div>
 
-<!-- Exclusive Export Mode Progress Modal -->
+<!-- Exclusive Export Mode Config & Progress Modal -->
 <div id="exportModalOverlay" class="export-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
   <div class="export-modal">
     <div class="export-modal-title">
-      <span id="exportModalTitle">🎬 Rendering Export...</span>
-      <span id="exportModalPercent" style="font-size:12px;color:#86efac;">0%</span>
+      <span id="exportModalTitle">🎬 Video Export Settings</span>
+      <span id="exportModalPercent" style="font-size:12px;color:#86efac;"></span>
     </div>
-    <div id="exportModalMeta" class="export-modal-meta">Preparing...</div>
-    <div class="export-progress-track">
-      <div id="exportProgressBar" class="export-progress-bar"></div>
+    <div id="exportModalMeta" class="export-modal-meta">Target: Program (Mix)</div>
+
+    <div id="exportConfigView" style="display:flex;flex-direction:column;gap:10px;">
+      <div id="exportDeckTempNote" class="export-note" style="display:none;">
+        ※ 単体素材書き出しのため、書き出し中のみ Deck A/B を一時利用して描画し、完了・キャンセル後に元のライブ状態へ自動復元します。
+      </div>
+      <div class="export-cfg-grid">
+        <label class="export-cfg-row full">
+          <span>書き出し対象 (Source)</span>
+          <select id="expCfgTarget">
+            <option value="program">MASTER MIX (Program)</option>
+            <option value="A">DECK A (単体)</option>
+            <option value="B">DECK B (単体)</option>
+            <option value="asset">Catalog Asset (単体)</option>
+          </select>
+        </label>
+        <label class="export-cfg-row">
+          <span>解像度</span>
+          <select id="expCfgRes">
+            <option value="1280x720">1280×720 (720p)</option>
+            <option value="1920x1080" selected>1920×1080 (1080p)</option>
+            <option value="3840x2160">3840×2160 (4K)</option>
+            <option value="canvas">Canvas (Live)</option>
+          </select>
+        </label>
+        <label class="export-cfg-row">
+          <span>FPS</span>
+          <select id="expCfgFps">
+            <option value="30">30 fps</option>
+            <option value="60" selected>60 fps</option>
+            <option value="120">120 fps (Offline)</option>
+          </select>
+        </label>
+        <label class="export-cfg-row">
+          <span>尺 / ループ (<span id="expBpmHint">BPM 138</span>)</span>
+          <select id="expCfgDur">
+            <option value="0">Manual (30/60fps Liveのみ)</option>
+            <option value="4s">4s</option>
+            <option value="8s" selected>8s</option>
+            <option value="16s">16s</option>
+            <option value="4b">4 Beat</option>
+            <option value="8b">8 Beat</option>
+            <option value="16b">16 Beat</option>
+          </select>
+        </label>
+        <label class="export-cfg-row">
+          <span>画質 (Bitrate)</span>
+          <select id="expCfgBitrate">
+            <option value="6000000">Std (6 Mbps)</option>
+            <option value="12000000" selected>High (12 Mbps)</option>
+            <option value="24000000">Ultra (24 Mbps)</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="exportCleanBox" class="export-toggle-box">
+        <div class="export-toggle-title">単体書き出し時クリーン分離オプション</div>
+        <label class="export-toggle-item"><input type="checkbox" id="expOptColor" checked /> Include Color/Gain/BlackCut</label>
+        <label class="export-toggle-item"><input type="checkbox" id="expOptUniforms" checked /> Include Deck Uniforms</label>
+        <label class="export-toggle-item"><input type="checkbox" id="expOptMasterFx" /> Include Master Post-FX</label>
+        <label class="export-toggle-item" id="expOptAlphaLabel"><input type="checkbox" id="expOptAlpha" /> Include Alpha (WebM VP9)</label>
+      </div>
+
+      <div id="exportCompatWarn" class="export-guide-warn"></div>
+
+      <div class="export-modal-actions">
+        <button id="btnExportCfgClose" type="button" class="sm">Cancel</button>
+        <button id="btnExportCfgStart" type="button" class="ok sm">▶ Start Export</button>
+      </div>
     </div>
-    <div class="export-modal-stats">
-      <span id="exportProgressFrames">0 / 0</span>
-      <span id="exportProgressEta">--</span>
-    </div>
-    <div class="export-modal-actions">
-      <button id="btnExportCancel" type="button" class="mag sm">Cancel</button>
+
+    <div id="exportProgressView" style="display:none;flex-direction:column;gap:12px;">
+      <div class="export-progress-track">
+        <div id="exportProgressBar" class="export-progress-bar"></div>
+      </div>
+      <div class="export-modal-stats">
+        <span id="exportProgressFrames">0 / 0</span>
+        <span id="exportProgressEta">--</span>
+      </div>
+      <div class="export-modal-actions">
+        <button id="btnExportCancel" type="button" class="mag sm">Cancel</button>
+      </div>
     </div>
   </div>
 </div>
@@ -5680,10 +5814,84 @@ YUGEN</textarea>
     broadcastFullSnapshot();
   };
 
-  // ---------------- Interactive 4-Corner Projection Mapping Pad ----------------
+  // ---------------- Interactive 4-Corner Projection Mapping Popover & Pad ----------------
+  const btnMap = document.getElementById('btnMap');
+  const mapPopover = document.getElementById('mapPopover');
+  const btnMapClose = document.getElementById('btnMapClose');
+  const mapEnabledEl = document.getElementById('mapEnabled');
+  const btnMapGridEl = document.getElementById('btnMapGrid');
   const mapPad = document.getElementById('mapPad');
   const mapCtx = mapPad.getContext('2d');
   let dragCorner = -1;
+  let justDraggedMapCorner = false;
+
+  function syncMapButtonState() {
+    const m = engine.state.mapping || {};
+    const warpOn = Boolean(m.enabled);
+    if (btnMap) {
+      btnMap.classList.toggle('warp-on', warpOn);
+      btnMap.setAttribute('data-warp', warpOn ? 'on' : 'off');
+    }
+    if (mapEnabledEl) mapEnabledEl.checked = warpOn;
+    if (btnMapGridEl) btnMapGridEl.classList.toggle('active', Boolean(m.grid));
+    if (mapMaskSel && m.mask) mapMaskSel.value = m.mask;
+  }
+
+  function positionMapPopover() {
+    if (!btnMap || !mapPopover) return;
+    const rect = btnMap.getBoundingClientRect();
+    const popW = Math.min(364, window.innerWidth - 24);
+    const desiredLeft = Math.max(12, Math.min(window.innerWidth - popW - 12, rect.right - popW));
+    mapPopover.style.left = `${Math.round(desiredLeft)}px`;
+    mapPopover.style.right = 'auto';
+    mapPopover.style.top = `${Math.round(rect.bottom + 6)}px`;
+  }
+
+  function openMapPopover() {
+    if (!mapPopover || !btnMap) return;
+    if (typeof recPopover !== 'undefined' && recPopover && recPopover.classList.contains('open')) {
+      recPopover.classList.remove('open');
+      if (typeof btnRecCfg !== 'undefined' && btnRecCfg) btnRecCfg.setAttribute('aria-expanded', 'false');
+    }
+    positionMapPopover();
+    mapPopover.classList.add('open');
+    btnMap.classList.add('pop-open');
+    btnMap.setAttribute('aria-expanded', 'true');
+    syncMapButtonState();
+    drawMapPad();
+  }
+
+  function closeMapPopover() {
+    if (!mapPopover || !btnMap) return;
+    mapPopover.classList.remove('open');
+    btnMap.classList.remove('pop-open');
+    btnMap.setAttribute('aria-expanded', 'false');
+  }
+
+  if (btnMap) {
+    btnMap.onclick = (e) => {
+      e.stopPropagation();
+      if (mapPopover.classList.contains('open')) closeMapPopover();
+      else openMapPopover();
+    };
+  }
+  if (btnMapClose) btnMapClose.onclick = () => closeMapPopover();
+  if (mapPopover) mapPopover.onclick = (e) => e.stopPropagation();
+  document.addEventListener('click', (e) => {
+    if (!mapPopover || !mapPopover.classList.contains('open')) return;
+    if (justDraggedMapCorner) return;
+    if (mapPopover.contains(e.target) || (btnMap && btnMap.contains(e.target))) return;
+    closeMapPopover();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && mapPopover && mapPopover.classList.contains('open')) {
+      closeMapPopover();
+    }
+  });
+  window.addEventListener('resize', () => {
+    if (mapPopover && mapPopover.classList.contains('open')) positionMapPopover();
+  });
+
   function drawMapPad() {
     const W = mapPad.width, H = mapPad.height;
     const cs = engine.state.mapping.corners;
@@ -5706,6 +5914,7 @@ YUGEN</textarea>
     });
   }
   drawMapPad();
+  syncMapButtonState();
   mapPad.onpointerdown = (e) => {
     const r = mapPad.getBoundingClientRect();
     const mx = (e.clientX - r.left) * (mapPad.width / r.width);
@@ -5717,7 +5926,10 @@ YUGEN</textarea>
       if (d < bestD) { bestD = d; best = i; }
     });
     dragCorner = best;
-    if (best >= 0) { engine.state.mapping.enabled = true; document.getElementById('mapEnabled').checked = true; }
+    if (best >= 0) {
+      engine.state.mapping.enabled = true;
+      syncMapButtonState();
+    }
   };
   window.addEventListener('pointermove', (e) => {
     if (dragCorner < 0) return;
@@ -5728,13 +5940,31 @@ YUGEN</textarea>
     drawMapPad();
     sendSync({ type: 'mapping', mapping: engine.state.mapping });
   });
-  window.addEventListener('pointerup', () => { if (dragCorner >= 0) { dragCorner = -1; drawMapPad(); broadcastFullSnapshot(); } });
-  document.getElementById('mapEnabled').onchange = (e) => { engine.state.mapping.enabled = e.target.checked; sendSync({ type: 'mapping', mapping: engine.state.mapping }); broadcastFullSnapshot(); };
-  document.getElementById('btnMapGrid').onclick = (e) => { engine.state.mapping.grid = !engine.state.mapping.grid; e.target.classList.toggle('active', engine.state.mapping.grid); sendSync({ type: 'mapping', mapping: engine.state.mapping }); broadcastFullSnapshot(); };
+  window.addEventListener('pointerup', () => {
+    if (dragCorner >= 0) {
+      dragCorner = -1;
+      justDraggedMapCorner = true;
+      setTimeout(() => { justDraggedMapCorner = false; }, 0);
+      drawMapPad();
+      broadcastFullSnapshot();
+    }
+  });
+  mapEnabledEl.onchange = (e) => {
+    engine.state.mapping.enabled = e.target.checked;
+    syncMapButtonState();
+    sendSync({ type: 'mapping', mapping: engine.state.mapping });
+    broadcastFullSnapshot();
+  };
+  btnMapGridEl.onclick = () => {
+    engine.state.mapping.grid = !engine.state.mapping.grid;
+    syncMapButtonState();
+    sendSync({ type: 'mapping', mapping: engine.state.mapping });
+    broadcastFullSnapshot();
+  };
   document.getElementById('btnMapReset').onclick = () => {
     engine.state.mapping.corners = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
     engine.state.mapping.enabled = false;
-    document.getElementById('mapEnabled').checked = false;
+    syncMapButtonState();
     drawMapPad();
     sendSync({ type: 'mapping', mapping: engine.state.mapping });
     broadcastFullSnapshot();
@@ -5752,7 +5982,6 @@ YUGEN</textarea>
     });
     document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('active', p === pane));
     if (save) { try { localStorage.setItem('kiwami_vj_deck_tab', tabId); } catch (e) {} }
-    if (tabId === 'tabMap') drawMapPad();
     return true;
   }
   document.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -5761,7 +5990,9 @@ YUGEN</textarea>
   });
   try {
     const savedTab = localStorage.getItem('kiwami_vj_deck_tab') || localStorage.getItem('vj-studio-tab'); // old-key fallback (2026-12-25 migration)
-    if (savedTab) activateTab(savedTab, false);
+    if (savedTab && !activateTab(savedTab, false)) {
+      activateTab('tabText', true);
+    }
   } catch (e) {}
 
   // ---------------- Catalog Loading, Filtering & Live WebGL Thumbnails ----------------
@@ -6734,7 +6965,9 @@ YUGEN</textarea>
             localStorage.setItem('kiwami_vj_deck_favs', JSON.stringify([...favorites]));
             renderCatalogList();
           } else if (act === 'export') {
-            if (typeof runOfflineVideoExport === 'function') {
+            if (typeof openExportModal === 'function') {
+              openExportModal({ targetMode: 'asset', item: it, label: it.id });
+            } else if (typeof runOfflineVideoExport === 'function') {
               runOfflineVideoExport({ targetMode: 'asset', item: it, label: it.id });
             }
           } else {
@@ -6924,7 +7157,9 @@ YUGEN</textarea>
       soloExpBtn.title = `${slotLabel} を単体動画書き出し (Offline)`;
       soloExpBtn.onclick = (e) => {
         e.stopPropagation();
-        if (typeof runOfflineVideoExport === 'function') {
+        if (typeof openExportModal === 'function') {
+          openExportModal({ targetMode: slotName, label: s.id || slotLabel });
+        } else if (typeof runOfflineVideoExport === 'function') {
           runOfflineVideoExport({ targetMode: slotName, label: `${slotLabel}: ${s.id || 'Solo'}` });
         }
       };
@@ -7895,7 +8130,7 @@ YUGEN</textarea>
       el.onclick = async () => {
         if (pr.isUser && pr.snapshot) {
           await engine.applyStateSnapshot(pr.snapshot);
-          syncTextUIFromState(); syncMfxUI(); syncMasterSlidersUI(); updateActiveBadges(); renderSlotInspector(); broadcastFullSnapshot();
+          syncTextUIFromState(); syncMfxUI(); syncMasterSlidersUI(); syncMapButtonState(); drawMapPad(); updateActiveBadges(); renderSlotInspector(); broadcastFullSnapshot();
           return;
         }
         const findByCat = (c) => c ? catalog.items.find((i) => i.cat.toUpperCase() === c.toUpperCase()) : null;
@@ -8054,7 +8289,7 @@ YUGEN</textarea>
     } catch (e) { prompt('Spoutコマンド:', spoutCmd); }
   };
 
-  // ---------------- Video Export (MediaRecorder: MP4 / WebM) ----------------
+  // ---------------- Video Export (MediaRecorder & Offline WebCodecs) ----------------
   const btnRec = document.getElementById('btnRec');
   const btnRecCfg = document.getElementById('btnRecCfg');
   const recPopover = document.getElementById('recPopover');
@@ -8066,10 +8301,29 @@ YUGEN</textarea>
   const recMimeBadge = document.getElementById('recMimeBadge');
   const recFmtHint = document.getElementById('recFmtHint');
   const btnOfflineExport = document.getElementById('btnOfflineExport');
+
   const exportModalOverlay = document.getElementById('exportModalOverlay');
   const exportModalTitle = document.getElementById('exportModalTitle');
   const exportModalMeta = document.getElementById('exportModalMeta');
   const exportModalPercent = document.getElementById('exportModalPercent');
+  const exportConfigView = document.getElementById('exportConfigView');
+  const exportProgressView = document.getElementById('exportProgressView');
+  const exportDeckTempNote = document.getElementById('exportDeckTempNote');
+  const expCfgTarget = document.getElementById('expCfgTarget');
+  const expCfgRes = document.getElementById('expCfgRes');
+  const expCfgFps = document.getElementById('expCfgFps');
+  const expCfgDur = document.getElementById('expCfgDur');
+  const expBpmHint = document.getElementById('expBpmHint');
+  const expCfgBitrate = document.getElementById('expCfgBitrate');
+  const exportCleanBox = document.getElementById('exportCleanBox');
+  const expOptColor = document.getElementById('expOptColor');
+  const expOptUniforms = document.getElementById('expOptUniforms');
+  const expOptMasterFx = document.getElementById('expOptMasterFx');
+  const expOptAlpha = document.getElementById('expOptAlpha');
+  const expOptAlphaLabel = document.getElementById('expOptAlphaLabel');
+  const exportCompatWarn = document.getElementById('exportCompatWarn');
+  const btnExportCfgClose = document.getElementById('btnExportCfgClose');
+  const btnExportCfgStart = document.getElementById('btnExportCfgStart');
   const exportProgressBar = document.getElementById('exportProgressBar');
   const exportProgressFrames = document.getElementById('exportProgressFrames');
   const exportProgressEta = document.getElementById('exportProgressEta');
@@ -8102,12 +8356,56 @@ YUGEN</textarea>
     return `${m}:${s}`;
   }
 
-  function buildExportFilename(ext, label = '') {
-    const d = new Date();
-    const p = (n) => String(n).padStart(2, '0');
-    const stamp = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
-    const safe = label ? '_' + String(label).replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) : '';
-    return `kiwami-vj-deck${safe}_${stamp}.${ext}`;
+  function resolveDurationSpec(rawDur, bpm) {
+    const val = String(rawDur || '0').trim();
+    if (!val || val === '0') {
+      return { raw: '0', sec: 0, tag: 'manual', isManual: true };
+    }
+    if (val.endsWith('b')) {
+      const beats = Math.max(1, parseInt(val, 10) || 4);
+      const safeBpm = Math.max(60, Math.min(220, Number(bpm) || 138));
+      const sec = Number(((beats * 60) / safeBpm).toFixed(3));
+      return { raw: val, sec, tag: `${beats}beat`, isManual: false };
+    }
+    const sec = Math.max(1, parseFloat(val) || 8);
+    return { raw: val, sec, tag: `${sec}s`, isManual: false };
+  }
+
+  function parseExportResolution(resVal) {
+    const val = resVal || (recResSel ? recResSel.value : '1920x1080');
+    if (val === 'canvas') {
+      return { width: engine.width, height: engine.height };
+    }
+    const parts = String(val).split('x');
+    const w = parseInt(parts[0], 10) || 1920;
+    const h = parseInt(parts[1], 10) || 1080;
+    return { width: w, height: h };
+  }
+
+  function sanitizeFilenamePart(str, fallback = 'Export') {
+    const cleaned = String(str || '')
+      .replace(/[^a-zA-Z0-9_-]+/g, '_')
+      .replace(/_+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 48);
+    return cleaned || fallback;
+  }
+
+  function buildExportFilename({ assetName, width, height, fps, durationTag, ext }) {
+    const safeAsset = sanitizeFilenamePart(assetName, 'ProgramMix');
+    const safeDur = sanitizeFilenamePart(durationTag, '8s');
+    const w = Number(width) || engine.width || 1920;
+    const h = Number(height) || engine.height || 1080;
+    const f = Number(fps) || 60;
+    return `${safeAsset}_${w}x${h}_${f}fps_${safeDur}.${ext}`;
+  }
+
+  function getTargetAssetLabel(targetMode, item, explicitLabel) {
+    if (explicitLabel) return explicitLabel;
+    if (targetMode === 'asset' && item) return item.id || 'Asset';
+    if (targetMode === 'A') return engine.slots.A.id || 'Deck_A';
+    if (targetMode === 'B') return engine.slots.B.id || 'Deck_B';
+    return 'ProgramMix';
   }
 
   const canCaptureVideo = typeof window.MediaRecorder !== 'undefined' && typeof canvas.captureStream === 'function';
@@ -8115,20 +8413,137 @@ YUGEN</textarea>
 
   if (!canCaptureVideo || !detectedFmt) {
     btnRec.disabled = true;
-    btnRecCfg.disabled = true;
     btnRec.title = 'このブラウザは MediaRecorder / canvas.captureStream による動画録画に非対応です';
-    btnRecCfg.title = btnRec.title;
     recMimeBadge.textContent = 'N/A';
-    recFmtHint.textContent = '非対応環境です';
+    recFmtHint.textContent = 'MediaRecorder 非対応（WebCodecs / Export Modal 利用可）';
   } else {
     recMimeBadge.textContent = detectedFmt.ext.toUpperCase();
-    recFmtHint.textContent = `出力形式: ${detectedFmt.label}`;
+    recFmtHint.textContent = `Live REC: ${detectedFmt.label}`;
   }
 
   let recState = null;
 
+  function captureLiveStateForExport() {
+    return {
+      width: engine.width,
+      height: engine.height,
+      masterTime: engine._masterTime,
+      lastNow: engine._lastNow,
+      frame: engine._frame,
+      overlayOpacity: engine.slots.OVERLAY ? engine.slots.OVERLAY.opacity : 0.85,
+      snapshot: engine.exportStateSnapshot(),
+    };
+  }
+
+  async function applyExportIsolation({ targetMode, item, cleanOpts = {} }) {
+    const opts = {
+      includeColor: cleanOpts.includeColor !== false,
+      includeUniforms: cleanOpts.includeUniforms !== false,
+      includeMasterFx: Boolean(cleanOpts.includeMasterFx),
+      includeAlpha: Boolean(cleanOpts.includeAlpha),
+    };
+
+    const resetSlotColor = (slot) => {
+      if (!slot) return;
+      slot.blackCut = 0.0;
+      slot.gain = 1.0;
+      slot.hueShift = 0.0;
+    };
+
+    const resetSlotUniforms = (slot) => {
+      if (!slot || !Array.isArray(slot.params)) return;
+      for (const p of slot.params) {
+        if (p.default !== undefined) {
+          p.value = Array.isArray(p.default) ? p.default.slice() : p.default;
+        } else if (p.type === 'bool') {
+          p.value = false;
+        } else if (p.type === 'color') {
+          p.value = [0, 0.9, 1, 1];
+        } else {
+          p.value = 0;
+        }
+      }
+    };
+
+    if (targetMode === 'asset' && item) {
+      await engine.loadShader('A', item);
+      engine.slots.A.opacity = 1;
+      engine.slots.B.opacity = 0;
+      engine.state.mix = 0;
+    } else if (targetMode === 'A') {
+      engine.slots.A.opacity = 1;
+      engine.slots.B.opacity = 0;
+      engine.state.mix = 0;
+    } else if (targetMode === 'B') {
+      engine.slots.A.opacity = 0;
+      engine.slots.B.opacity = 1;
+      engine.state.mix = 1;
+    }
+
+    const activeSlotName = targetMode === 'B' ? 'B' : (targetMode === 'A' || targetMode === 'asset' ? 'A' : null);
+    if (activeSlotName) {
+      const slot = engine.slots[activeSlotName];
+      if (!opts.includeColor) resetSlotColor(slot);
+      if (!opts.includeUniforms) resetSlotUniforms(slot);
+    }
+
+    if (!opts.includeMasterFx && targetMode !== 'program') {
+      engine.slots.FX.mix = 0;
+      engine.state.text.enabled = false;
+      engine.state.logo.enabled = false;
+      if (engine.slots.OVERLAY) engine.slots.OVERLAY.opacity = 0;
+      Object.assign(engine.state.masterFx, {
+        feedback: 0,
+        kaleido: 0,
+        mirrorX: false,
+        mirrorY: false,
+        pixelate: 0,
+        scanlines: 0,
+        vignette: 0,
+        brightness: 1,
+        contrast: 1,
+        saturation: 1,
+        masterHue: 0,
+      });
+      Object.assign(engine.state.perf, {
+        blackout: false,
+        flash: 0,
+        strobe: false,
+        invert: false,
+        glitch: 0,
+        chroma: 0,
+      });
+    } else if (!opts.includeMasterFx && targetMode === 'program') {
+      // Program Mix keeps current Master Post-FX unless explicitly soloing
+    }
+
+    if (opts.includeAlpha) {
+      engine.state.transparent = true;
+      engine.state.lumaKeyB = false;
+    }
+  }
+
+  async function restoreLiveStateAfterExport(saved) {
+    if (!saved) return;
+    engine.resize(saved.width, saved.height);
+    await engine.applyStateSnapshot(saved.snapshot);
+    if (engine.slots.OVERLAY) engine.slots.OVERLAY.opacity = saved.overlayOpacity;
+    engine._masterTime = saved.masterTime;
+    engine._lastNow = performance.now();
+    engine._frame = saved.frame;
+    if (typeof syncMasterSlidersUI === 'function') syncMasterSlidersUI();
+    if (typeof syncTextUIFromState === 'function') syncTextUIFromState();
+    if (typeof syncLogoUI === 'function') syncLogoUI();
+    if (typeof syncMfxUI === 'function') syncMfxUI();
+    if (typeof updateActiveBadges === 'function') updateActiveBadges();
+    if (typeof renderCatalogList === 'function') renderCatalogList();
+    if (typeof renderSlotInspector === 'function') renderSlotInspector();
+    if (typeof broadcastFullSnapshot === 'function') broadcastFullSnapshot();
+  }
+
   function cleanupRecResources() {
     if (!recState) return;
+    const saved = recState.savedState;
     if (recState.elapsedTimer) { clearInterval(recState.elapsedTimer); recState.elapsedTimer = null; }
     if (recState.autoStopTimer) { clearTimeout(recState.autoStopTimer); recState.autoStopTimer = null; }
     if (recState.stream) {
@@ -8144,6 +8559,9 @@ YUGEN</textarea>
     recFpsSel.disabled = false;
     recBitrateSel.disabled = false;
     recTimerSel.disabled = false;
+    if (saved) {
+      restoreLiveStateAfterExport(saved).catch((e) => console.warn('Restore after REC failed:', e));
+    }
   }
 
   function stopVideoRecording() {
@@ -8157,14 +8575,40 @@ YUGEN</textarea>
     }
   }
 
-  function startVideoRecording() {
+  async function startVideoRecording(opts = {}) {
     if (!canCaptureVideo || !detectedFmt || recState) return;
     recPopover.classList.remove('open');
     btnRecCfg.setAttribute('aria-expanded', 'false');
 
-    const fps = parseInt(recFpsSel.value, 10) || 60;
-    const bitrate = parseInt(recBitrateSel.value, 10) || 6000000;
-    const autoSec = parseInt(recTimerSel.value, 10) || 0;
+    const targetMode = opts.targetMode || (recTargetSel ? recTargetSel.value : 'program');
+    const fps = Math.min(60, parseInt(opts.fps || recFpsSel.value, 10) || 60);
+    const bitrate = parseInt(opts.bitrate || recBitrateSel.value, 10) || 6000000;
+    const durSpec = resolveDurationSpec(opts.rawDur !== undefined ? opts.rawDur : recTimerSel.value, engine.state.bpm);
+    const resVal = opts.resVal || (recResSel ? recResSel.value : '1920x1080');
+    const assetName = getTargetAssetLabel(targetMode, opts.item || null, opts.label || '');
+
+    let savedState = null;
+    if (targetMode !== 'program' || resVal !== 'canvas') {
+      savedState = captureLiveStateForExport();
+      try {
+        await applyExportIsolation({
+          targetMode,
+          item: opts.item || null,
+          cleanOpts: opts.cleanOpts || {},
+        });
+        if (resVal !== 'canvas') {
+          const { width, height } = parseExportResolution(resVal);
+          engine.resize(width, height);
+        }
+      } catch (err) {
+        await restoreLiveStateAfterExport(savedState);
+        console.error('Failed to prepare solo MediaRecorder target:', err);
+        return;
+      }
+    }
+
+    const recWidth = engine.width;
+    const recHeight = engine.height;
 
     let stream = null;
     let recorder = null;
@@ -8174,15 +8618,16 @@ YUGEN</textarea>
       if (vTrack && typeof vTrack.requestFrame === 'function') {
         try { vTrack.requestFrame(); } catch (_) {}
       }
-      const opts = { videoBitsPerSecond: bitrate };
-      if (detectedFmt.mime) opts.mimeType = detectedFmt.mime;
+      const mOpts = { videoBitsPerSecond: bitrate };
+      if (detectedFmt.mime) mOpts.mimeType = detectedFmt.mime;
       try {
-        recorder = new MediaRecorder(stream, opts);
+        recorder = new MediaRecorder(stream, mOpts);
       } catch (_) {
         recorder = detectedFmt.mime ? new MediaRecorder(stream, { mimeType: detectedFmt.mime }) : new MediaRecorder(stream);
       }
     } catch (err) {
       if (stream) { try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {} }
+      if (savedState) await restoreLiveStateAfterExport(savedState);
       console.error('Video recording init failed:', err);
       btnRec.title = `録画開始に失敗しました: ${err.message || err}`;
       return;
@@ -8197,7 +8642,15 @@ YUGEN</textarea>
       ext: detectedFmt.ext,
       mime: recorder.mimeType || detectedFmt.mime || `video/${detectedFmt.ext}`,
       elapsedTimer: null,
-      autoStopTimer: null
+      autoStopTimer: null,
+      savedState,
+      filenameMeta: {
+        assetName,
+        width: recWidth,
+        height: recHeight,
+        fps,
+        durationTag: durSpec.tag,
+      },
     };
     recState = state;
 
@@ -8214,6 +8667,7 @@ YUGEN</textarea>
       const recordedChunks = state.chunks.slice();
       const mime = state.mime;
       const ext = state.ext;
+      const meta = state.filenameMeta;
       cleanupRecResources();
       if (!recordedChunks.length) return;
       const blob = new Blob(recordedChunks, { type: mime });
@@ -8222,7 +8676,7 @@ YUGEN</textarea>
         const a = document.createElement('a');
         a.style.display = 'none';
         a.href = url;
-        a.download = buildExportFilename(ext);
+        a.download = buildExportFilename({ ...meta, ext });
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -8245,10 +8699,10 @@ YUGEN</textarea>
       btnRec.textContent = `● REC ${formatRecTime(sec)}`;
     }, 500);
 
-    if (autoSec > 0) {
+    if (durSpec.sec > 0) {
       state.autoStopTimer = setTimeout(() => {
         stopVideoRecording();
-      }, autoSec * 1000);
+      }, durSpec.sec * 1000);
     }
   }
 
@@ -8261,13 +8715,14 @@ YUGEN</textarea>
     const fps = parseInt(recFpsSel.value, 10) || 60;
     const target = recTargetSel ? recTargetSel.value : 'program';
     if (fps >= 120 || target !== 'program') {
-      runOfflineVideoExport({ targetMode: target });
+      openExportModal({ targetMode: target });
     } else {
-      startVideoRecording();
+      startVideoRecording({ targetMode: target });
     }
   };
 
   let exportAbortRequested = false;
+  let exportModalState = { targetMode: 'program', item: null, label: '' };
 
   function pauseMainLoop() {
     if (mainRafId) {
@@ -8281,17 +8736,6 @@ YUGEN</textarea>
       prevFrameNow = 0;
       mainRafId = requestAnimationFrame(loop);
     }
-  }
-
-  function parseExportResolution() {
-    const val = recResSel ? recResSel.value : '1280x720';
-    if (val === 'canvas') {
-      return { width: engine.width, height: engine.height };
-    }
-    const parts = val.split('x');
-    const w = parseInt(parts[0], 10) || 1280;
-    const h = parseInt(parts[1], 10) || 720;
-    return { width: w, height: h };
   }
 
   function triggerBlobDownload(blob, filename) {
@@ -8309,7 +8753,7 @@ YUGEN</textarea>
     }
   }
 
-  function updateExportModal(done, total, startedAtMs) {
+  function updateExportModalProgress(done, total, startedAtMs) {
     const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
     exportModalPercent.textContent = `${pct}%`;
     exportProgressBar.style.width = `${pct}%`;
@@ -8323,6 +8767,159 @@ YUGEN</textarea>
     }
   }
 
+  function updateExportModalConfigUI() {
+    const targetMode = expCfgTarget.value;
+    const fps = parseInt(expCfgFps.value, 10) || 60;
+    const bpm = Math.max(60, Math.min(220, Number(engine.state.bpm) || 138));
+    if (expBpmHint) expBpmHint.textContent = `BPM ${bpm}`;
+
+    for (const opt of expCfgDur.options) {
+      if (opt.value === '0') {
+        const allowManual = fps < 120 && targetMode !== 'asset';
+        opt.disabled = !allowManual;
+      } else if (opt.value.endsWith('b')) {
+        const beats = parseInt(opt.value, 10);
+        const sec = ((beats * 60) / bpm).toFixed(2);
+        opt.textContent = `${beats} Beat (${sec}s)`;
+      }
+    }
+    if ((fps >= 120 || targetMode === 'asset') && expCfgDur.value === '0') {
+      expCfgDur.value = '8s';
+    }
+
+    const isSolo = targetMode !== 'program';
+    exportCleanBox.style.display = isSolo ? 'flex' : 'none';
+    exportDeckTempNote.style.display = targetMode === 'asset' ? 'block' : 'none';
+
+    const webCodecsOk = Boolean(window.VJVideoExporter && window.VJVideoExporter.isWebCodecsSupported());
+    expOptAlpha.disabled = !webCodecsOk;
+    if (!webCodecsOk) expOptAlpha.checked = false;
+    expOptAlphaLabel.classList.toggle('disabled', !webCodecsOk);
+
+    const assetLabel = getTargetAssetLabel(targetMode, exportModalState.item, exportModalState.label);
+    const { width, height } = parseExportResolution(expCfgRes.value);
+    const durSpec = resolveDurationSpec(expCfgDur.value, bpm);
+    const extPreview = (fps >= 120 || (webCodecsOk && !durSpec.isManual) || expOptAlpha.checked) ? 'webm' : (detectedFmt ? detectedFmt.ext : 'webm');
+    exportModalMeta.textContent = `${assetLabel} · ${buildExportFilename({ assetName: assetLabel, width, height, fps, durationTag: durSpec.tag, ext: extPreview })}`;
+
+    if (fps >= 120 && !webCodecsOk) {
+      exportCompatWarn.textContent = 'WebCodecs / Muxer 非対応環境のため 60fps または PNG 連番 ZIP 出力を使用してください（偽の重複フレーム 120fps 動画は生成しません）。';
+      exportCompatWarn.classList.add('show');
+      btnExportCfgStart.disabled = true;
+    } else if (fps < 120 && durSpec.isManual && !canCaptureVideo) {
+      exportCompatWarn.textContent = 'このブラウザは MediaRecorder 非対応のため Manual 録画は利用できません。4s / 8s / Beat 等の固定尺を選択してください。';
+      exportCompatWarn.classList.add('show');
+      btnExportCfgStart.disabled = true;
+    } else {
+      exportCompatWarn.textContent = '';
+      exportCompatWarn.classList.remove('show');
+      btnExportCfgStart.disabled = false;
+    }
+  }
+
+  function openExportModal({ targetMode = 'program', item = null, label = '' } = {}) {
+    if (exportActive) return;
+    recPopover.classList.remove('open');
+    btnRecCfg.setAttribute('aria-expanded', 'false');
+
+    exportModalState = { targetMode, item, label };
+    const assetOpt = expCfgTarget.querySelector('option[value="asset"]');
+    if (assetOpt) {
+      assetOpt.disabled = !item;
+      assetOpt.style.display = item ? '' : 'none';
+      assetOpt.textContent = item ? `Catalog Asset: ${item.id}` : 'Catalog Asset (単体)';
+    }
+
+    expCfgTarget.value = item ? 'asset' : targetMode;
+    if (recResSel) expCfgRes.value = recResSel.value;
+    if (recFpsSel) expCfgFps.value = recFpsSel.value;
+    if (recBitrateSel) expCfgBitrate.value = recBitrateSel.value;
+    if (recTimerSel) expCfgDur.value = recTimerSel.value === '0' ? '8s' : recTimerSel.value;
+
+    exportModalTitle.textContent = '🎬 Video Export Settings';
+    exportModalPercent.textContent = '';
+    exportConfigView.style.display = 'flex';
+    exportProgressView.style.display = 'none';
+    updateExportModalConfigUI();
+    exportModalOverlay.classList.add('open');
+  }
+
+  for (const el of [expCfgTarget, expCfgRes, expCfgFps, expCfgDur, expOptAlpha]) {
+    if (el) el.onchange = updateExportModalConfigUI;
+  }
+
+  if (btnExportCfgClose) {
+    btnExportCfgClose.onclick = () => {
+      if (!exportActive) exportModalOverlay.classList.remove('open');
+    };
+  }
+
+  if (btnExportCfgStart) {
+    btnExportCfgStart.onclick = () => {
+      const targetMode = expCfgTarget.value;
+      const resVal = expCfgRes.value;
+      const fps = parseInt(expCfgFps.value, 10) || 60;
+      const rawDur = expCfgDur.value;
+      const bitrate = parseInt(expCfgBitrate.value, 10) || 12000000;
+      const cleanOpts = {
+        includeColor: expOptColor ? expOptColor.checked : true,
+        includeUniforms: expOptUniforms ? expOptUniforms.checked : true,
+        includeMasterFx: expOptMasterFx ? expOptMasterFx.checked : false,
+        includeAlpha: expOptAlpha ? expOptAlpha.checked : false,
+      };
+
+      if (recTargetSel && targetMode !== 'asset') recTargetSel.value = targetMode;
+      if (recResSel) recResSel.value = resVal;
+      if (recFpsSel) recFpsSel.value = String(fps);
+      if (recBitrateSel) recBitrateSel.value = String(bitrate);
+      if (recTimerSel) recTimerSel.value = rawDur;
+
+      const durSpec = resolveDurationSpec(rawDur, engine.state.bpm);
+      const webCodecsOk = Boolean(window.VJVideoExporter && window.VJVideoExporter.isWebCodecsSupported());
+
+      if (fps < 120 && durSpec.isManual) {
+        exportModalOverlay.classList.remove('open');
+        startVideoRecording({
+          targetMode,
+          item: exportModalState.item,
+          label: exportModalState.label,
+          resVal,
+          fps,
+          rawDur,
+          bitrate,
+          cleanOpts,
+        });
+        return;
+      }
+
+      if (fps < 120 && !webCodecsOk) {
+        exportModalOverlay.classList.remove('open');
+        startVideoRecording({
+          targetMode,
+          item: exportModalState.item,
+          label: exportModalState.label,
+          resVal,
+          fps,
+          rawDur,
+          bitrate,
+          cleanOpts,
+        });
+        return;
+      }
+
+      runOfflineVideoExport({
+        targetMode,
+        item: exportModalState.item,
+        label: exportModalState.label,
+        resVal,
+        fps,
+        rawDur,
+        bitrate,
+        cleanOpts,
+      });
+    };
+  }
+
   btnExportCancel.onclick = () => {
     if (!exportActive) return;
     exportAbortRequested = true;
@@ -8330,10 +8927,19 @@ YUGEN</textarea>
     btnExportCancel.textContent = 'Cancelling...';
   };
 
-  async function runOfflineVideoExport({ targetMode = 'program', item = null, label = '' } = {}) {
+  async function runOfflineVideoExport({
+    targetMode = 'program',
+    item = null,
+    label = '',
+    resVal = null,
+    fps: optFps = null,
+    rawDur = null,
+    bitrate: optBitrate = null,
+    cleanOpts = {},
+  } = {}) {
     if (exportActive) return;
     if (!window.VJVideoExporter || !window.VJVideoExporter.isWebCodecsSupported()) {
-      alert('このブラウザは WebCodecs (VideoEncoder) によるオフライン動画書き出しに非対応です。');
+      alert('WebCodecs / Muxer 非対応環境のため 60fps または PNG 連番 ZIP 出力を使用してください。');
       return;
     }
 
@@ -8341,78 +8947,31 @@ YUGEN</textarea>
     recPopover.classList.remove('open');
     btnRecCfg.setAttribute('aria-expanded', 'false');
 
-    const fps = parseInt(recFpsSel.value, 10) || 60;
-    const bitrate = parseInt(recBitrateSel.value, 10) || 6000000;
-    const rawDur = parseInt(recTimerSel.value, 10) || 0;
-    const durationSec = rawDur > 0 ? rawDur : 8;
-    const { width, height } = parseExportResolution();
-    const displayLabel = label || (targetMode === 'A' ? `Deck A (${engine.slots.A.id || 'Solo'})` : targetMode === 'B' ? `Deck B (${engine.slots.B.id || 'Solo'})` : 'Program Mix');
+    const fps = parseInt(optFps || recFpsSel.value, 10) || 60;
+    const bitrate = parseInt(optBitrate || recBitrateSel.value, 10) || 12000000;
+    const durSpec = resolveDurationSpec(rawDur !== null ? rawDur : recTimerSel.value, engine.state.bpm);
+    const durationSec = durSpec.sec > 0 ? durSpec.sec : 8;
+    const durationTag = durSpec.sec > 0 ? durSpec.tag : '8s';
+    const { width, height } = parseExportResolution(resVal);
+    const assetName = getTargetAssetLabel(targetMode, item, label);
 
     exportActive = true;
     exportAbortRequested = false;
     pauseMainLoop();
 
-    const savedWidth = engine.width;
-    const savedHeight = engine.height;
-    const savedMasterTime = engine._masterTime;
-    const savedLastNow = engine._lastNow;
-    const savedFrame = engine._frame;
-    const savedOverlayOpacity = engine.slots.OVERLAY ? engine.slots.OVERLAY.opacity : 0.85;
-    const savedSnapshot = engine.exportStateSnapshot();
+    const saved = captureLiveStateForExport();
 
     btnExportCancel.disabled = false;
     btnExportCancel.textContent = 'Cancel';
+    exportConfigView.style.display = 'none';
+    exportProgressView.style.display = 'flex';
     exportModalTitle.textContent = '🎬 Rendering Export...';
-    exportModalMeta.textContent = `${displayLabel} · ${width}x${height} @ ${fps}fps · ${durationSec}s`;
-    updateExportModal(0, Math.round(durationSec * fps), performance.now());
+    exportModalMeta.textContent = `${assetName} · ${width}×${height} @ ${fps}fps · ${durationTag} (${durationSec}s)`;
+    updateExportModalProgress(0, Math.round(durationSec * fps), performance.now());
     exportModalOverlay.classList.add('open');
 
     try {
-      const bypassNonTargetLayers = () => {
-        engine.slots.FX.mix = 0;
-        engine.state.text.enabled = false;
-        engine.state.logo.enabled = false;
-        if (engine.slots.OVERLAY) engine.slots.OVERLAY.opacity = 0;
-        Object.assign(engine.state.masterFx, {
-          feedback: 0,
-          kaleido: 0,
-          mirrorX: false,
-          mirrorY: false,
-          pixelate: 0,
-          scanlines: 0,
-          vignette: 0,
-          brightness: 1,
-          contrast: 1,
-          saturation: 1,
-          masterHue: 0,
-        });
-        Object.assign(engine.state.perf, {
-          blackout: false,
-          flash: 0,
-          strobe: false,
-          invert: false,
-          glitch: 0,
-          chroma: 0,
-        });
-      };
-
-      if (targetMode === 'asset' && item) {
-        await engine.loadShader('A', item);
-        engine.slots.A.opacity = 1;
-        engine.slots.B.opacity = 0;
-        engine.state.mix = 0;
-        bypassNonTargetLayers();
-      } else if (targetMode === 'A') {
-        engine.slots.A.opacity = 1;
-        engine.slots.B.opacity = 0;
-        engine.state.mix = 0;
-        bypassNonTargetLayers();
-      } else if (targetMode === 'B') {
-        engine.slots.A.opacity = 0;
-        engine.slots.B.opacity = 1;
-        engine.state.mix = 1;
-        bypassNonTargetLayers();
-      }
+      await applyExportIsolation({ targetMode, item, cleanOpts });
 
       engine.resize(width, height);
       const exportStartNow = performance.now();
@@ -8427,9 +8986,10 @@ YUGEN</textarea>
         fps,
         bitrate,
         durationSec,
+        alpha: Boolean(cleanOpts.includeAlpha),
         yieldInterval: 4,
         shouldAbort: () => exportAbortRequested,
-        onProgress: (done, total) => updateExportModal(done, total, startedAtMs),
+        onProgress: (done, total) => updateExportModalProgress(done, total, startedAtMs),
         renderFrame: (frameIdx, _totalFrames, elapsedMs) => {
           const simNow = exportStartNow + elapsedMs;
           if (audioMode === 'sim') {
@@ -8445,27 +9005,17 @@ YUGEN</textarea>
       });
 
       if (!res.aborted && res.blob) {
-        triggerBlobDownload(res.blob, buildExportFilename(res.ext, displayLabel));
+        triggerBlobDownload(
+          res.blob,
+          buildExportFilename({ assetName, width, height, fps, durationTag, ext: res.ext })
+        );
       }
     } catch (err) {
       console.error('Offline video export failed:', err);
       alert(`動画書き出しに失敗しました: ${err.message || err}`);
     } finally {
       try {
-        engine.resize(savedWidth, savedHeight);
-        await engine.applyStateSnapshot(savedSnapshot);
-        if (engine.slots.OVERLAY) engine.slots.OVERLAY.opacity = savedOverlayOpacity;
-        engine._masterTime = savedMasterTime;
-        engine._lastNow = performance.now();
-        engine._frame = savedFrame;
-        if (typeof syncMasterSlidersUI === 'function') syncMasterSlidersUI();
-        if (typeof syncTextUIFromState === 'function') syncTextUIFromState();
-        if (typeof syncLogoUI === 'function') syncLogoUI();
-        if (typeof syncMfxUI === 'function') syncMfxUI();
-        if (typeof updateActiveBadges === 'function') updateActiveBadges();
-        if (typeof renderCatalogList === 'function') renderCatalogList();
-        if (typeof renderSlotInspector === 'function') renderSlotInspector();
-        if (typeof broadcastFullSnapshot === 'function') broadcastFullSnapshot();
+        await restoreLiveStateAfterExport(saved);
       } finally {
         exportModalOverlay.classList.remove('open');
         exportActive = false;
@@ -8477,7 +9027,7 @@ YUGEN</textarea>
   if (btnOfflineExport) {
     btnOfflineExport.onclick = () => {
       const target = recTargetSel ? recTargetSel.value : 'program';
-      runOfflineVideoExport({ targetMode: target });
+      openExportModal({ targetMode: target });
     };
   }
 
