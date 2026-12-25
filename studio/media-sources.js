@@ -1,13 +1,63 @@
 /**
  * Kiwami VJ-Deck (極・VJ-Deck) — Live Multi-Media Sources, Minimal Audio Visualizers,
  * DJ Logo Overlay Renderer, and 4-Corner Homography Projection Mapping Math.
+ *
+ * Copyright (c) DJ/VJ Manabirds. All rights reserved.
+ * Unauthorized reproduction, redistribution, AI/ML training, scraping, or reverse engineering is prohibited.
  */
 window.VJMediaKit = (function () {
   'use strict';
 
+  const DEFAULT_VIZ_PARAMS = {
+    // Common
+    bpmSync: true,
+    beatPulse: 0.60,
+    gain: 1.00,
+    smoothing: 0.65,
+    scale: 1.00,
+    rotSpeed: 0.25,
+    lineWidth: 1.75,
+    glow: 0.35,
+    opacity: 0.95,
+    colorMode: 'cyan',
+    hueShift: 0,
+    // FFT Ring
+    ringBars: 72,
+    innerRadius: 0.24,
+    barHeight: 0.14,
+    ringMirror: false,
+    // EQ Bars
+    eqCount: 64,
+    eqGap: 0.25,
+    eqPeakHold: true,
+    eqLayout: 'bottom',
+    // Scope
+    scopeLineWidth: 1.50,
+    scopeAmp: 0.85,
+    scopeMode: 'wave',
+    scopeTrigger: true,
+    // Radar
+    radarSweepSpeed: 1.00,
+    radarRings: 4,
+    radarTrailDecay: 0.88,
+    radarBlipThresh: 0.45,
+  };
+
+  let sharedVizParams = Object.assign({}, DEFAULT_VIZ_PARAMS);
+
+  function setVizParams(next) {
+    if (!next || typeof next !== 'object') return sharedVizParams;
+    sharedVizParams = Object.assign({}, sharedVizParams, next);
+    return sharedVizParams;
+  }
+
+  function getVizParams() {
+    return sharedVizParams;
+  }
+
   /**
-   * 1. Minimal Audio Visualizer Renderer (Canvas2D -> WebGL Texture Source)
-   * Modes: 'viz-radial' (Geo Ring) | 'viz-bars' (Minimal Spectrum) | 'viz-scope' (Thin Waveform)
+   * 1. High-Precision Audio Visualizer Renderer (Canvas2D -> WebGL Texture Source)
+   * Modes: 'viz-radial' (FFT Ring) | 'viz-bars' (EQ Bars) | 'viz-scope' (Scope) | 'viz-radar' (Radar)
    */
   class AudioVisualizer {
     constructor(width = 1280, height = 720) {
@@ -15,16 +65,46 @@ window.VJMediaKit = (function () {
       this.canvas.width = width;
       this.canvas.height = height;
       this.ctx = this.canvas.getContext('2d');
-      this.peaks = new Float32Array(96);
+      this.trailCanvas = document.createElement('canvas');
+      this.trailCanvas.width = width;
+      this.trailCanvas.height = height;
+      this.trailCtx = this.trailCanvas.getContext('2d');
+      this.peaks = new Float32Array(128);
+      this.smoothBins = new Float32Array(128);
+      this.radarBlips = [];
       this.mode = 'viz-radial';
     }
 
     clear() {
       this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      this.trailCtx.clearRect(0, 0, this.trailCanvas.width, this.trailCanvas.height);
+      this.radarBlips.length = 0;
     }
 
-    draw(mode, freqBins, audio, bpm, timeSec) {
+    _resolveColor(p, t, indexNorm, alpha = 1) {
+      const shift = Number(p.hueShift) || 0;
+      const a = Math.max(0, Math.min(1, alpha));
+      if (p.colorMode === 'magenta') {
+        return `hsla(${(328 + shift + 360) % 360}, 95%, 58%, ${a})`;
+      }
+      if (p.colorMode === 'rainbow') {
+        const h = (indexNorm * 360 + t * 45 + shift + 360) % 360;
+        return `hsla(${h}, 92%, 60%, ${a})`;
+      }
+      if (p.colorMode === 'spectrum') {
+        const h = (200 - indexNorm * 190 + shift + 360) % 360;
+        return `hsla(${h}, 95%, 58%, ${a})`;
+      }
+      if (p.colorMode === 'deck') {
+        const h = (indexNorm < 0.5 ? 188 : 326) + shift;
+        return `hsla(${(h + 360) % 360}, 95%, 58%, ${a})`;
+      }
+      return `hsla(${(188 + shift + 360) % 360}, 98%, 54%, ${a})`;
+    }
+
+    draw(mode, freqBins, audio, bpm, timeSec, overrideParams) {
       this.mode = mode || this.mode;
+      const p = overrideParams ? Object.assign({}, sharedVizParams, overrideParams) : sharedVizParams;
       const ctx = this.ctx;
       const W = this.canvas.width;
       const H = this.canvas.height;
@@ -33,36 +113,66 @@ window.VJMediaKit = (function () {
       const bass = audio ? audio.bass : 0;
       const mid = audio ? audio.mid : 0;
       const high = audio ? audio.high : 0;
+      const kick = audio ? (audio.kick || 0) : 0;
+
+      const bpmVal = Math.max(40, Math.min(240, Number(bpm) || 128));
+      const beatPhase = (timeSec * (bpmVal / 60)) % 1;
+      const beatEnvelope = p.bpmSync ? Math.pow(1 - beatPhase, 2.2) * (0.4 + kick * 0.6) * p.beatPulse : 0;
+      const pulseScale = 1 + beatEnvelope * 0.14;
 
       ctx.clearRect(0, 0, W, H);
 
       const bins = freqBins && freqBins.length >= 32 ? freqBins : null;
-      const getBin = (i, total) => {
+      const gain = Math.max(0.2, Number(p.gain) || 1.0);
+      const smooth = Math.max(0, Math.min(0.98, Number(p.smoothing) ?? 0.65));
+
+      const sampleRaw = (i, total) => {
+        let raw;
         if (bins) {
           const idx = Math.min(bins.length - 1, Math.floor((i / total) * (bins.length * 0.72)));
-          return bins[idx] / 255;
+          raw = (bins[idx] / 255) * gain;
+        } else {
+          const f = i / total;
+          const w = Math.sin(f * 14 - timeSec * 5.2) * 0.5 + 0.5;
+          raw = ((1 - f) * bass * 0.9 + Math.sin(f * Math.PI) * mid * 0.7 + f * high * 0.75 + w * 0.12) * gain;
         }
-        const f = i / total;
-        const w = Math.sin(f * 14 - timeSec * 5.2) * 0.5 + 0.5;
-        const v = (1 - f) * bass * 0.9 + Math.sin(f * Math.PI) * mid * 0.7 + f * high * 0.75 + w * 0.12;
-        return Math.max(0.02, Math.min(1.0, v));
+        return Math.max(0.01, Math.min(1.0, raw));
+      };
+
+      const getBin = (i, total) => {
+        const slot = Math.min(this.smoothBins.length - 1, i);
+        const raw = sampleRaw(i, total);
+        const prev = this.smoothBins[slot] || 0;
+        const next = prev * smooth + raw * (1 - smooth);
+        this.smoothBins[slot] = next;
+        return Math.max(0.01, Math.min(1.0, next));
       };
 
       ctx.save();
-      if (this.mode === 'viz-radial') {
-        // Geo Ring: Delicate minimal geometric rings scaling with audio
-        const N = 72;
-        const baseR = Math.min(W, H) * (0.24 + bass * 0.045);
+      ctx.globalAlpha = Math.max(0, Math.min(1, Number(p.opacity) ?? 0.95));
+      if (p.glow > 0.01) {
+        ctx.shadowColor = this._resolveColor(p, timeSec, 0.25, 0.85);
+        ctx.shadowBlur = p.glow * 18;
+      }
 
-        // Outer thin geometric polygon ring
-        ctx.strokeStyle = 'rgba(0, 229, 255, 0.85)';
-        ctx.lineWidth = 1.5;
+      const masterScale = Math.max(0.3, Number(p.scale) || 1.0) * pulseScale;
+
+      if (this.mode === 'viz-radial') {
+        const N = Math.max(16, Math.min(128, Math.round(Number(p.ringBars) || 72)));
+        const minDim = Math.min(W, H) * masterScale;
+        const baseR = minDim * (Number(p.innerRadius) || 0.24) * (1 + bass * 0.12);
+        const ampR = minDim * (Number(p.barHeight) || 0.14);
+        const rot = timeSec * (Number(p.rotSpeed) || 0);
+
+        ctx.lineWidth = Math.max(0.5, Number(p.lineWidth) || 1.75);
+        ctx.strokeStyle = this._resolveColor(p, timeSec, 0.2, 0.9);
         ctx.beginPath();
         for (let i = 0; i <= N; i++) {
           const idx = i % N;
-          const v = getBin(idx, N);
-          const ang = (idx / N) * Math.PI * 2 - Math.PI * 0.5 + timeSec * 0.15;
-          const r = baseR + v * Math.min(W, H) * 0.14;
+          const sampleIdx = p.ringMirror ? (idx < N / 2 ? idx * 2 : (N - 1 - idx) * 2) : idx;
+          const v = getBin(sampleIdx % N, N);
+          const ang = (idx / N) * Math.PI * 2 - Math.PI * 0.5 + rot;
+          const r = baseR + v * ampR;
           const x = cx + Math.cos(ang) * r;
           const y = cy + Math.sin(ang) * r;
           if (i === 0) ctx.moveTo(x, y);
@@ -71,81 +181,193 @@ window.VJMediaKit = (function () {
         ctx.closePath();
         ctx.stroke();
 
-        // Inner crisp monochrome reference ring
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
-        ctx.lineWidth = 1.0;
+        // Inner crisp reference ring
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.lineWidth = Math.max(0.5, (Number(p.lineWidth) || 1.5) * 0.6);
         ctx.beginPath();
         ctx.arc(cx, cy, baseR * 0.86, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Subtle cardinal ticks
-        ctx.strokeStyle = 'rgba(0, 229, 255, 0.45)';
+        // Cardinal ticks
+        ctx.strokeStyle = this._resolveColor(p, timeSec, 0.7, 0.5);
         for (let k = 0; k < 8; k++) {
-          const a = (k / 8) * Math.PI * 2 + timeSec * 0.08;
+          const a = (k / 8) * Math.PI * 2 + rot * 0.5;
           ctx.beginPath();
           ctx.moveTo(cx + Math.cos(a) * (baseR * 0.78), cy + Math.sin(a) * (baseR * 0.78));
           ctx.lineTo(cx + Math.cos(a) * (baseR * 0.94), cy + Math.sin(a) * (baseR * 0.94));
           ctx.stroke();
         }
       } else if (this.mode === 'viz-bars') {
-        // Minimal Spectrum: Thin 1-2px lines, monochrome/cyan, sharp peak hold
-        const N = 80;
+        const N = Math.max(16, Math.min(128, Math.round(Number(p.eqCount) || 64)));
         const padX = W * 0.08;
-        const usableW = W - padX * 2;
+        const usableW = (W - padX * 2) * Math.min(1.3, Math.max(0.4, Number(p.scale) || 1));
+        const startX = cx - usableW * 0.5;
         const step = usableW / N;
-        const maxH = H * 0.62;
-        const baseY = H * 0.82;
+        const gapRatio = Math.max(0, Math.min(0.8, Number(p.eqGap) ?? 0.25));
+        const barW = Math.max(1, step * (1 - gapRatio));
+        const maxH = H * 0.62 * masterScale;
+        const layout = p.eqLayout || 'bottom';
+        const baseY = layout === 'mirror' ? cy : H * 0.84;
 
-        // Baseline
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(padX, baseY);
-        ctx.lineTo(W - padX, baseY);
+        ctx.moveTo(startX, baseY);
+        ctx.lineTo(startX + usableW, baseY);
         ctx.stroke();
 
         for (let i = 0; i < N; i++) {
-          const v = getBin(i, N);
+          const binIdx = layout === 'stereo'
+            ? (i < N / 2 ? Math.floor((N / 2 - 1 - i) * 2) : Math.floor((i - N / 2) * 2))
+            : i;
+          const v = getBin(binIdx % N, N);
           this.peaks[i] = Math.max(v, this.peaks[i] - 0.012);
-          const h = v * maxH;
-          const x = Math.round(padX + i * step + step * 0.5) + 0.5;
+          const h = v * (layout === 'mirror' ? maxH * 0.5 : maxH);
+          const x = startX + i * step + (step - barW) * 0.5;
 
-          // Thin 1.5px vertical line
-          ctx.strokeStyle = i % 4 === 0 ? 'rgba(0, 229, 255, 0.9)' : 'rgba(226, 232, 240, 0.75)';
-          ctx.lineWidth = 1.5;
+          ctx.fillStyle = this._resolveColor(p, timeSec, i / N, 0.88);
+          if (layout === 'mirror') {
+            ctx.fillRect(x, baseY - h, barW, h * 2);
+          } else {
+            ctx.fillRect(x, baseY - h, barW, h);
+          }
+
+          if (p.eqPeakHold) {
+            const ph = this.peaks[i] * (layout === 'mirror' ? maxH * 0.5 : maxH);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x, baseY - ph - 3, barW, 2);
+            if (layout === 'mirror') {
+              ctx.fillRect(x, baseY + ph + 1, barW, 2);
+            }
+          }
+        }
+      } else if (this.mode === 'viz-radar') {
+        const minDim = Math.min(W, H) * masterScale;
+        const maxR = minDim * 0.42;
+        const rings = Math.max(2, Math.min(8, Math.round(Number(p.radarRings) || 4)));
+        const sweepSpeed = Number(p.radarSweepSpeed) || 1.0;
+        const trailDecay = Math.max(0.5, Math.min(0.98, Number(p.radarTrailDecay) ?? 0.88));
+        const blipThresh = Math.max(0.1, Math.min(0.95, Number(p.radarBlipThresh) ?? 0.45));
+        const sweepAng = (timeSec * sweepSpeed * 1.8) % (Math.PI * 2);
+
+        // Fade trail buffer
+        const tCtx = this.trailCtx;
+        tCtx.save();
+        tCtx.globalCompositeOperation = 'destination-out';
+        tCtx.fillStyle = `rgba(0, 0, 0, ${1 - trailDecay})`;
+        tCtx.fillRect(0, 0, W, H);
+        tCtx.restore();
+
+        // Draw sweep wedge + live blips onto trail buffer
+        tCtx.save();
+        const grad = tCtx.createRadialGradient(cx, cy, 0, cx, cy, maxR);
+        grad.addColorStop(0, this._resolveColor(p, timeSec, 0.1, 0.05));
+        grad.addColorStop(1, this._resolveColor(p, timeSec, 0.3, 0.45));
+        tCtx.fillStyle = grad;
+        tCtx.beginPath();
+        tCtx.moveTo(cx, cy);
+        tCtx.arc(cx, cy, maxR, sweepAng - 0.32, sweepAng);
+        tCtx.closePath();
+        tCtx.fill();
+
+        tCtx.strokeStyle = this._resolveColor(p, timeSec, 0.1, 0.95);
+        tCtx.lineWidth = Math.max(1, Number(p.lineWidth) || 1.75);
+        tCtx.beginPath();
+        tCtx.moveTo(cx, cy);
+        tCtx.lineTo(cx + Math.cos(sweepAng) * maxR, cy + Math.sin(sweepAng) * maxR);
+        tCtx.stroke();
+
+        // Spawn radar blips along sweep when audio energy exceeds threshold
+        const energy = Math.max(bass, mid * 0.85, high * 0.7) * gain;
+        if (energy >= blipThresh) {
+          for (let rIdx = 0; rIdx < 3; rIdx++) {
+            const v = getBin(rIdx * 12, 48);
+            if (v >= blipThresh * 0.8) {
+              const br = maxR * (0.2 + v * 0.75);
+              const bx = cx + Math.cos(sweepAng) * br;
+              const by = cy + Math.sin(sweepAng) * br;
+              tCtx.fillStyle = '#ffffff';
+              tCtx.beginPath();
+              tCtx.arc(bx, by, 3 + v * 4, 0, Math.PI * 2);
+              tCtx.fill();
+            }
+          }
+        }
+        tCtx.restore();
+
+        // Composite trail + crisp concentric rings
+        ctx.drawImage(this.trailCanvas, 0, 0);
+        ctx.strokeStyle = this._resolveColor(p, timeSec, 0.5, 0.4);
+        ctx.lineWidth = Math.max(0.75, (Number(p.lineWidth) || 1.5) * 0.65);
+        for (let r = 1; r <= rings; r++) {
           ctx.beginPath();
-          ctx.moveTo(x, baseY);
-          ctx.lineTo(x, baseY - h);
+          ctx.arc(cx, cy, (maxR / rings) * r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        // Crosshair
+        ctx.beginPath();
+        ctx.moveTo(cx - maxR, cy); ctx.lineTo(cx + maxR, cy);
+        ctx.moveTo(cx, cy - maxR); ctx.lineTo(cx, cy + maxR);
+        ctx.stroke();
+      } else {
+        // Scope (Wave / Mirror / XY)
+        const N = 160;
+        const amp = Math.max(0.1, Number(p.scopeAmp) || 0.85) * masterScale;
+        const sMode = p.scopeMode || 'wave';
+        const rot = timeSec * (Number(p.rotSpeed) || 0);
+        const trigOffset = p.scopeTrigger ? 0 : (timeSec * 3.5);
+
+        ctx.strokeStyle = this._resolveColor(p, timeSec, 0.25, 0.92);
+        ctx.lineWidth = Math.max(0.5, Number(p.scopeLineWidth) || 1.5);
+
+        if (sMode === 'xy') {
+          ctx.beginPath();
+          for (let i = 0; i < N; i++) {
+            const t = (i / N) * Math.PI * 2;
+            const v1 = getBin(i % 64, 64);
+            const v2 = getBin((i + 16) % 64, 64);
+            const rx = Math.cos(t * 2 + rot) * (0.25 + v1 * 0.75) * Math.min(W, H) * 0.32 * amp;
+            const ry = Math.sin(t * 3 + timeSec * 2.4) * (0.25 + v2 * 0.75) * Math.min(W, H) * 0.32 * amp;
+            const x = cx + rx;
+            const y = cy + ry;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.closePath();
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          for (let i = 0; i < N; i++) {
+            const x = (i / (N - 1)) * W;
+            const v = getBin(i % 64, 64);
+            const wave = Math.sin(i * 0.22 + trigOffset + timeSec * 9.0) * (0.15 + v * 0.85);
+            const y = cy + wave * H * 0.24 * amp;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
           ctx.stroke();
 
-          // Sharp 2px peak-hold tick
-          const py = baseY - this.peaks[i] * maxH - 4;
-          ctx.fillStyle = '#00e5ff';
-          ctx.fillRect(x - 1, py, 2, 2);
-        }
-      } else {
-        // Thin Waveform: Clean 1px oscilloscope waveform without excessive glow
-        const N = 160;
-        ctx.strokeStyle = 'rgba(0, 229, 255, 0.92)';
-        ctx.lineWidth = 1.25;
-        ctx.beginPath();
-        for (let i = 0; i < N; i++) {
-          const x = (i / (N - 1)) * W;
-          const v = getBin(i % 64, 64);
-          const wave = Math.sin(i * 0.22 + timeSec * 9.0) * (0.15 + v * 0.85);
-          const y = cy + wave * H * 0.24;
-          if (i === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.stroke();
+          if (sMode === 'mirror') {
+            ctx.strokeStyle = this._resolveColor(p, timeSec, 0.75, 0.65);
+            ctx.beginPath();
+            for (let i = 0; i < N; i++) {
+              const x = (i / (N - 1)) * W;
+              const v = getBin(i % 64, 64);
+              const wave = Math.sin(i * 0.22 + trigOffset + timeSec * 9.0) * (0.15 + v * 0.85);
+              const y = cy - wave * H * 0.24 * amp;
+              if (i === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+          }
 
-        // Subtle center reference hairline
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(0, cy);
-        ctx.lineTo(W, cy);
-        ctx.stroke();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(0, cy);
+          ctx.lineTo(W, cy);
+          ctx.stroke();
+        }
       }
       ctx.restore();
       return this.canvas;
@@ -253,5 +475,13 @@ window.VJMediaKit = (function () {
     return c.toDataURL('image/png');
   }
 
-  return { AudioVisualizer, computeCornerPinMatrix3d, OUTPUT_MASKS, makeBuiltInLogoDataUrl };
+  return {
+    AudioVisualizer,
+    DEFAULT_VIZ_PARAMS,
+    getVizParams,
+    setVizParams,
+    computeCornerPinMatrix3d,
+    OUTPUT_MASKS,
+    makeBuiltInLogoDataUrl,
+  };
 })();

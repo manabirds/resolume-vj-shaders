@@ -1,73 +1,52 @@
-/*{
-  "ISFVSN": "2.0",
-  "TYPE": "FF_SOURCE",
-  "DESCRIPTION": "Full-frame faceted crystal refraction and prismatic diamond sparkles.",
-  "INPUTS": [
-    {
-      "NAME": "uSpeed",
-      "TYPE": "float",
-      "DEFAULT": 0.5,
-      "MIN": 0.0,
-      "MAX": 2.5
-    },
-    {
-      "NAME": "uScale",
-      "TYPE": "float",
-      "DEFAULT": 4.0,
-      "MIN": 1.5,
-      "MAX": 10.0
-    },
-    {
-      "NAME": "uDispersion",
-      "TYPE": "float",
-      "DEFAULT": 0.04,
-      "MIN": 0.0,
-      "MAX": 0.15
-    },
-    {
-      "NAME": "uSparkle",
-      "TYPE": "float",
-      "DEFAULT": 1.4,
-      "MIN": 0.3,
-      "MAX": 3.0
-    },
-    {
-      "NAME": "uAudioHigh",
-      "TYPE": "float",
-      "DEFAULT": 0.0,
-      "MIN": 0.0,
-      "MAX": 1.0
-    }
-  ]
-}*/
-#ifdef GL_ES
-precision highp float;
-#endif
-
-vec3 hash33(vec3 p) {
-    p = fract(p * vec3(443.897, 441.423, 437.195));
-    p += dot(p, p.yxz + 19.19);
-    return fract(vec3((p.x + p.y) * p.z, (p.x + p.z) * p.y, (p.y + p.z) * p.x));
+/*{ "ISFVSN": "2.0", "TYPE": "FF_SOURCE", "DESCRIPTION": "[Layer3 / Blend: Add or Screen] Dazzling Prismatic Crystal Facets", "INPUTS": [ { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.6, "MIN": 0.0, "MAX": 3.0 }, { "NAME": "uScale", "TYPE": "float", "DEFAULT": 4.0, "MIN": 1.0, "MAX": 10.0 }, { "NAME": "uDispersion", "TYPE": "float", "DEFAULT": 0.05, "MIN": 0.01, "MAX": 0.2 }, { "NAME": "uAudioMed", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }, { "NAME": "uAlphaMode", "TYPE": "bool", "DEFAULT": true } ] }*/
+vec2 hash22(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(vec2(p.x * p.y, (p.x + p.y) * p.x));
 }
 
 void main() {
     vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-    float t = mod(TIME * uSpeed, 8.0) * (6.2831853 / 8.0);
-    float audioH = pow(clamp(audioHigh, 0.0, 1.0), 2.5) * uAudioHigh;
+    float t = mod(TIME * uSpeed, 8.0) / 8.0 * 6.2831853;
+    float audioMod = pow(clamp(uAudioMed, 0.0, 1.0), 2.5);
     
-    vec2 p = uv * uScale;
-    vec3 coord = vec3(p, t);
-    vec3 h = hash33(floor(coord));
+    vec2 st = uv * uScale;
+    vec2 i = floor(st);
+    vec2 f = fract(st);
     
-    vec3 normal = normalize(h * 2.0 - 1.0);
-    vec3 lightDir = normalize(vec3(sin(t), cos(t), 1.0));
+    float m = 8.0;
+    vec2 r_point = vec2(0.0);
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            vec2 g = vec2(float(x), float(y));
+            vec2 o = hash22(i + g);
+            o = 0.5 + 0.5 * sin(t + 6.2831853 * o);
+            vec2 diff = g + o - f;
+            float d = dot(diff, diff);
+            if (d < m) {
+                m = d;
+                r_point = diff;
+            }
+        }
+    }
     
-    float ndotl = max(dot(normal, lightDir), 0.0);
-    float sparkle = pow(ndotl, 8.0) * uSparkle * (1.0 + audioH * 3.0);
+    float facet = sin(r_point.x * 10.0 + r_point.y * 10.0 + t) * 0.5 + 0.5;
+    facet += audioMod * 0.5;
     
-    vec3 col = vec3(0.05, 0.15, 0.3) * (0.5 + 0.5 * normal.z);
-    col += vec3(0.8, 0.95, 1.0) * sparkle;
-    col += vec3(0.1, 0.7, 0.9) * pow(1.0 - abs(dot(uv, normalize(normal.xy))), 3.0);
+    vec3 col = vec3(0.0);
+    col.r += sin(facet * 6.2831853 - uDispersion) * 0.5 + 0.5;
+    col.g += sin(facet * 6.2831853) * 0.5 + 0.5;
+    col.b += sin(facet * 6.2831853 + uDispersion) * 0.5 + 0.5;
     
-    gl_FragColor = vec4(col, 1.0);
+    col *= smoothstep(0.8, 0.1, sqrt(m)) * (1.5 - length(uv));
+    
+    col = col / (col + vec3(1.0));
+    float luma = dot(col, vec3(0.299, 0.587, 0.114));
+    col *= smoothstep(0.02, 0.08, luma);
+    
+    float alpha = 1.0;
+    if (uAlphaMode) {
+        alpha = clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);
+    }
+    gl_FragColor = vec4(col, alpha);
 }

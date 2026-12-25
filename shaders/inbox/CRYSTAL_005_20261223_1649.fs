@@ -1,33 +1,38 @@
-/*{ "ISFVSN": "2.0", "TYPE": "FF_SOURCE", "DESCRIPTION": "Full frame immersive crystal facets with prismatic diamond sparkles for Layer 4.", "INPUTS": [ { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.0, "MAX": 2.5 }, { "NAME": "uScale", "TYPE": "float", "DEFAULT": 4.0, "MIN": 1.5, "MAX": 10.0 }, { "NAME": "uDispersion", "TYPE": "float", "DEFAULT": 0.04, "MIN": 0.0, "MAX": 0.15 }, { "NAME": "uSparkle", "TYPE": "float", "DEFAULT": 1.4, "MIN": 0.3, "MAX": 3.0 }, { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 } ] }*/
-float hash5(vec2 p) {
-    return fract(sin(dot(p, vec2(41.33, 289.11))) * 43758.5453);
+/*{ "ISFVSN": "2.0", "TYPE": "FF_SOURCE", "DESCRIPTION": "Dazzling Prismatic Crystal & Diamond Facet VJ visual.", "INPUTS": [ { "NAME": "speed", "TYPE": "float", "DEFAULT": 0.6, "MIN": 0.0, "MAX": 3.0 }, { "NAME": "uScale", "TYPE": "float", "DEFAULT": 6.0, "MIN": 2.0, "MAX": 14.0 }, { "NAME": "uRefract", "TYPE": "float", "DEFAULT": 0.15, "MIN": 0.0, "MAX": 0.5 }, { "NAME": "uRoughness", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.1, "MAX": 1.0 }, { "NAME": "uAudioBass", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 } ] }*/
+vec3 palette(float t) {
+    vec3 a = vec3(0.5, 0.5, 0.5);
+    vec3 b = vec3(0.5, 0.5, 0.5);
+    vec3 c = vec3(1.0, 1.0, 1.0);
+    vec3 d = vec3(0.0, 0.33, 0.67);
+    return a + b * cos(6.28318 * (c * t + d));
 }
 
 void main() {
     vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-    float t = mod(TIME * uSpeed, 8.0) * 0.785398;
-    vec2 tRot = vec2(cos(t * 0.5), sin(t * 0.5));
+    float t = mod(TIME * speed, 8.0) * (3.14159 / 4.0);
+    vec2 tCircle = vec2(cos(t), sin(t));
     
-    vec2 p = uv * uScale;
-    p = mat2(tRot.x, -tRot.y, tRot.y, tRot.x) * p;
+    uv *= uScale;
+    vec2 gv = fract(uv) - 0.5;
+    vec2 id = floor(uv);
     
-    vec2 ip = floor(p);
-    vec2 fp = fract(p) - 0.5;
+    float d = 10.0;
+    for(int y=-1; y<=1; y++) {
+        for(int x=-1; x<=1; x++) {
+            vec2 offs = vec2(float(x), float(y));
+            vec2 n = sin(id + offs + tCircle * 2.0) * 0.5 + 0.5;
+            vec2 p = offs + n - gv;
+            float len = length(p);
+            d = min(d, len);
+        }
+    }
     
-    float h = hash5(ip);
-    vec3 normal = normalize(vec3(fp, 0.3 + h * 0.5));
-    float specular = pow(max(dot(normal, normalize(vec3(0.5, 0.8, 1.0))), 0.0), 12.0);
+    float audio = pow(clamp(audioBass, 0.0, 1.0), 2.5);
+    float facet = sin(d * 12.0 - t * 4.0 + audio * 3.0);
     
-    float audioHigh = pow(clamp(uAudioHigh, 0.0, 1.0), 2.5);
-    float glint = specular * uSparkle * (1.0 + audioHigh * 2.0);
-    
-    vec3 col = vec3(0.0);
-    col.r += (0.5 - fp.x) * uDispersion;
-    col.g += (0.5 - fp.y) * uDispersion;
-    col.b += (fp.x + fp.y) * uDispersion;
-    
-    col += vec3(0.1, 0.4, 0.8) * (1.0 - length(fp) * 1.5);
-    col += vec3(glint);
+    vec3 col = palette(d + facet * uRefract + t * 0.1);
+    col *= smoothstep(0.8, 0.1, d) * (1.0 + audio * 0.8);
+    col += vec3(pow(max(0.0, 1.0 - d), 4.0)) * 1.5;
     
     gl_FragColor = vec4(col, 1.0);
 }

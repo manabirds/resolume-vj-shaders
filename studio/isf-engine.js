@@ -1,6 +1,9 @@
 /**
  * Kiwami VJ-Deck (極・VJ-Deck) — WebGL2 Multi-Layer Composite ISF 2.0 + 52-Style Hyper Text Engine
  * Runs at 60fps in both Control Preview and Fullscreen/Spout Output (RGBA transparent supported).
+ *
+ * Copyright (c) DJ/VJ Manabirds. All rights reserved.
+ * Unauthorized reproduction, redistribution, AI/ML training, scraping, or reverse engineering is prohibited.
  */
 window.VJShaderEngine = (function () {
   'use strict';
@@ -219,6 +222,12 @@ window.VJShaderEngine = (function () {
     uniform int   u_logoMotion; // 0: Static, 1: Beat Pump, 2: 3D Coin Spin, 3: Float Sway, 4: Neon Pulse
     uniform float u_logoGlow;
     uniform float u_logoAdd;
+    uniform int   u_logoFit;    // 0: FIT (Contain), 1: FILL (Cover), 2: FIT W, 3: FIT H, 4: FREE
+    uniform vec2  u_logoSize;   // Natural image width, height in px
+    uniform int   u_logoKeyMode;      // 0: NONE, 1: BLACK, 2: WHITE, 3: GREEN, 4: COLOR
+    uniform vec3  u_logoKeyColor;     // Target chroma key color (RGB 0..1)
+    uniform float u_logoKeyThreshold; // 0.0..1.0
+    uniform float u_logoKeySoftness;  // 0.01..0.50
 
     // Performance Triggers
     uniform float u_blackout;
@@ -530,22 +539,55 @@ window.VJShaderEngine = (function () {
         float asp = u_resolution.x / max(1.0, u_resolution.y);
         vec2 lp = (uv - vec2(0.5 + u_logoX * 0.45, 0.5 + u_logoY * 0.45));
         lp.x *= asp;
-        float sc = max(0.08, u_logoScale);
-        if (u_logoMotion == 1 || u_logoMotion == 4) sc *= (1.0 + u_audioBass * 0.24);
         if (u_logoMotion == 3) {
           lp.y += sin(u_time * 2.1) * 0.028;
           lp = rot2(sin(u_time * 1.4) * 0.14) * lp;
         }
-        lp /= sc;
+        float logoW = max(1.0, u_logoSize.x);
+        float logoH = max(1.0, u_logoSize.y);
+        float logoAsp = logoW / logoH;
+        float boxH = 1.0;
+        if (u_logoFit == 0) {
+          boxH = min(1.0, asp / logoAsp);
+        } else if (u_logoFit == 1) {
+          boxH = max(1.0, asp / logoAsp);
+        } else if (u_logoFit == 2) {
+          boxH = asp / logoAsp;
+        } else if (u_logoFit == 3) {
+          boxH = 1.0;
+        } else {
+          boxH = logoH / max(1.0, u_resolution.y);
+        }
+        float sc = max(0.05, u_logoScale);
+        if (u_logoMotion == 1 || u_logoMotion == 4) sc *= (1.0 + u_audioBass * 0.24);
+        float boxW = boxH * logoAsp * sc;
+        boxH *= sc;
         if (u_logoMotion == 2) {
           float spin = cos(u_time * 1.6);
           lp.x /= max(0.06, abs(spin)) * sign(spin == 0.0 ? 1.0 : spin);
         }
-        vec2 luv = vec2(lp.x + 0.5, 0.5 - lp.y);
+        vec2 luv = vec2(lp.x / max(0.001, boxW) + 0.5, 0.5 - lp.y / max(0.001, boxH));
         if (luv.x >= 0.0 && luv.x <= 1.0 && luv.y >= 0.0 && luv.y <= 1.0) {
           vec4 lg = texture(u_logoTex, luv);
-          float lA = lg.a * u_logoOpacity;
           vec3 lCol = lg.rgb;
+          float keyMask = 1.0;
+          if (u_logoKeyMode == 1) {
+            float luma = dot(lCol, vec3(0.299, 0.587, 0.114));
+            keyMask = smoothstep(u_logoKeyThreshold, u_logoKeyThreshold + max(0.001, u_logoKeySoftness), luma);
+          } else if (u_logoKeyMode == 2) {
+            float luma = dot(lCol, vec3(0.299, 0.587, 0.114));
+            keyMask = 1.0 - smoothstep(1.0 - u_logoKeyThreshold - max(0.001, u_logoKeySoftness), 1.0 - u_logoKeyThreshold, luma);
+          } else if (u_logoKeyMode == 3) {
+            float greenExcess = lCol.g - max(lCol.r, lCol.b);
+            keyMask = 1.0 - smoothstep(u_logoKeyThreshold * 0.6, u_logoKeyThreshold * 0.6 + max(0.001, u_logoKeySoftness), greenExcess);
+            if (greenExcess > 0.0) {
+              lCol.g = mix(lCol.g, max(lCol.r, lCol.b), clamp(greenExcess * 1.5, 0.0, 0.85));
+            }
+          } else if (u_logoKeyMode == 4) {
+            float dist = distance(lCol, u_logoKeyColor);
+            keyMask = smoothstep(u_logoKeyThreshold, u_logoKeyThreshold + max(0.001, u_logoKeySoftness), dist);
+          }
+          float lA = lg.a * keyMask * u_logoOpacity;
           if (u_logoGlow > 0.01 || u_logoMotion == 4) {
             float gBoost = 1.0 + (u_logoGlow * 0.65) + (u_logoMotion == 4 ? u_audioBass * 0.9 : 0.0);
             lCol *= gBoost;
@@ -904,6 +946,7 @@ void main() {
       // DJ Logo Texture + Live Media Textures for Deck A, Deck B, and Topmost Overlay
       this.logoTex = makeTex();
       this._logoLoadedUrl = '';
+      this._logoNaturalSize = { w: 1, h: 1 };
       this.mediaTex = { A: makeTex(), B: makeTex(), OVERLAY: makeTex() };
       this.audioViz = window.VJMediaKit ? {
         A: new window.VJMediaKit.AudioVisualizer(960, 540),
@@ -947,12 +990,17 @@ void main() {
           enabled: false,
           dataUrl: '',
           opacity: 0.95,
-          scale: 0.36,
+          scale: 1.0,
           x: 0.0,
           y: 0.0,
           motion: 1,
           glow: 0.35,
           addBlend: false,
+          fit: 0, // 0: FIT, 1: FILL, 2: FIT W, 3: FIT H, 4: FREE
+          keyMode: 0, // 0: NONE, 1: BLACK, 2: WHITE, 3: GREEN, 4: COLOR
+          keyColor: '#00ff00',
+          keyThreshold: 0.12,
+          keySoftness: 0.10,
         },
         mapping: {
           enabled: false,
@@ -1125,11 +1173,22 @@ void main() {
       this._logoLoadedUrl = dataUrl;
       const img = new Image();
       img.onload = () => {
+        this._logoNaturalSize = { w: img.naturalWidth || img.width || 1, h: img.naturalHeight || img.height || 1 };
         const gl = this.gl;
         gl.bindTexture(gl.TEXTURE_2D, this.logoTex);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
       };
       img.src = dataUrl;
+    }
+
+    setLogoBitmap(bitmap, cacheKey, dataUrl) {
+      if (!bitmap) return;
+      this._logoNaturalSize = { w: bitmap.width || 1, h: bitmap.height || 1 };
+      if (cacheKey) this._logoLoadedUrl = cacheKey;
+      if (dataUrl !== undefined) this.state.logo.dataUrl = dataUrl;
+      const gl = this.gl;
+      gl.bindTexture(gl.TEXTURE_2D, this.logoTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
     }
 
     compileCustomSource(slotName, rawCode, customId) {
@@ -1480,6 +1539,13 @@ void main() {
       gl.uniform1i(um('u_logoMotion'), lg.motion | 0);
       gl.uniform1f(um('u_logoGlow'), lg.glow);
       gl.uniform1f(um('u_logoAdd'), lg.addBlend ? 1.0 : 0.0);
+      gl.uniform1i(um('u_logoFit'), (lg.fit ?? 0) | 0);
+      gl.uniform2f(um('u_logoSize'), this._logoNaturalSize.w || 1, this._logoNaturalSize.h || 1);
+      const lkc = hexToRgb01(lg.keyColor || '#00ff00');
+      gl.uniform1i(um('u_logoKeyMode'), (lg.keyMode ?? 0) | 0);
+      gl.uniform3f(um('u_logoKeyColor'), lkc[0], lkc[1], lkc[2]);
+      gl.uniform1f(um('u_logoKeyThreshold'), lg.keyThreshold ?? 0.12);
+      gl.uniform1f(um('u_logoKeySoftness'), lg.keySoftness ?? 0.10);
 
       const pf = this.state.perf;
       gl.uniform1f(um('u_blackout'), pf.blackout ? 1.0 : 0.0);
@@ -1577,36 +1643,317 @@ void main() {
     }
   }
 
-  // Dedicated Offscreen Thumbnail Renderer for Live Visual Shader Catalog
-  class ThumbnailRenderer {
+  // IndexedDB Blob Cache for Shader Thumbnails (max 800 entries, LRU eviction)
+  class ThumbCacheDB {
     constructor() {
-      this.canvas = document.createElement('canvas');
-      this.canvas.width = 192;
-      this.canvas.height = 108;
-      this.gl = this.canvas.getContext('webgl2', { preserveDrawingBuffer: true, alpha: false });
-      this.vao = this.gl ? this.gl.createVertexArray() : null;
-      if (this.gl) this.gl.bindVertexArray(this.vao);
-      this.cache = new Map();
+      this.dbName = 'kiwami_vj_deck_thumbs_v1';
+      this.storeName = 'thumbs';
+      this.maxEntries = 800;
+      this.dbPromise = null;
     }
 
-    async render(item) {
-      if (!this.gl || !item || !item.file || item.fx) return null;
-      if (this.cache.has(item.id)) return this.cache.get(item.id);
-      const gl = this.gl;
+    _open() {
+      if (this.dbPromise) return this.dbPromise;
+      if (typeof indexedDB === 'undefined') {
+        this.dbPromise = Promise.resolve(null);
+        return this.dbPromise;
+      }
+      this.dbPromise = new Promise((resolve) => {
+        try {
+          const req = indexedDB.open(this.dbName, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(this.storeName)) {
+              const store = db.createObjectStore(this.storeName, { keyPath: 'id' });
+              store.createIndex('lastAccessed', 'lastAccessed', { unique: false });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (_) {
+          resolve(null);
+        }
+      });
+      return this.dbPromise;
+    }
+
+    async get(id, expectedVersion) {
+      const db = await this._open();
+      if (!db || !id) return null;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(this.storeName, 'readwrite');
+          const store = tx.objectStore(this.storeName);
+          const req = store.get(id);
+          req.onsuccess = () => {
+            const rec = req.result;
+            if (!rec || !rec.blob || (expectedVersion && rec.version !== expectedVersion)) {
+              resolve(null);
+              return;
+            }
+            rec.lastAccessed = Date.now();
+            try { store.put(rec); } catch (_) {}
+            resolve(rec.blob);
+          };
+          req.onerror = () => resolve(null);
+        } catch (_) {
+          resolve(null);
+        }
+      });
+    }
+
+    async put(id, blob, version) {
+      const db = await this._open();
+      if (!db || !id || !blob) return;
+      await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(this.storeName, 'readwrite');
+          const store = tx.objectStore(this.storeName);
+          const now = Date.now();
+          store.put({ id, blob, version: version || '', updatedAt: now, lastAccessed: now });
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (_) {
+          resolve();
+        }
+      });
+      this._pruneIfNeeded(db);
+    }
+
+    _pruneIfNeeded(db) {
       try {
-        const resp = await fetch(item.file);
+        const tx = db.transaction(this.storeName, 'readwrite');
+        const store = tx.objectStore(this.storeName);
+        const countReq = store.count();
+        countReq.onsuccess = () => {
+          const excess = countReq.result - this.maxEntries;
+          if (excess <= 0) return;
+          const idx = store.index('lastAccessed');
+          let deleted = 0;
+          const curReq = idx.openCursor();
+          curReq.onsuccess = () => {
+            const cursor = curReq.result;
+            if (!cursor || deleted >= excess) return;
+            cursor.delete();
+            deleted += 1;
+            cursor.continue();
+          };
+        };
+      } catch (_) {}
+    }
+  }
+
+  // Background Thumbnail Renderer:
+  // 1st choice: Dedicated Web Worker + OffscreenCanvas (single WebGL2 context, WebP/JPEG Blob)
+  // Fallback: Main-thread cooperative single WebGL2 context + toBlob/ObjectURL
+  class ThumbnailRenderer {
+    constructor() {
+      this.cache = new Map(); // id -> ObjectURL (or dataURL fallback)
+      this.maxMemoryUrls = 320;
+      this.db = new ThumbCacheDB();
+      this.failed = new Set();
+      this.retries = new Map();
+      this.inFlight = new Map(); // id -> Promise<string|null>
+
+      // Worker state
+      this._worker = null;
+      this._workerReady = null; // Promise<boolean>
+      this._workerJobSeq = 0;
+      this._workerPending = new Map();
+
+      // Lazy main-thread fallback GL (created only if Worker+OffscreenCanvas unavailable)
+      this.canvas = null;
+      this.gl = null;
+      this.vao = null;
+      this._vs = null;
+    }
+
+    _storeUrl(id, url) {
+      if (!url) return null;
+      if (this.cache.has(id)) {
+        const prev = this.cache.get(id);
+        if (prev && prev !== url && prev.startsWith('blob:')) {
+          try { URL.revokeObjectURL(prev); } catch (_) {}
+        }
+        this.cache.delete(id);
+      }
+      this.cache.set(id, url);
+      while (this.cache.size > this.maxMemoryUrls) {
+        const oldestKey = this.cache.keys().next().value;
+        const oldestUrl = this.cache.get(oldestKey);
+        this.cache.delete(oldestKey);
+        if (oldestUrl && oldestUrl.startsWith('blob:')) {
+          try { URL.revokeObjectURL(oldestUrl); } catch (_) {}
+        }
+      }
+      return url;
+    }
+
+    _blobToUrl(id, blob) {
+      if (!blob) return null;
+      const url = URL.createObjectURL(blob);
+      return this._storeUrl(id, url);
+    }
+
+    async getCached(item) {
+      if (!item || !item.id) return null;
+      if (this.cache.has(item.id)) {
+        const url = this.cache.get(item.id);
+        // Touch LRU order
+        this.cache.delete(item.id);
+        this.cache.set(item.id, url);
+        return url;
+      }
+      const ver = item.file || '';
+      const blob = await this.db.get(item.id, ver);
+      if (blob) {
+        return this._blobToUrl(item.id, blob);
+      }
+      return null;
+    }
+
+    _initWorker() {
+      if (this._workerReady) return this._workerReady;
+      if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || location.protocol === 'file:') {
+        this._workerReady = Promise.resolve(false);
+        return this._workerReady;
+      }
+      this._workerReady = new Promise((resolve) => {
+        let settled = false;
+        const done = (ok) => {
+          if (settled) return;
+          settled = true;
+          if (!ok && this._worker) {
+            try { this._worker.terminate(); } catch (_) {}
+            this._worker = null;
+          }
+          resolve(ok);
+        };
+        const timer = setTimeout(() => done(false), 2000);
+        try {
+          const worker = new Worker('thumb-worker.js');
+          this._worker = worker;
+          worker.onmessage = (ev) => {
+            const msg = ev.data;
+            if (!msg) return;
+            if (msg.type === 'init-result') {
+              clearTimeout(timer);
+              done(Boolean(msg.ok));
+              return;
+            }
+            if (msg.type === 'render-result') {
+              const pending = this._workerPending.get(msg.jobId);
+              if (pending) {
+                this._workerPending.delete(msg.jobId);
+                clearTimeout(pending.timer);
+                pending.resolve(msg.ok ? msg.blob : null);
+              }
+            }
+          };
+          worker.onerror = () => {
+            clearTimeout(timer);
+            for (const p of this._workerPending.values()) {
+              clearTimeout(p.timer);
+              p.resolve(null);
+            }
+            this._workerPending.clear();
+            done(false);
+          };
+          worker.postMessage({ type: 'init' });
+        } catch (_) {
+          clearTimeout(timer);
+          done(false);
+        }
+      });
+      return this._workerReady;
+    }
+
+    _renderViaWorker(item) {
+      return new Promise((resolve) => {
+        if (!this._worker) { resolve(null); return; }
+        const jobId = ++this._workerJobSeq;
+        const timer = setTimeout(() => {
+          if (this._workerPending.has(jobId)) {
+            this._workerPending.delete(jobId);
+            resolve(null);
+          }
+        }, 3000);
+        this._workerPending.set(jobId, { resolve, timer });
+        try {
+          this._worker.postMessage({
+            type: 'render',
+            jobId,
+            item: { id: item.id, file: item.file, fx: Boolean(item.fx) },
+          });
+        } catch (_) {
+          clearTimeout(timer);
+          this._workerPending.delete(jobId);
+          resolve(null);
+        }
+      });
+    }
+
+    _ensureFallbackGL() {
+      if (this.gl) return true;
+      try {
+        this.canvas = document.createElement('canvas');
+        this.canvas.width = 192;
+        this.canvas.height = 108;
+        this.gl = this.canvas.getContext('webgl2', { preserveDrawingBuffer: true, alpha: false, antialias: false });
+        if (!this.gl) return false;
+        this.vao = this.gl.createVertexArray();
+        this.gl.bindVertexArray(this.vao);
+        this._vs = this.gl.createShader(this.gl.VERTEX_SHADER);
+        this.gl.shaderSource(this._vs, FULLSCREEN_VS);
+        this.gl.compileShader(this._vs);
+        if (!this.gl.getShaderParameter(this._vs, this.gl.COMPILE_STATUS)) {
+          this.gl = null;
+          return false;
+        }
+        return true;
+      } catch (_) {
+        this.gl = null;
+        return false;
+      }
+    }
+
+    _canvasToBlobFallback() {
+      return new Promise((resolve) => {
+        if (!this.canvas) { resolve(null); return; }
+        if (typeof this.canvas.toBlob === 'function') {
+          this.canvas.toBlob((b) => resolve(b || null), 'image/webp', 0.72);
+        } else {
+          resolve(null);
+        }
+      });
+    }
+
+    async _renderViaFallback(item) {
+      if (!this._ensureFallbackGL() || !item || !item.file || item.fx) return null;
+      const gl = this.gl;
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 3000) : null;
+      try {
+        const resp = await fetch(item.file, controller ? { signal: controller.signal } : undefined);
         if (!resp.ok) return null;
         const src = await resp.text();
         const parsed = transpileISF(src, false);
-        const vs = gl.createShader(gl.VERTEX_SHADER);
-        gl.shaderSource(vs, FULLSCREEN_VS); gl.compileShader(vs);
         const fs = gl.createShader(gl.FRAGMENT_SHADER);
-        gl.shaderSource(fs, parsed.glsl); gl.compileShader(fs);
-        if (!gl.getShaderParameter(fs, gl.COMPILE_STATUS)) { gl.deleteShader(vs); gl.deleteShader(fs); return null; }
+        gl.shaderSource(fs, parsed.glsl);
+        gl.compileShader(fs);
+        if (!gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
+          gl.deleteShader(fs);
+          return null;
+        }
         const prog = gl.createProgram();
-        gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
-        gl.deleteShader(vs); gl.deleteShader(fs);
-        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { gl.deleteProgram(prog); return null; }
+        gl.attachShader(prog, this._vs);
+        gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
+        gl.deleteShader(fs);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+          gl.deleteProgram(prog);
+          return null;
+        }
 
         gl.viewport(0, 0, 192, 108);
         gl.clearColor(0, 0, 0, 1);
@@ -1635,12 +1982,59 @@ void main() {
         }
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.deleteProgram(prog);
-        const url = this.canvas.toDataURL('image/jpeg', 0.78);
-        this.cache.set(item.id, url);
-        return url;
-      } catch (e) {
+        const blob = await this._canvasToBlobFallback();
+        if (blob) return blob;
+        return this.canvas.toDataURL('image/jpeg', 0.76);
+      } catch (_) {
         return null;
+      } finally {
+        if (timer) clearTimeout(timer);
       }
+    }
+
+    async render(item) {
+      if (!item || !item.id || !item.file || item.fx) return null;
+      if (this.failed.has(item.id)) return null;
+
+      const cached = await this.getCached(item);
+      if (cached) return cached;
+
+      if (this.inFlight.has(item.id)) return this.inFlight.get(item.id);
+
+      const jobPromise = (async () => {
+        try {
+          const useWorker = await this._initWorker();
+          let result = useWorker ? await this._renderViaWorker(item) : await this._renderViaFallback(item);
+          if (!result) {
+            const tries = (this.retries.get(item.id) || 0) + 1;
+            this.retries.set(item.id, tries);
+            if (tries >= 2) {
+              this.failed.add(item.id);
+              return null;
+            }
+            // Retry once
+            result = useWorker ? await this._renderViaWorker(item) : await this._renderViaFallback(item);
+            if (!result) {
+              this.failed.add(item.id);
+              return null;
+            }
+          }
+          if (typeof result === 'string') {
+            return this._storeUrl(item.id, result);
+          }
+          this.db.put(item.id, result, item.file || '');
+          return this._blobToUrl(item.id, result);
+        } finally {
+          this.inFlight.delete(item.id);
+        }
+      })();
+
+      this.inFlight.set(item.id, jobPromise);
+      return jobPromise;
+    }
+
+    isUsingWorker() {
+      return Boolean(this._worker);
     }
   }
 

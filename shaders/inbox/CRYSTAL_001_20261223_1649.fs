@@ -1,58 +1,83 @@
 /*{
   "ISFVSN": "2.0",
-  "DESCRIPTION": "Prismatic faceted crystal gem refraction",
+  "DESCRIPTION": "[Layer3 / Blend: Add or Screen] Dazzling Prismatic Crystal & Diamond Facet Overlay",
   "INPUTS": [
-    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.0, "MAX": 2.5 },
-    { "NAME": "uScale", "TYPE": "float", "DEFAULT": 4.0, "MIN": 1.5, "MAX": 10.0 },
-    { "NAME": "uDispersion", "TYPE": "float", "DEFAULT": 0.04, "MIN": 0.0, "MAX": 0.15 },
-    { "NAME": "uSparkle", "TYPE": "float", "DEFAULT": 1.4, "MIN": 0.3, "MAX": 3.0 },
-    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }
+    { "NAME": "speed", "TYPE": "float", "DEFAULT": 0.7, "MIN": 0.0, "MAX": 3.0 },
+    { "NAME": "dispersion", "TYPE": "float", "DEFAULT": 0.04, "MIN": 0.0, "MAX": 0.15 },
+    { "NAME": "facetScale", "TYPE": "float", "DEFAULT": 4.0, "MIN": 2.0, "MAX": 8.0 },
+    { "NAME": "hueShift", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "specularBoost", "TYPE": "float", "DEFAULT": 1.2, "MIN": 0.3, "MAX": 2.5 }
   ]
 }*/
-float shapeAudio(float a) { return pow(clamp(a, 0.0, 1.0), 2.5); }
+#define TWO_PI 6.28318530718
 
-vec2 triFold(vec2 p) {
-  const vec2 k = vec2(0.8660254, 0.5);
-  p.x = abs(p.x);
-  p -= 2.0 * min(0.0, dot(p, k)) * k;
-  return p;
+vec2 hash2(vec2 p) {
+    return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453);
 }
 
-float facetPattern(vec2 p, vec2 tCirc) {
-  p = triFold(p);
-  p += tCirc * 0.35;
-  vec2 id = floor(p);
-  vec2 gv = fract(p) - 0.5;
-  float d1 = abs(gv.x) + abs(gv.y);
-  float d2 = max(abs(gv.x), abs(gv.y));
-  float h = fract(sin(dot(id, vec2(41.1, 78.9))) * 43758.5453);
-  return mix(d1, d2, sin(h * 6.28 + tCirc.x) * 0.5 + 0.5);
+// Returns distance and normal of voronoi facet
+vec3 voronoi(in vec2 x, in float t) {
+    vec2 n = floor(x);
+    vec2 f = fract(x);
+    vec2 mg, mr;
+    float md = 8.0;
+    for (int j = -1; j <= 1; j++) {
+        for (int i = -1; i <= 1; i++) {
+            vec2 g = vec2(float(i), float(j));
+            vec2 o = hash2(n + g);
+            o = 0.5 + 0.4 * sin(t + TWO_PI * o);
+            vec2 r = g + o - f;
+            float d = dot(r, r);
+            if (d < md) {
+                md = d;
+                mr = r;
+                mg = g;
+            }
+        }
+    }
+    return vec3(sqrt(md), normalize(mr + vec2(1e-4)));
 }
 
 void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-  float t = mod(TIME * uSpeed, 8.0) * (6.2831853 / 8.0);
-  vec2 tCirc = vec2(cos(t), sin(t));
+    vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
+    float t = mod(TIME * speed, 8.0) * TWO_PI / 8.0;
+    float kick = pow(clamp(audioHigh, 0.0, 1.0), 2.5);
 
-  mat2 rot = mat2(cos(t * 0.3), -sin(t * 0.3), sin(t * 0.3), cos(t * 0.3));
-  vec2 p = rot * uv * uScale;
+    // Subtle center oval mask to concentrate crystal around mid
+    float mask = smoothstep(0.95, 0.2, length(uv * vec2(1.0, 1.3)));
 
-  float fR = facetPattern(p * (1.0 - uDispersion), tCirc);
-  float fG = facetPattern(p, tCirc);
-  float fB = facetPattern(p * (1.0 + uDispersion), tCirc);
+    vec3 col = vec3(0.0);
+    vec3 lightDir = normalize(vec3(cos(t), sin(t), 0.7));
 
-  vec3 facet = vec3(fR, fG, fB);
-  vec3 edges = 1.0 - smoothstep(0.42, 0.48, facet);
+    // RGB chromatic dispersion sampling
+    for (int c = 0; c < 3; c++) {
+        float shift = (float(c) - 1.0) * dispersion;
+        vec2 p = (uv + normalize(uv + 1e-4) * shift) * facetScale;
+        vec3 v = voronoi(p, t);
+        vec3 norm = vec3(v.y, v.z, 0.6);
+        norm = normalize(norm);
 
-  vec3 norm = normalize(vec3(facet.x - 0.5, facet.y - 0.5, 0.35));
-  vec3 lightDir = normalize(vec3(tCirc.x, tCirc.y, 0.8));
-  float spec = pow(max(dot(reflect(-lightDir, norm), vec3(0.0, 0.0, 1.0)), 0.0), 32.0) * uSparkle;
-  spec += shapeAudio(uAudioHigh) * 2.5;
+        float diff = max(0.0, dot(norm, lightDir));
+        vec3 ref = reflect(-lightDir, norm);
+        float spec = pow(max(0.0, ref.z), 16.0) * specularBoost;
+        float facetEdge = smoothstep(0.02, 0.08, v.x);
 
-  vec3 base = vec3(0.04, 0.12, 0.35) * (1.0 - length(uv) * 0.6);
-  vec3 col = base + edges * vec3(0.1, 0.85, 1.0) * 0.8 + vec3(spec) * vec3(1.0, 0.8, 1.0);
-  col += vec3(0.9, 0.2, 0.8) * pow(edges.y, 3.0) * 0.7;
-  col = col / (col + vec3(1.0));
+        float val = diff * 0.4 + spec * 1.5 + (1.0 - facetEdge) * 0.6;
+        if (c == 0) col.r += val;
+        if (c == 1) col.g += val;
+        if (c == 2) col.b += val;
+    }
 
-  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    col *= mask * (1.0 + kick * 1.5);
+    
+    // Palette tint: sapphire, emerald, amethyst
+    vec3 tint = vec3(0.6 + 0.4 * cos(t + hueShift * TWO_PI),
+                     0.7 + 0.3 * sin(t * 1.3),
+                     0.9 + 0.1 * cos(t * 0.7));
+    col *= tint;
+
+    float luma = dot(col, vec3(0.299, 0.587, 0.114));
+    col *= smoothstep(0.02, 0.08, luma);
+    float alpha = clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);
+    gl_FragColor = vec4(col, alpha);
 }

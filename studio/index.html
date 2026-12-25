@@ -917,10 +917,10 @@
   .meter-bar { height: 9px; flex: 1; min-width: 36px; background: #141c2f; border: 1px solid rgba(255,255,255,0.08); border-radius: 5px; overflow: hidden; }
   .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--magenta)); transition: width 40ms linear; }
 
-  /* 5 Right Inspector Tabs (Params moved to center dual-deck layout) */
-  .tabs { display: grid; grid-template-columns: repeat(5, 1fr); border-bottom: 1px solid var(--border); background: #0a0e17; }
+  /* 6 Right Inspector Tabs (MAP first, AUDIO VIZ standalone) */
+  .tabs { display: grid; grid-template-columns: repeat(6, 1fr); border-bottom: 1px solid var(--border); background: #0a0e17; }
   .tab-btn {
-    border: none; border-radius: 0; padding: 9px 2px; font-size: 12px; font-weight: 700;
+    border: none; border-radius: 0; padding: 9px 2px; font-size: 11px; font-weight: 700;
     background: transparent; color: var(--muted); border-bottom: 2px solid transparent;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
@@ -1425,6 +1425,83 @@
     font-size: 11.5px; color: #e2e8f0; min-width: 0;
   }
   .deck-param-bool-row { justify-content: flex-start; cursor: pointer; }
+
+  /* Media Library & Audio Viz Panels */
+  .media-sec-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    margin-bottom: 4px;
+  }
+  .media-sec-title { font-size: 10.5px; font-weight: 800; letter-spacing: .04em; color: var(--amber); }
+  .media-card-list {
+    display: flex; flex-direction: column; gap: 5px;
+    min-height: 28px;
+  }
+  .media-drop-zone {
+    border: 1px dashed rgba(255,255,255,0.14); border-radius: 8px; padding: 6px;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+  .media-drop-zone.drag-over {
+    border-color: var(--cyan); background: rgba(0, 229, 255, 0.08);
+  }
+  .media-empty-hint {
+    font-size: 10.5px; color: var(--muted); text-align: center; padding: 8px 4px;
+  }
+  .media-card {
+    display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 7px; align-items: center;
+    padding: 5px 6px; border-radius: 7px;
+    background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.08);
+  }
+  .media-thumb {
+    width: 64px; height: 36px; border-radius: 4px; overflow: hidden;
+    background: #060912; border: 1px solid rgba(255,255,255,0.1);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; color: var(--cyan); flex-shrink: 0; position: relative;
+  }
+  .media-thumb img, .media-thumb video {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+  }
+  .media-kind-badge {
+    position: absolute; bottom: 2px; right: 2px;
+    font-size: 8.5px; font-weight: 800; padding: 1px 3px; border-radius: 3px;
+    background: rgba(2, 6, 23, 0.82); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.18);
+  }
+  .media-info { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .media-name {
+    font-size: 11px; font-weight: 600; color: #f1f5f9;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .media-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .route-btn {
+    padding: 2px 6px; font-size: 10px; font-weight: 700; border-radius: 4px;
+    border: 1px solid rgba(255,255,255,0.16); background: rgba(30,41,59,0.75); color: #cbd5e1;
+    cursor: pointer; line-height: 1.3;
+  }
+  .route-btn:hover { border-color: rgba(255,255,255,0.35); color: #fff; }
+  .route-btn.active-a { background: rgba(0,229,255,0.22); border-color: var(--cyan); color: #cffafe; }
+  .route-btn.active-b { background: rgba(255,31,142,0.22); border-color: var(--magenta); color: #fce7f3; }
+  .route-btn.active-fx { background: rgba(168,85,247,0.25); border-color: var(--violet); color: #f3e8ff; }
+  .route-btn.danger { color: #fca5a5; border-color: rgba(239,68,68,0.35); margin-left: auto; }
+  .route-btn.danger:hover { background: rgba(239,68,68,0.22); border-color: #ef4444; color: #fff; }
+
+  .viz-mode-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .viz-card {
+    display: flex; flex-direction: column; gap: 5px; padding: 7px;
+    border-radius: 8px; background: rgba(15, 23, 42, 0.88);
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .viz-card.is-selected { border-color: var(--cyan); box-shadow: 0 0 0 1px rgba(0,229,255,0.25); }
+  .viz-card-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; cursor: pointer; }
+  .viz-card-title { font-size: 11px; font-weight: 800; color: #f8fafc; }
+  .viz-card-sub { font-size: 9.5px; color: var(--muted); }
+  .viz-toggle-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 11.5px; color: #cbd5e1; padding: 2px 0;
+  }
+  .viz-toggle-row label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+  .viz-select-row {
+    display: grid; grid-template-columns: minmax(92px, 108px) minmax(0, 1fr); gap: 8px; align-items: center;
+  }
+  .viz-select-row select { font-size: 11px; padding: 3px 6px; }
 
   /* Right Column: Persistent Master Post-FX & Color Calibration Dock + LOGO Fit/Library */
   .col-right { min-height: 0; }
@@ -2159,18 +2236,41 @@
     </div>
   </section>
 
-  <!-- RIGHT COLUMN: 5 Inspector Tabs + Persistent Master Post-FX Dock -->
+  <!-- RIGHT COLUMN: 6 Inspector Tabs + Persistent Master Post-FX Dock -->
   <section class="col col-right">
     <div class="tabs" role="tablist">
-      <button class="tab-btn active" data-tab="tabText">📝 TEXT</button>
+      <button class="tab-btn active" data-tab="tabMap">🗺 MAP</button>
+      <button class="tab-btn" data-tab="tabText">📝 TEXT</button>
       <button class="tab-btn" data-tab="tabLogoFx">🏷 LOGO</button>
-      <button class="tab-btn" data-tab="tabMap">🗺Map</button>
-      <button class="tab-btn" data-tab="tabMedia">🎥メディア</button>
-      <button class="tab-btn" data-tab="tabPresets">🔗複合/同期</button>
+      <button class="tab-btn" data-tab="tabMedia">🎥 MEDIA</button>
+      <button class="tab-btn" data-tab="tabAudioViz">🎵 VIZ</button>
+      <button class="tab-btn" data-tab="tabPresets">🔗 SYNC</button>
     </div>
 
-    <!-- TAB 1: 52-Style Hyper Typography -->
-    <div class="tab-pane active" id="tabText">
+    <!-- TAB 1: Projection Mapping & Geometric Masks (First Tab) -->
+    <div class="tab-pane active" id="tabMap">
+      <div class="card-box">
+        <h3>
+          <span>🗺 4-Corner Projection Mapping (Output同期)</span>
+          <label style="display:flex;align-items:center;gap:4px;color:var(--cyan);cursor:pointer;">
+            <input type="checkbox" id="mapEnabled"> Warp有効
+          </label>
+        </h3>
+        <canvas id="mapPad" width="360" height="202"></canvas>
+        <div class="row">
+          <button id="btnMapReset" class="sm grow">↺ 4隅リセット</button>
+          <button id="btnMapGrid" class="sm amber grow">📐 調整グリッド表示</button>
+        </div>
+        <div style="font-size:10px;color:var(--muted);">四隅の青丸(TL/TR/BR/BL)をドラッグすると、Output画面・Spout出力がリアルタイムで射影変換されます。</div>
+      </div>
+      <div class="card-box">
+        <h3><span>✂ 出力ジオメトリマスク (LED / ステージ形状)</span></h3>
+        <select id="mapMaskSel"></select>
+      </div>
+    </div>
+
+    <!-- TAB 2: 52-Style Hyper Typography -->
+    <div class="tab-pane" id="tabText">
       <div class="row" style="justify-content:space-between;padding-right:2px;">
         <label style="display:flex;align-items:center;gap:5px;font-weight:700;color:var(--cyan);cursor:pointer;">
           <input type="checkbox" id="txtEnabled"> TEXT LAYER
@@ -2323,50 +2423,117 @@ YUGEN</textarea>
       </div>
     </div>
 
-    <!-- TAB 4: Projection Mapping & Geometric Masks -->
-    <div class="tab-pane" id="tabMap">
+    <!-- TAB 4: Live Media Sources Library (WEBCAM / SCREEN / VIDEO & IMG) -->
+    <div class="tab-pane" id="tabMedia" role="tabpanel">
       <div class="card-box">
-        <h3>
-          <span>🗺 4-Corner Projection Mapping (Output同期)</span>
-          <label style="display:flex;align-items:center;gap:4px;color:var(--cyan);cursor:pointer;">
-            <input type="checkbox" id="mapEnabled"> Warp有効
-          </label>
-        </h3>
-        <canvas id="mapPad" width="360" height="202"></canvas>
-        <div class="row">
-          <button id="btnMapReset" class="sm grow">↺ 4隅リセット</button>
-          <button id="btnMapGrid" class="sm amber grow">📐 調整グリッド表示</button>
+        <div class="media-sec-head">
+          <span class="media-sec-title">📹 WEBCAM (カメラ入力)</span>
+          <button id="btnRefreshCams" type="button" class="sm">+ カメラ権限を取得 / 更新</button>
         </div>
-        <div style="font-size:10px;color:var(--muted);">四隅の青丸(TL/TR/BR/BL)をドラッグすると、Output画面・Spout出力がリアルタイムで射影変換されます。</div>
+        <div class="media-card-list" id="webcamList">
+          <div class="media-empty-hint">カメラを検索中...</div>
+        </div>
       </div>
+
       <div class="card-box">
-        <h3><span>✂ 出力ジオメトリマスク (LED / ステージ形状)</span></h3>
-        <select id="mapMaskSel"></select>
+        <div class="media-sec-head">
+          <span class="media-sec-title">🖥 SCREEN (画面キャプチャ)</span>
+          <button id="btnAddScreen" type="button" class="sm">+ 画面 / ウィンドウ追加</button>
+        </div>
+        <div class="media-card-list" id="screenList">
+          <div class="media-empty-hint">「+ 画面 / ウィンドウ追加」で共有ソースを追加できます</div>
+        </div>
+      </div>
+
+      <div class="card-box">
+        <div class="media-sec-head">
+          <span class="media-sec-title">🎬 VIDEO / IMG (ライブラリ)</span>
+          <button id="btnAddMediaFile" type="button" class="sm ok">+ ファイル追加</button>
+          <input type="file" id="mediaFileInput" accept="video/mp4,video/webm,video/quicktime,image/png,image/jpeg,image/webp,image/gif,.mp4,.webm,.mov,.png,.jpg,.jpeg,.webp,.gif,.dxv" multiple style="display:none">
+        </div>
+        <div class="media-drop-zone media-card-list" id="mediaFileList">
+          <div class="media-empty-hint">MP4 / WebM / MOV / PNG / JPG / WebP / GIF をドラッグ＆ドロップ、または「+ ファイル追加」</div>
+        </div>
       </div>
     </div>
 
-    <!-- TAB 5: Live Media Sources (moved from left column, ids/wiring unchanged) -->
-    <div class="tab-pane" id="tabMedia" role="tabpanel">
-      <div class="media-bar">
-        <div class="row" style="justify-content:space-between;">
-          <strong style="font-size:10px;color:var(--amber);letter-spacing:.04em;">🎥 LIVE MEDIA &amp; AUDIO VIZ →</strong>
-          <select id="mediaTargetDeck" style="padding:2px 5px;font-size:10px;">
-            <option value="A">Deck A へ投入</option>
-            <option value="B" selected>Deck B へ投入</option>
-          </select>
+    <!-- TAB 5: Standalone Audio Visualizer (FFT Ring / EQ Bars / Scope / Radar) -->
+    <div class="tab-pane" id="tabAudioViz" role="tabpanel">
+      <div class="card-box">
+        <div class="media-sec-head">
+          <span class="media-sec-title">🎵 AUDIO VIZ (4種ビジュアライザー)</span>
+          <button id="btnResetVizParams" type="button" class="text-default-btn" title="パラメータをデフォルト値にリセット">DEFAULT</button>
         </div>
-        <div class="row wrap">
-          <button id="btnCamSrc" class="sm">📹 Webcam</button>
-          <button id="btnScrSrc" class="sm">🖥 Screen</button>
-          <button id="btnFileSrc" class="sm ok">🎬 Video/IMG</button>
-          <input type="file" id="mediaFileInput" accept="video/*,image/*" style="display:none">
-          <button class="sm mag" data-viz="viz-radial">⭕ FFT Ring</button>
-          <button class="sm mag" data-viz="viz-bars">📊 EQ Bars</button>
-          <button class="sm mag" data-viz="viz-scope">〰 Scope</button>
-          <button class="sm mag" data-viz="viz-radar">📡 Radar</button>
+        <div class="viz-mode-grid" id="vizModeGrid">
+          <div class="viz-card is-selected" data-viz-card="viz-radial">
+            <div class="viz-card-head">
+              <span class="viz-card-title">⭕ FFT Ring</span>
+              <span class="viz-card-sub">Radial</span>
+            </div>
+            <div class="media-actions">
+              <button type="button" class="route-btn" data-viz-route="A" data-viz-mode="viz-radial">→ A</button>
+              <button type="button" class="route-btn" data-viz-route="B" data-viz-mode="viz-radial">→ B</button>
+              <button type="button" class="route-btn" data-viz-route="OVERLAY" data-viz-mode="viz-radial">L3 / FX</button>
+            </div>
+          </div>
+          <div class="viz-card" data-viz-card="viz-bars">
+            <div class="viz-card-head">
+              <span class="viz-card-title">📊 EQ Bars</span>
+              <span class="viz-card-sub">Spectrum</span>
+            </div>
+            <div class="media-actions">
+              <button type="button" class="route-btn" data-viz-route="A" data-viz-mode="viz-bars">→ A</button>
+              <button type="button" class="route-btn" data-viz-route="B" data-viz-mode="viz-bars">→ B</button>
+              <button type="button" class="route-btn" data-viz-route="OVERLAY" data-viz-mode="viz-bars">L3 / FX</button>
+            </div>
+          </div>
+          <div class="viz-card" data-viz-card="viz-scope">
+            <div class="viz-card-head">
+              <span class="viz-card-title">〰 Scope</span>
+              <span class="viz-card-sub">Waveform</span>
+            </div>
+            <div class="media-actions">
+              <button type="button" class="route-btn" data-viz-route="A" data-viz-mode="viz-scope">→ A</button>
+              <button type="button" class="route-btn" data-viz-route="B" data-viz-mode="viz-scope">→ B</button>
+              <button type="button" class="route-btn" data-viz-route="OVERLAY" data-viz-mode="viz-scope">L3 / FX</button>
+            </div>
+          </div>
+          <div class="viz-card" data-viz-card="viz-radar">
+            <div class="viz-card-head">
+              <span class="viz-card-title">📡 Radar</span>
+              <span class="viz-card-sub">Sweep</span>
+            </div>
+            <div class="media-actions">
+              <button type="button" class="route-btn" data-viz-route="A" data-viz-mode="viz-radar">→ A</button>
+              <button type="button" class="route-btn" data-viz-route="B" data-viz-mode="viz-radar">→ B</button>
+              <button type="button" class="route-btn" data-viz-route="OVERLAY" data-viz-mode="viz-radar">L3 / FX</button>
+            </div>
+          </div>
         </div>
       </div>
-      <div style="font-size:10px;color:var(--muted);">投入先デッキを選んでからソースを押してください。動画/画像は中央プレビューへのドラッグ＆ドロップでも投入できます。</div>
+
+      <div class="card-box">
+        <h3><span>⚙ 共通パラメータ (Common)</span></h3>
+        <div class="viz-toggle-row">
+          <label><input type="checkbox" id="vizBpmSync" checked> BPM Sync / Beat Pulse</label>
+        </div>
+        <div class="viz-select-row">
+          <span class="tp-label">Color Mode</span>
+          <select id="vizColorMode">
+            <option value="cyan">Cyan</option>
+            <option value="magenta">Magenta</option>
+            <option value="rainbow">Rainbow</option>
+            <option value="spectrum">Spectrum</option>
+            <option value="deck">Deck Theme</option>
+          </select>
+        </div>
+        <div class="text-param-list" id="vizCommonSliders"></div>
+      </div>
+
+      <div class="card-box">
+        <h3><span id="vizSpecificTitle">🎛 モード固有パラメータ (FFT Ring)</span></h3>
+        <div id="vizSpecificControls" class="text-param-list"></div>
+      </div>
     </div>
 
     <!-- TAB 6: Composite Presets, 12-Template Local Generator & Wireless Remote -->
@@ -3959,57 +4126,864 @@ YUGEN</textarea>
     broadcastFullSnapshot();
   };
 
-  // ---------------- Live Non-Shader Media Sources (Webcam / Screen / Video / Audio Viz) ----------------
-  function targetMediaDeck() { return document.getElementById('mediaTargetDeck').value; }
-  async function attachStreamToDeck(deck, stream, label) {
-    const video = document.createElement('video');
-    video.srcObject = stream; video.muted = true; video.playsInline = true; video.loop = true;
-    await video.play();
-    video._vjStop = () => stream.getTracks().forEach((t) => t.stop());
-    engine.setMediaSource(deck, { type: 'video', id: label, element: video });
-    updateActiveBadges();
-    renderSlotInspector();
-  }
-  document.getElementById('btnCamSrc').onclick = async () => {
-    try { await attachStreamToDeck(targetMediaDeck(), await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: false }), 'WEBCAM_LIVE'); }
-    catch (e) { alert('Webcam error: ' + e.message); }
-  };
-  document.getElementById('btnScrSrc').onclick = async () => {
-    try { await attachStreamToDeck(targetMediaDeck(), await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }), 'SCREEN_CAPTURE'); }
-    catch (e) { alert('Screen capture cancelled: ' + e.message); }
-  };
-  function loadLocalMediaFile(file, deck) {
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    if (file.type.startsWith('video/')) {
-      const v = document.createElement('video');
-      v.src = url; v.muted = true; v.loop = true; v.playsInline = true;
-      v.play();
-      v._vjStop = () => URL.revokeObjectURL(url);
-      engine.setMediaSource(deck, { type: 'video', id: 'VID_' + file.name.slice(0, 14), element: v });
-    } else if (file.type.startsWith('image/')) {
-      const img = new Image();
-      img.onload = () => engine.setMediaSource(deck, { type: 'image', id: 'IMG_' + file.name.slice(0, 14), element: img });
-      img.src = url;
-    }
-    updateActiveBadges();
-  }
-  document.getElementById('btnFileSrc').onclick = () => document.getElementById('mediaFileInput').click();
-  document.getElementById('mediaFileInput').onchange = (e) => loadLocalMediaFile(e.target.files[0], targetMediaDeck());
-  const dropZone = document.getElementById('stageDropZone');
-  dropZone.ondragover = (e) => e.preventDefault();
-  dropZone.ondrop = (e) => { e.preventDefault(); if (e.dataTransfer.files[0]) loadLocalMediaFile(e.dataTransfer.files[0], targetMediaDeck()); };
+  // ---------------- Live Media Library (Webcam / Screen / Video & IMG with IndexedDB) ----------------
+  const MEDIA_DB_NAME = 'kiwami_vj_media_db';
+  const MEDIA_DB_STORE = 'media';
+  const webcamListEl = document.getElementById('webcamList');
+  const screenListEl = document.getElementById('screenList');
+  const mediaFileListEl = document.getElementById('mediaFileList');
 
-  document.querySelectorAll('[data-viz]').forEach((btn) => {
-    btn.onclick = () => {
-      const deck = targetMediaDeck();
-      const mode = btn.dataset.viz;
-      engine.setMediaSource(deck, { type: 'viz', id: 'AUDIO_' + mode.toUpperCase(), vizMode: mode });
+  let webcamDevices = [];
+  const webcamStreams = new Map(); // deviceId -> { stream, refs: Set<string> }
+  const screenSources = []; // { id, title, stream, previewVideo }
+  const mediaItems = []; // { id, name, mime, kind, size, createdAt, thumbDataUrl, url, ephemeral }
+  let screenSeq = 0;
+
+  function mediaSlotActive(slotName, sourceId) {
+    const s = engine.slots[slotName];
+    return Boolean(s && s.mediaType && s.id === sourceId);
+  }
+
+  function clearSourceFromAllSlots(sourceId) {
+    let changed = false;
+    for (const slotName of ['A', 'B', 'OVERLAY']) {
+      if (mediaSlotActive(slotName, sourceId)) {
+        engine.setMediaSource(slotName, null);
+        changed = true;
+      }
+    }
+    if (changed) {
       updateActiveBadges();
       renderSlotInspector();
       broadcastFullSnapshot();
+    }
+  }
+
+  function syncMediaRouteButtons() {
+    document.querySelectorAll('[data-media-route]').forEach((btn) => {
+      const slot = btn.dataset.mediaRoute;
+      const srcId = btn.dataset.srcId;
+      const active = mediaSlotActive(slot, srcId);
+      btn.classList.toggle('active-a', active && slot === 'A');
+      btn.classList.toggle('active-b', active && slot === 'B');
+      btn.classList.toggle('active-fx', active && slot === 'OVERLAY');
+    });
+  }
+
+  // 1. WEBCAM
+  async function acquireWebcamStream(deviceId) {
+    const existing = webcamStreams.get(deviceId);
+    if (existing && existing.stream && existing.stream.active) return existing;
+    const constraints = deviceId && deviceId !== 'default'
+      ? { video: { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }
+      : { video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false };
+    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+    const entry = { stream, refs: new Set() };
+    webcamStreams.set(deviceId, entry);
+    return entry;
+  }
+
+  function releaseWebcamRef(deviceId, slotName) {
+    const entry = webcamStreams.get(deviceId);
+    if (!entry) return;
+    entry.refs.delete(slotName);
+    if (entry.refs.size === 0) {
+      try { entry.stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+      webcamStreams.delete(deviceId);
+    }
+    renderWebcamList();
+  }
+
+  async function routeWebcamToSlot(dev, slotName) {
+    const devId = dev.deviceId || 'default';
+    const srcId = `CAM_${devId.slice(0, 12)}`;
+    if (mediaSlotActive(slotName, srcId)) {
+      engine.setMediaSource(slotName, null);
+      updateActiveBadges();
+      renderSlotInspector();
+      broadcastFullSnapshot();
+      renderWebcamList();
+      return;
+    }
+    try {
+      const entry = await acquireWebcamStream(devId);
+      entry.refs.add(slotName);
+      const video = document.createElement('video');
+      video.srcObject = entry.stream;
+      video.muted = true;
+      video.playsInline = true;
+      video.loop = true;
+      await video.play();
+      video._vjStop = () => releaseWebcamRef(devId, slotName);
+      engine.setMediaSource(slotName, { type: 'video', id: srcId, element: video });
+      updateActiveBadges();
+      renderSlotInspector();
+      broadcastFullSnapshot();
+      renderWebcamList();
+    } catch (e) {
+      showSetToast('カメラ接続エラー: ' + (e.message || e));
+    }
+  }
+
+  function stopWebcamDevice(devId) {
+    const srcId = `CAM_${(devId || 'default').slice(0, 12)}`;
+    clearSourceFromAllSlots(srcId);
+    const entry = webcamStreams.get(devId || 'default');
+    if (entry) {
+      try { entry.stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+      webcamStreams.delete(devId || 'default');
+    }
+    renderWebcamList();
+  }
+
+  function renderWebcamList() {
+    if (!webcamListEl) return;
+    webcamListEl.innerHTML = '';
+    if (!webcamDevices.length) {
+      webcamListEl.innerHTML = '<div class="media-empty-hint">カメラが見つかりません。「+ カメラ権限を取得 / 更新」を押してください。</div>';
+      return;
+    }
+    webcamDevices.forEach((dev, idx) => {
+      const devId = dev.deviceId || 'default';
+      const srcId = `CAM_${devId.slice(0, 12)}`;
+      const isLive = webcamStreams.has(devId) && webcamStreams.get(devId).refs.size > 0;
+      const card = document.createElement('div');
+      card.className = 'media-card';
+
+      const thumb = document.createElement('div');
+      thumb.className = 'media-thumb';
+      thumb.innerHTML = `📹<span class="media-kind-badge">${isLive ? 'LIVE' : 'CAM'}</span>`;
+
+      const info = document.createElement('div');
+      info.className = 'media-info';
+      const name = document.createElement('div');
+      name.className = 'media-name';
+      name.textContent = dev.label || `Camera #${idx + 1}`;
+      name.title = name.textContent;
+
+      const actions = document.createElement('div');
+      actions.className = 'media-actions';
+      [['A', '→ A'], ['B', '→ B'], ['OVERLAY', 'FX']].forEach(([slot, label]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'route-btn';
+        b.dataset.mediaRoute = slot;
+        b.dataset.srcId = srcId;
+        b.textContent = label;
+        b.onclick = () => routeWebcamToSlot(dev, slot);
+        actions.appendChild(b);
+      });
+      if (isLive) {
+        const stopBtn = document.createElement('button');
+        stopBtn.type = 'button';
+        stopBtn.className = 'route-btn danger';
+        stopBtn.title = 'カメラ接続を停止';
+        stopBtn.textContent = '⏹';
+        stopBtn.onclick = () => stopWebcamDevice(devId);
+        actions.appendChild(stopBtn);
+      }
+      info.appendChild(name);
+      info.appendChild(actions);
+      card.appendChild(thumb);
+      card.appendChild(info);
+      webcamListEl.appendChild(card);
+    });
+    syncMediaRouteButtons();
+  }
+
+  async function refreshWebcamList(requestPermission = false) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+      if (webcamListEl) webcamListEl.innerHTML = '<div class="media-empty-hint">このブラウザはカメラAPIに対応していません</div>';
+      return;
+    }
+    try {
+      if (requestPermission && navigator.mediaDevices.getUserMedia) {
+        const probe = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        probe.getTracks().forEach((t) => t.stop());
+      }
+      const all = await navigator.mediaDevices.enumerateDevices();
+      webcamDevices = all.filter((d) => d.kind === 'videoinput');
+      renderWebcamList();
+    } catch (e) {
+      showSetToast('カメラ権限の取得に失敗しました: ' + (e.message || e));
+      renderWebcamList();
+    }
+  }
+  document.getElementById('btnRefreshCams').onclick = () => refreshWebcamList(true);
+  refreshWebcamList(false);
+
+  // 2. SCREEN
+  function removeScreenSource(id) {
+    const idx = screenSources.findIndex((s) => s.id === id);
+    if (idx < 0) return;
+    const [item] = screenSources.splice(idx, 1);
+    clearSourceFromAllSlots(item.id);
+    try { item.stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+    renderScreenList();
+  }
+
+  async function routeScreenToSlot(src, slotName) {
+    if (mediaSlotActive(slotName, src.id)) {
+      engine.setMediaSource(slotName, null);
+      updateActiveBadges();
+      renderSlotInspector();
+      broadcastFullSnapshot();
+      syncMediaRouteButtons();
+      return;
+    }
+    const video = document.createElement('video');
+    video.srcObject = src.stream;
+    video.muted = true;
+    video.playsInline = true;
+    await video.play();
+    engine.setMediaSource(slotName, { type: 'video', id: src.id, element: video });
+    updateActiveBadges();
+    renderSlotInspector();
+    broadcastFullSnapshot();
+    syncMediaRouteButtons();
+  }
+
+  function renderScreenList() {
+    if (!screenListEl) return;
+    screenListEl.innerHTML = '';
+    if (!screenSources.length) {
+      screenListEl.innerHTML = '<div class="media-empty-hint">「+ 画面 / ウィンドウ追加」で共有ソースを追加できます</div>';
+      return;
+    }
+    screenSources.forEach((src) => {
+      const card = document.createElement('div');
+      card.className = 'media-card';
+
+      const thumb = document.createElement('div');
+      thumb.className = 'media-thumb';
+      const pv = document.createElement('video');
+      pv.srcObject = src.stream;
+      pv.muted = true;
+      pv.playsInline = true;
+      pv.autoplay = true;
+      pv.play().catch(() => {});
+      thumb.appendChild(pv);
+      const badge = document.createElement('span');
+      badge.className = 'media-kind-badge';
+      badge.textContent = 'SCR';
+      thumb.appendChild(badge);
+
+      const info = document.createElement('div');
+      info.className = 'media-info';
+      const name = document.createElement('div');
+      name.className = 'media-name';
+      name.textContent = src.title;
+      name.title = src.title;
+
+      const actions = document.createElement('div');
+      actions.className = 'media-actions';
+      [['A', '→ A'], ['B', '→ B'], ['OVERLAY', 'FX']].forEach(([slot, label]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'route-btn';
+        b.dataset.mediaRoute = slot;
+        b.dataset.srcId = src.id;
+        b.textContent = label;
+        b.onclick = () => routeScreenToSlot(src, slot);
+        actions.appendChild(b);
+      });
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'route-btn danger';
+      del.title = '共有を停止して一覧から削除';
+      del.textContent = '×';
+      del.onclick = () => removeScreenSource(src.id);
+      actions.appendChild(del);
+
+      info.appendChild(name);
+      info.appendChild(actions);
+      card.appendChild(thumb);
+      card.appendChild(info);
+      screenListEl.appendChild(card);
+    });
+    syncMediaRouteButtons();
+  }
+
+  document.getElementById('btnAddScreen').onclick = async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      showSetToast('このブラウザは画面キャプチャに対応していません');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const track = stream.getVideoTracks()[0];
+      screenSeq += 1;
+      const id = `SCR_${screenSeq}`;
+      const title = (track && track.label) ? track.label : `Screen #${screenSeq}`;
+      const entry = { id, title, stream };
+      if (track) {
+        track.onended = () => {
+          removeScreenSource(id);
+          showSetToast(`画面共有「${title}」が終了しました`);
+        };
+      }
+      screenSources.push(entry);
+      renderScreenList();
+    } catch (e) {
+      if (e && e.name !== 'AbortError' && e.name !== 'NotAllowedError') {
+        showSetToast('画面キャプチャエラー: ' + (e.message || e));
+      }
+    }
+  };
+
+  // 3. VIDEO / IMG Library (IndexedDB + Quota Fallback + DXV Guide)
+  function openMediaDB() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+      const req = indexedDB.open(MEDIA_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(MEDIA_DB_STORE)) {
+          db.createObjectStore(MEDIA_DB_STORE, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+    });
+  }
+
+  async function getAllMediaFromDB() {
+    const db = await openMediaDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(MEDIA_DB_STORE, 'readonly');
+      const req = tx.objectStore(MEDIA_DB_STORE).getAll();
+      req.onsuccess = () => {
+        const rows = Array.isArray(req.result) ? req.result : [];
+        rows.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        resolve(rows);
+      };
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function putMediaToDB(record) {
+    const db = await openMediaDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(MEDIA_DB_STORE, 'readwrite');
+      tx.objectStore(MEDIA_DB_STORE).put(record);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function deleteMediaFromDB(id) {
+    const db = await openMediaDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(MEDIA_DB_STORE, 'readwrite');
+      tx.objectStore(MEDIA_DB_STORE).delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  function classifyMediaFile(file) {
+    const name = (file && file.name) ? file.name.toLowerCase() : '';
+    const mime = (file && file.type) ? file.type.toLowerCase() : '';
+    if (name.endsWith('.dxv') || mime.includes('dxv')) return { ok: false, reason: 'dxv' };
+    if (mime.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(name)) return { ok: true, kind: 'image' };
+    if (mime.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(name)) return { ok: true, kind: 'video' };
+    return { ok: false, reason: 'unsupported' };
+  }
+
+  function generateMediaThumb(url, kind) {
+    return new Promise((resolve) => {
+      const c = document.createElement('canvas');
+      c.width = 160; c.height = 90;
+      const ctx = c.getContext('2d');
+      const drawFallback = () => {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.fillStyle = '#00e5ff';
+        ctx.font = '700 18px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(kind === 'video' ? '🎬 VID' : '🖼 IMG', c.width / 2, c.height / 2);
+        resolve(c.toDataURL('image/png'));
+      };
+      if (kind === 'image') {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            ctx.drawImage(img, 0, 0, c.width, c.height);
+            resolve(c.toDataURL('image/jpeg', 0.78));
+          } catch (_) { drawFallback(); }
+        };
+        img.onerror = drawFallback;
+        img.src = url;
+        return;
+      }
+      const v = document.createElement('video');
+      v.muted = true; v.playsInline = true; v.preload = 'metadata';
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        try {
+          if (v.videoWidth > 0) {
+            ctx.drawImage(v, 0, 0, c.width, c.height);
+            resolve(c.toDataURL('image/jpeg', 0.78));
+            return;
+          }
+        } catch (_) {}
+        drawFallback();
+      };
+      v.onloadeddata = () => {
+        try { v.currentTime = Math.min(0.4, (v.duration || 1) * 0.1); } catch (_) { finish(); }
+      };
+      v.onseeked = finish;
+      v.onerror = () => { if (!done) { done = true; drawFallback(); } };
+      setTimeout(finish, 1800);
+      v.src = url;
+    });
+  }
+
+  function routeMediaItemToSlot(item, slotName) {
+    if (mediaSlotActive(slotName, item.id)) {
+      engine.setMediaSource(slotName, null);
+      updateActiveBadges();
+      renderSlotInspector();
+      broadcastFullSnapshot();
+      syncMediaRouteButtons();
+      return;
+    }
+    if (item.kind === 'video') {
+      const v = document.createElement('video');
+      v.src = item.url;
+      v.muted = true;
+      v.loop = true;
+      v.playsInline = true;
+      v.onerror = () => {
+        clearSourceFromAllSlots(item.id);
+        showSetToast('ブラウザ非対応のため MP4 (H.264) / WebM (VP9) に変換してください');
+      };
+      v.play().catch(() => {});
+      engine.setMediaSource(slotName, { type: 'video', id: item.id, element: v });
+      updateActiveBadges();
+      renderSlotInspector();
+      broadcastFullSnapshot();
+      syncMediaRouteButtons();
+    } else {
+      const img = new Image();
+      img.onload = () => {
+        engine.setMediaSource(slotName, { type: 'image', id: item.id, element: img });
+        updateActiveBadges();
+        renderSlotInspector();
+        broadcastFullSnapshot();
+        syncMediaRouteButtons();
+      };
+      img.onerror = () => showSetToast('画像の読み込みに失敗しました');
+      img.src = item.url;
+    }
+  }
+
+  async function deleteMediaItem(id) {
+    const idx = mediaItems.findIndex((m) => m.id === id);
+    if (idx < 0) return;
+    const [removed] = mediaItems.splice(idx, 1);
+    clearSourceFromAllSlots(removed.id);
+    if (removed.url) {
+      try { URL.revokeObjectURL(removed.url); } catch (_) {}
+    }
+    if (!removed.ephemeral) {
+      try { await deleteMediaFromDB(removed.id); } catch (_) {}
+    }
+    renderMediaFileList();
+  }
+
+  function renderMediaFileList() {
+    if (!mediaFileListEl) return;
+    mediaFileListEl.innerHTML = '';
+    if (!mediaItems.length) {
+      mediaFileListEl.innerHTML = '<div class="media-empty-hint">MP4 / WebM / MOV / PNG / JPG / WebP / GIF をドラッグ＆ドロップ、または「+ ファイル追加」</div>';
+      return;
+    }
+    mediaItems.forEach((item) => {
+      const card = document.createElement('div');
+      card.className = 'media-card';
+
+      const thumb = document.createElement('div');
+      thumb.className = 'media-thumb';
+      if (item.thumbDataUrl) {
+        const img = document.createElement('img');
+        img.src = item.thumbDataUrl;
+        img.alt = item.name;
+        thumb.appendChild(img);
+      } else {
+        thumb.textContent = item.kind === 'video' ? '🎬' : '🖼';
+      }
+      const badge = document.createElement('span');
+      badge.className = 'media-kind-badge';
+      badge.textContent = item.kind === 'video' ? 'VID' : 'IMG';
+      thumb.appendChild(badge);
+
+      const info = document.createElement('div');
+      info.className = 'media-info';
+      const name = document.createElement('div');
+      name.className = 'media-name';
+      name.textContent = item.ephemeral ? `${item.name} (Session)` : item.name;
+      name.title = item.name;
+
+      const actions = document.createElement('div');
+      actions.className = 'media-actions';
+      [['A', '→ A'], ['B', '→ B'], ['OVERLAY', 'FX']].forEach(([slot, label]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'route-btn';
+        b.dataset.mediaRoute = slot;
+        b.dataset.srcId = item.id;
+        b.textContent = label;
+        b.onclick = () => routeMediaItemToSlot(item, slot);
+        actions.appendChild(b);
+      });
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'route-btn danger';
+      del.title = 'ライブラリから削除';
+      del.textContent = '×';
+      del.onclick = () => deleteMediaItem(item.id);
+      actions.appendChild(del);
+
+      info.appendChild(name);
+      info.appendChild(actions);
+      card.appendChild(thumb);
+      card.appendChild(info);
+      mediaFileListEl.appendChild(card);
+    });
+    syncMediaRouteButtons();
+  }
+
+  async function addLocalMediaFiles(fileList, autoRouteSlot = null) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    let firstAdded = null;
+    for (const file of files) {
+      const check = classifyMediaFile(file);
+      if (!check.ok) {
+        showSetToast('ブラウザ非対応のため MP4 (H.264) / WebM (VP9) に変換してください');
+        continue;
+      }
+      const url = URL.createObjectURL(file);
+      const id = `${check.kind === 'video' ? 'VID' : 'IMG'}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const thumbDataUrl = await generateMediaThumb(url, check.kind);
+      const record = {
+        id,
+        name: file.name,
+        mime: file.type || (check.kind === 'video' ? 'video/mp4' : 'image/png'),
+        kind: check.kind,
+        size: file.size || 0,
+        createdAt: Date.now(),
+        thumbDataUrl,
+        blob: file,
+      };
+      let ephemeral = false;
+      try {
+        await putMediaToDB(record);
+      } catch (e) {
+        ephemeral = true;
+        showSetToast(`容量制限のため「${file.name}」はこのセッションのみ保持します`);
+      }
+      const item = {
+        id: record.id,
+        name: record.name,
+        mime: record.mime,
+        kind: record.kind,
+        size: record.size,
+        createdAt: record.createdAt,
+        thumbDataUrl: record.thumbDataUrl,
+        url,
+        ephemeral,
+      };
+      mediaItems.push(item);
+      if (!firstAdded) firstAdded = item;
+    }
+    renderMediaFileList();
+    if (autoRouteSlot && firstAdded) {
+      routeMediaItemToSlot(firstAdded, autoRouteSlot);
+    }
+  }
+
+  async function initMediaLibraryFromDB() {
+    try {
+      const rows = await getAllMediaFromDB();
+      rows.forEach((row) => {
+        if (!row || !row.blob) return;
+        const url = URL.createObjectURL(row.blob);
+        mediaItems.push({
+          id: row.id,
+          name: row.name || row.id,
+          mime: row.mime || '',
+          kind: row.kind || 'video',
+          size: row.size || 0,
+          createdAt: row.createdAt || 0,
+          thumbDataUrl: row.thumbDataUrl || '',
+          url,
+          ephemeral: false,
+        });
+      });
+    } catch (_) {}
+    renderMediaFileList();
+  }
+  initMediaLibraryFromDB();
+
+  document.getElementById('btnAddMediaFile').onclick = () => document.getElementById('mediaFileInput').click();
+  document.getElementById('mediaFileInput').onchange = (e) => {
+    addLocalMediaFiles(e.target.files);
+    e.target.value = '';
+  };
+
+  if (mediaFileListEl) {
+    mediaFileListEl.ondragover = (e) => { e.preventDefault(); mediaFileListEl.classList.add('drag-over'); };
+    mediaFileListEl.ondragleave = () => mediaFileListEl.classList.remove('drag-over');
+    mediaFileListEl.ondrop = (e) => {
+      e.preventDefault();
+      mediaFileListEl.classList.remove('drag-over');
+      if (e.dataTransfer && e.dataTransfer.files) addLocalMediaFiles(e.dataTransfer.files);
+    };
+  }
+  const dropZone = document.getElementById('stageDropZone');
+  dropZone.ondragover = (e) => e.preventDefault();
+  dropZone.ondrop = (e) => {
+    e.preventDefault();
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+      addLocalMediaFiles(e.dataTransfer.files, 'B');
+    }
+  };
+
+  // ---------------- Standalone Audio Visualizer Tab (FFT Ring / EQ Bars / Scope / Radar) ----------------
+  const STORAGE_AUDIO_VIZ = 'kiwami_vj_audio_viz_v1';
+  const VIZ_MODE_LABELS = {
+    'viz-radial': 'FFT Ring',
+    'viz-bars': 'EQ Bars',
+    'viz-scope': 'Scope',
+    'viz-radar': 'Radar',
+  };
+  let selectedVizMode = 'viz-radial';
+
+  function loadSavedVizParams() {
+    if (!MK || !MK.DEFAULT_VIZ_PARAMS) return;
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_AUDIO_VIZ) || 'null');
+      if (raw && typeof raw === 'object') {
+        MK.setVizParams(raw);
+      }
+    } catch (_) {}
+  }
+
+  function saveVizParams() {
+    if (!MK || !MK.getVizParams) return;
+    try { localStorage.setItem(STORAGE_AUDIO_VIZ, JSON.stringify(MK.getVizParams())); } catch (_) {}
+  }
+
+  loadSavedVizParams();
+
+  function syncVizRouteButtons() {
+    document.querySelectorAll('[data-viz-route]').forEach((btn) => {
+      const slot = btn.dataset.vizRoute;
+      const mode = btn.dataset.vizMode;
+      const s = engine.slots[slot];
+      const active = Boolean(s && s.mediaType === 'viz' && s.vizMode === mode);
+      btn.classList.toggle('active-a', active && slot === 'A');
+      btn.classList.toggle('active-b', active && slot === 'B');
+      btn.classList.toggle('active-fx', active && slot === 'OVERLAY');
+    });
+  }
+
+  function selectVizMode(mode) {
+    selectedVizMode = mode;
+    document.querySelectorAll('.viz-card[data-viz-card]').forEach((c) => {
+      c.classList.toggle('is-selected', c.dataset.vizCard === mode);
+    });
+    renderVizSpecificControls();
+  }
+
+  function routeVizToSlot(mode, slotName) {
+    selectVizMode(mode);
+    const s = engine.slots[slotName];
+    if (s && s.mediaType === 'viz' && s.vizMode === mode) {
+      engine.setMediaSource(slotName, null);
+    } else {
+      engine.setMediaSource(slotName, {
+        type: 'viz',
+        id: 'AUDIO_' + mode.toUpperCase(),
+        vizMode: mode,
+        opacity: MK && MK.getVizParams ? MK.getVizParams().opacity : 0.95,
+      });
+    }
+    updateActiveBadges();
+    renderSlotInspector();
+    broadcastFullSnapshot();
+    syncVizRouteButtons();
+  }
+
+  document.querySelectorAll('.viz-card[data-viz-card]').forEach((card) => {
+    const mode = card.dataset.vizCard;
+    const head = card.querySelector('.viz-card-head');
+    if (head) head.onclick = () => selectVizMode(mode);
+  });
+  document.querySelectorAll('[data-viz-route]').forEach((btn) => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      routeVizToSlot(btn.dataset.vizMode, btn.dataset.vizRoute);
     };
   });
+
+  const VIZ_COMMON_SLIDERS = [
+    { key: 'beatPulse', label: 'Beat Pulse', min: 0, max: 2, step: 0.05, decimals: 2 },
+    { key: 'gain', label: 'Sensitivity', min: 0.2, max: 4, step: 0.05, decimals: 2 },
+    { key: 'smoothing', label: 'Smoothing', min: 0, max: 0.98, step: 0.02, decimals: 2 },
+    { key: 'scale', label: 'Scale', min: 0.3, max: 2.5, step: 0.02, decimals: 2 },
+    { key: 'rotSpeed', label: 'Rot Speed', min: -2, max: 2, step: 0.05, decimals: 2 },
+    { key: 'lineWidth', label: 'Line Width', min: 0.5, max: 8, step: 0.25, decimals: 2 },
+    { key: 'glow', label: 'Glow', min: 0, max: 2, step: 0.05, decimals: 2 },
+    { key: 'opacity', label: 'Opacity', min: 0, max: 1, step: 0.02, decimals: 2 },
+    { key: 'hueShift', label: 'Hue Shift', min: -180, max: 180, step: 1, decimals: 0 },
+  ];
+
+  function createVizCheckboxRow(labelText, key) {
+    const wrap = document.createElement('div');
+    wrap.className = 'viz-toggle-row';
+    const lbl = document.createElement('label');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = Boolean(MK.getVizParams()[key]);
+    cb.onchange = () => {
+      MK.setVizParams({ [key]: cb.checked });
+      saveVizParams();
+    };
+    lbl.appendChild(cb);
+    lbl.appendChild(document.createTextNode(labelText));
+    wrap.appendChild(lbl);
+    return wrap;
+  }
+
+  function createVizSelectRow(labelText, key, options) {
+    const wrap = document.createElement('div');
+    wrap.className = 'viz-select-row';
+    const lbl = document.createElement('span');
+    lbl.className = 'tp-label';
+    lbl.textContent = labelText;
+    const sel = document.createElement('select');
+    options.forEach(([val, text]) => {
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = text;
+      sel.appendChild(opt);
+    });
+    sel.value = String(MK.getVizParams()[key]);
+    sel.onchange = () => {
+      MK.setVizParams({ [key]: sel.value });
+      saveVizParams();
+    };
+    wrap.appendChild(lbl);
+    wrap.appendChild(sel);
+    return wrap;
+  }
+
+  function renderVizCommonControls() {
+    if (!MK || !MK.getVizParams) return;
+    const p = MK.getVizParams();
+    const bpmCb = document.getElementById('vizBpmSync');
+    const colSel = document.getElementById('vizColorMode');
+    if (bpmCb) {
+      bpmCb.checked = Boolean(p.bpmSync);
+      bpmCb.onchange = () => { MK.setVizParams({ bpmSync: bpmCb.checked }); saveVizParams(); };
+    }
+    if (colSel) {
+      colSel.value = p.colorMode || 'cyan';
+      colSel.onchange = () => { MK.setVizParams({ colorMode: colSel.value }); saveVizParams(); };
+    }
+    const host = document.getElementById('vizCommonSliders');
+    if (!host) return;
+    host.innerHTML = '';
+    VIZ_COMMON_SLIDERS.forEach((spec) => {
+      host.appendChild(createUniformSliderRow({
+        label: spec.label,
+        min: spec.min,
+        max: spec.max,
+        step: spec.step,
+        decimals: spec.decimals,
+        defaultVal: MK.DEFAULT_VIZ_PARAMS[spec.key],
+        getValue: () => MK.getVizParams()[spec.key],
+        setValue: (v) => {
+          MK.setVizParams({ [spec.key]: v });
+          if (spec.key === 'opacity' && engine.slots.OVERLAY && engine.slots.OVERLAY.mediaType === 'viz') {
+            engine.slots.OVERLAY.opacity = v;
+          }
+          saveVizParams();
+        },
+      }));
+    });
+  }
+
+  function renderVizSpecificControls() {
+    if (!MK || !MK.getVizParams) return;
+    const titleEl = document.getElementById('vizSpecificTitle');
+    const host = document.getElementById('vizSpecificControls');
+    if (!host) return;
+    if (titleEl) titleEl.textContent = `🎛 モード固有パラメータ (${VIZ_MODE_LABELS[selectedVizMode] || selectedVizMode})`;
+    host.innerHTML = '';
+
+    const addSlider = (spec) => {
+      host.appendChild(createUniformSliderRow({
+        label: spec.label,
+        min: spec.min,
+        max: spec.max,
+        step: spec.step,
+        decimals: spec.decimals ?? 2,
+        defaultVal: MK.DEFAULT_VIZ_PARAMS[spec.key],
+        getValue: () => MK.getVizParams()[spec.key],
+        setValue: (v) => { MK.setVizParams({ [spec.key]: v }); saveVizParams(); },
+      }));
+    };
+
+    if (selectedVizMode === 'viz-radial') {
+      addSlider({ key: 'ringBars', label: 'Bars', min: 16, max: 128, step: 4, decimals: 0 });
+      addSlider({ key: 'innerRadius', label: 'Inner Radius', min: 0.08, max: 0.45, step: 0.01 });
+      addSlider({ key: 'barHeight', label: 'Bar Height', min: 0.05, max: 0.40, step: 0.01 });
+      host.appendChild(createVizCheckboxRow('ミラー対称 (Mirror Symmetry)', 'ringMirror'));
+    } else if (selectedVizMode === 'viz-bars') {
+      addSlider({ key: 'eqCount', label: 'Bar Count', min: 16, max: 128, step: 4, decimals: 0 });
+      addSlider({ key: 'eqGap', label: 'Bar Gap', min: 0, max: 0.80, step: 0.05 });
+      host.appendChild(createVizCheckboxRow('ピークホールド表示 (Peak Hold)', 'eqPeakHold'));
+      host.appendChild(createVizSelectRow('Layout', 'eqLayout', [
+        ['bottom', 'Bottom Up'],
+        ['mirror', 'Center Mirror'],
+        ['stereo', 'Stereo Split'],
+      ]));
+    } else if (selectedVizMode === 'viz-scope') {
+      addSlider({ key: 'scopeLineWidth', label: 'Scope Width', min: 0.5, max: 8, step: 0.25 });
+      addSlider({ key: 'scopeAmp', label: 'Amplitude', min: 0.1, max: 2, step: 0.05 });
+      host.appendChild(createVizSelectRow('Scope Mode', 'scopeMode', [
+        ['wave', 'Single Wave'],
+        ['mirror', 'Mirror Wave'],
+        ['xy', 'XY Lissajous'],
+      ]));
+      host.appendChild(createVizCheckboxRow('トリガー安定化 (Trigger Lock)', 'scopeTrigger'));
+    } else if (selectedVizMode === 'viz-radar') {
+      addSlider({ key: 'radarSweepSpeed', label: 'Sweep Speed', min: 0.1, max: 4, step: 0.05 });
+      addSlider({ key: 'radarRings', label: 'Rings', min: 2, max: 8, step: 1, decimals: 0 });
+      addSlider({ key: 'radarTrailDecay', label: 'Trail Decay', min: 0.5, max: 0.98, step: 0.02 });
+      addSlider({ key: 'radarBlipThresh', label: 'Blip Thresh', min: 0.1, max: 0.95, step: 0.05 });
+    }
+  }
+
+  document.getElementById('btnResetVizParams').onclick = () => {
+    if (!MK || !MK.DEFAULT_VIZ_PARAMS) return;
+    MK.setVizParams(MK.DEFAULT_VIZ_PARAMS);
+    saveVizParams();
+    renderVizCommonControls();
+    renderVizSpecificControls();
+    showSetToast('AUDIO VIZ パラメータをデフォルトに戻しました');
+  };
+
+  renderVizCommonControls();
+  renderVizSpecificControls();
+  syncVizRouteButtons();
 
   // ---------------- DJ Logo Overlay (Fit Mode + Keying + IndexedDB Cache Library) & Master Post-FX Dock ----------------
   const LOGO_PARAM_DEFAULTS = { scale: 1.0, opacity: 0.95, x: 0.0, y: 0.0, glow: 0.35 };
@@ -5738,7 +6712,10 @@ YUGEN</textarea>
     const a = engine.slots.A.id ? engine.slots.A.id.slice(0, 20) : 'NONE';
     const b = engine.slots.B.id ? engine.slots.B.id.slice(0, 20) : 'NONE';
     const fx = engine.slots.FX.id ? engine.slots.FX.id.slice(0, 14) : 'OFF';
-    document.getElementById('activeBadge').textContent = `A: ${a} | B: ${b} | FX: ${fx}`;
+    const ov = engine.slots.OVERLAY && engine.slots.OVERLAY.id ? ` | OV: ${engine.slots.OVERLAY.id.slice(0, 12)}` : '';
+    document.getElementById('activeBadge').textContent = `A: ${a} | B: ${b} | FX: ${fx}${ov}`;
+    if (typeof syncMediaRouteButtons === 'function') syncMediaRouteButtons();
+    if (typeof syncVizRouteButtons === 'function') syncVizRouteButtons();
   }
 
   function createUniformSliderRow({ label, min, max, step, defaultVal, decimals = 2, getValue, setValue }) {

@@ -40,7 +40,7 @@ const hudMat = new THREE.ShaderMaterial({
         vec2 center = vUv - 0.5;
         float angle = atan(center.y, center.x);
         float dist = length(center);
-        float dash = sin(angle * 20.0 + uTime * 3.0);
+        float dash = sin(angle * 20.0 + uTime * 2.5);
         if (dash < 0.2) discard;
         vec3 col = mix(uColor1, uColor2, sin(uTime + dist * 10.0) * 0.5 + 0.5);
         col *= (0.6 + uKick * 0.8);
@@ -218,7 +218,7 @@ function animate() {
         analyser.getByteFrequencyData(dataArray);
         audioKick = dataArray[2] / 255.0;
     } else {
-        audioKick = Math.pow(Math.max(Math.sin(time * 138.0 / 60.0 * Math.PI * 2), 0), 16) * 0.8;
+        audioKick = Math.pow(Math.max(Math.sin(time * 2.5 / 60.0 * Math.PI * 2), 0), 16) * 0.8;
     }
     kickVal = THREE.MathUtils.lerp(kickVal, audioKick, 1.0 - Math.exp(-delta * 12.0));
 

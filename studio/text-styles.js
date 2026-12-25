@@ -1,3 +1,7 @@
+/*!
+ * Copyright (c) DJ/VJ Manabirds. All rights reserved.
+ * Unauthorized reproduction, redistribution, AI/ML training, scraping, or reverse engineering is prohibited.
+ */
 // Shared definitions for 52 Rich Typography Styles, 12 Kinetic Motion Modes,
 // Phrase Bank, and Curated Composite Shader Presets (English-only).
 window.VJTextCatalog = (function () {
@@ -157,5 +161,199 @@ window.VJTextCatalog = (function () {
     },
   ];
 
-  return { STYLES, MOTION_MODES, PHRASES, BLEND_MODES, COMPOSITE_PRESETS };
+  // Lightweight pure-CSS visual preview generator for the 52 typography styles
+  // Returns { boxBg, boxBorder, overlayBg, textStyle } with safe fallback for unknown styles.
+  const STYLE_EFFECT_KINDS = {
+    0: 'clean', 1: 'neon', 2: 'chrome', 3: 'gold', 4: 'sumi',
+    5: 'urushi', 6: 'washi', 7: 'kintsugi', 8: 'sakura-foil', 9: 'ukiyoe',
+    10: 'glitch', 11: 'holo', 12: 'wireframe', 13: 'matrix', 14: 'led-dot',
+    15: 'plasma', 16: 'crt', 17: 'synthwave', 18: 'acid-grid', 19: 'strobe',
+    20: 'magma', 21: 'blue-flame', 22: 'ice', 23: 'caustics', 24: 'nebula',
+    25: 'aurora', 26: 'lightning', 27: 'biolum', 28: 'sakura-wind', 29: 'eclipse',
+    30: 'mercury', 31: 'diamond', 32: 'titanium', 33: 'pearl', 34: 'damascus',
+    35: 'obsidian', 36: 'rose-gold', 37: 'jade', 38: 'copper', 39: 'candy',
+    40: 'halftone', 41: 'vaporwave', 42: 'pop-art', 43: 'rainbow', 44: 'thermal',
+    45: 'stripes', 46: 'echo', 47: 'shockwave', 48: 'pixel', 49: 'mirror',
+    50: 'laser-bloom', 51: 'supernova'
+  };
+
+  function getStylePreview(style) {
+    const s = style || { id: -1, group: '', name: '', main: '#ffffff', accent: '#38bdf8' };
+    const main = s.main || '#ffffff';
+    const accent = s.accent || '#38bdf8';
+    const kind = STYLE_EFFECT_KINDS[s.id] || 'fallback';
+
+    let boxBg = `radial-gradient(circle at 50% 55%, ${accent}26 0%, #070b12 76%)`;
+    let overlayBg = 'none';
+    let textCss = `color:${main};text-shadow:0 0 8px ${accent}88;`;
+
+    switch (kind) {
+      case 'clean':
+        boxBg = 'linear-gradient(180deg, #0b1220 0%, #070b12 100%)';
+        textCss = `color:#ffffff;text-shadow:0 1px 0 rgba(0,0,0,0.9), 0 0 10px ${accent}55;`;
+        break;
+      case 'neon':
+        boxBg = `radial-gradient(circle at 50% 55%, ${main}26 0%, ${accent}18 45%, #070b12 80%)`;
+        textCss = `color:#ecfeff;text-shadow:0 0 4px #fff, 0 0 10px ${main}, 0 0 20px ${accent};`;
+        break;
+      case 'chrome':
+      case 'mercury':
+      case 'titanium':
+        boxBg = `linear-gradient(160deg, #111827 0%, #070b12 60%, ${accent}22 100%)`;
+        textCss = `background:linear-gradient(180deg,#ffffff 0%,#cbd5e1 44%,#475569 52%,#f8fafc 75%,${accent} 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.85));`;
+        break;
+      case 'gold':
+        boxBg = 'radial-gradient(circle at 50% 50%, rgba(251,191,36,0.22) 0%, #070b12 78%)';
+        textCss = 'background:linear-gradient(180deg,#fffbeb 0%,#ffd75e 38%,#b45309 62%,#fde047 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 6px rgba(251,191,36,0.5));';
+        break;
+      case 'sumi':
+        boxBg = 'linear-gradient(135deg, #1c1917 0%, #0b0d12 70%, #292524 100%)';
+        overlayBg = 'radial-gradient(circle at 82% 24%, rgba(220,38,38,0.45) 0 4px, transparent 5px)';
+        textCss = 'color:#f8fafc;text-shadow:0 0 6px rgba(248,250,252,0.35), 2px 2px 0 #090d14;letter-spacing:0.1em;';
+        break;
+      case 'urushi':
+        boxBg = 'linear-gradient(135deg, #1a070b 0%, #070b12 75%)';
+        textCss = 'background:linear-gradient(180deg,#ff6b6b 0%,#ef233c 55%,#991b1b 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 6px rgba(239,35,60,0.55));';
+        break;
+      case 'washi':
+        boxBg = 'linear-gradient(135deg, #27221c 0%, #14110e 100%)';
+        overlayBg = 'repeating-linear-gradient(45deg, rgba(245,239,224,0.04) 0 2px, transparent 2px 6px)';
+        textCss = 'color:#f5efe0;text-shadow:0 1px 0 #000, 0 -1px 0 rgba(255,255,255,0.25);';
+        break;
+      case 'kintsugi':
+        boxBg = 'linear-gradient(135deg, #0f172a 0%, #070b12 100%)';
+        overlayBg = 'linear-gradient(122deg, transparent 44%, rgba(251,191,36,0.55) 45%, rgba(251,191,36,0.55) 47%, transparent 48%)';
+        textCss = 'color:#e2e8f0;text-shadow:0 0 7px rgba(251,191,36,0.8), 1px 1px 0 #b45309;';
+        break;
+      case 'sakura-foil':
+      case 'sakura-wind':
+        boxBg = 'radial-gradient(circle at 50% 50%, rgba(244,114,182,0.24) 0%, #070b12 78%)';
+        textCss = 'background:linear-gradient(180deg,#fff1f7 0%,#ff7eb6 50%,#f472b6 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 7px rgba(255,126,182,0.55));';
+        break;
+      case 'ukiyoe':
+        boxBg = 'linear-gradient(180deg, #0c1e3e 0%, #070b12 72%, rgba(220,38,38,0.18) 100%)';
+        textCss = 'color:#f8fafc;-webkit-text-stroke:0.8px #dc2626;text-shadow:2px 2px 0 #1d4ed8;';
+        break;
+      case 'glitch':
+        boxBg = 'linear-gradient(180deg, #070b12 0%, #0d1220 100%)';
+        overlayBg = 'repeating-linear-gradient(0deg, rgba(255,255,255,0.04) 0 1px, transparent 1px 4px)';
+        textCss = 'color:#f8fafc;text-shadow:-2px 0 #00f5ff, 2px 0 #ff006e;';
+        break;
+      case 'holo':
+      case 'rainbow':
+        boxBg = 'radial-gradient(circle at 50% 50%, rgba(167,139,250,0.22) 0%, #070b12 78%)';
+        overlayBg = 'repeating-linear-gradient(0deg, rgba(34,211,238,0.05) 0 1px, transparent 1px 3px)';
+        textCss = 'background:linear-gradient(90deg,#00f5ff,#a78bfa,#ff00cc,#fde047);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 6px rgba(167,139,250,0.5));';
+        break;
+      case 'wireframe':
+        boxBg = '#060a12';
+        overlayBg = 'linear-gradient(rgba(0,240,255,0.11) 1px, transparent 1px), linear-gradient(90deg, rgba(0,240,255,0.11) 1px, transparent 1px)';
+        textCss = 'color:transparent;-webkit-text-stroke:1.1px #00f0ff;text-shadow:0 0 8px rgba(255,42,133,0.45);';
+        break;
+      case 'matrix':
+        boxBg = 'linear-gradient(180deg, #03150a 0%, #070b12 100%)';
+        overlayBg = 'repeating-linear-gradient(90deg, rgba(34,197,94,0.09) 0 2px, transparent 2px 7px)';
+        textCss = 'color:#bbf7d0;text-shadow:0 0 8px #22c55e, 0 0 16px #16a34a;';
+        break;
+      case 'led-dot':
+      case 'halftone':
+        boxBg = '#070b12';
+        overlayBg = `radial-gradient(${main}33 1px, transparent 1.2px)`;
+        textCss = `color:${main};text-shadow:0 0 8px ${accent};`;
+        break;
+      case 'crt':
+        boxBg = 'linear-gradient(180deg, #041712 0%, #070b12 100%)';
+        overlayBg = 'repeating-linear-gradient(0deg, rgba(52,211,153,0.12) 0 1px, transparent 1px 3px)';
+        textCss = 'color:#6ee7b7;text-shadow:-1px 0 #06b6d4, 1px 0 #10b981, 0 0 10px #34d399;';
+        break;
+      case 'synthwave':
+        boxBg = 'linear-gradient(180deg, #1b0a2a 0%, #070b12 65%, rgba(0,229,255,0.14) 100%)';
+        textCss = 'background:linear-gradient(180deg,#00e5ff 0%,#ffffff 46%,#ff2e93 52%,#7c3aed 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 7px rgba(255,46,147,0.6));';
+        break;
+      case 'acid-grid':
+        boxBg = '#070d08';
+        overlayBg = 'linear-gradient(rgba(163,230,53,0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(6,182,212,0.12) 1px, transparent 1px)';
+        textCss = 'color:#bef264;text-shadow:0 0 8px #a3e635, 1px 1px 0 #06b6d4;';
+        break;
+      case 'strobe':
+      case 'supernova':
+        boxBg = `radial-gradient(circle at 50% 50%, #ffffff40 0%, ${accent}30 38%, #070b12 78%)`;
+        textCss = `color:#ffffff;text-shadow:0 0 6px #fff, 0 0 14px ${accent}, 0 0 22px ${accent};`;
+        break;
+      case 'plasma':
+      case 'nebula':
+      case 'biolum':
+      case 'blue-flame':
+      case 'lightning':
+        boxBg = `radial-gradient(circle at 35% 50%, ${main}2b 0%, transparent 55%), radial-gradient(circle at 68% 50%, ${accent}2b 0%, #070b12 75%)`;
+        textCss = `color:${main};text-shadow:0 0 5px #fff8, 0 0 11px ${main}, 0 0 18px ${accent};`;
+        break;
+      case 'magma':
+      case 'thermal':
+      case 'eclipse':
+        boxBg = `radial-gradient(circle at 50% 60%, ${main}38 0%, ${accent}1a 48%, #070b12 80%)`;
+        textCss = `background:linear-gradient(180deg,#fef08a 0%,${main} 55%,${accent} 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 8px ${main}aa);`;
+        break;
+      case 'ice':
+      case 'caustics':
+      case 'diamond':
+        boxBg = `radial-gradient(circle at 50% 45%, rgba(186,230,253,0.22) 0%, #06101c 80%)`;
+        textCss = `background:linear-gradient(180deg,#ffffff 0%,#bae6fd 50%,${accent} 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 6px rgba(56,189,248,0.65));`;
+        break;
+      case 'aurora':
+        boxBg = 'linear-gradient(125deg, #070b12 10%, rgba(52,211,153,0.24) 45%, rgba(129,140,248,0.26) 75%, #070b12 100%)';
+        textCss = 'background:linear-gradient(90deg,#6ee7b7,#34d399,#818cf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 7px rgba(52,211,153,0.55));';
+        break;
+      case 'pearl':
+      case 'rose-gold':
+      case 'jade':
+      case 'copper':
+      case 'damascus':
+      case 'obsidian':
+      case 'candy':
+        boxBg = `linear-gradient(145deg, ${accent}22 0%, #070b12 65%, ${main}1a 100%)`;
+        textCss = `background:linear-gradient(180deg,#ffffff 0%,${main} 52%,${accent} 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 5px ${main}66);`;
+        break;
+      case 'vaporwave':
+        boxBg = 'linear-gradient(135deg, rgba(34,211,238,0.22) 0%, #070b12 52%, rgba(244,114,182,0.22) 100%)';
+        textCss = 'color:#f8fafc;text-shadow:-1.5px 1.5px 0 #f472b6, 1.5px -1.5px 0 #22d3ee;';
+        break;
+      case 'pop-art':
+        boxBg = 'linear-gradient(135deg, #1f1606 0%, #070b12 100%)';
+        textCss = 'color:#fde047;-webkit-text-stroke:0.7px #000;text-shadow:2px 2px 0 #ef4444;';
+        break;
+      case 'stripes':
+        boxBg = '#070b12';
+        overlayBg = 'repeating-linear-gradient(-45deg, rgba(0,229,255,0.12) 0 4px, transparent 4px 10px)';
+        textCss = 'color:#ffffff;text-shadow:0 0 8px #00e5ff;';
+        break;
+      case 'echo':
+        boxBg = '#070b12';
+        textCss = 'color:#ffffff;text-shadow:-3px 0 0 rgba(0,245,255,0.65), 3px 0 0 rgba(255,0,127,0.65), 0 0 10px rgba(0,245,255,0.5);';
+        break;
+      case 'shockwave':
+      case 'laser-bloom':
+        boxBg = `radial-gradient(circle at 50% 50%, ${main}30 0%, transparent 45%, ${accent}22 65%, #070b12 85%)`;
+        textCss = `color:#ffffff;text-shadow:0 0 6px ${main}, 0 0 14px ${accent};`;
+        break;
+      case 'pixel':
+        boxBg = '#090b16';
+        overlayBg = 'linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px)';
+        textCss = 'color:#fde047;text-shadow:2px 2px 0 #ec4899;font-family:Consolas,"Courier New",monospace;letter-spacing:0.08em;';
+        break;
+      case 'mirror':
+        boxBg = 'linear-gradient(135deg, #1e293b 0%, #070b12 50%, #0f172a 100%)';
+        overlayBg = 'linear-gradient(135deg, transparent 46%, rgba(255,255,255,0.18) 50%, transparent 54%)';
+        textCss = 'background:linear-gradient(160deg,#ffffff 0%,#94a3b8 48%,#38bdf8 52%,#f8fafc 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;';
+        break;
+      default:
+        boxBg = `radial-gradient(circle at 50% 50%, ${accent}28 0%, #070b12 78%)`;
+        textCss = `background:linear-gradient(180deg,#ffffff 0%,${main} 60%,${accent} 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 6px ${accent}55);`;
+        break;
+    }
+
+    return { boxBg, overlayBg, textCss };
+  }
+
+  return { STYLES, MOTION_MODES, PHRASES, BLEND_MODES, COMPOSITE_PRESETS, getStylePreview };
 })();

@@ -1,37 +1,26 @@
-/*{ "ISFVSN": "2.0", "TYPE": "FF_SOURCE", "DESCRIPTION": "Full frame rich crystal facet refraction with prismatic diamond sparkles for Layer 4.", "INPUTS": [ { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.0, "MAX": 2.5 }, { "NAME": "uScale", "TYPE": "float", "DEFAULT": 4.0, "MIN": 1.5, "MAX": 10.0 }, { "NAME": "uDispersion", "TYPE": "float", "DEFAULT": 0.04, "MIN": 0.0, "MAX": 0.15 }, { "NAME": "uSparkle", "TYPE": "float", "DEFAULT": 1.4, "MIN": 0.3, "MAX": 3.0 }, { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 } ] }*/
-float hash(vec2 p) {
-    return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
-}
-
+/*{ "ISFVSN": "2.0", "TYPE": "SOURCE", "DESCRIPTION": "Prismatic crystal facets with chromatic dispersion and caustic light rays", "INPUTS": [ { "NAME": "speed", "TYPE": "float", "DEFAULT": 0.8, "MIN": 0.0, "MAX": 3.0 }, { "NAME": "hueShift", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }, { "NAME": "facetScale", "TYPE": "float", "DEFAULT": 4.0, "MIN": 1.0, "MAX": 10.0 }, { "NAME": "dispersion", "TYPE": "float", "DEFAULT": 0.03, "MIN": 0.0, "MAX": 0.1 }, { "NAME": "glowIntensity", "TYPE": "float", "DEFAULT": 0.9, "MIN": 0.1, "MAX": 1.5 }, { "NAME": "primaryColor", "TYPE": "color", "DEFAULT": [0.0, 0.9, 1.0, 1.0] } ] }*/
 void main() {
     vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-    float t = mod(TIME * uSpeed, 8.0) * 0.785398;
-    vec2 tRot = vec2(cos(t), sin(t));
+    float t = mod(TIME * speed, 8.0) * 0.785398;
     
-    vec2 p = uv * uScale;
-    p = mat2(tRot.x, -tRot.y, tRot.y, tRot.x) * p;
+    vec2 p = uv * facetScale;
+    p = mat2(cos(t*0.2), -sin(t*0.2), sin(t*0.2), cos(t*0.2)) * p;
     
-    vec2 ip = floor(p);
-    vec2 fp = fract(p) - 0.5;
+    vec2 g = floor(p);
+    vec2 f = fract(p) - 0.5;
     
-    float n = hash(ip);
-    vec2 facetNormal = normalize(fp + (vec2(n, hash(ip + 1.1)) - 0.5) * 0.8);
+    float d = 1.0;
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            vec2 o = vec2(float(x), float(y));
+            vec2 r = o + sin(g + o + t) * 0.5 - f;
+            d = min(d, dot(r, r));
+        }
+    }
     
-    vec3 lightDir = normalize(vec3(0.5, 0.8, 1.0));
-    float ndl = max(dot(vec3(facetNormal, 0.5), lightDir), 0.0);
-    
-    float sparkleBoost = pow(clamp(uAudioHigh, 0.0, 1.0), 2.5) * 2.0;
-    float glint = pow(ndl, 8.0) * uSparkle * (1.0 + sparkleBoost);
-    
-    vec3 col = vec3(0.0);
-    col.r += pow(max(0.0, 1.0 - abs(fp.x + fp.y)), 3.0) * (0.5 + uDispersion);
-    col.g += pow(max(0.0, 1.0 - abs(fp.x - fp.y)), 3.0);
-    col.b += pow(max(0.0, 1.0 - abs(fp.x)), 3.0) * (1.0 - uDispersion);
-    
-    col *= (0.2 + n * 0.8);
-    col += vec3(glint * 1.2);
-    
-    col += vec3(0.05, 0.15, 0.3) * (1.0 - length(uv));
+    float caustic = pow(1.0 - sqrt(d), 3.0);
+    vec3 col = primaryColor.rgb * caustic * glowIntensity;
+    col += vec3(sin(d*10.0 + hueShift*6.28), cos(d*8.0), sin(d*12.0 + t)) * 0.3;
     
     gl_FragColor = vec4(col, 1.0);
 }

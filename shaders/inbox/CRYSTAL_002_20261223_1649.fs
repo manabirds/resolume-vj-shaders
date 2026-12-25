@@ -1,57 +1,40 @@
-/*{
-  "ISFVSN": "2.0",
-  "DESCRIPTION": "Faceted crystal refraction with prismatic diamond sparkles and chromatic dispersion.",
-  "INPUTS": [
-    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.0, "MAX": 2.5 },
-    { "NAME": "uScale", "TYPE": "float", "DEFAULT": 4.0, "MIN": 1.5, "MAX": 10.0 },
-    { "NAME": "uDispersion", "TYPE": "float", "DEFAULT": 0.04, "MIN": 0.0, "MAX": 0.15 },
-    { "NAME": "uSparkle", "TYPE": "float", "DEFAULT": 1.4, "MIN": 0.3, "MAX": 3.0 },
-    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }
-  ]
-}*/
-float shapeAudio(float a) { return pow(clamp(a, 0.0, 1.0), 2.5); }
-
-float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-
-vec3 facetNormal(vec2 p, float t) {
-  vec2 id = floor(p);
-  vec2 f = fract(p) - 0.5;
-  float h1 = hash2(id);
-  float h2 = hash2(id + vec2(13.0, 7.0));
-  float ang = h1 * 6.2831853 + t * (h2 - 0.5) * 2.0;
-  vec2 n2 = vec2(cos(ang), sin(ang)) * length(f);
-  return normalize(vec3(n2, 0.4));
+/*{ "ISFVSN": "2.0", "TYPE": "SOURCE", "DESCRIPTION": "Dazzling Prismatic Crystal & Diamond Facet VJ visual with chromatic dispersion.", "INPUTS": [ { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.7, "MIN": 0.0, "MAX": 3.0 }, { "NAME": "uScale", "TYPE": "float", "DEFAULT": 3.5, "MIN": 1.0, "MAX": 8.0 }, { "NAME": "uDispersion", "TYPE": "float", "DEFAULT": 0.05, "MIN": 0.01, "MAX": 0.15 }, { "NAME": "uAudioMed", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 } ] }*/
+#define PI 3.14159265359
+vec2 hash2(vec2 p) {
+    p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+    return fract(sin(p) * 43758.5453);
 }
-
 void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-  float loopT = mod(TIME * uSpeed, 8.0) * 0.78539816;
-  float highReact = shapeAudio(uAudioHigh) * 2.2 + pow(0.5 + 0.5 * cos(phase * 6.2831853), 4.0) * 0.4;
-
-  mat2 rot = mat2(cos(loopT * 0.2), -sin(loopT * 0.2), sin(loopT * 0.2), cos(loopT * 0.2));
-  vec2 p = rot * uv * uScale;
-  p = abs(fract(p * 0.5) * 2.0 - 1.0) * uScale;
-
-  vec3 lightDir = normalize(vec3(cos(loopT), sin(loopT), 1.2));
-  vec3 nR = facetNormal(p + vec2(uDispersion, 0.0), loopT);
-  vec3 nG = facetNormal(p, loopT);
-  vec3 nB = facetNormal(p - vec2(uDispersion, 0.0), loopT);
-
-  float diffR = max(dot(nR, lightDir), 0.0);
-  float diffG = max(dot(nG, lightDir), 0.0);
-  float diffB = max(dot(nB, lightDir), 0.0);
-
-  float specR = pow(diffR, 24.0);
-  float specG = pow(diffG, 24.0);
-  float specB = pow(diffB, 24.0);
-
-  vec3 colBase = mix(vec3(0.05, 0.12, 0.35), vec3(0.8, 0.1, 0.6), uv.y + 0.5);
-  vec3 col = colBase * 0.5 + vec3(diffR * 0.2, diffG * 0.3, diffB * 0.4);
-
-  vec3 sparkleCol = vec3(specR, specG, specB) * uSparkle * (2.0 + highReact * 2.5);
-  col += sparkleCol;
-  col += vec3(1.0) * pow(min(specR, min(specG, specB)), 2.0) * (1.5 + highReact);
-
-  col = col / (col + vec3(1.0));
-  gl_FragColor = vec4(col, 1.0);
+    vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
+    float t = mod(TIME * uSpeed, 8.0) * (2.0 * PI / 8.0);
+    vec2 p = uv * uScale;
+    mat2 rot = mat2(cos(t * 0.3), -sin(t * 0.3), sin(t * 0.3), cos(t * 0.3));
+    p = rot * p;
+    vec2 n = floor(p);
+    vec2 f = fract(p);
+    float mDist = 8.0;
+    vec2 mPoint = vec2(0.0);
+    for (int j = -1; j <= 1; j++) {
+        for (int i = -1; i <= 1; i++) {
+            vec2 g = vec2(float(i), float(j));
+            vec2 o = hash2(n + g);
+            o = 0.5 + 0.5 * sin(t + 6.2831 * o);
+            vec2 r = g + o - f;
+            float d = dot(r, r);
+            if (d < mDist) {
+                mDist = d;
+                mPoint = r;
+            }
+        }
+    }
+    float audio = pow(clamp(uAudioMed, 0.0, 1.0), 2.5);
+    float facet = smoothstep(0.0, 0.8, sqrt(mDist));
+    vec3 col = vec3(0.0);
+    col.r = sin(facet * 12.0 + t) * 0.5 + 0.5;
+    col.g = sin(facet * 12.0 + t + 2.094) * 0.5 + 0.5;
+    col.b = sin(facet * 12.0 + t + 4.188) * 0.5 + 0.5;
+    col *= (1.0 - facet) * (1.2 + audio * 1.5);
+    col += vec3(pow(1.0 - sqrt(mDist), 4.0)) * vec3(0.8, 0.9, 1.0);
+    col = col / (1.0 + col);
+    gl_FragColor = vec4(col, 1.0);
 }
