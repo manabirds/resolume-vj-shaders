@@ -1086,6 +1086,32 @@
   .rec-pop-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); }
   .rec-pop-row select { width: 112px; padding: 3px 6px; font-size: 11px; }
   .rec-pop-fmt { font-size: 10px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 6px; word-break: break-all; }
+  .rec-pop-actions { display: flex; gap: 6px; padding-top: 4px; }
+  .rec-pop-actions button { flex: 1; font-size: 11px; padding: 5px 8px; }
+  .sh-act-export { border-color: rgba(6, 182, 212, 0.45); color: #67e8f9; }
+  .sh-act-export:hover { background: rgba(6, 182, 212, 0.18); }
+  .deck-export-btn { margin-left: auto; font-size: 10px; padding: 2px 6px; line-height: 1.2; border-color: rgba(6, 182, 212, 0.45); color: #67e8f9; }
+  .deck-export-btn:hover { background: rgba(6, 182, 212, 0.18); }
+
+  /* Exclusive Export Mode Modal */
+  .export-modal-overlay {
+    position: fixed; inset: 0; z-index: 9999;
+    background: rgba(5, 8, 17, 0.82); backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center;
+  }
+  .export-modal-overlay.open { display: flex; }
+  .export-modal {
+    width: min(400px, 92vw); background: #0f1623;
+    border: 1px solid var(--cyan); border-radius: 12px;
+    padding: 18px 20px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .export-modal-title { font-size: 14px; font-weight: 700; color: var(--cyan); display: flex; align-items: center; justify-content: space-between; }
+  .export-modal-meta { font-size: 11px; color: var(--muted); word-break: break-all; }
+  .export-progress-track { width: 100%; height: 10px; background: #1e293b; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+  .export-progress-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #06b6d4, #ec4899); transition: width 0.08s linear; }
+  .export-modal-stats { display: flex; justify-content: space-between; font-size: 11.5px; color: #e2e8f0; font-family: monospace; }
+  .export-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
 
   /* TEXT PARAMETER & TEXT EFFECTS Panel */
   .text-effects-row {
@@ -1889,10 +1915,27 @@
         <div id="recPopover" class="rec-pop" role="dialog" aria-label="動画録画設定">
           <div class="rec-pop-title"><span>🎬 Video Export</span><span id="recMimeBadge" style="font-size:10px;color:#86efac;">AUTO</span></div>
           <label class="rec-pop-row">
+            <span>対象 (Target)</span>
+            <select id="recTargetSel">
+              <option value="program" selected>Program (Mix)</option>
+              <option value="A">Deck A (Solo)</option>
+              <option value="B">Deck B (Solo)</option>
+            </select>
+          </label>
+          <label class="rec-pop-row">
+            <span>解像度</span>
+            <select id="recResSel">
+              <option value="canvas">Canvas (Live)</option>
+              <option value="1280x720" selected>1280x720 (720p)</option>
+              <option value="1920x1080">1920x1080 (1080p)</option>
+            </select>
+          </label>
+          <label class="rec-pop-row">
             <span>FPS</span>
             <select id="recFpsSel">
               <option value="30">30 fps</option>
               <option value="60" selected>60 fps</option>
+              <option value="120">120 fps (Offline)</option>
             </select>
           </label>
           <label class="rec-pop-row">
@@ -1900,17 +1943,21 @@
             <select id="recBitrateSel">
               <option value="6000000" selected>Std (6 Mbps)</option>
               <option value="12000000">High (12 Mbps)</option>
+              <option value="24000000">Ultra (24 Mbps)</option>
             </select>
           </label>
           <label class="rec-pop-row">
-            <span>自動停止</span>
+            <span>自動停止 / 尺</span>
             <select id="recTimerSel">
-              <option value="0" selected>Manual</option>
+              <option value="0" selected>Manual (Live)</option>
               <option value="4">4s</option>
               <option value="8">8s</option>
               <option value="16">16s</option>
             </select>
           </label>
+          <div class="rec-pop-actions">
+            <button id="btnOfflineExport" type="button" class="ok" title="ライブ描画を一時停止して高品質オフライン書き出し (WebCodecs)">🎬 Offline Export</button>
+          </div>
           <div class="rec-pop-fmt" id="recFmtHint">形式: 検出中...</div>
         </div>
       </div>
@@ -2695,10 +2742,32 @@ YUGEN</textarea>
   </div>
 </div>
 
+<!-- Exclusive Export Mode Progress Modal -->
+<div id="exportModalOverlay" class="export-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+  <div class="export-modal">
+    <div class="export-modal-title">
+      <span id="exportModalTitle">🎬 Rendering Export...</span>
+      <span id="exportModalPercent" style="font-size:12px;color:#86efac;">0%</span>
+    </div>
+    <div id="exportModalMeta" class="export-modal-meta">Preparing...</div>
+    <div class="export-progress-track">
+      <div id="exportProgressBar" class="export-progress-bar"></div>
+    </div>
+    <div class="export-modal-stats">
+      <span id="exportProgressFrames">0 / 0</span>
+      <span id="exportProgressEta">--</span>
+    </div>
+    <div class="export-modal-actions">
+      <button id="btnExportCancel" type="button" class="mag sm">Cancel</button>
+    </div>
+  </div>
+</div>
+
 <script src="qr.js"></script>
 <script src="text-styles.js"></script>
 <script src="media-sources.js"></script>
 <script src="isf-engine.js"></script>
+<script src="video-exporter.js"></script>
 <script>
 /*!
  * Kiwami VJ-Deck — Proprietary Visual Engine Controller
@@ -2717,7 +2786,11 @@ YUGEN</textarea>
   // Initialize default built-in DJ Logo
   engine.setLogoDataUrl(MK.makeBuiltInLogoDataUrl('cyber-ring'));
 
+  let exportActive = false;
+  let mainRafId = 0;
+
   function fitPreview() {
+    if (exportActive) return;
     const rect = canvas.parentElement.getBoundingClientRect();
     engine.resize(Math.max(640, Math.round(rect.width * devicePixelRatio * 0.72)), Math.max(360, Math.round(rect.height * devicePixelRatio * 0.72)));
   }
@@ -6628,7 +6701,7 @@ YUGEN</textarea>
               <button class="sm sh-fav ${isFav ? 'amber' : ''}" data-act="fav" aria-label="Toggle favorite">${isFav ? '★' : '☆'}</button>
             </div>
             <div class="sh-actions">
-              ${!it.fx ? `<button class="sm" data-act="A">→ A</button><button class="sm mag" data-act="B">→ B</button>` : ''}
+              ${!it.fx ? `<button class="sm" data-act="A">→ A</button><button class="sm mag" data-act="B">→ B</button><button class="sm sh-act-export" data-act="export" title="この素材を単体動画書き出し (Offline)">🎬</button>` : ''}
               ${it.fx ? `<button class="sm amber" data-act="FX">→ FX</button>` : `<button class="sm" data-act="FX">FX</button>`}
             </div>
           </div>
@@ -6660,6 +6733,10 @@ YUGEN</textarea>
             if (favorites.has(it.id)) favorites.delete(it.id); else favorites.add(it.id);
             localStorage.setItem('kiwami_vj_deck_favs', JSON.stringify([...favorites]));
             renderCatalogList();
+          } else if (act === 'export') {
+            if (typeof runOfflineVideoExport === 'function') {
+              runOfflineVideoExport({ targetMode: 'asset', item: it, label: it.id });
+            }
           } else {
             assignSlot(act, it);
           }
@@ -6834,8 +6911,28 @@ YUGEN</textarea>
     badgeEl.textContent = badgeText;
     if (s.error) badgeEl.style.color = '#fca5a5';
 
+    const badgeRow = document.createElement('div');
+    badgeRow.style.display = 'flex';
+    badgeRow.style.alignItems = 'center';
+    badgeRow.style.gap = '6px';
+    badgeRow.appendChild(badgeEl);
+    if ((slotName === 'A' || slotName === 'B') && (s.id || s.mediaType)) {
+      const soloExpBtn = document.createElement('button');
+      soloExpBtn.type = 'button';
+      soloExpBtn.className = 'sm deck-export-btn';
+      soloExpBtn.textContent = '🎬 Export';
+      soloExpBtn.title = `${slotLabel} を単体動画書き出し (Offline)`;
+      soloExpBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (typeof runOfflineVideoExport === 'function') {
+          runOfflineVideoExport({ targetMode: slotName, label: `${slotLabel}: ${s.id || 'Solo'}` });
+        }
+      };
+      badgeRow.appendChild(soloExpBtn);
+    }
+
     meta.appendChild(titleRow);
-    meta.appendChild(badgeEl);
+    meta.appendChild(badgeRow);
 
     head.appendChild(thumbBox);
     head.appendChild(meta);
@@ -7961,11 +8058,22 @@ YUGEN</textarea>
   const btnRec = document.getElementById('btnRec');
   const btnRecCfg = document.getElementById('btnRecCfg');
   const recPopover = document.getElementById('recPopover');
+  const recTargetSel = document.getElementById('recTargetSel');
+  const recResSel = document.getElementById('recResSel');
   const recFpsSel = document.getElementById('recFpsSel');
   const recBitrateSel = document.getElementById('recBitrateSel');
   const recTimerSel = document.getElementById('recTimerSel');
   const recMimeBadge = document.getElementById('recMimeBadge');
   const recFmtHint = document.getElementById('recFmtHint');
+  const btnOfflineExport = document.getElementById('btnOfflineExport');
+  const exportModalOverlay = document.getElementById('exportModalOverlay');
+  const exportModalTitle = document.getElementById('exportModalTitle');
+  const exportModalMeta = document.getElementById('exportModalMeta');
+  const exportModalPercent = document.getElementById('exportModalPercent');
+  const exportProgressBar = document.getElementById('exportProgressBar');
+  const exportProgressFrames = document.getElementById('exportProgressFrames');
+  const exportProgressEta = document.getElementById('exportProgressEta');
+  const btnExportCancel = document.getElementById('btnExportCancel');
 
   const REC_MIME_CANDIDATES = [
     { mime: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4', label: 'MP4 (H.264)' },
@@ -7994,11 +8102,12 @@ YUGEN</textarea>
     return `${m}:${s}`;
   }
 
-  function buildExportFilename(ext) {
+  function buildExportFilename(ext, label = '') {
     const d = new Date();
     const p = (n) => String(n).padStart(2, '0');
     const stamp = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
-    return `kiwami-vj-deck_${stamp}.${ext}`;
+    const safe = label ? '_' + String(label).replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) : '';
+    return `kiwami-vj-deck${safe}_${stamp}.${ext}`;
   }
 
   const canCaptureVideo = typeof window.MediaRecorder !== 'undefined' && typeof canvas.captureStream === 'function';
@@ -8144,9 +8253,233 @@ YUGEN</textarea>
   }
 
   btnRec.onclick = () => {
-    if (recState) stopVideoRecording();
-    else startVideoRecording();
+    if (exportActive) return;
+    if (recState) {
+      stopVideoRecording();
+      return;
+    }
+    const fps = parseInt(recFpsSel.value, 10) || 60;
+    const target = recTargetSel ? recTargetSel.value : 'program';
+    if (fps >= 120 || target !== 'program') {
+      runOfflineVideoExport({ targetMode: target });
+    } else {
+      startVideoRecording();
+    }
   };
+
+  let exportAbortRequested = false;
+
+  function pauseMainLoop() {
+    if (mainRafId) {
+      cancelAnimationFrame(mainRafId);
+      mainRafId = 0;
+    }
+  }
+
+  function resumeMainLoop() {
+    if (!exportActive && !mainRafId) {
+      prevFrameNow = 0;
+      mainRafId = requestAnimationFrame(loop);
+    }
+  }
+
+  function parseExportResolution() {
+    const val = recResSel ? recResSel.value : '1280x720';
+    if (val === 'canvas') {
+      return { width: engine.width, height: engine.height };
+    }
+    const parts = val.split('x');
+    const w = parseInt(parts[0], 10) || 1280;
+    const h = parseInt(parts[1], 10) || 720;
+    return { width: w, height: h };
+  }
+
+  function triggerBlobDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    try {
+      const a = document.createElement('a');
+      a.style.display = 'none';
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+  }
+
+  function updateExportModal(done, total, startedAtMs) {
+    const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+    exportModalPercent.textContent = `${pct}%`;
+    exportProgressBar.style.width = `${pct}%`;
+    exportProgressFrames.textContent = `${done} / ${total} frames`;
+    const elapsedSec = (performance.now() - startedAtMs) / 1000;
+    if (done > 0 && elapsedSec > 0.2) {
+      const remSec = Math.max(0, Math.round((elapsedSec / done) * (total - done)));
+      exportProgressEta.textContent = `ETA ${remSec}s`;
+    } else {
+      exportProgressEta.textContent = '--';
+    }
+  }
+
+  btnExportCancel.onclick = () => {
+    if (!exportActive) return;
+    exportAbortRequested = true;
+    btnExportCancel.disabled = true;
+    btnExportCancel.textContent = 'Cancelling...';
+  };
+
+  async function runOfflineVideoExport({ targetMode = 'program', item = null, label = '' } = {}) {
+    if (exportActive) return;
+    if (!window.VJVideoExporter || !window.VJVideoExporter.isWebCodecsSupported()) {
+      alert('このブラウザは WebCodecs (VideoEncoder) によるオフライン動画書き出しに非対応です。');
+      return;
+    }
+
+    if (recState) stopVideoRecording();
+    recPopover.classList.remove('open');
+    btnRecCfg.setAttribute('aria-expanded', 'false');
+
+    const fps = parseInt(recFpsSel.value, 10) || 60;
+    const bitrate = parseInt(recBitrateSel.value, 10) || 6000000;
+    const rawDur = parseInt(recTimerSel.value, 10) || 0;
+    const durationSec = rawDur > 0 ? rawDur : 8;
+    const { width, height } = parseExportResolution();
+    const displayLabel = label || (targetMode === 'A' ? `Deck A (${engine.slots.A.id || 'Solo'})` : targetMode === 'B' ? `Deck B (${engine.slots.B.id || 'Solo'})` : 'Program Mix');
+
+    exportActive = true;
+    exportAbortRequested = false;
+    pauseMainLoop();
+
+    const savedWidth = engine.width;
+    const savedHeight = engine.height;
+    const savedMasterTime = engine._masterTime;
+    const savedLastNow = engine._lastNow;
+    const savedFrame = engine._frame;
+    const savedOverlayOpacity = engine.slots.OVERLAY ? engine.slots.OVERLAY.opacity : 0.85;
+    const savedSnapshot = engine.exportStateSnapshot();
+
+    btnExportCancel.disabled = false;
+    btnExportCancel.textContent = 'Cancel';
+    exportModalTitle.textContent = '🎬 Rendering Export...';
+    exportModalMeta.textContent = `${displayLabel} · ${width}x${height} @ ${fps}fps · ${durationSec}s`;
+    updateExportModal(0, Math.round(durationSec * fps), performance.now());
+    exportModalOverlay.classList.add('open');
+
+    try {
+      const bypassNonTargetLayers = () => {
+        engine.slots.FX.mix = 0;
+        engine.state.text.enabled = false;
+        engine.state.logo.enabled = false;
+        if (engine.slots.OVERLAY) engine.slots.OVERLAY.opacity = 0;
+        Object.assign(engine.state.masterFx, {
+          feedback: 0,
+          kaleido: 0,
+          mirrorX: false,
+          mirrorY: false,
+          pixelate: 0,
+          scanlines: 0,
+          vignette: 0,
+          brightness: 1,
+          contrast: 1,
+          saturation: 1,
+          masterHue: 0,
+        });
+        Object.assign(engine.state.perf, {
+          blackout: false,
+          flash: 0,
+          strobe: false,
+          invert: false,
+          glitch: 0,
+          chroma: 0,
+        });
+      };
+
+      if (targetMode === 'asset' && item) {
+        await engine.loadShader('A', item);
+        engine.slots.A.opacity = 1;
+        engine.slots.B.opacity = 0;
+        engine.state.mix = 0;
+        bypassNonTargetLayers();
+      } else if (targetMode === 'A') {
+        engine.slots.A.opacity = 1;
+        engine.slots.B.opacity = 0;
+        engine.state.mix = 0;
+        bypassNonTargetLayers();
+      } else if (targetMode === 'B') {
+        engine.slots.A.opacity = 0;
+        engine.slots.B.opacity = 1;
+        engine.state.mix = 1;
+        bypassNonTargetLayers();
+      }
+
+      engine.resize(width, height);
+      const exportStartNow = performance.now();
+      engine._lastNow = exportStartNow;
+      engine._masterTime = 0;
+      const startedAtMs = performance.now();
+
+      const res = await window.VJVideoExporter.encodeOfflineWebm({
+        canvas,
+        width,
+        height,
+        fps,
+        bitrate,
+        durationSec,
+        yieldInterval: 4,
+        shouldAbort: () => exportAbortRequested,
+        onProgress: (done, total) => updateExportModal(done, total, startedAtMs),
+        renderFrame: (frameIdx, _totalFrames, elapsedMs) => {
+          const simNow = exportStartNow + elapsedMs;
+          if (audioMode === 'sim') {
+            const beatsTotal = (simNow * 0.001) * (engine.state.bpm / 60);
+            const beatPhase = beatsTotal % 1.0;
+            engine.state.audio.bass = Math.pow(Math.max(0, 1.0 - beatPhase * 2.8), 2.2);
+            engine.state.audio.mid = Math.pow(Math.max(0, 1.0 - ((beatPhase + 0.5) % 1.0) * 2.6), 2.0) * 0.75;
+            engine.state.audio.high = Math.pow(Math.max(0, 1.0 - ((beatPhase * 2.0) % 1.0) * 3.0), 2.5) * 0.65;
+            engine.state.audio.volume = Math.max(engine.state.audio.bass, engine.state.audio.mid);
+          }
+          engine.render(simNow);
+        },
+      });
+
+      if (!res.aborted && res.blob) {
+        triggerBlobDownload(res.blob, buildExportFilename(res.ext, displayLabel));
+      }
+    } catch (err) {
+      console.error('Offline video export failed:', err);
+      alert(`動画書き出しに失敗しました: ${err.message || err}`);
+    } finally {
+      try {
+        engine.resize(savedWidth, savedHeight);
+        await engine.applyStateSnapshot(savedSnapshot);
+        if (engine.slots.OVERLAY) engine.slots.OVERLAY.opacity = savedOverlayOpacity;
+        engine._masterTime = savedMasterTime;
+        engine._lastNow = performance.now();
+        engine._frame = savedFrame;
+        if (typeof syncMasterSlidersUI === 'function') syncMasterSlidersUI();
+        if (typeof syncTextUIFromState === 'function') syncTextUIFromState();
+        if (typeof syncLogoUI === 'function') syncLogoUI();
+        if (typeof syncMfxUI === 'function') syncMfxUI();
+        if (typeof updateActiveBadges === 'function') updateActiveBadges();
+        if (typeof renderCatalogList === 'function') renderCatalogList();
+        if (typeof renderSlotInspector === 'function') renderSlotInspector();
+        if (typeof broadcastFullSnapshot === 'function') broadcastFullSnapshot();
+      } finally {
+        exportModalOverlay.classList.remove('open');
+        exportActive = false;
+        resumeMainLoop();
+      }
+    }
+  }
+
+  if (btnOfflineExport) {
+    btnOfflineExport.onclick = () => {
+      const target = recTargetSel ? recTargetSel.value : 'program';
+      runOfflineVideoExport({ targetMode: target });
+    };
+  }
 
   btnRecCfg.onclick = (e) => {
     e.stopPropagation();
@@ -8276,7 +8609,11 @@ YUGEN</textarea>
 
   let prevFrameNow = 0;
   function loop(now) {
-    requestAnimationFrame(loop);
+    if (exportActive) {
+      mainRafId = 0;
+      return;
+    }
+    mainRafId = requestAnimationFrame(loop);
     if (prevFrameNow > 0 && (now - prevFrameNow) > 24) {
       markThumbBusy(220);
     }
@@ -8351,7 +8688,7 @@ YUGEN</textarea>
   syncLogoUI();
   syncMfxUI();
   loadCatalog();
-  requestAnimationFrame(loop);
+  mainRafId = requestAnimationFrame(loop);
 })();
 </script>
 </body>
