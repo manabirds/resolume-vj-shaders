@@ -2029,10 +2029,22 @@
 <!-- Floating 4-Corner Projection Mapping Popover (opened from top toolbar MAP button) -->
 <div id="mapPopover" class="map-pop" role="dialog" aria-label="4-Corner Projection Mapping" aria-modal="false">
   <div class="map-pop-head">
-    <span>🗺 4-Corner Projection Mapping (Output同期)</span>
+    <span>🗺 4-Corner Projection Mapping (複数出力対応)</span>
     <button id="btnMapClose" class="map-pop-close" type="button" title="閉じる (Esc)" aria-label="閉じる">✕</button>
   </div>
   <div class="card-box">
+    <div class="row" style="justify-content:space-between;margin-bottom:4px;">
+      <label style="font-size:11px;display:flex;align-items:center;gap:6px;">
+        対象出力:
+        <select id="mapOutSel" style="width:auto;font-size:11px;padding:2px 6px;">
+          <option value="1">OUT #1</option>
+          <option value="2">OUT #2</option>
+          <option value="3">OUT #3</option>
+          <option value="4">OUT #4</option>
+        </select>
+      </label>
+      <button id="btnOpenOutMulti" type="button" class="sm">+ この出力を開く</button>
+    </div>
     <h3>
       <span>WARP / 射影変換</span>
       <label style="display:flex;align-items:center;gap:4px;color:var(--cyan);cursor:pointer;">
@@ -3020,7 +3032,11 @@ YUGEN</textarea>
   function broadcastFullSnapshot() {
     if (!isApplyingSet && typeof markSetDirty === 'function') markSetDirty();
     clearTimeout(_snapTimer);
-    _snapTimer = setTimeout(() => sendSync({ type: 'snapshot', payload: engine.exportStateSnapshot() }), 15);
+    _snapTimer = setTimeout(() => {
+      const snap = engine.exportStateSnapshot();
+      if (typeof mappingByOut !== 'undefined') snap.mappingOutputs = mappingByOut;
+      sendSync({ type: 'snapshot', payload: snap });
+    }, 15);
   }
 
   // Handle commands from Wireless Mobile Remote (remote.html) & hello-output
@@ -5954,6 +5970,50 @@ YUGEN</textarea>
       mapCtx.fillText(names[i], x - 6, y - 10);
     });
   }
+  let activeOutId = '1';
+  const defaultCorners = () => [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+  const cloneMap = (m) => ({
+    enabled: !!(m && m.enabled),
+    grid: !!(m && m.grid),
+    mask: (m && m.mask) || 'none',
+    corners: (m && Array.isArray(m.corners) && m.corners.length === 4)
+      ? m.corners.map((c) => ({ x: Number(c.x) || 0, y: Number(c.y) || 0 }))
+      : defaultCorners()
+  });
+  let mappingByOut = { '1': cloneMap(engine.state.mapping) };
+  try {
+    const savedMo = JSON.parse(localStorage.getItem('kiwami_vj_deck_mapping_outputs') || 'null');
+    if (savedMo && typeof savedMo === 'object') {
+      ['1', '2', '3', '4'].forEach((id) => { if (savedMo[id]) mappingByOut[id] = cloneMap(savedMo[id]); });
+      Object.assign(engine.state.mapping, cloneMap(mappingByOut[activeOutId]));
+    }
+  } catch (e) {}
+  function syncActiveOutMapping(sendNow) {
+    mappingByOut[activeOutId] = cloneMap(engine.state.mapping);
+    try { localStorage.setItem('kiwami_vj_deck_mapping_outputs', JSON.stringify(mappingByOut)); } catch (e) {}
+    if (sendNow) {
+      sendSync({ type: 'mapping', outId: activeOutId, mapping: mappingByOut[activeOutId], outputs: mappingByOut });
+    }
+  }
+  const mapOutSel = document.getElementById('mapOutSel');
+  if (mapOutSel) {
+    mapOutSel.onchange = (e) => {
+      mappingByOut[activeOutId] = cloneMap(engine.state.mapping);
+      activeOutId = e.target.value || '1';
+      if (!mappingByOut[activeOutId]) mappingByOut[activeOutId] = cloneMap({ mask: 'none', enabled: false, grid: false });
+      Object.assign(engine.state.mapping, cloneMap(mappingByOut[activeOutId]));
+      syncMapButtonState();
+      drawMapPad();
+      syncActiveOutMapping(true);
+    };
+  }
+  const btnOpenOutMulti = document.getElementById('btnOpenOutMulti');
+  if (btnOpenOutMulti) {
+    btnOpenOutMulti.onclick = () => {
+      window.open(`./output.html?out=${encodeURIComponent(activeOutId)}`, `VJDeckOutput_${activeOutId}`, 'width=1280,height=720');
+    };
+  }
+
   drawMapPad();
   syncMapButtonState();
   mapPad.onpointerdown = (e) => {
@@ -5979,7 +6039,7 @@ YUGEN</textarea>
     const ny = ((e.clientY - r.top) * (mapPad.height / r.height) - 12) / (mapPad.height - 24);
     engine.state.mapping.corners[dragCorner] = { x: Math.max(-0.2, Math.min(1.2, nx)), y: Math.max(-0.2, Math.min(1.2, ny)) };
     drawMapPad();
-    sendSync({ type: 'mapping', mapping: engine.state.mapping });
+    syncActiveOutMapping(true);
   });
   window.addEventListener('pointerup', () => {
     if (dragCorner >= 0) {
@@ -5993,13 +6053,13 @@ YUGEN</textarea>
   mapEnabledEl.onchange = (e) => {
     engine.state.mapping.enabled = e.target.checked;
     syncMapButtonState();
-    sendSync({ type: 'mapping', mapping: engine.state.mapping });
+    syncActiveOutMapping(true);
     broadcastFullSnapshot();
   };
   btnMapGridEl.onclick = () => {
     engine.state.mapping.grid = !engine.state.mapping.grid;
     syncMapButtonState();
-    sendSync({ type: 'mapping', mapping: engine.state.mapping });
+    syncActiveOutMapping(true);
     broadcastFullSnapshot();
   };
   document.getElementById('btnMapReset').onclick = () => {
@@ -6007,10 +6067,10 @@ YUGEN</textarea>
     engine.state.mapping.enabled = false;
     syncMapButtonState();
     drawMapPad();
-    sendSync({ type: 'mapping', mapping: engine.state.mapping });
+    syncActiveOutMapping(true);
     broadcastFullSnapshot();
   };
-  mapMaskSel.onchange = (e) => { engine.state.mapping.mask = e.target.value; sendSync({ type: 'mapping', mapping: engine.state.mapping }); broadcastFullSnapshot(); };
+  mapMaskSel.onchange = (e) => { engine.state.mapping.mask = e.target.value; syncActiveOutMapping(true); broadcastFullSnapshot(); };
 
   // ---------------- Tabs (Studio UI整理 stage1) ----------------
   function activateTab(tabId, save = true) {
