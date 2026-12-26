@@ -58,6 +58,7 @@
   <span style="color:#94a3b8"><kbd>H</kbd> Hide HUD · <kbd>F</kbd> Fullscreen · <kbd>T</kbd> Transparent · <kbd>G</kbd> Grid</span>
 </div>
 
+<script src="../threejs/quality-logic.js"></script>
 <script src="text-styles.js"></script>
 <script src="media-sources.js"></script>
 <script src="isf-engine.js"></script>
@@ -67,6 +68,7 @@
   const q = new URLSearchParams(location.search);
   const clean = q.get('clean') === '1' || q.get('spout') === '1';
   const startTransparent = q.get('transparent') === '1' || q.get('alpha') === '1';
+  const qualityProf = window.VJQuality ? window.VJQuality.parseQualityParams(location.search) : { quality: 'med', pixelRatioCap: 1.5, maxFps: 60, minFrameMs: 1000 / 60 };
   if (clean) document.body.classList.add('clean');
 
   const warpWrap = document.getElementById('warpWrap');
@@ -93,8 +95,9 @@
   }
 
   function fitCanvas() {
-    const w = Number(q.get('w')) || window.innerWidth;
-    const h = Number(q.get('h')) || window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, qualityProf.pixelRatioCap || 2);
+    const w = Number(q.get('w')) || Math.round(window.innerWidth * dpr);
+    const h = Number(q.get('h')) || Math.round(window.innerHeight * dpr);
     engine.resize(w, h);
     applyMapping();
   }
@@ -190,8 +193,11 @@
     if (e.code === 'Space') engine.state.perf.flash = 0.95;
   });
 
+  let lastTickAt = 0;
   function tick(now) {
     requestAnimationFrame(tick);
+    if (qualityProf.minFrameMs > 0 && (now - lastTickAt) < (qualityProf.minFrameMs - 1)) return;
+    lastTickAt = now;
     engine.render(now);
     if ((engine._frame & 15) === 0) fpsLabel.textContent = `${engine.fps} FPS (${engine.width}x${engine.height})`;
   }

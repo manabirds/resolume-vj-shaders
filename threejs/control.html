@@ -569,15 +569,21 @@
   function play(file) {
     recentPlayed.push(file);
     if (recentPlayed.length > 12) recentPlayed.shift();
+    var qual = 'med', maxFps = '';
+    try {
+      qual = localStorage.getItem('kiwami_vj_stage_quality') || 'med';
+      maxFps = localStorage.getItem('kiwami_vj_stage_max_fps') || '';
+    } catch (e) {}
+    var qSuffix = '&quality=' + encodeURIComponent(qual) + (maxFps && Number(maxFps) > 0 ? '&maxFps=' + encodeURIComponent(maxFps) : '');
     if (connected()) {
-      send({ type: 'cmd', cmd: 'navigate', file: file });
+      send({ type: 'cmd', cmd: 'navigate', file: file, quality: qual, maxFps: maxFps ? Number(maxFps) : 0 });
     } else if (loadJSON('kiwami_vj_stage_audio_fx', {}).enabled ||
                loadJSON('kiwami_vj_stage_dj_telop', { enabled: true }).enabled !== false) {
       window.open('player.html?file=' + encodeURIComponent(file) +
-        '&bpm=' + encodeURIComponent(currentBpm()), 'vj-asset');
+        '&bpm=' + encodeURIComponent(currentBpm()) + qSuffix, 'vj-asset');
     } else {
       window.open('inbox/' + file + '?spout=1&bpm=' +
-        encodeURIComponent(currentBpm()), 'vj-asset');
+        encodeURIComponent(currentBpm()) + qSuffix, 'vj-asset');
     }
   }
 

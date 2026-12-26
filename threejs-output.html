@@ -50,6 +50,7 @@
     <span style="color:#94a3b8"><kbd>H</kbd> HUD · <kbd>F</kbd> Fullscreen · <kbd>T</kbd> Alpha · <kbd>M</kbd> MJPEG · <kbd>R</kbd> Rec</span>
   </div>
 
+  <script src="./threejs/quality-logic.js"></script>
   <script>
   (() => {
     'use strict';
@@ -76,7 +77,8 @@
       bpm: Number(q.get('bpm') || 138),
       speed: Number(q.get('speed') || 1.0),
       gain: Number(q.get('gain') || 1.0),
-      quality: q.get('quality') || 'mid',
+      quality: (window.VJQuality ? window.VJQuality.normalizeQuality(q.get('quality') || 'med') : (q.get('quality') || 'med')),
+      maxFps: Number(q.get('maxFps') || (window.VJQuality ? window.VJQuality.getQualityProfile(q.get('quality') || 'med').maxFps : 60)),
       text: q.get('text') || '',
       sub: q.get('sub') || '',
       palette: Number(q.get('palette') || 0)
@@ -89,7 +91,8 @@
       u.searchParams.set('layer', st.alpha ? '3' : '4');
       u.searchParams.set('spout', '1');
       u.searchParams.set('clean', '1');
-      u.searchParams.set('quality', st.quality || 'mid');
+      u.searchParams.set('quality', window.VJQuality ? window.VJQuality.normalizeQuality(st.quality) : (st.quality || 'med'));
+      if (Number(st.maxFps) > 0) u.searchParams.set('maxFps', String(st.maxFps));
       u.searchParams.set('bpm', String(st.bpm || 138));
       u.searchParams.set('gain', String(st.gain || 1.0));
       if (st.text) u.searchParams.set('text', st.text);
@@ -118,7 +121,7 @@
       document.body.classList.toggle('opaque', !alphaMode);
       assetLabel.textContent = currentState.title || '';
 
-      const loadKey = `${currentState.url}|${currentState.alpha}|${currentState.quality}`;
+      const loadKey = `${currentState.url}|${currentState.alpha}|${currentState.quality}|${currentState.maxFps || 0}`;
       if (currentState.url && loadKey !== lastLoadedKey) {
         lastLoadedKey = loadKey;
         stage.src = buildUrl(currentState);

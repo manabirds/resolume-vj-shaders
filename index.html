@@ -135,10 +135,18 @@
         <span style="min-width:46px;color:#94a3b8;">BPM</span>
         <input type="number" id="bpmInput" value="138" min="60" max="200" style="width:62px;" />
         <span style="color:#94a3b8;">Quality</span>
-        <select id="qualitySelect" style="width:76px;">
+        <select id="qualitySelect" style="width:72px;">
           <option value="low">low</option>
-          <option value="mid" selected>mid</option>
+          <option value="med" selected>med</option>
           <option value="high">high</option>
+          <option value="ultra">ultra</option>
+        </select>
+        <span style="color:#94a3b8;">FPS</span>
+        <select id="maxFpsSelect" style="width:66px;" title="FPS上限（常設PC発熱対策）">
+          <option value="0">無制限</option>
+          <option value="30">30</option>
+          <option value="60" selected>60</option>
+          <option value="120">120</option>
         </select>
       </div>
       <div class="row">
@@ -166,6 +174,7 @@
     </div>
   </aside>
 
+  <script src="./threejs/quality-logic.js"></script>
   <script>
   (() => {
     'use strict';
@@ -186,8 +195,22 @@
     const liveSub = document.getElementById('liveSub');
     const bpmInput = document.getElementById('bpmInput');
     const qualitySelect = document.getElementById('qualitySelect');
+    const maxFpsSelect = document.getElementById('maxFpsSelect');
 
     const urlParams = new URLSearchParams(window.location.search);
+    const QLogic = window.VJQuality;
+    (function initQualityFromUrlOrStorage() {
+      let savedQ = null, savedFps = null;
+      try {
+        savedQ = localStorage.getItem('kiwami_vj_stage_quality');
+        savedFps = localStorage.getItem('kiwami_vj_stage_max_fps');
+      } catch (e) {}
+      const initQ = urlParams.get('quality') || savedQ || 'med';
+      const normQ = QLogic ? QLogic.normalizeQuality(initQ) : (initQ === 'mid' ? 'med' : initQ);
+      if ([...qualitySelect.options].some(o => o.value === normQ)) qualitySelect.value = normQ;
+      const initFps = urlParams.has('maxFps') ? urlParams.get('maxFps') : (savedFps !== null ? savedFps : (QLogic ? String(QLogic.getQualityProfile(normQ).maxFps) : '60'));
+      if ([...maxFpsSelect.options].some(o => o.value === String(initFps))) maxFpsSelect.value = String(initFps);
+    })();
     let allAssets = [];
     let filteredAssets = [];
     let currentIndex = 0;
@@ -279,12 +302,15 @@
       const item = filteredAssets[currentIndex];
       if (!item) return null;
       const alpha = forceLayer3 || item.defaultAlpha;
+      const qual = QLogic ? QLogic.normalizeQuality(qualitySelect.value) : (qualitySelect.value || 'med');
+      const maxFps = Number(maxFpsSelect.value || 0);
       return {
         url: resolveAssetPath(item),
         title: `${item.theme} — ${item.title}`,
         alpha,
         bpm: Number(bpmInput.value) || 138,
-        quality: qualitySelect.value || 'mid',
+        quality: qual,
+        maxFps,
         text: liveText.value.trim(),
         sub: liveSub.value.trim(),
         gain: 1.0
@@ -305,6 +331,7 @@
       u.searchParams.set('alpha', payload.alpha ? '1' : '0');
       u.searchParams.set('layer', payload.alpha ? '3' : '4');
       u.searchParams.set('quality', payload.quality);
+      if (payload.maxFps > 0) u.searchParams.set('maxFps', String(payload.maxFps));
       u.searchParams.set('bpm', String(payload.bpm));
       if (payload.text) u.searchParams.set('text', payload.text);
       if (payload.sub) u.searchParams.set('sub', payload.sub);
@@ -508,7 +535,22 @@
       alert(`Spout不要 HTTP Live MJPEG ストリームURLをコピーしました:\n${mjpegUrl}\n\n※Popout出力画面で「MJPEG Stream: ON」(または ?stream=1) にすると映像が流れます！`);
     });
     searchInput.addEventListener('input', applyFilter);
-    qualitySelect.addEventListener('change', () => loadAsset(currentIndex));
+    qualitySelect.addEventListener('change', () => {
+      const qVal = QLogic ? QLogic.normalizeQuality(qualitySelect.value) : qualitySelect.value;
+      try { localStorage.setItem('kiwami_vj_stage_quality', qVal); } catch (e) {}
+      if (QLogic) {
+        const defFps = String(QLogic.getQualityProfile(qVal).maxFps);
+        if ([...maxFpsSelect.options].some(o => o.value === defFps)) {
+          maxFpsSelect.value = defFps;
+          try { localStorage.setItem('kiwami_vj_stage_max_fps', defFps); } catch (e) {}
+        }
+      }
+      loadAsset(currentIndex);
+    });
+    maxFpsSelect.addEventListener('change', () => {
+      try { localStorage.setItem('kiwami_vj_stage_max_fps', maxFpsSelect.value); } catch (e) {}
+      loadAsset(currentIndex);
+    });
     document.querySelectorAll('#filterTabs .tab').forEach(tab => {
       tab.addEventListener('click', () => {
         document.querySelectorAll('#filterTabs .tab').forEach(t => t.classList.remove('active'));

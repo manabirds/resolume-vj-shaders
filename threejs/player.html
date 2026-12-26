@@ -44,6 +44,7 @@
 <div id="fxEdge" class="fx"></div>
 <div id="fxRing" class="fx"><div id="fxRingShape"></div></div>
 <div id="telop"><div id="telopLabel"></div><div id="telopDj"></div><div id="telopRecipe"></div></div>
+<script src="quality-logic.js"></script>
 <script src="audio-fx-logic.js"></script>
 <script>
 (function () {
@@ -52,11 +53,14 @@
   var q = new URLSearchParams(location.search);
   var file = q.get('file') || '';
   var bpm = q.get('bpm') || '';
+  var qualityProf = window.VJQuality ? window.VJQuality.parseQualityParams(location.search) : { quality: q.get('quality') || 'med', maxFps: Number(q.get('maxFps') || 60), minFrameMs: 0 };
   // Only plain asset filenames from inbox/ are accepted here.
   var frame = document.getElementById('asset');
   if (/^[A-Za-z0-9_.-]+\.html$/.test(file)) {
     frame.src = 'inbox/' + file + '?spout=1' +
-      (bpm ? '&bpm=' + encodeURIComponent(bpm) : '');
+      (bpm ? '&bpm=' + encodeURIComponent(bpm) : '') +
+      '&quality=' + encodeURIComponent(qualityProf.quality) +
+      (qualityProf.maxFps > 0 ? '&maxFps=' + encodeURIComponent(String(qualityProf.maxFps)) : '');
   }
 
   var glow = document.getElementById('fxGlow');
@@ -127,8 +131,11 @@
     };
   }
 
+  var lastFxFrameAt = 0;
   function frameLoop(now) {
     requestAnimationFrame(frameLoop);
+    if (qualityProf.minFrameMs > 0 && (now - lastFxFrameAt) < (qualityProf.minFrameMs - 1)) return;
+    lastFxFrameAt = now;
     if (!L || !smoother) return;
     // If the control window goes away, fade the overlay out instead
     // of freezing a bright layer on the Spout output.
