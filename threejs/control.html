@@ -285,6 +285,7 @@
   <select id="midiDevSel" style="max-width:220px" name="midiDevSel"><option value="">入力デバイス未接続</option></select>
   <button id="midiConnectToggle">MIDI接続</button>
   <label class="chk"><input type="checkbox" id="midiAutoFollow" name="midiAutoFollow"> MIDIクロックに自動追従</label>
+  <label class="chk"><input type="checkbox" id="midiBarSync" name="midiBarSync"> 小節頭に同期(テロップ/パルス)</label>
   <label>途絶時 <select id="midiFallbackMode" name="midiFallbackMode" style="width:auto">
     <option value="hold">直前BPMホールド</option>
     <option value="audio">音声判定へ切替</option>
@@ -916,12 +917,46 @@
                             : { enabled: true };
   var telopBc = null;
   try { telopBc = new BroadcastChannel('vj-control'); } catch (e) { telopBc = null; }
-  function sendTelop(state) {
+  var pendingTelopQueue = null, pendingTelopTimer = null;
+  function sendTelopImmediate(state) {
     if (!telopBc) return;
     telopBc.postMessage({ type: 'telop', visible: !!state.visible,
       label: state.label || '', dj: state.dj || '',
       recipeName: state.recipeName || '', phase: state.phase || '' });
   }
+  function sendTelop(state) {
+    if (!telopBc) return;
+    if (!state || !state.visible) {
+      pendingTelopQueue = null;
+      if (pendingTelopTimer) { clearTimeout(pendingTelopTimer); pendingTelopTimer = null; }
+      sendTelopImmediate({ visible: false });
+      return;
+    }
+    var sync = window.__vjMidiBarSync;
+    if (sync && sync.enabled && sync.isClockActive() && !sync.isDownbeat()) {
+      pendingTelopQueue = state;
+      if (!pendingTelopTimer) {
+        pendingTelopTimer = setTimeout(function () {
+          pendingTelopTimer = null;
+          if (pendingTelopQueue) {
+            var q = pendingTelopQueue; pendingTelopQueue = null;
+            sendTelopImmediate(q);
+          }
+        }, 2200);
+      }
+      return;
+    }
+    pendingTelopQueue = null;
+    if (pendingTelopTimer) { clearTimeout(pendingTelopTimer); pendingTelopTimer = null; }
+    sendTelopImmediate(state);
+  }
+  window.__vjOnMidiDownbeat = function () {
+    if (pendingTelopQueue) {
+      var q = pendingTelopQueue; pendingTelopQueue = null;
+      if (pendingTelopTimer) { clearTimeout(pendingTelopTimer); pendingTelopTimer = null; }
+      sendTelopImmediate(q);
+    }
+  };
   function hideTelop() { sendTelop({ visible: false }); }
   $('ttTelopEnable').checked = telopSettings.enabled;
   $('ttTelopEnable').addEventListener('change', function () {
@@ -1787,7 +1822,12 @@
       if (onset) pendingOnset = true;
       if (now - lastSentAt < 33) return; // ~30fps is plenty for overlay
       lastSentAt = now;
-      broadcast(L.bandEnergies(bins, sampleRate, window.__vjRumbleCfg), pendingOnset);
+      var sync = window.__vjMidiBarSync;
+      var pulseOnset = pendingOnset;
+      if (sync && sync.enabled && sync.isClockActive()) {
+        pulseOnset = pendingOnset && sync.isDownbeat();
+      }
+      broadcast(L.bandEnergies(bins, sampleRate, window.__vjRumbleCfg), pulseOnset);
       pendingOnset = false;
     }
   };
@@ -1954,15 +1994,22 @@
   }
   var saved = loadSaved();
   $('midiAutoFollow').checked = !!saved.autoFollow;
+  if ($('midiBarSync')) $('midiBarSync').checked = !!saved.barSync;
   if ($('midiFallbackMode') && (saved.fallbackMode === 'hold' || saved.fallbackMode === 'audio')) {
     $('midiFallbackMode').value = saved.fallbackMode;
   }
-  var hadClock = false, inFallback = false;
+  var hadClock = false, inFallback = false, wasDownbeat = false;
+  window.__vjMidiBarSync = {
+    get enabled() { return !!($('midiBarSync') && $('midiBarSync').checked); },
+    isClockActive: function () { return !!access && !tracker.isStale(performance.now(), 1500); },
+    isDownbeat: function () { return M.isDownbeat(tracker.state().barPhase, 0.08); }
+  };
   function save() {
     try {
       localStorage.setItem('kiwami_vj_stage_midi_clock', JSON.stringify({
         deviceId: $('midiDevSel').value || '',
         autoFollow: $('midiAutoFollow').checked,
+        barSync: !!($('midiBarSync') && $('midiBarSync').checked),
         fallbackMode: $('midiFallbackMode') ? $('midiFallbackMode').value : 'hold'
       }));
     } catch (e) {}
@@ -2024,6 +2071,9 @@
     var tag = tracker.feed(ev.data, ev.timeStamp);
     if (!tag) return;
     var st = tracker.state();
+    var db = M.isDownbeat(st.barPhase, 0.08);
+    if (db && !wasDownbeat && window.__vjOnMidiDownbeat) window.__vjOnMidiDownbeat();
+    wasDownbeat = db;
     if (tag === 'clock' && M.shouldApply({
           locked: $('bpmLock').checked,
           autoFollow: $('midiAutoFollow').checked,
@@ -2108,6 +2158,7 @@
     if (access) disconnect(); else connect();
   });
   $('midiDevSel').addEventListener('change', attach);
+  if ($('midiBarSync')) $('midiBarSync').addEventListener('change', save);
   if ($('midiFallbackMode')) $('midiFallbackMode').addEventListener('change', save);
   $('midiAutoFollow').addEventListener('change', function () {
     // Exclusive with audio auto-follow: two BPM sources fighting is worse
