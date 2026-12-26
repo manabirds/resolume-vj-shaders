@@ -273,11 +273,16 @@
   <select id="midiDevSel" style="max-width:220px" name="midiDevSel"><option value="">入力デバイス未接続</option></select>
   <button id="midiConnectToggle">MIDI接続</button>
   <label class="chk"><input type="checkbox" id="midiAutoFollow" name="midiAutoFollow"> MIDIクロックに自動追従</label>
+  <label>途絶時 <select id="midiFallbackMode" name="midiFallbackMode" style="width:auto">
+    <option value="hold">直前BPMホールド</option>
+    <option value="audio">音声判定へ切替</option>
+  </select></label>
 </div>
 <div class="row" style="margin-top:6px">
   <div>受信 <span id="midiClockVal">--</span></div>
   <div>MTC <span id="midiMtcVal">--</span></div>
 </div>
+<div id="midiFallbackAlert" class="note" style="display:none;margin-top:4px;padding:6px 8px;border-radius:6px;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.55);color:#fde68a;"></div>
 <p class="note" id="midiStatus">DAWやDJ機材のMIDIクロック（24ppqn）でBPMを同期します。MTCは表示のみです。自動追従は音声判定の自動追従と排他で、手動ロック中は適用しません。Chrome系ブラウザ＋HTTPSが必要です。</p>
 
 <h2>音響反映エフェクト</h2>
@@ -1841,28 +1846,67 @@
   }
   var saved = loadSaved();
   $('midiAutoFollow').checked = !!saved.autoFollow;
+  if ($('midiFallbackMode') && (saved.fallbackMode === 'hold' || saved.fallbackMode === 'audio')) {
+    $('midiFallbackMode').value = saved.fallbackMode;
+  }
+  var hadClock = false, inFallback = false;
   function save() {
     try {
       localStorage.setItem('kiwami_vj_stage_midi_clock', JSON.stringify({
         deviceId: $('midiDevSel').value || '',
-        autoFollow: $('midiAutoFollow').checked
+        autoFollow: $('midiAutoFollow').checked,
+        fallbackMode: $('midiFallbackMode') ? $('midiFallbackMode').value : 'hold'
       }));
     } catch (e) {}
+  }
+
+  function updateFallbackAlert(stale, now) {
+    var alertEl = $('midiFallbackAlert');
+    if (!alertEl) return;
+    if (!stale) {
+      hadClock = true;
+      if (inFallback) {
+        inFallback = false;
+        alertEl.style.display = 'none';
+        alertEl.textContent = '';
+        status('MIDIクロック復帰（自動追従を再開可能）。');
+      }
+      return;
+    }
+    if (!hadClock || !access) return;
+    if (!inFallback) {
+      inFallback = true;
+      var fbMode = $('midiFallbackMode') ? $('midiFallbackMode').value : 'hold';
+      var curBpm = window.__vjControl ? window.__vjControl.currentBpm() : '--';
+      if (fbMode === 'audio') {
+        if (!$('bpmLock').checked && $('bpmAutoFollow')) {
+          $('bpmAutoFollow').checked = true;
+        }
+        alertEl.textContent = '⚠ MIDIクロック途絶 — フォールバック: 音声判定へ切替（現在 ' + curBpm + ' BPM）';
+        status('MIDIクロック途絶: 音声BPM自動追従へフォールバックしました。');
+      } else {
+        alertEl.textContent = '⚠ MIDIクロック途絶 — フォールバック: 直前BPMホールド中（' + curBpm + ' BPM）';
+        status('MIDIクロック途絶: 直前BPM (' + curBpm + ') をホールド中です。');
+      }
+      alertEl.style.display = 'block';
+    }
   }
 
   function show(now) {
     if (now - lastShownAt < 100) return; // clock can arrive ~120/s
     lastShownAt = now;
     var st = tracker.state();
-    if (st.bpm) {
+    var stale = tracker.isStale(now, 1500);
+    if (st.bpm && !stale) {
       $('midiClockVal').textContent = st.bpm + ' BPM（信頼度 ' +
         Math.round(st.confidence * 100) + '%、' +
         (st.running ? '再生中' : '停止') + '、小節内 ' +
         Math.round(st.barPhase * 100) + '%）';
     } else {
-      $('midiClockVal').textContent = tracker.isStale(now, 1000)
-        ? '--（クロック未受信）' : '--（解析中）';
+      $('midiClockVal').textContent = stale
+        ? '--（クロック途絶/未受信）' : '--（解析中）';
     }
+    updateFallbackAlert(stale, now);
     $('midiMtcVal').textContent = st.mtcText
       ? st.mtcText + '（' + st.mtc.rate + 'fps' +
         (st.mtc.dropFrame ? ' DF' : '') + '）' : '--';
@@ -1956,6 +2000,7 @@
     if (access) disconnect(); else connect();
   });
   $('midiDevSel').addEventListener('change', attach);
+  if ($('midiFallbackMode')) $('midiFallbackMode').addEventListener('change', save);
   $('midiAutoFollow').addEventListener('change', function () {
     // Exclusive with audio auto-follow: two BPM sources fighting is worse
     // than either one alone. Manual lock still wins over both.
