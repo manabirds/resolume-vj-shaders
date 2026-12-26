@@ -39,6 +39,18 @@
   #telopDj { font-size:6.4vmin; font-weight:700; line-height:1.15;
              letter-spacing:.04em; }
   #telopRecipe { font-size:2.6vmin; letter-spacing:.18em; opacity:.9; }
+  #promoOverlay { position:absolute; pointer-events:none; opacity:0; z-index:35;
+                  transition:opacity .45s ease; display:flex; align-items:center; gap:1.4vmin;
+                  padding:1.2vmin 1.8vmin; border-radius:1.2vmin;
+                  background:rgba(8,12,24,.72); border:1px solid rgba(255,255,255,.16);
+                  color:#f8fafc; font-family:system-ui, sans-serif; max-width:44vw; }
+  #promoOverlay.on { opacity:1; }
+  #promoOverlay.pos-top-right { top:4vh; right:4vw; }
+  #promoOverlay.pos-top-left { top:4vh; left:4vw; }
+  #promoOverlay.pos-bottom-right { bottom:6vh; right:4vw; }
+  #promoLogoImg { max-height:6.5vmin; max-width:16vmin; object-fit:contain; display:none; border-radius:.6vmin; }
+  #promoTitleEl { font-size:2.2vmin; font-weight:800; letter-spacing:.08em; color:#67e8f9; }
+  #promoTextEl { font-size:1.8vmin; opacity:.92; line-height:1.3; }
 </style>
 </head>
 <body>
@@ -49,6 +61,7 @@
 <div id="fxStrobe" class="fx"></div>
 <div id="fxBlackout" class="fx"></div>
 <div id="telop"><div id="telopLabel"></div><div id="telopDj"></div><div id="telopRecipe"></div></div>
+<div id="promoOverlay" class="pos-top-right"><img id="promoLogoImg" alt="logo"><div><div id="promoTitleEl"></div><div id="promoTextEl"></div></div></div>
 <script src="quality-logic.js"></script>
 <script src="audio-fx-logic.js"></script>
 <script>
@@ -83,6 +96,31 @@
 
   var telop = document.getElementById('telop');
   var telopTimer = null;
+  var promoEl = document.getElementById('promoOverlay');
+  var promoLogoImg = document.getElementById('promoLogoImg');
+  var promoTitleEl = document.getElementById('promoTitleEl');
+  var promoTextEl = document.getElementById('promoTextEl');
+  var promoTimer = null;
+  function applyPromo(m) {
+    if (!promoEl) return;
+    if (!m || !m.visible || (!m.title && !m.text && !m.logoDataUrl)) {
+      promoEl.classList.remove('on');
+      if (promoTimer) { clearTimeout(promoTimer); promoTimer = null; }
+      return;
+    }
+    promoEl.className = 'on pos-' + (['top-right', 'top-left', 'bottom-right'].indexOf(m.pos) >= 0 ? m.pos : 'top-right');
+    promoTitleEl.textContent = m.title || '';
+    promoTextEl.textContent = m.text || '';
+    if (m.logoDataUrl && /^data:image\//i.test(m.logoDataUrl)) {
+      promoLogoImg.src = m.logoDataUrl;
+      promoLogoImg.style.display = 'block';
+    } else {
+      promoLogoImg.removeAttribute('src');
+      promoLogoImg.style.display = 'none';
+    }
+    if (promoTimer) clearTimeout(promoTimer);
+    promoTimer = setTimeout(function () { promoEl.classList.remove('on'); }, 3500);
+  }
   var bc = null;
   function sendAck(kind, ok, detail, extra) {
     if (!bc) return;
@@ -160,6 +198,11 @@
       }
       if (m.type === 'telop') {
         if (m.visible && m.dj) showTelop(m); else hideTelop();
+        return;
+      }
+      if (m.type === 'promo') {
+        applyPromo(m);
+        sendAck('fx', true, m.visible ? 'promo:on' : 'promo:off');
         return;
       }
       if (m.type === 'hotkey') {

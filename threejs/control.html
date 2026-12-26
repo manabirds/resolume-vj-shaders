@@ -166,6 +166,18 @@
   <label class="chk"><input type="checkbox" id="ttTelopEnable" name="ttTelopEnable" checked> セットオフ時にDJ名テロップを表示</label>
   <button id="ttTelopTest" class="mini">テロップ表示テスト</button>
 </div>
+<div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px;">
+  <label class="chk"><input type="checkbox" id="promoEnable" name="promoEnable"> 店舗ロゴ・告知オーバーレイ</label>
+  <input id="promoTitle" placeholder="店舗/イベント名" style="width:120px" name="promoTitle">
+  <input id="promoText" placeholder="告知（例: DRINK ¥500 / NEXT PARTY 1/10）" style="width:200px" name="promoText">
+  <select id="promoPos" style="width:auto" name="promoPos">
+    <option value="top-right">右上</option>
+    <option value="top-left">左上</option>
+    <option value="bottom-right">右下</option>
+  </select>
+  <label class="mini">ロゴ画像 <input id="promoLogoFile" type="file" accept="image/*" style="width:150px" name="promoLogoFile"></label>
+  <button id="promoLogoClear" class="mini">画像クリア</button>
+</div>
 <p class="note">イントロで現在のDJ、クールダウンで次のDJ名を素材ウィンドウ下部に表示します（本編では出しません）。テロップはプレイヤーシェル経由のため、既に直接開いている素材ウィンドウには出ません。一度閉じて素材を選び直してください。</p>
 <div id="ttInfo" class="note"></div>
 <div id="ttRows"></div>
@@ -958,6 +970,51 @@
     }
   };
   function hideTelop() { sendTelop({ visible: false }); }
+  var promoState = loadJSON('kiwami_vj_stage_promo', { enabled: false, title: '', text: '', pos: 'top-right', logoDataUrl: '' });
+  if ($('promoEnable')) $('promoEnable').checked = !!promoState.enabled;
+  if ($('promoTitle')) $('promoTitle').value = promoState.title || '';
+  if ($('promoText')) $('promoText').value = promoState.text || '';
+  if ($('promoPos')) $('promoPos').value = promoState.pos || 'top-right';
+  function sendPromo() {
+    if (!telopBc) return;
+    telopBc.postMessage({
+      type: 'promo',
+      visible: !!promoState.enabled,
+      title: String(promoState.title || '').slice(0, 60),
+      text: String(promoState.text || '').slice(0, 120),
+      pos: promoState.pos || 'top-right',
+      logoDataUrl: promoState.logoDataUrl || ''
+    });
+  }
+  function savePromo() {
+    promoState.enabled = !!($('promoEnable') && $('promoEnable').checked);
+    promoState.title = $('promoTitle') ? $('promoTitle').value.trim() : '';
+    promoState.text = $('promoText') ? $('promoText').value.trim() : '';
+    promoState.pos = $('promoPos') ? $('promoPos').value : 'top-right';
+    saveJSON('kiwami_vj_stage_promo', promoState);
+    sendPromo();
+  }
+  ['promoEnable', 'promoTitle', 'promoText', 'promoPos'].forEach(function (id) {
+    if ($(id)) $(id).addEventListener(id === 'promoTitle' || id === 'promoText' ? 'input' : 'change', savePromo);
+  });
+  if ($('promoLogoFile')) $('promoLogoFile').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    if (f.size > 350000) { $('ttInfo').textContent = 'ロゴ画像は350KB以下にしてください。'; return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      promoState.logoDataUrl = String(reader.result || '');
+      savePromo();
+    };
+    reader.readAsDataURL(f);
+  });
+  if ($('promoLogoClear')) $('promoLogoClear').addEventListener('click', function () {
+    promoState.logoDataUrl = '';
+    if ($('promoLogoFile')) $('promoLogoFile').value = '';
+    savePromo();
+  });
+  setInterval(function () { if (promoState.enabled) sendPromo(); }, 1000);
+
   $('ttTelopEnable').checked = telopSettings.enabled;
   $('ttTelopEnable').addEventListener('change', function () {
     telopSettings = { enabled: $('ttTelopEnable').checked };
