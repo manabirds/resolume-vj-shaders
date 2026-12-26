@@ -1724,7 +1724,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var CONF_MIN = 0.55;          // below this, never auto-apply
   var WINDOW_MS = 20000;        // onset history kept for estimation
-  var stream = null, audioCtx = null, analyser = null, rafId = null;
+  var stream = null, audioCtx = null, analyser = null, rafId = null, workletNode = null;
   var detector = new L.OnsetDetector();
   var onsets = [], estimate = null, lastAutoApplied = 0;
   var rumbleCfg = { lowCutHz: 40, gateThreshold: 0.02 };
@@ -1820,6 +1820,24 @@
     applyBpm(estimate.bpm);
   }
 
+  function processAudioFrame(rawLow, levelsObj, bins, sampleRate, now) {
+    var energy = rawLow < rumbleCfg.gateThreshold ? 0 : rawLow;
+    var isOnset = detector.push(energy, now);
+    if (isOnset) onsets.push(now);
+    if (window.__vjAudioFx) {
+      if (bins) window.__vjAudioFx.send(bins, sampleRate, isOnset, now);
+      else if (window.__vjAudioFx.sendLevels) window.__vjAudioFx.sendLevels(levelsObj, isOnset, now);
+    }
+    while (onsets.length && onsets[0] < now - WINDOW_MS) onsets.shift();
+    estimate = L.estimateBpm(onsets);
+    if (window.__vjGenreFeed) {
+      if (bins) window.__vjGenreFeed(bins, sampleRate, isOnset, now, estimate);
+      else if (window.__vjGenreFeedLevels) window.__vjGenreFeedLevels(levelsObj, isOnset, now, estimate);
+    }
+    showEstimate();
+    maybeAutoFollow(now);
+  }
+
   function tick() {
     rafId = requestAnimationFrame(tick);
     if (!analyser) return;
@@ -1832,25 +1850,16 @@
     var sum = 0;
     for (var i = lo; i <= hi; i++) sum += bins[i];
     var rawEnergy = hi >= lo ? (sum / (hi - lo + 1)) / 255 : 0;
-    var energy = rawEnergy < rumbleCfg.gateThreshold ? 0 : rawEnergy;
-    var now = performance.now();
-    var isOnset = detector.push(energy, now);
-    if (isOnset) onsets.push(now);
-    if (window.__vjAudioFx) {
-      window.__vjAudioFx.send(bins, audioCtx.sampleRate, isOnset, now);
-    }
-    while (onsets.length && onsets[0] < now - WINDOW_MS) onsets.shift();
-    estimate = L.estimateBpm(onsets);
-    if (window.__vjGenreFeed) {
-      window.__vjGenreFeed(bins, audioCtx.sampleRate, isOnset, now, estimate);
-    }
-    showEstimate();
-    maybeAutoFollow(now);
+    processAudioFrame(rawEnergy, null, bins, audioCtx.sampleRate, performance.now());
   }
 
   function stop() {
     if (rafId) cancelAnimationFrame(rafId);
     rafId = null;
+    if (workletNode) {
+      try { workletNode.port.onmessage = null; workletNode.disconnect(); } catch (e) {}
+      workletNode = null;
+    }
     if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
     stream = null; analyser = null;
     if (audioCtx) audioCtx.close();
@@ -1875,15 +1884,39 @@
     navigator.mediaDevices.getUserMedia(constraints).then(function (s) {
       stream = s;
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 2048;
-      analyser.smoothingTimeConstant = 0.35;
-      audioCtx.createMediaStreamSource(s).connect(analyser);
+      var src = audioCtx.createMediaStreamSource(s);
       onsets = []; estimate = null; detector.reset();
       $('bpmListenToggle').textContent = '判定停止';
-      status('判定中… 低域のキックからオンセットを拾っています。信頼度が上がるまで数小節かかります。');
       refreshDevices(); // labels become available after permission
-      tick();
+      if (audioCtx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
+        audioCtx.audioWorklet.addModule('audio-analyzer-worklet.js').then(function () {
+          if (!audioCtx || !stream) return;
+          workletNode = new AudioWorkletNode(audioCtx, 'vj-bpm-audio-processor');
+          workletNode.port.onmessage = function (ev) {
+            var d = ev.data || {};
+            var gate = rumbleCfg.gateThreshold || 0;
+            var lowScaled = gate > 0 ? Math.max(0, (d.low - gate) / Math.max(0.01, 1 - gate)) : (d.low || 0);
+            processAudioFrame(d.low || 0, { low: lowScaled, mid: d.mid || 0, high: d.high || 0 }, null, audioCtx.sampleRate, performance.now());
+          };
+          src.connect(workletNode);
+          status('判定中（AudioWorklet別スレッド解析）… 低域のキックからオンセットを拾っています。');
+        }).catch(function () {
+          if (!audioCtx || !stream) return;
+          analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 2048;
+          analyser.smoothingTimeConstant = 0.35;
+          src.connect(analyser);
+          status('判定中（AnalyserNodeフォールバック）… 低域のキックからオンセットを拾っています。');
+          tick();
+        });
+      } else {
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 2048;
+        analyser.smoothingTimeConstant = 0.35;
+        src.connect(analyser);
+        status('判定中（AnalyserNodeフォールバック）… 低域のキックからオンセットを拾っています。');
+        tick();
+      }
     }).catch(function (err) {
       var name = err && err.name;
       status(name === 'NotAllowedError'
@@ -1985,6 +2018,19 @@
         pulseOnset = pendingOnset && sync.isDownbeat();
       }
       broadcast(L.bandEnergies(bins, sampleRate, window.__vjRumbleCfg), pulseOnset);
+      pendingOnset = false;
+    },
+    sendLevels: function (levels, onset, now) {
+      if (!settings.enabled) return;
+      if (onset) pendingOnset = true;
+      if (now - lastSentAt < 33) return;
+      lastSentAt = now;
+      var sync = window.__vjMidiBarSync;
+      var pulseOnset = pendingOnset;
+      if (sync && sync.enabled && sync.isClockActive()) {
+        pulseOnset = pendingOnset && sync.isDownbeat();
+      }
+      broadcast(levels || { low: 0, mid: 0, high: 0 }, pulseOnset);
       pendingOnset = false;
     }
   };
@@ -2160,6 +2206,17 @@
     if (now - lastSampleAt < 100) return; // 10 samples/s is plenty
     lastSampleAt = now;
     win.push(G.bandEnergies(bins, sampleRate), pendingOnsets, now);
+    pendingOnsets = 0;
+    if (now - lastEvalAt >= 2000) { lastEvalAt = now; evaluate(now); }
+  };
+  window.__vjGenreFeedLevels = function (levels, isOnset, now, bpmEst) {
+    if (!levels) { reset(); if (enabled) showIdle(''); return; }
+    if (!enabled) return;
+    if (isOnset) pendingOnsets++;
+    lastBpm = (bpmEst && bpmEst.confidence >= CONF_MIN) ? bpmEst.bpm : null;
+    if (now - lastSampleAt < 100) return;
+    lastSampleAt = now;
+    win.push(levels, pendingOnsets, now);
     pendingOnsets = 0;
     if (now - lastEvalAt >= 2000) { lastEvalAt = now; evaluate(now); }
   };
