@@ -28,6 +28,7 @@
   #fxStrobe { background:#fff; opacity:0; mix-blend-mode:screen; z-index:40; }
   #fxBlackout { background:#000; opacity:0; z-index:50; transition:opacity .08s linear; }
   #fxBlackout.on { opacity:1; }
+  #bpmFxCanvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:25; }
   /* DJ name telop during timetable set-off (intro / cooldown).
      Lower-third, fades in/out, never intercepts input. */
   #telop { position:absolute; left:6vw; bottom:7vh; pointer-events:none;
@@ -63,10 +64,12 @@
 <div id="fxRing" class="fx"><div id="fxRingShape"></div></div>
 <div id="fxStrobe" class="fx"></div>
 <div id="fxBlackout" class="fx"></div>
+<canvas id="bpmFxCanvas"></canvas>
 <div id="telop"><div id="telopLabel"></div><div id="telopDj"></div><div id="telopRecipe"></div></div>
 <div id="promoOverlay" class="pos-top-right"><img id="promoLogoImg" alt="logo"><div><div id="promoTitleEl"></div><div id="promoTextEl"></div></div></div>
 <script src="quality-logic.js"></script>
 <script src="audio-fx-logic.js"></script>
+<script src="bpm-fx-logic.js"></script>
 <script>
 (function () {
   'use strict';
@@ -109,6 +112,20 @@
   var ringShape = document.getElementById('fxRingShape');
   var fxStrobe = document.getElementById('fxStrobe');
   var fxBlackout = document.getElementById('fxBlackout');
+  var bpmFxCanvas = document.getElementById('bpmFxCanvas');
+  var bpmFxCtx = bpmFxCanvas ? bpmFxCanvas.getContext('2d') : null;
+  var BpmFx = window.VJBpmSyncFx;
+  var bpmFxEngine = BpmFx ? new BpmFx.BpmSyncFxEngine() : null;
+  var bpmFxSettings = BpmFx ? BpmFx.normalizeSettings({}) : { enabled: false };
+  var liveBpmNum = Number(bpm) || 138;
+  function fitBpmFxCanvas() {
+    if (!bpmFxCanvas) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, qualityProf.pixelRatioCap || 1.5);
+    bpmFxCanvas.width = Math.max(320, Math.round(window.innerWidth * dpr * 0.5));
+    bpmFxCanvas.height = Math.max(180, Math.round(window.innerHeight * dpr * 0.5));
+  }
+  fitBpmFxCanvas();
+  window.addEventListener('resize', fitBpmFxCanvas);
   var strobeOn = false, blackoutOn = false, lastStrobeFlash = 0;
   var smoother = L ? new L.FxSmoother() : null;
   var settings = { enabled: false, mode: 'glow', intensity: 0.6 };
@@ -250,6 +267,17 @@
         }
         return;
       }
+      if (m.type === 'bpmsyncfx') {
+        if (BpmFx) bpmFxSettings = BpmFx.normalizeSettings(m.settings);
+        if (isFinite(m.bpm) && m.bpm > 0) liveBpmNum = Number(m.bpm);
+        if (!bpmFxSettings.enabled && bpmFxEngine) {
+          bpmFxEngine.reset();
+          if (bpmFxCtx) bpmFxCtx.clearRect(0, 0, bpmFxCanvas.width, bpmFxCanvas.height);
+          frameA.style.transform = ''; frameB.style.transform = '';
+          frameA.style.filter = ''; frameB.style.filter = '';
+        }
+        return;
+      }
       if (m.type !== 'audiofx') return; // asset cmds/state pass through
       settings = L ? L.normalizeSettings(m.settings) : settings;
       var fxKey = (settings.enabled ? '1' : '0') + ':' + settings.mode + ':' + Math.round((settings.intensity || 0) * 100);
@@ -297,6 +325,64 @@
     glow.style.filter = tint;
     edge.style.filter = tint;
     ringShape.style.filter = tint;
+
+    if (bpmFxEngine && bpmFxCtx && bpmFxSettings.enabled) {
+      var bf = bpmFxEngine.step(now, liveBpmNum, bpmFxSettings);
+      var cw = bpmFxCanvas.width, ch = bpmFxCanvas.height;
+      bpmFxCtx.clearRect(0, 0, cw, ch);
+      if (bf.opacity > 0.002) {
+        bpmFxCtx.save();
+        var m = bf.mode;
+        if (m === 'light_full' || m === 'soft_strobe') {
+          bpmFxCtx.fillStyle = 'rgba(255,255,255,' + bf.opacity.toFixed(3) + ')';
+          bpmFxCtx.fillRect(0, 0, cw, ch);
+        } else if (m === 'light_center_out') {
+          var rg = bpmFxCtx.createRadialGradient(cw * 0.5, ch * 0.5, 0, cw * 0.5, ch * 0.5, Math.max(cw, ch) * 0.55);
+          rg.addColorStop(0, 'rgba(0,240,255,' + bf.opacity.toFixed(3) + ')');
+          rg.addColorStop(1, 'rgba(0,240,255,0)');
+          bpmFxCtx.fillStyle = rg;
+          bpmFxCtx.fillRect(0, 0, cw, ch);
+        } else if (m === 'light_edge_soft' || m === 'light_edge_strong') {
+          var eg = bpmFxCtx.createRadialGradient(cw * 0.5, ch * 0.5, cw * 0.25, cw * 0.5, ch * 0.5, Math.max(cw, ch) * 0.65);
+          eg.addColorStop(0, 'rgba(255,0,170,0)');
+          eg.addColorStop(1, 'rgba(255,0,170,' + bf.opacity.toFixed(3) + ')');
+          bpmFxCtx.fillStyle = eg;
+          bpmFxCtx.fillRect(0, 0, cw, ch);
+        } else if (m === 'laser') {
+          bpmFxCtx.strokeStyle = 'rgba(0,255,220,' + bf.opacity.toFixed(3) + ')';
+          bpmFxCtx.lineWidth = 2.5;
+          for (var li = 0; li < 4; li++) {
+            var ang = (bf.beatPhase * Math.PI * 1.4) + li * 0.7;
+            bpmFxCtx.beginPath();
+            bpmFxCtx.moveTo(cw * 0.5, ch * 0.95);
+            bpmFxCtx.lineTo(cw * 0.5 + Math.cos(ang - 2.2) * cw, ch * 0.95 + Math.sin(ang - 2.2) * ch);
+            bpmFxCtx.stroke();
+          }
+        } else if (m === 'lidar') {
+          var scanY = ((bf.barPhase * 2) % 1) * ch;
+          bpmFxCtx.fillStyle = 'rgba(56,189,248,' + bf.opacity.toFixed(3) + ')';
+          for (var px = 8; px < cw; px += 18) {
+            var py = scanY + Math.sin(px * 0.05 + bf.beatPhase * 6.28) * 14;
+            bpmFxCtx.fillRect(px, py, 3, 3);
+          }
+        } else if (m === 'glitch' || m === 'rgb_glitch') {
+          for (var gi = 0; gi < 5; gi++) {
+            var gy = ((gi * 0.19 + bf.beatPhase) % 1) * ch;
+            var gh = 6 + (gi % 3) * 8;
+            bpmFxCtx.fillStyle = m === 'rgb_glitch'
+              ? (gi % 2 === 0 ? 'rgba(255,0,90,' + bf.opacity.toFixed(3) + ')' : 'rgba(0,255,240,' + bf.opacity.toFixed(3) + ')')
+              : 'rgba(255,255,255,' + bf.opacity.toFixed(3) + ')';
+            bpmFxCtx.fillRect(0, gy, cw, gh);
+          }
+        }
+        bpmFxCtx.restore();
+      }
+      var sx = bf.mirrorX ? -bf.scale : bf.scale;
+      var tr = (sx !== 1 || bf.scale !== 1) ? ('scale(' + sx.toFixed(4) + ',' + bf.scale.toFixed(4) + ')') : '';
+      frame.style.transform = tr;
+      var flt = bf.invert ? ('hue-rotate(' + bf.hueDeg + 'deg) invert(0.35)') : (bf.hueDeg ? ('hue-rotate(' + bf.hueDeg + 'deg)') : '');
+      frame.style.filter = flt;
+    }
   }
   requestAnimationFrame(frameLoop);
 })();

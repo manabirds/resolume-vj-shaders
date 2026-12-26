@@ -341,6 +341,28 @@
 </div>
 <p class="note" id="fxStatus">上の「判定開始」で同じ音声入力から低域・中域・高域を読み、素材ウィンドウ側にオーバーレイを重ねます。点滅は最大3回/秒・明るさ上限付き。有効時は素材をプレイヤーシェル（player.html）で開きます。既に直接開いている素材ウィンドウには重ならないため、一度閉じて素材を選び直してください。</p>
 
+<h2>Three.js BPM Sync FX</h2>
+<div class="row" style="flex-wrap:wrap;gap:6px;">
+  <label class="chk"><input type="checkbox" id="bpmFxEnable" name="bpmFxEnable"> 有効にする</label>
+  <select id="bpmFxMode" name="bpmFxMode" style="width:auto">
+    <option value="light_full">LIGHT: 全体</option>
+    <option value="light_center_out">LIGHT: 中央→周囲</option>
+    <option value="light_edge_soft">LIGHT: 周囲浅め</option>
+    <option value="light_edge_strong">LIGHT: 周囲強め</option>
+    <option value="glitch">Glitch</option>
+    <option value="rgb_glitch">RGB Glitch</option>
+    <option value="laser">LASER (拍ビーム)</option>
+    <option value="lidar">LiDAR (点群スキャン)</option>
+    <option value="soft_strobe">ストロボ控えめ版</option>
+    <option value="hue_invert">色相反転</option>
+    <option value="zoom_pulse">ズームパルス</option>
+    <option value="mirror">ミラー反転</option>
+  </select>
+  <label class="chk"><input type="checkbox" id="bpmFxAutoRotate" name="bpmFxAutoRotate" checked> 16小節自動ローテ(勢い連動)</label>
+  <label>強さ <input id="bpmFxIntensity" type="range" min="0" max="100" value="70" style="width:96px" name="bpmFxIntensity"></label>
+  <span id="bpmFxStatus" class="note">最大3回/秒・opacity上限0.35</span>
+</div>
+
 <h2>速度・演出</h2>
 <div class="row">
   <button data-key="z">速度 ÷2 (Z)</button>
@@ -627,6 +649,7 @@
     if (connected()) {
       send({ type: 'cmd', cmd: 'navigate', file: file, quality: qual, maxFps: maxFps ? Number(maxFps) : 0, transition: transMode });
     } else if (loadJSON('kiwami_vj_stage_audio_fx', {}).enabled ||
+               loadJSON('kiwami_vj_stage_bpm_fx', {}).enabled ||
                loadJSON('kiwami_vj_stage_dj_telop', { enabled: true }).enabled !== false) {
       window.open('player.html?file=' + encodeURIComponent(file) +
         '&bpm=' + encodeURIComponent(currentBpm()) + qSuffix, 'vj-asset');
@@ -1676,6 +1699,13 @@
       if (!plan) return null;
       var seg = segmentAt(nowMin());
       return seg ? seg.recipeId : null;
+    },
+    currentEnergy: function () {
+      if (!plan) return 3.0;
+      var seg = segmentAt(nowMin());
+      if (!seg) return 3.0;
+      var r = recipes.filter(function (x) { return x.id === seg.recipeId; })[0];
+      return (r && isFinite(r.energy)) ? Number(r.energy) : 3.0;
     }
   };
 
@@ -1958,6 +1988,48 @@
       pendingOnset = false;
     }
   };
+})();
+</script>
+<script src="bpm-fx-logic.js"></script>
+<script>
+(function () {
+  'use strict';
+  var B = window.VJBpmSyncFx;
+  if (!B) return;
+  var $ = function (id) { return document.getElementById(id); };
+  var bc = null;
+  try { bc = new BroadcastChannel('vj-control'); } catch (e) { bc = null; }
+  var cfg = B.normalizeSettings(JSON.parse(localStorage.getItem('kiwami_vj_stage_bpm_fx') || 'null') || {});
+  if ($('bpmFxEnable')) $('bpmFxEnable').checked = cfg.enabled;
+  if ($('bpmFxMode')) $('bpmFxMode').value = cfg.mode;
+  if ($('bpmFxAutoRotate')) $('bpmFxAutoRotate').checked = cfg.autoRotate;
+  if ($('bpmFxIntensity')) $('bpmFxIntensity').value = String(Math.round(cfg.intensity * 100));
+
+  function sendBpmFx() {
+    if (!bc) return;
+    var en = (window.__vjTimetable && window.__vjTimetable.currentEnergy) ? window.__vjTimetable.currentEnergy() : 3.0;
+    var bpm = (window.__vjControl && window.__vjControl.currentBpm) ? window.__vjControl.currentBpm() : 138;
+    bc.postMessage({
+      type: 'bpmsyncfx',
+      bpm: bpm,
+      settings: Object.assign({}, cfg, { energy: en })
+    });
+  }
+  function saveBpmFx() {
+    cfg = B.normalizeSettings({
+      enabled: !!($('bpmFxEnable') && $('bpmFxEnable').checked),
+      mode: $('bpmFxMode') ? $('bpmFxMode').value : 'light_full',
+      autoRotate: !!($('bpmFxAutoRotate') && $('bpmFxAutoRotate').checked),
+      intensity: $('bpmFxIntensity') ? parseInt($('bpmFxIntensity').value, 10) / 100 : 0.7
+    });
+    try { localStorage.setItem('kiwami_vj_stage_bpm_fx', JSON.stringify(cfg)); } catch (e) {}
+    sendBpmFx();
+  }
+  ['bpmFxEnable', 'bpmFxMode', 'bpmFxAutoRotate'].forEach(function (id) {
+    if ($(id)) $(id).addEventListener('change', saveBpmFx);
+  });
+  if ($('bpmFxIntensity')) $('bpmFxIntensity').addEventListener('input', saveBpmFx);
+  setInterval(function () { if (cfg.enabled) sendBpmFx(); }, 1000);
 })();
 </script>
 <script src="genre-logic.js"></script>
