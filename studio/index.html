@@ -1505,6 +1505,68 @@
     font-size: 11.5px; color: #e2e8f0; min-width: 0;
   }
   .deck-param-bool-row { justify-content: flex-start; cursor: pointer; }
+  .sh-err-badge {
+    font-size: 9px; font-weight: 800; color: #fca5a5; border: 1px solid rgba(248,113,113,.5);
+    border-radius: 3px; padding: 0 4px; margin-left: 5px; vertical-align: 1px; cursor: help;
+  }
+  .deck-err-detail {
+    font-size: 10px; line-height: 1.45; color: #fecaca; background: rgba(127,29,29,.25);
+    border: 1px solid rgba(248,113,113,.35); border-radius: 5px; padding: 5px 7px;
+    white-space: pre-wrap; word-break: break-word; max-height: 120px; overflow: auto;
+  }
+  /* Smart knob strip (ultra-compact, single row) */
+  .sk-strip {
+    display: flex; align-items: flex-start; gap: 7px; flex-wrap: wrap;
+    padding: 2px 0 0; min-height: 64px;
+  }
+  .sk-divider { width: 1px; align-self: stretch; background: rgba(255,255,255,0.12); margin: 2px 1px; }
+  .sk-knob { position: relative; width: 44px; display: flex; flex-direction: column; align-items: center; gap: 2px; user-select: none; }
+  .sk-dial {
+    width: 38px; height: 38px; border-radius: 50%; position: relative; cursor: ns-resize; flex-shrink: 0;
+    background:
+      conic-gradient(from 225deg, var(--sk-accent, #22d3ee) calc(var(--p, 0) * 270deg), rgba(255,255,255,0.10) calc(var(--p, 0) * 270deg) 270deg, transparent 270deg);
+    -webkit-mask: radial-gradient(circle, transparent 55%, #000 56%);
+            mask: radial-gradient(circle, transparent 55%, #000 56%);
+  }
+  .sk-dial::after {
+    content: ''; position: absolute; inset: 24%; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #2b3648, #131a26 70%);
+    border: 1px solid rgba(255,255,255,0.14);
+    -webkit-mask: none; mask: none;
+  }
+  .sk-needle {
+    position: absolute; left: 50%; top: 50%; width: 2px; height: 11px; border-radius: 1px;
+    background: #e2e8f0; transform-origin: 50% 0;
+    transform: translate(-50%, 0) rotate(var(--a, -135deg)) translateY(-16px);
+    pointer-events: none; z-index: 1;
+  }
+  .sk-knob.is-zero .sk-dial { filter: saturate(0.25) brightness(0.65); }
+  .sk-knob.is-zero .sk-needle { background: rgba(226,232,240,0.45); }
+  .sk-label {
+    font-size: 9.5px; line-height: 1.1; color: #e2e8f0; text-align: center;
+    max-width: 46px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .sk-knob.is-zero .sk-label { color: rgba(226,232,240,0.5); }
+  .sk-tip {
+    position: absolute; bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%);
+    background: rgba(10,14,22,0.94); border: 1px solid rgba(255,255,255,0.18); border-radius: 4px;
+    color: #f1f5f9; font-size: 10px; padding: 2px 6px; white-space: nowrap;
+    opacity: 0; pointer-events: none; transition: opacity .12s; z-index: 30;
+    font-variant-numeric: tabular-nums;
+  }
+  .sk-knob:hover .sk-tip, .sk-knob.is-dragging .sk-tip { opacity: 1; }
+  .sk-num-pop {
+    position: absolute; bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%);
+    width: 64px; z-index: 31; font-size: 11px; padding: 2px 4px; text-align: center;
+  }
+  .sk-pill {
+    align-self: center; border: 1px solid rgba(255,255,255,0.2); border-radius: 999px;
+    background: transparent; color: rgba(226,232,240,0.55); font-size: 10px; font-weight: 700;
+    padding: 3px 9px; cursor: pointer;
+  }
+  .sk-pill.on { background: rgba(34,211,238,0.18); border-color: rgba(34,211,238,0.6); color: #a5f3fc; }
+  .sk-color { align-self: center; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .sk-color input[type="color"] { width: 30px; height: 22px; padding: 1px; cursor: pointer; }
 
   /* Media Library & Audio Viz Panels */
   .media-sec-head {
@@ -2068,6 +2130,7 @@
         </button>
         <button id="btnReloadCat" class="sm" title="Reload catalog">↻</button>
         <button id="btnFavOnly" class="sm" title="Favorites only" aria-pressed="false">★</button>
+        <button id="btnHideErr" class="sm" title="Hide ERR (コンパイル失敗素材を隠す)" aria-pressed="false">Hide ERR</button>
       </div>
     </div>
 
@@ -2934,6 +2997,23 @@ YUGEN</textarea>
   let catalog = { items: [], categories: {}, total: 0 };
   let activeCategory = 'ALL';
   let favOnly = false;
+  // Compile-failed shaders: remembered so Auto-VJ / random never drops them.
+  const BROKEN_SHADERS_KEY = 'kiwami_vj_deck_broken_shaders_v1';
+  let brokenShaders = {};
+  try { brokenShaders = JSON.parse(localStorage.getItem(BROKEN_SHADERS_KEY) || '{}') || {}; } catch (_) { brokenShaders = {}; }
+  let hideErr = localStorage.getItem('kiwami_vj_deck_hide_err') === '1';
+  let smartKnobMode = localStorage.getItem('kiwami_vj_deck_param_mode') === 'knob';
+  function saveBrokenShaders() {
+    try { localStorage.setItem(BROKEN_SHADERS_KEY, JSON.stringify(brokenShaders)); } catch (_) {}
+  }
+  function markBrokenShader(id, message) {
+    if (!id) return;
+    brokenShaders[id] = String(message || 'compile error').slice(0, 500);
+    saveBrokenShaders();
+  }
+  function clearBrokenShader(id) {
+    if (id && brokenShaders[id]) { delete brokenShaders[id]; saveBrokenShaders(); }
+  }
   let showThumbs = false;
   let activeSlotTab = 'A';
   let activeColumn = -1;
@@ -6617,6 +6697,7 @@ YUGEN</textarea>
     const lyr = document.getElementById('layerFilter').value;
     return catalog.items.filter((it) => {
       if (favOnly && !favorites.has(it.id)) return false;
+      if (hideErr && brokenShaders[it.id]) return false;
       if (activeCategory !== 'ALL' && it.cat !== activeCategory) return false;
       if (lyr !== 'ALL' && String(it.layer) !== lyr) return false;
       if (q && !(it.id.toLowerCase().includes(q) || it.cat.toLowerCase().includes(q) || (it.desc || '').toLowerCase().includes(q))) return false;
@@ -6928,7 +7009,7 @@ YUGEN</textarea>
           <div class="${thumbBoxCls}"><img class="sh-thumb" loading="lazy" decoding="async" fetchpriority="low" alt=""></div>
           <div class="sh-info">
             <div class="sh-top">
-              <span class="sh-name">${escapeHtml(it.id)}</span>
+              <span class="sh-name">${escapeHtml(it.id)}${brokenShaders[it.id] ? `<span class="sh-err-badge" title="${escapeHtml(brokenShaders[it.id])}">ERR</span>` : ''}</span>
               <button class="sm sh-fav ${isFav ? 'amber' : ''}" data-act="fav" aria-label="Toggle favorite">${isFav ? '★' : '☆'}</button>
             </div>
             <div class="sh-actions">
@@ -7008,6 +7089,10 @@ YUGEN</textarea>
 
   async function assignSlot(slotName, item) {
     await engine.loadShader(slotName, item);
+    if (item && item.id) {
+      if (engine.slots[slotName].error) markBrokenShader(item.id, engine.slots[slotName].error);
+      else clearBrokenShader(item.id);
+    }
     if (slotName === 'FX' && item) {
       engine.slots.FX.mix = Math.max(engine.slots.FX.mix, 0.65);
       if (typeof syncMasterSlidersUI === 'function') syncMasterSlidersUI();
@@ -7069,6 +7154,107 @@ YUGEN</textarea>
       setValue,
     });
     return row;
+  }
+
+
+  function shortKnobLabel(label) {
+    const fixed = { 'Hue Shift': 'Hue', 'Black Cut': 'Cut', 'Output Gain': 'Gain' };
+    if (fixed[label]) return fixed[label];
+    let t = String(label).replace(/^u(?=[A-Z])/, '');
+    if (t.length > 10) t = t.slice(0, 10);
+    return t;
+  }
+
+  function createSmartKnob({ label, min, max, step, defaultVal, decimals = 2, getValue, setValue, accent }) {
+    const wrap = document.createElement('div');
+    wrap.className = 'sk-knob';
+    if (accent) wrap.style.setProperty('--sk-accent', accent);
+    const dial = document.createElement('div');
+    dial.className = 'sk-dial';
+    dial.title = `${label} (ドラッグ/ホイール: 変更, Shift: 微調整, ダブルクリック: 数値入力)`;
+    const needle = document.createElement('div');
+    needle.className = 'sk-needle';
+    const tip = document.createElement('div');
+    tip.className = 'sk-tip';
+    const lab = document.createElement('div');
+    lab.className = 'sk-label';
+    lab.textContent = shortKnobLabel(label);
+    lab.title = label;
+    wrap.appendChild(tip);
+    wrap.appendChild(dial);
+    wrap.appendChild(needle);
+    wrap.appendChild(lab);
+
+    const clampRound = (raw) => Math.round(Math.min(max, Math.max(min, raw)) * 10000) / 10000;
+    const sync = () => {
+      const v = Number(getValue());
+      const norm = max > min ? (v - min) / (max - min) : 0;
+      dial.style.setProperty('--p', String(Math.min(1, Math.max(0, norm))));
+      needle.style.setProperty('--a', `${-135 + Math.min(1, Math.max(0, norm)) * 270}deg`);
+      tip.textContent = `${label}: ${formatParamValue(v, decimals)}`;
+      wrap.classList.toggle('is-zero', norm <= 0.001);
+    };
+    const apply = (raw) => { setValue(clampRound(raw)); sync(); broadcastFullSnapshot(); };
+    sync();
+
+    dial.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      dial.setPointerCapture(e.pointerId);
+      wrap.classList.add('is-dragging');
+      const startY = e.clientY;
+      const startVal = Number(getValue());
+      const range = max - min;
+      const move = (ev) => {
+        const fine = ev.shiftKey ? 0.12 : 1;
+        apply(startVal + ((startY - ev.clientY) / 150) * range * fine);
+      };
+      const up = () => {
+        wrap.classList.remove('is-dragging');
+        dial.removeEventListener('pointermove', move);
+        dial.removeEventListener('pointerup', up);
+        dial.removeEventListener('pointercancel', up);
+      };
+      dial.addEventListener('pointermove', move);
+      dial.addEventListener('pointerup', up);
+      dial.addEventListener('pointercancel', up);
+    });
+    dial.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const dir = e.deltaY < 0 ? 1 : -1;
+      const inc = (step || (max - min) / 100) * (e.shiftKey ? 0.2 : 2);
+      apply(Number(getValue()) + dir * inc);
+    }, { passive: false });
+    dial.addEventListener('dblclick', (e) => {
+      e.preventDefault();
+      if (wrap.querySelector('.sk-num-pop')) return;
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.className = 'sk-num-pop';
+      input.min = String(min); input.max = String(max);
+      input.step = String(step || 0.01);
+      input.value = formatParamValue(Number(getValue()), decimals);
+      wrap.appendChild(input);
+      input.focus(); input.select();
+      let done = false;
+      const close = (commit) => {
+        if (done) return; done = true;
+        if (commit) {
+          const parsed = parseFloat(input.value);
+          if (Number.isFinite(parsed)) apply(parsed);
+        }
+        input.remove();
+        document.removeEventListener('pointerdown', outside, true);
+      };
+      const outside = (ev) => { if (ev.target !== input) close(false); };
+      document.addEventListener('pointerdown', outside, true);
+      input.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') { ev.preventDefault(); close(true); }
+        else if (ev.key === 'Escape') { ev.preventDefault(); close(false); }
+        ev.stopPropagation();
+      });
+      input.addEventListener('blur', () => close(true));
+    });
+    return wrap;
   }
 
   function renderDeckParamCard(slotName) {
@@ -7142,7 +7328,15 @@ YUGEN</textarea>
     const badgeEl = document.createElement('span');
     badgeEl.className = 'deck-param-badge';
     badgeEl.textContent = badgeText;
-    if (s.error) badgeEl.style.color = '#fca5a5';
+    if (s.error) {
+      badgeEl.style.color = '#fca5a5';
+      badgeEl.title = s.error;
+      badgeEl.style.cursor = 'pointer';
+      badgeEl.onclick = () => {
+        const detail = card.querySelector('.deck-err-detail');
+        if (detail) detail.hidden = !detail.hidden;
+      };
+    }
 
     const badgeRow = document.createElement('div');
     badgeRow.style.display = 'flex';
@@ -7166,6 +7360,19 @@ YUGEN</textarea>
       badgeRow.appendChild(soloExpBtn);
     }
 
+    const knobToggleBtn = document.createElement('button');
+    knobToggleBtn.type = 'button';
+    knobToggleBtn.className = 'sm';
+    knobToggleBtn.textContent = smartKnobMode ? 'スライダー' : 'スマートノブ';
+    knobToggleBtn.title = 'パラメータ表示切替 (スマートノブ / スライダー)';
+    knobToggleBtn.setAttribute('aria-pressed', String(smartKnobMode));
+    knobToggleBtn.onclick = () => {
+      smartKnobMode = !smartKnobMode;
+      localStorage.setItem('kiwami_vj_deck_param_mode', smartKnobMode ? 'knob' : 'slider');
+      renderSlotInspector();
+    };
+    badgeRow.appendChild(knobToggleBtn);
+
     meta.appendChild(titleRow);
     meta.appendChild(badgeRow);
 
@@ -7173,7 +7380,77 @@ YUGEN</textarea>
     head.appendChild(meta);
     card.appendChild(head);
 
+    if (s.error) {
+      const errDetail = document.createElement('div');
+      errDetail.className = 'deck-err-detail';
+      errDetail.hidden = true;
+      errDetail.textContent = s.error;
+      card.appendChild(errDetail);
+    }
+
     if (slotName === 'FX' && !s.id) {
+      return;
+    }
+
+    if (smartKnobMode) {
+      const accent = slotName === 'B' ? '#f472b6' : (slotName === 'FX' ? '#fbbf24' : '#22d3ee');
+      const strip = document.createElement('div');
+      strip.className = 'sk-strip';
+      strip.appendChild(createSmartKnob({
+        label: 'Hue Shift', min: 0, max: 1, step: 0.01, defaultVal: 0, decimals: 2, accent,
+        getValue: () => s.hueShift || 0, setValue: (v) => { s.hueShift = v; },
+      }));
+      strip.appendChild(createSmartKnob({
+        label: 'Black Cut', min: 0, max: 0.5, step: 0.01, defaultVal: 0.02, decimals: 2, accent,
+        getValue: () => s.blackCut ?? 0.02, setValue: (v) => { s.blackCut = v; },
+      }));
+      strip.appendChild(createSmartKnob({
+        label: 'Output Gain', min: 0.2, max: 2.5, step: 0.05, defaultVal: 1.0, decimals: 2, accent,
+        getValue: () => s.gain ?? 1.0, setValue: (v) => { s.gain = v; },
+      }));
+      const divider = document.createElement('div');
+      divider.className = 'sk-divider';
+      strip.appendChild(divider);
+      for (const p of (s.params || [])) {
+        if (p.type === 'bool') {
+          const pill = document.createElement('button');
+          pill.type = 'button';
+          pill.className = 'sk-pill' + (p.value ? ' on' : '');
+          pill.textContent = p.name === 'uAlphaMode' ? 'α Alpha' : shortKnobLabel(p.name);
+          pill.title = p.name;
+          pill.setAttribute('aria-pressed', String(Boolean(p.value)));
+          pill.onclick = () => {
+            p.value = !p.value;
+            pill.classList.toggle('on', p.value);
+            pill.setAttribute('aria-pressed', String(Boolean(p.value)));
+            broadcastFullSnapshot();
+          };
+          strip.appendChild(pill);
+        } else if (p.type === 'color') {
+          const cWrap = document.createElement('div');
+          cWrap.className = 'sk-color';
+          const c = p.value || [0, 0.9, 1, 1];
+          const hex = '#' + [0, 1, 2].map((i) => Math.round(Math.max(0, Math.min(1, c[i])) * 255).toString(16).padStart(2, '0')).join('');
+          cWrap.innerHTML = `<input type="color" value="${hex}" title="${p.name}"><span class="sk-label" title="${p.name}">${shortKnobLabel(p.name)}</span>`;
+          cWrap.querySelector('input').oninput = (e) => {
+            const h = e.target.value.slice(1);
+            p.value = [parseInt(h.slice(0,2),16)/255, parseInt(h.slice(2,4),16)/255, parseInt(h.slice(4,6),16)/255, 1];
+            broadcastFullSnapshot();
+          };
+          strip.appendChild(cWrap);
+        } else {
+          const min = Number(p.min ?? 0);
+          const max = Number(p.max ?? 1);
+          const defVal = Number(p.def ?? (min + max) * 0.5);
+          strip.appendChild(createSmartKnob({
+            label: p.name, min, max, step: (max - min) / 200 || 0.01,
+            defaultVal: defVal, decimals: 2, accent,
+            getValue: () => Number(p.value ?? defVal),
+            setValue: (v) => { p.value = v; },
+          }));
+        }
+      }
+      card.appendChild(strip);
       return;
     }
 
@@ -7434,14 +7711,14 @@ YUGEN</textarea>
   document.getElementById('btnClearFx').onclick = () => assignSlot('FX', null);
   document.getElementById('btnRandA').onclick = () => {
     const filtered = getFilteredItems();
-    const pool = filtered.filter((i) => !i.fx && i.layer !== 3);
-    const p = pool.length ? pool : catalog.items.filter((i) => !i.fx && i.layer !== 3);
+    const pool = filtered.filter((i) => !i.fx && i.layer !== 3 && !brokenShaders[i.id]);
+    const p = pool.length ? pool : catalog.items.filter((i) => !i.fx && i.layer !== 3 && !brokenShaders[i.id]);
     if (p.length) assignSlot('A', p[Math.floor(Math.random() * p.length)]);
   };
   document.getElementById('btnRandB').onclick = () => {
     const filtered = getFilteredItems();
-    const pool = filtered.filter((i) => !i.fx && i.layer === 3);
-    const p = pool.length ? pool : (filtered.filter((i) => !i.fx).length ? filtered.filter((i) => !i.fx) : catalog.items.filter((i) => !i.fx && i.layer === 3));
+    const pool = filtered.filter((i) => !i.fx && i.layer === 3 && !brokenShaders[i.id]);
+    const p = pool.length ? pool : (filtered.filter((i) => !i.fx && !brokenShaders[i.id]).length ? filtered.filter((i) => !i.fx && !brokenShaders[i.id]) : catalog.items.filter((i) => !i.fx && i.layer === 3 && !brokenShaders[i.id]));
     if (p.length) assignSlot('B', p[Math.floor(Math.random() * p.length)]);
   };
 
@@ -7459,8 +7736,8 @@ YUGEN</textarea>
   }
 
   function randomizeCombo() {
-    const l4 = catalog.items.filter((i) => !i.fx && i.layer !== 3);
-    const l3 = catalog.items.filter((i) => !i.fx && i.layer === 3);
+    const l4 = catalog.items.filter((i) => !i.fx && i.layer !== 3 && !brokenShaders[i.id]);
+    const l3 = catalog.items.filter((i) => !i.fx && i.layer === 3 && !brokenShaders[i.id]);
     const pickedA = l4.length ? l4[Math.floor(Math.random() * l4.length)] : null;
     const pickedB = l3.length ? l3[Math.floor(Math.random() * l3.length)] : null;
     if (pickedA) assignSlot('A', pickedA);
@@ -9114,6 +9391,18 @@ YUGEN</textarea>
   document.getElementById('searchInput').oninput = () => { catalogPage = 1; renderCatalogList({ resetScroll: true }); };
   document.getElementById('layerFilter').onchange = () => { catalogPage = 1; renderCatalogList({ resetScroll: true }); };
   document.getElementById('btnReloadCat').onclick = loadCatalog;
+  const btnHideErrEl = document.getElementById('btnHideErr');
+  if (btnHideErrEl) {
+    btnHideErrEl.classList.toggle('amber', hideErr);
+    btnHideErrEl.setAttribute('aria-pressed', String(hideErr));
+    btnHideErrEl.onclick = (e) => {
+      hideErr = !hideErr;
+      localStorage.setItem('kiwami_vj_deck_hide_err', hideErr ? '1' : '0');
+      e.currentTarget.classList.toggle('amber', hideErr);
+      e.currentTarget.setAttribute('aria-pressed', String(hideErr));
+      catalogPage = 1; renderCatalogList({ resetScroll: true });
+    };
+  }
   document.getElementById('btnFavOnly').onclick = (e) => { favOnly = !favOnly; e.currentTarget.classList.toggle('amber', favOnly); e.currentTarget.setAttribute('aria-pressed', String(favOnly)); catalogPage = 1; renderCatalogList({ resetScroll: true }); };
 
   window.addEventListener('keydown', (e) => {

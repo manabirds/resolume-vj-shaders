@@ -787,11 +787,22 @@ window.VJShaderEngine = (function () {
     let isEffect = Boolean(isEffectSlot);
     const inputNames = [];
 
+    // Names the host header below already declares; injecting an INPUT with
+    // one of these names would be a duplicate-uniform compile error.
+    const HOST_RESERVED = new Set([
+      'u_resolution', 'u_time', 'u_deltaTime', 'u_frame', 'bpm', 'phase',
+      'audioVolume', 'audioBass', 'audioMed', 'audioHigh',
+      'u_blackCut', 'u_gain', 'u_hueShift', 'u_inputTex', 'fragColor', 'v_uv',
+      'RENDERSIZE', 'TIME', 'TIMEDELTA', 'FRAMEINDEX', 'PASSINDEX', 'DATE',
+    ]);
+    const seenInputNames = new Set();
     for (const inp of rawInputs) {
       const name = inp.NAME || inp.name;
       const type = String(inp.TYPE || inp.type || 'float').toLowerCase();
-      if (!name) continue;
+      if (!name || seenInputNames.has(name)) continue;
+      seenInputNames.add(name);
       inputNames.push(name);
+      if (HOST_RESERVED.has(name)) continue; // host value wins, no re-declare
       if (type === 'image') {
         isEffect = true;
         continue;
@@ -817,12 +828,59 @@ window.VJShaderEngine = (function () {
     const allStrip = inputNames.concat([
       'RENDERSIZE', 'TIME', 'TIMEDELTA', 'FRAMEINDEX', 'PASSINDEX', 'DATE',
       'audioVolume', 'audioBass', 'audioMed', 'audioHigh', 'bpm', 'phase', 'inputImage', 'inputTexture',
+      'u_resolution', 'u_time', 'u_deltaTime', 'u_frame', 'u_blackCut', 'u_gain', 'u_hueShift', 'u_inputTex',
     ]);
     for (const u of allStrip) {
-      body = body.replace(new RegExp(`^\\s*uniform\\s+\\w+\\s+${u}\\s*;.*$`, 'gm'), '');
+      const esc = String(u).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      body = body.replace(new RegExp(`^\\s*uniform\\s+\\w+\\s+${esc}\\s*(\\[[^\\]]*\\])?\\s*;.*$`, 'gm'), '');
     }
     body = body.replace(/^\s*#version\s+.*$/gm, '');
+    // WebGL2 / GLSL ES 3.00: fwidth/dFdx/dFdy are core, and a leftover
+    // "#extension GL_OES_standard_derivatives" (written for WebGL1 hosts)
+    // is not a valid ES 3.00 extension, so drop extension directives.
+    body = body.replace(/^\s*#extension\s+.*$/gm, '');
     body = body.replace(/^\s*precision\s+(?:lowp|mediump|highp)\s+float\s*;.*$/gm, '');
+
+    // --- Host-side rescue rewrites (2026-12-27 compile audit: 79/3048 ERR) ---
+    const escRe = (n) => String(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // (a) Body defines a helper function with the same name as an injected
+    //     INPUT uniform (e.g. vec3 hueShift(vec3,float) + INPUT hueShift):
+    //     rename the function definition and its call sites.
+    for (const name of inputNames) {
+      const defRe = new RegExp(`\\b(?:float|vec[234]|mat[234]|int|bool|void)\\s+${escRe(name)}\\s*\\(`);
+      if (defRe.test(body)) {
+        body = body.replace(new RegExp(`\\b${escRe(name)}\\s*\\(`, 'g'), `_vjFn_${name}(`);
+      }
+    }
+    // (b) GLSL ES 3.00 reserved words used as plain identifiers.
+    for (const w of ['active', 'filter', 'sample', 'common', 'partition', 'namespace']) {
+      const declRe = new RegExp(`\\b(?:float|vec[234]|int|bool)\\s+${w}\\b`);
+      if (declRe.test(body)) body = body.replace(new RegExp(`\\b${w}\\b`, 'g'), `_vj_${w}`);
+    }
+    // (c) Audio alias names generators emit but the header does not declare.
+    const aliasDefs = [];
+    const audioAliases = {
+      audioLow: 'audioBass', audioMid: 'audioMed', audioTreble: 'audioHigh',
+      uAudioLow: 'audioBass', uAudioMid: 'audioMed', uAudioHigh: 'audioHigh',
+      uAudioVolume: 'audioVolume',
+    };
+    for (const [alias, target] of Object.entries(audioAliases)) {
+      if (inputNames.includes(alias)) continue;
+      if (new RegExp(`\\buniform\\s+\\w+\\s+${alias}\\b`).test(body)) continue;
+      if (new RegExp(`\\b${alias}\\b`).test(body)) aliasDefs.push(`#define ${alias} ${target}`);
+    }
+    // (d) Common helpers generators call without defining (rgb2hsv etc.).
+    const polyfills = [];
+    const helperDefs = {
+      rgb2hsv: 'vec3 rgb2hsv(vec3 c){vec4 K=vec4(0.0,-1.0/3.0,2.0/3.0,-1.0);vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g));vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r));float d=q.x-min(q.w,q.y);float e=1.0e-10;return vec3(abs(q.z+(q.w-q.y)/(6.0*d+e)),d/(q.x+e),q.x);}',
+      hsv2rgb: 'vec3 hsv2rgb(vec3 c){vec4 K=vec4(1.0,2.0/3.0,1.0/3.0,3.0);vec3 p=abs(fract(c.xxx+K.xyz)*6.0-K.www);return c.z*mix(K.xxx,clamp(p-K.xxx,0.0,1.0),c.y);}',
+      saturate: 'float saturate(float x){return clamp(x,0.0,1.0);} vec2 saturate(vec2 x){return clamp(x,vec2(0.0),vec2(1.0));} vec3 saturate(vec3 x){return clamp(x,vec3(0.0),vec3(1.0));} vec4 saturate(vec4 x){return clamp(x,vec4(0.0),vec4(1.0));}',
+    };
+    for (const [fn, def] of Object.entries(helperDefs)) {
+      const used = new RegExp(`\\b${fn}\\s*\\(`).test(body);
+      const defined = new RegExp(`\\b(?:float|vec[234])\\s+${fn}\\s*\\(`).test(body);
+      if (used && !defined) polyfills.push(def);
+    }
 
     // GLSL 120 -> ES 300 compatibility rewrites
     body = body.replace(/\bsmoothStep\s*\(/g, 'smoothstep(');
@@ -864,7 +922,7 @@ uniform sampler2D u_inputTex;
 #define IMG_PIXEL(s, c) texture(u_inputTex, clamp((c) / max(u_resolution, vec2(1.0)), vec2(0.0), vec2(1.0)))
 #define IMG_THIS_PIXEL(s) texture(u_inputTex, v_uv)
 #define IMG_THIS_NORM_PIXEL(s) texture(u_inputTex, v_uv)
-${uniformDecls.join('\n')}
+${aliasDefs.join('\n')}${aliasDefs.length ? '\n' : ''}${polyfills.join('\n')}${polyfills.length ? '\n' : ''}${uniformDecls.join('\n')}
 `;
 
     const footer = hasMain ? `
@@ -1260,7 +1318,7 @@ void main() {
         console.warn(`[Engine] Failed to compile ${shaderItem.id}:`, err);
         slot.prog = this.progFallback;
         slot.id = shaderItem.id;
-        slot.error = String(err.message || err).slice(0, 200);
+        slot.error = String(err.message || err).slice(0, 4000);
         return slot;
       }
     }
