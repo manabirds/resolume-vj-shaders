@@ -28,6 +28,14 @@
     #fxStrobeStage { background: #fff; mix-blend-mode: screen; z-index: 5; }
     #fxBlackoutStage { background: #000; z-index: 6; transition: opacity 0.08s linear; }
     #fxBlackoutStage.on { opacity: 1; }
+    #stageText2d {
+      position: fixed; left: 50%; bottom: 10vh; transform: translateX(-50%);
+      z-index: 4; pointer-events: none; text-align: center; display: none;
+      color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,0.9), 0 0 20px rgba(0,240,255,0.55);
+    }
+    #stageText2d.on { display: block; }
+    #stageText2dMain { font-size: 6vmin; font-weight: 800; letter-spacing: 0.08em; }
+    #stageText2dSub { font-size: 2.4vmin; letter-spacing: 0.22em; opacity: 0.88; }
     #hud {
       position: fixed; top: 0; left: 0; width: 380px; max-width: 92vw; height: 100vh;
       background: rgba(6, 10, 20, 0.92); backdrop-filter: blur(14px);
@@ -130,6 +138,7 @@
     </div>
   </div>
   <iframe id="stage" allow="autoplay; microphone"></iframe>
+  <div id="stageText2d"><div id="stageText2dMain"></div><div id="stageText2dSub"></div></div>
   <div id="fxStrobeStage"></div>
   <div id="fxBlackoutStage"></div>
 
@@ -161,9 +170,13 @@
     <div id="assets-pane">
     <div class="panel-box">
       <div class="row">
-        <span style="min-width:46px;color:#94a3b8;">Text 3D</span>
+        <select id="textModeSelect" style="width:74px;flex-shrink:0;" title="テキストレイヤー分離 (OFF / 2D / 3D Rich)">
+          <option value="off">OFF</option>
+          <option value="2d">2D</option>
+          <option value="3d_rich" selected>3D Rich</option>
+        </select>
         <input type="text" id="liveText" placeholder="VJ極楽鳥 / VJ.Manabirds" value="VJ極楽鳥" />
-        <input type="text" id="liveSub" placeholder="Sub (EN)" value="VJ.Manabirds" style="width:115px;" />
+        <input type="text" id="liveSub" placeholder="Sub (EN)" value="VJ.Manabirds" style="width:105px;" />
         <button class="btn accent" id="btn-send-text">送信</button>
       </div>
       <div class="row">
@@ -251,6 +264,27 @@
     const searchInput = document.getElementById('searchInput');
     const liveText = document.getElementById('liveText');
     const liveSub = document.getElementById('liveSub');
+    const textModeSelect = document.getElementById('textModeSelect');
+    const stageText2d = document.getElementById('stageText2d');
+    const stageText2dMain = document.getElementById('stageText2dMain');
+    const stageText2dSub = document.getElementById('stageText2dSub');
+    function applyStageTextMode() {
+      const m = textModeSelect ? textModeSelect.value : '3d_rich';
+      if (m === '2d' && (liveText.value.trim() || liveSub.value.trim())) {
+        stageText2dMain.textContent = liveText.value.trim();
+        stageText2dSub.textContent = liveSub.value.trim();
+        stageText2d.classList.add('on');
+      } else {
+        stageText2d.classList.remove('on');
+      }
+    }
+    try {
+      const savedTm = localStorage.getItem('kiwami_vj_stage_text_mode');
+      if (savedTm && textModeSelect && [...textModeSelect.options].some(o => o.value === savedTm)) {
+        textModeSelect.value = savedTm;
+      }
+      applyStageTextMode();
+    } catch (e) {}
     const bpmInput = document.getElementById('bpmInput');
     const qualitySelect = document.getElementById('qualitySelect');
     const maxFpsSelect = document.getElementById('maxFpsSelect');
@@ -459,6 +493,7 @@
       const alpha = forceLayer3 || item.defaultAlpha;
       const qual = QLogic ? QLogic.normalizeQuality(qualitySelect.value) : (qualitySelect.value || 'med');
       const maxFps = Number(maxFpsSelect.value || 0);
+      const tMode = textModeSelect ? textModeSelect.value : '3d_rich';
       return {
         url: resolveAssetPath(item),
         title: `${item.theme} — ${item.title}`,
@@ -467,8 +502,11 @@
         quality: qual,
         maxFps,
         palette: paletteSelect ? Number(paletteSelect.value || 0) : 0,
-        text: liveText.value.trim(),
-        sub: liveSub.value.trim(),
+        textMode: tMode,
+        text: tMode === '3d_rich' ? liveText.value.trim() : '',
+        sub: tMode === '3d_rich' ? liveSub.value.trim() : '',
+        text2d: tMode === '2d' ? liveText.value.trim() : '',
+        sub2d: tMode === '2d' ? liveSub.value.trim() : '',
         gain: 1.0,
         blackout: blackoutActive,
         strobe: strobeActive
@@ -690,8 +728,14 @@
     btnAuto.addEventListener('click', toggleAuto);
     document.getElementById('btn-refresh').addEventListener('click', fetchAssets);
     document.getElementById('btn-send-text').addEventListener('click', () => {
+      applyStageTextMode();
       broadcastSnapshot();
       sendSync({ type: 'threejs-control', payload: buildCurrentPayload() });
+    });
+    if (textModeSelect) textModeSelect.addEventListener('change', () => {
+      try { localStorage.setItem('kiwami_vj_stage_text_mode', textModeSelect.value); } catch (e) {}
+      applyStageTextMode();
+      loadAsset(currentIndex);
     });
     document.getElementById('btn-popout').addEventListener('click', () => {
       window.open('./threejs-output.html', 'VJThreeJSOutput', 'width=1280,height=720');

@@ -24,6 +24,14 @@
     #fxStrobeOut { background: #fff; mix-blend-mode: screen; z-index: 20; }
     #fxBlackoutOut { background: #000; z-index: 30; transition: opacity 0.08s linear; }
     #fxBlackoutOut.on { opacity: 1; }
+    #outText2d {
+      position: fixed; left: 50%; bottom: 10vh; transform: translateX(-50%);
+      z-index: 15; pointer-events: none; text-align: center; display: none;
+      color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,0.9), 0 0 20px rgba(0,240,255,0.55);
+    }
+    #outText2d.on { display: block; }
+    #outText2dMain { font-size: 6vmin; font-weight: 800; letter-spacing: 0.08em; }
+    #outText2dSub { font-size: 2.4vmin; letter-spacing: 0.22em; opacity: 0.88; }
     #hud {
       position: fixed; top: 12px; left: 12px; z-index: 50;
       background: rgba(8, 12, 24, 0.82); backdrop-filter: blur(10px);
@@ -47,6 +55,7 @@
 </head>
 <body class="opaque">
   <iframe id="stage" allow="autoplay; microphone"></iframe>
+  <div id="outText2d"><div id="outText2dMain"></div><div id="outText2dSub"></div></div>
   <div id="fxStrobeOut"></div>
   <div id="fxBlackoutOut"></div>
   <div id="hud">
@@ -108,6 +117,18 @@
       palette: Number(q.get('palette') || 0)
     };
 
+    const outText2d = document.getElementById('outText2d');
+    const outText2dMain = document.getElementById('outText2dMain');
+    const outText2dSub = document.getElementById('outText2dSub');
+    function applyOutText2d(st) {
+      if (st && st.textMode === '2d' && (st.text2d || st.sub2d)) {
+        outText2dMain.textContent = st.text2d || '';
+        outText2dSub.textContent = st.sub2d || '';
+        outText2d.classList.add('on');
+      } else {
+        outText2d.classList.remove('on');
+      }
+    }
     const PALETTE_FILTERS = [
       'none',
       'hue-rotate(25deg) saturate(1.25)',
@@ -159,6 +180,7 @@
       alphaMode = !!currentState.alpha;
       document.body.classList.toggle('opaque', !alphaMode);
       applyPaletteFilter(currentState.palette);
+      applyOutText2d(currentState);
       assetLabel.textContent = currentState.title || '';
 
       const loadKey = `${currentState.url}|${currentState.alpha}|${currentState.quality}|${currentState.maxFps || 0}`;
@@ -187,6 +209,7 @@
       } else if (msg.type === 'threejs-control') {
         Object.assign(currentState, msg.payload || {});
         if (typeof currentState.palette !== 'undefined') applyPaletteFilter(currentState.palette);
+        applyOutText2d(currentState);
         if (typeof currentState.blackout === 'boolean') {
           blackoutActive = currentState.blackout;
           fxBlackoutOut.classList.toggle('on', blackoutActive);

@@ -2380,10 +2380,15 @@
 
     <!-- TAB 1: 52-Style Hyper Typography -->
     <div class="tab-pane active" id="tabText">
-      <div class="row" style="justify-content:space-between;padding-right:2px;">
+      <div class="row" style="justify-content:space-between;padding-right:2px;flex-wrap:wrap;gap:4px;">
         <label style="display:flex;align-items:center;gap:5px;font-weight:700;color:var(--cyan);cursor:pointer;">
           <input type="checkbox" id="txtEnabled"> TEXT LAYER
         </label>
+        <div class="row" id="txtModeBtns" style="gap:3px;" role="group" aria-label="Text layer mode">
+          <button type="button" class="sm txt-mode-btn" data-txtmode="off">OFF</button>
+          <button type="button" class="sm txt-mode-btn" data-txtmode="2d">2D</button>
+          <button type="button" class="sm txt-mode-btn" data-txtmode="3d_rich">3D Rich</button>
+        </div>
         <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
           <input type="checkbox" id="txtVertical"> 縦書き
         </label>
@@ -4142,6 +4147,7 @@ YUGEN</textarea>
   function syncTextUIFromState() {
     const tc = engine.state.text;
     document.getElementById('txtEnabled').checked = tc.enabled;
+    syncTextModeButtons(tc.enabled ? (tc.mode || '3d_rich') : 'off');
     document.getElementById('txtVertical').checked = tc.vertical;
     document.getElementById('txtInput').value = tc.text;
     document.getElementById('txtMainColor').value = tc.mainColor;
@@ -4314,7 +4320,42 @@ YUGEN</textarea>
 
   TEXT_PARAM_FIELDS.forEach(([id, key]) => bindTextParamControl(id, key));
 
-  document.getElementById('txtEnabled').onchange = (e) => { engine.state.text.enabled = e.target.checked; broadcastFullSnapshot(); };
+  function syncTextModeButtons(mode) {
+    const m = mode === '2d' || mode === '3d_rich' ? mode : 'off';
+    document.querySelectorAll('.txt-mode-btn').forEach((b) => {
+      const on = b.dataset.txtmode === m;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+  }
+  function setTextLayerMode(mode) {
+    const m = mode === '2d' || mode === '3d_rich' ? mode : 'off';
+    engine.state.text.mode = m;
+    engine.state.text.enabled = m !== 'off';
+    if (m === '2d') { engine.state.text.depth = 0; }
+    else if (m === '3d_rich' && (!engine.state.text.depth || engine.state.text.depth < 0.2)) {
+      engine.state.text.depth = 0.65;
+    }
+    document.getElementById('txtEnabled').checked = engine.state.text.enabled;
+    syncTextModeButtons(m);
+    try { localStorage.setItem('kiwami_vj_deck_text_mode', m); } catch (e) {}
+    broadcastFullSnapshot();
+  }
+  document.querySelectorAll('.txt-mode-btn').forEach((b) => {
+    b.addEventListener('click', () => setTextLayerMode(b.dataset.txtmode));
+  });
+  (function initTextLayerMode() {
+    let savedM = null;
+    try { savedM = localStorage.getItem('kiwami_vj_deck_text_mode'); } catch (e) {}
+    if (savedM === 'off' || savedM === '2d' || savedM === '3d_rich') {
+      engine.state.text.mode = savedM;
+      engine.state.text.enabled = savedM !== 'off';
+    }
+    syncTextModeButtons(engine.state.text.enabled ? (engine.state.text.mode || '3d_rich') : 'off');
+  })();
+  document.getElementById('txtEnabled').onchange = (e) => {
+    setTextLayerMode(e.target.checked ? (engine.state.text.mode === '2d' ? '2d' : '3d_rich') : 'off');
+  };
   document.getElementById('txtVertical').onchange = (e) => { engine.state.text.vertical = e.target.checked; broadcastFullSnapshot(); };
   document.getElementById('txtInput').oninput = (e) => { engine.state.text.text = e.target.value; renderPhraseBank(); broadcastFullSnapshot(); };
   document.getElementById('txtFontSel').onchange = (e) => {
