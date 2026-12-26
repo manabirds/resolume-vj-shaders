@@ -93,9 +93,27 @@
     .badge-theme { background: rgba(139, 92, 246, 0.25); color: #c4b5fd; }
     .asset-name { font-size: 12px; font-weight: 600; color: #f1f5f9; word-break: break-all; }
     .status-msg { padding: 18px 10px; font-size: 12px; color: #94a3b8; text-align: center; line-height: 1.6; }
+    #authBanner {
+      position: fixed; top: 14px; right: 14px; z-index: 9999; max-width: 420px;
+      background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(12px);
+      border: 1px solid rgba(244, 63, 94, 0.65); border-radius: 10px;
+      padding: 12px 14px; color: #f8fafc; box-shadow: 0 12px 32px rgba(0,0,0,0.65);
+      display: none; font-size: 12px; line-height: 1.5;
+    }
+    #authBanner.show { display: block; }
+    #authBanner h3 { font-size: 13px; color: #fda4af; margin-bottom: 4px; }
+    #authBanner .auth-actions { margin-top: 8px; display: flex; gap: 8px; justify-content: flex-end; }
   </style>
 </head>
 <body>
+  <div id="authBanner" role="alert" aria-live="assertive">
+    <h3 id="authBannerTitle"></h3>
+    <p id="authBannerMsg"></p>
+    <div class="auth-actions">
+      <button class="btn accent" id="authBannerRetry">再試行</button>
+      <button class="btn" id="authBannerClose">閉じる</button>
+    </div>
+  </div>
   <iframe id="stage" allow="autoplay; microphone"></iframe>
 
   <aside id="hud">
@@ -219,6 +237,28 @@
     let autoTimer = null;
 
     if (urlParams.get('clean') === '1') hudEl.classList.add('hidden');
+    (function initAuthNotice() {
+      const authCode = (urlParams.get('auth') || '').trim().toLowerCase();
+      if (authCode !== 'auth_required' && authCode !== 'forbidden') return;
+      const banner = document.getElementById('authBanner');
+      const titleEl = document.getElementById('authBannerTitle');
+      const msgEl = document.getElementById('authBannerMsg');
+      if (!banner || !titleEl || !msgEl) return;
+      if (authCode === 'auth_required') {
+        titleEl.textContent = '認証が必要です (auth_required)';
+        msgEl.textContent = '保護されたリソースへアクセスするにはログインが必要です。サインイン済みのアカウントで再度アクセスしてください。';
+      } else {
+        titleEl.textContent = 'アクセス権限がありません (forbidden)';
+        msgEl.textContent = '現在のアカウントにはこの機能・ページへのアクセス権限がありません。アカウントを切り替えるか管理者へご確認ください。';
+      }
+      banner.classList.add('show');
+      document.getElementById('authBannerClose').addEventListener('click', () => banner.classList.remove('show'));
+      document.getElementById('authBannerRetry').addEventListener('click', () => {
+        const cleanUrl = new URL(location.href);
+        cleanUrl.searchParams.delete('auth');
+        location.href = cleanUrl.toString();
+      });
+    })();
 
     // Sync channels: BroadcastChannel + WebSocket (/ws)
     let bc = null;
