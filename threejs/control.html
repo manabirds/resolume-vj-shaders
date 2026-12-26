@@ -266,6 +266,11 @@
   <div>推定ジャンル <strong id="genreEstVal">--</strong></div>
   <div id="genreEstDetail" class="note"></div>
 </div>
+<div id="genreSuggestBox" class="row" style="margin-top:4px;display:none;flex-wrap:wrap;gap:6px;">
+  <span class="note">おすすめ候補（自動切替なし）:</span>
+  <button id="genreSuggestApplyPl" class="mini">このレシピの推奨素材をプレイリストへ追加</button>
+  <span id="genreSuggestAssets" class="note"></span>
+</div>
 <p class="note">上の音声入力から勢い・明るさ・密度とBPMを読み、ジャンルレシピに近い順を表示します（表示のみで、タイムテーブルや素材は自動切替しません）。タイムテーブル実行中は現在の枠のジャンルを事前情報として少し優先します。</p>
 
 <h2>MIDIクロック同期</h2>
@@ -1761,9 +1766,12 @@
   var pendingOnsets = 0, lastSampleAt = 0, lastEvalAt = 0, lastBpm = null;
   var lastEstimate = null;
 
+  var lastAdoptedRecipe = null;
   function showIdle(msg) {
     $('genreEstVal').textContent = '--';
     $('genreEstDetail').textContent = msg || '';
+    if ($('genreSuggestBox')) $('genreSuggestBox').style.display = 'none';
+    lastAdoptedRecipe = null;
   }
   function reset() {
     win.reset(); tracker = new G.GenreTracker(3);
@@ -1800,6 +1808,59 @@
       ' 明るさ' + feat.brightness.toFixed(1) +
       ' 動き' + feat.motion.toFixed(1) +
       (priorId ? ' ／ 現在枠を事前情報に使用' : '');
+    lastAdoptedRecipe = shown;
+    renderGenreSuggestions(shown);
+  }
+
+  function pickRecommendedForRecipe(recipe) {
+    if (!recipe || !window.__vjControl || !window.__vjControl.getAssets) return [];
+    var all = window.__vjControl.getAssets() || [];
+    if (!all.length) return [];
+    var tags = (recipe.tags || []).map(function (t) { return String(t).toLowerCase(); });
+    var scored = all.map(function (a) {
+      var text = ((a.name || '') + ' ' + (a.theme || '') + ' ' + (a.file || '')).toLowerCase();
+      var s = 0;
+      tags.forEach(function (t) { if (t && text.indexOf(t) !== -1) s += 2; });
+      return { asset: a, score: s };
+    }).sort(function (x, y) { return y.score - x.score; });
+    return scored.slice(0, 3).map(function (x) { return x.asset; });
+  }
+
+  function renderGenreSuggestions(recipe) {
+    var box = $('genreSuggestBox');
+    var listSpan = $('genreSuggestAssets');
+    if (!box || !listSpan) return;
+    var picks = pickRecommendedForRecipe(recipe);
+    if (!picks.length) { box.style.display = 'none'; return; }
+    listSpan.innerHTML = '';
+    picks.forEach(function (a) {
+      var btn = document.createElement('button');
+      btn.className = 'mini';
+      btn.textContent = '▶ ' + (window.__vjControl.displayName ? window.__vjControl.displayName(a.file) : a.file);
+      btn.title = '1クリックで手動再生（自動切替なし）';
+      btn.addEventListener('click', function () {
+        if (window.__vjControl && window.__vjControl.play) window.__vjControl.play(a.file);
+      });
+      listSpan.appendChild(btn);
+    });
+    box.style.display = 'flex';
+  }
+
+  if ($('genreSuggestApplyPl')) {
+    $('genreSuggestApplyPl').addEventListener('click', function () {
+      if (!lastAdoptedRecipe) return;
+      var picks = pickRecommendedForRecipe(lastAdoptedRecipe);
+      if (!picks.length) return;
+      try {
+        var pl = JSON.parse(localStorage.getItem('kiwami_vj_stage_playlist') || '[]') || [];
+        var added = 0;
+        picks.forEach(function (a) {
+          if (pl.indexOf(a.file) === -1) { pl.push(a.file); added++; }
+        });
+        localStorage.setItem('kiwami_vj_stage_playlist', JSON.stringify(pl));
+        $('genreEstDetail').textContent += ' ／ 推奨' + added + '件をプレイリストへ追加しました';
+      } catch (e) {}
+    });
   }
 
   // Called from the BPM-detection tick with the shared analyser bins,
