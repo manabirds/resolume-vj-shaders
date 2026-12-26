@@ -20,6 +20,7 @@ var BANDS = {
   high: [2000, 8000]           // hats / air
 };
 var MODES = ['glow', 'ring', 'edge'];
+var ROUTING_SOURCES = ['low', 'mid', 'high', 'onset', 'downbeat'];
 
 function clamp01(v) {
   v = parseFloat(v);
@@ -97,13 +98,32 @@ FxSmoother.prototype.reset = function () {
   this.lastT = null;
 };
 
+function normalizeRouting(raw) {
+  raw = raw && typeof raw === 'object' ? raw : {};
+  function pick(v, def) { return ROUTING_SOURCES.indexOf(v) !== -1 ? v : def; }
+  return {
+    glow: pick(raw.glow, 'low'),
+    ring: pick(raw.ring, 'onset'),
+    edge: pick(raw.edge, 'high')
+  };
+}
+
 function normalizeSettings(settings) {
   settings = settings || {};
   return {
     enabled: !!settings.enabled,
     mode: MODES.indexOf(settings.mode) !== -1 ? settings.mode : 'glow',
-    intensity: clamp01(settings.intensity != null ? settings.intensity : 0.6)
+    intensity: clamp01(settings.intensity != null ? settings.intensity : 0.6),
+    routing: normalizeRouting(settings.routing)
   };
+}
+
+function resolveRouteVal(src, low, mid, high, pulse, downbeat) {
+  if (src === 'mid') return mid;
+  if (src === 'high') return high;
+  if (src === 'onset') return pulse;
+  if (src === 'downbeat') return downbeat;
+  return low;
 }
 
 // Turn smoothed levels into overlay layer parameters for player.html.
@@ -116,24 +136,24 @@ function overlayParams(levels, settings) {
   if (!s.enabled) return zero;
   levels = levels || {};
   var low = clamp01(levels.low), mid = clamp01(levels.mid),
-      high = clamp01(levels.high), pulse = clamp01(levels.pulse);
+      high = clamp01(levels.high), pulse = clamp01(levels.pulse),
+      downbeat = levels.downbeat != null ? clamp01(levels.downbeat) : pulse;
+  var rGlow = resolveRouteVal(s.routing.glow, low, mid, high, pulse, downbeat);
+  var rRing = resolveRouteVal(s.routing.ring, low, mid, high, pulse, downbeat);
+  var rEdge = resolveRouteVal(s.routing.edge, low, mid, high, pulse, downbeat);
   var cap = MAX_OPACITY * s.intensity;
   var out = { glowOpacity: 0, ringOpacity: 0, ringScale: 0.6,
               edgeOpacity: 0, hueDeg: Math.round(200 + high * 120) };
   if (s.mode === 'glow') {
-    // Brightness follows low+mid level, with a capped onset lift.
-    out.glowOpacity = Math.min(cap, cap * (0.75 * Math.max(low, mid * 0.8) +
-                                           0.45 * pulse));
-    out.edgeOpacity = Math.min(cap * 0.6, cap * 0.6 * low);
+    out.glowOpacity = Math.min(cap, cap * (0.75 * Math.max(rGlow, mid * 0.6) + 0.45 * rRing));
+    out.edgeOpacity = Math.min(cap * 0.6, cap * 0.6 * rEdge);
   } else if (s.mode === 'ring') {
-    // A ring expands and fades on each (rate-limited) onset pulse.
-    out.ringOpacity = Math.min(cap, cap * pulse);
-    out.ringScale = 0.6 + 0.9 * (1 - pulse);
-    out.glowOpacity = Math.min(cap * 0.4, cap * 0.4 * low);
+    out.ringOpacity = Math.min(cap, cap * rRing);
+    out.ringScale = 0.6 + 0.9 * (1 - rRing);
+    out.glowOpacity = Math.min(cap * 0.4, cap * 0.4 * rGlow);
   } else { // edge
-    // Vignette edges breathe with the low band; pulse adds a lift.
-    out.edgeOpacity = Math.min(cap, cap * (0.8 * low + 0.4 * pulse));
-    out.glowOpacity = Math.min(cap * 0.3, cap * 0.3 * mid);
+    out.edgeOpacity = Math.min(cap, cap * (0.8 * rEdge + 0.4 * rRing));
+    out.glowOpacity = Math.min(cap * 0.3, cap * 0.3 * rGlow);
   }
   return out;
 }
@@ -143,6 +163,7 @@ var api = {
   FLASH_MIN_INTERVAL_MS: FLASH_MIN_INTERVAL_MS,
   BANDS: BANDS,
   MODES: MODES,
+  ROUTING_SOURCES: ROUTING_SOURCES,
   clamp01: clamp01,
   bandEnergy: bandEnergy,
   bandEnergies: bandEnergies,

@@ -327,6 +327,18 @@
   <label>強さ <input id="fxIntensity" type="range" min="0" max="100" value="60" style="width:110px" name="fxIntensity"></label>
   <span id="fxIntensityVal" class="note">60%</span>
 </div>
+<div class="row" style="margin-top:4px;flex-wrap:wrap;gap:6px;">
+  <span class="note">帯域ルーティング:</span>
+  <label>グロー元 <select id="fxRouteGlow" name="fxRouteGlow" style="width:auto">
+    <option value="low">Low</option><option value="mid">Mid</option><option value="high">High</option><option value="onset">Onset</option><option value="downbeat">Downbeat</option>
+  </select></label>
+  <label>リング元 <select id="fxRouteRing" name="fxRouteRing" style="width:auto">
+    <option value="onset">Onset</option><option value="downbeat">Downbeat</option><option value="low">Low</option><option value="mid">Mid</option><option value="high">High</option>
+  </select></label>
+  <label>エッジ元 <select id="fxRouteEdge" name="fxRouteEdge" style="width:auto">
+    <option value="high">High</option><option value="mid">Mid</option><option value="low">Low</option><option value="onset">Onset</option><option value="downbeat">Downbeat</option>
+  </select></label>
+</div>
 <p class="note" id="fxStatus">上の「判定開始」で同じ音声入力から低域・中域・高域を読み、素材ウィンドウ側にオーバーレイを重ねます。点滅は最大3回/秒・明るさ上限付き。有効時は素材をプレイヤーシェル（player.html）で開きます。既に直接開いている素材ウィンドウには重ならないため、一度閉じて素材を選び直してください。</p>
 
 <h2>速度・演出</h2>
@@ -1896,6 +1908,9 @@
   $('fxMode').value = settings.mode;
   $('fxIntensity').value = Math.round(settings.intensity * 100);
   $('fxIntensityVal').textContent = $('fxIntensity').value + '%';
+  if ($('fxRouteGlow')) $('fxRouteGlow').value = settings.routing.glow;
+  if ($('fxRouteRing')) $('fxRouteRing').value = settings.routing.ring;
+  if ($('fxRouteEdge')) $('fxRouteEdge').value = settings.routing.edge;
 
   function broadcast(levels, onset) {
     if (!bc) return;
@@ -1907,7 +1922,12 @@
     settings = L.normalizeSettings({
       enabled: $('fxEnable').checked,
       mode: $('fxMode').value,
-      intensity: parseInt($('fxIntensity').value, 10) / 100
+      intensity: parseInt($('fxIntensity').value, 10) / 100,
+      routing: {
+        glow: $('fxRouteGlow') ? $('fxRouteGlow').value : 'low',
+        ring: $('fxRouteRing') ? $('fxRouteRing').value : 'onset',
+        edge: $('fxRouteEdge') ? $('fxRouteEdge').value : 'high'
+      }
     });
     $('fxIntensityVal').textContent =
       Math.round(settings.intensity * 100) + '%';
@@ -1918,6 +1938,9 @@
   $('fxEnable').addEventListener('change', save);
   $('fxMode').addEventListener('change', save);
   $('fxIntensity').addEventListener('input', save);
+  ['fxRouteGlow', 'fxRouteRing', 'fxRouteEdge'].forEach(function (id) {
+    if ($(id)) $(id).addEventListener('change', save);
+  });
 
   window.__vjAudioFx = {
     // Called from the BPM-detection tick with the shared analyser bins.
