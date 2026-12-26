@@ -838,7 +838,26 @@
   // Forward live keys typed in the control window to the asset window.
   window.addEventListener('keydown', function (e) {
     if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
-    var keys = ['[', ']', '{', '}', 'x', 'z', 'r', 'b', '1', '2', '3', '0', ' ',
+    if ((e.key === 'c' || e.key === 'C') && !e.repeat) {
+      e.preventDefault();
+      if (window.__vjControl && assets.length) {
+        var idx = Math.floor(Math.random() * assets.length);
+        play(assets[idx].file);
+      }
+      return;
+    }
+    if ((e.key === 's' || e.key === 'S') && !e.repeat) {
+      e.preventDefault();
+      send({ type: 'hotkey', action: 'strobe' });
+      return;
+    }
+    if ((e.key === 'b' || e.key === 'B') && !e.repeat) {
+      e.preventDefault();
+      send({ type: 'hotkey', action: 'blackout' });
+      sendKey('b', false);
+      return;
+    }
+    var keys = ['[', ']', '{', '}', 'x', 'z', 'r', '1', '2', '3', '0', ' ',
                 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
     if (keys.indexOf(e.key) !== -1) { e.preventDefault(); sendKey(e.key, e.shiftKey); }
   });

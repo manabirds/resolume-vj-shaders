@@ -22,6 +22,12 @@
       position: fixed; inset: 0; width: 100vw; height: 100vh;
       border: none; background: transparent; z-index: 1;
     }
+    #fxStrobeStage, #fxBlackoutStage {
+      position: fixed; inset: 0; pointer-events: none; opacity: 0;
+    }
+    #fxStrobeStage { background: #fff; mix-blend-mode: screen; z-index: 5; }
+    #fxBlackoutStage { background: #000; z-index: 6; transition: opacity 0.08s linear; }
+    #fxBlackoutStage.on { opacity: 1; }
     #hud {
       position: fixed; top: 0; left: 0; width: 380px; max-width: 92vw; height: 100vh;
       background: rgba(6, 10, 20, 0.92); backdrop-filter: blur(14px);
@@ -115,6 +121,8 @@
     </div>
   </div>
   <iframe id="stage" allow="autoplay; microphone"></iframe>
+  <div id="fxStrobeStage"></div>
+  <div id="fxBlackoutStage"></div>
 
   <aside id="hud">
     <div class="hud-header">
@@ -178,7 +186,7 @@
         <span class="tab" data-filter="L4">Layer 4 空間</span>
       </div>
       <div class="shortcut-hint">
-        <kbd>H</kbd> HUD / <kbd>←</kbd><kbd>→</kbd> 切替 / <kbd>L</kbd> 透過 / <kbd>A</kbd> オート切替 · Spout不要(Popout/WS/OBS/MJPEG同期対応)
+        <kbd>H</kbd> HUD / <kbd>←</kbd><kbd>→</kbd> 切替 / <kbd>C</kbd> 即Cut / <kbd>S</kbd> Strobe / <kbd>B</kbd> Blackout / <kbd>L</kbd> 透過 / <kbd>A</kbd> オート
       </div>
     </div>
 
@@ -235,6 +243,22 @@
     let activeFilter = 'ALL';
     let forceLayer3 = urlParams.get('layer') === '3' || urlParams.get('alpha') === '1';
     let autoTimer = null;
+    let blackoutActive = false, strobeActive = false, lastStrobeAt = 0;
+    const fxStrobeStage = document.getElementById('fxStrobeStage');
+    const fxBlackoutStage = document.getElementById('fxBlackoutStage');
+    (function stageStrobeTick(now) {
+      requestAnimationFrame(stageStrobeTick);
+      if (strobeActive) {
+        if (now - lastStrobeAt >= 334) {
+          lastStrobeAt = now;
+          fxStrobeStage.style.opacity = '0.35';
+        } else if (now - lastStrobeAt > 90) {
+          fxStrobeStage.style.opacity = '0';
+        }
+      } else {
+        fxStrobeStage.style.opacity = '0';
+      }
+    })(0);
 
     if (urlParams.get('clean') === '1') hudEl.classList.add('hidden');
     (function initAuthNotice() {
@@ -353,7 +377,9 @@
         maxFps,
         text: liveText.value.trim(),
         sub: liveSub.value.trim(),
-        gain: 1.0
+        gain: 1.0,
+        blackout: blackoutActive,
+        strobe: strobeActive
       };
     }
 
@@ -545,6 +571,16 @@
       else if (e.key === 'ArrowLeft') loadAsset(currentIndex - 1);
       else if (e.key === 'l' || e.key === 'L') toggleLayer3();
       else if (e.key === 'a' || e.key === 'A') toggleAuto();
+      else if (e.key === 'c' || e.key === 'C') loadAsset(currentIndex + 1);
+      else if ((e.key === 'b' || e.key === 'B') && !e.repeat) {
+        blackoutActive = !blackoutActive;
+        fxBlackoutStage.classList.toggle('on', blackoutActive);
+        sendSync({ type: 'threejs-hotkey', action: 'blackout', active: blackoutActive });
+      }
+      else if ((e.key === 's' || e.key === 'S') && !e.repeat) {
+        strobeActive = !strobeActive;
+        sendSync({ type: 'threejs-hotkey', action: 'strobe', active: strobeActive });
+      }
       else if (e.key === 'r' || e.key === 'R') fetchAssets();
     }
 

@@ -9146,6 +9146,15 @@ YUGEN</textarea>
     }
     if (e.key >= '1' && e.key <= '8') { triggerColumn(parseInt(e.key, 10) - 1); return; }
     if ((e.key === 'b' || e.key === 'B') && !e.repeat) toggleFx('blackout');
+    if ((e.key === 's' || e.key === 'S') && !e.repeat) toggleFx('strobe');
+    if ((e.key === 'c' || e.key === 'C') && !e.repeat) {
+      e.preventDefault();
+      const prevType = setTransType;
+      setTransType = 'cut';
+      const nextCol = ((activeColIdx >= 0 ? activeColIdx : 0) + 1) % 8;
+      triggerColumn(nextCol);
+      setTransType = prevType;
+    }
     if (e.shiftKey && (e.key === 'x' || e.key === 'X') && !e.repeat) {
       e.preventDefault();
       clearAllPerformanceFx();

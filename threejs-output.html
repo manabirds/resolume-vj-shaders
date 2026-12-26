@@ -18,6 +18,12 @@
       position: fixed; inset: 0; width: 100vw; height: 100vh;
       border: none; background: transparent; display: block;
     }
+    #fxStrobeOut, #fxBlackoutOut {
+      position: fixed; inset: 0; pointer-events: none; opacity: 0;
+    }
+    #fxStrobeOut { background: #fff; mix-blend-mode: screen; z-index: 20; }
+    #fxBlackoutOut { background: #000; z-index: 30; transition: opacity 0.08s linear; }
+    #fxBlackoutOut.on { opacity: 1; }
     #hud {
       position: fixed; top: 12px; left: 12px; z-index: 50;
       background: rgba(8, 12, 24, 0.82); backdrop-filter: blur(10px);
@@ -41,6 +47,8 @@
 </head>
 <body class="opaque">
   <iframe id="stage" allow="autoplay; microphone"></iframe>
+  <div id="fxStrobeOut"></div>
+  <div id="fxBlackoutOut"></div>
   <div id="hud">
     <span class="dot" id="syncDot"></span>
     <span id="syncLabel">WAITING FOR THREE.JS LAUNCHER...</span>
@@ -64,6 +72,22 @@
     document.body.classList.toggle('opaque', !alphaMode);
 
     const stage = document.getElementById('stage');
+    const fxStrobeOut = document.getElementById('fxStrobeOut');
+    const fxBlackoutOut = document.getElementById('fxBlackoutOut');
+    let strobeActive = false, blackoutActive = false, lastStrobeAt = 0;
+    (function strobeTick(now) {
+      requestAnimationFrame(strobeTick);
+      if (strobeActive) {
+        if (now - lastStrobeAt >= 334) {
+          lastStrobeAt = now;
+          fxStrobeOut.style.opacity = '0.35';
+        } else if (now - lastStrobeAt > 90) {
+          fxStrobeOut.style.opacity = '0';
+        }
+      } else {
+        fxStrobeOut.style.opacity = '0';
+      }
+    })(0);
     const syncDot = document.getElementById('syncDot');
     const syncLabel = document.getElementById('syncLabel');
     const assetLabel = document.getElementById('assetLabel');
@@ -141,7 +165,21 @@
         forwardToIframe(msg);
       } else if (msg.type === 'threejs-control') {
         Object.assign(currentState, msg.payload || {});
+        if (typeof currentState.blackout === 'boolean') {
+          blackoutActive = currentState.blackout;
+          fxBlackoutOut.classList.toggle('on', blackoutActive);
+        }
+        if (typeof currentState.strobe === 'boolean') {
+          strobeActive = currentState.strobe;
+        }
         forwardToIframe(msg);
+      } else if (msg.type === 'threejs-hotkey') {
+        if (msg.action === 'blackout') {
+          blackoutActive = typeof msg.active === 'boolean' ? msg.active : !blackoutActive;
+          fxBlackoutOut.classList.toggle('on', blackoutActive);
+        } else if (msg.action === 'strobe') {
+          strobeActive = typeof msg.active === 'boolean' ? msg.active : !strobeActive;
+        }
       } else if (msg.type === 'threejs-key') {
         try {
           if (stage.contentWindow && msg.key) {
@@ -285,6 +323,11 @@
         document.body.classList.toggle('opaque', !alphaMode);
         lastLoadedKey = '';
         applySnapshot(currentState, 'LocalKey');
+      } else if (e.key === 'b' || e.key === 'B') {
+        blackoutActive = !blackoutActive;
+        fxBlackoutOut.classList.toggle('on', blackoutActive);
+      } else if (e.key === 's' || e.key === 'S') {
+        strobeActive = !strobeActive;
       } else if (e.key === 'm' || e.key === 'M') {
         toggleMjpeg();
       } else if (e.key === 'r' || e.key === 'R') {

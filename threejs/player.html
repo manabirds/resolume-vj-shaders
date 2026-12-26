@@ -23,6 +23,9 @@
   #fxRingShape { width:62vmin; height:62vmin; border-radius:50%;
                  border:1.2vmin solid rgba(255,255,255,.9);
                  box-sizing:border-box; }
+  #fxStrobe { background:#fff; opacity:0; mix-blend-mode:screen; z-index:40; }
+  #fxBlackout { background:#000; opacity:0; z-index:50; transition:opacity .08s linear; }
+  #fxBlackout.on { opacity:1; }
   /* DJ name telop during timetable set-off (intro / cooldown).
      Lower-third, fades in/out, never intercepts input. */
   #telop { position:absolute; left:6vw; bottom:7vh; pointer-events:none;
@@ -43,6 +46,8 @@
 <div id="fxGlow" class="fx"></div>
 <div id="fxEdge" class="fx"></div>
 <div id="fxRing" class="fx"><div id="fxRingShape"></div></div>
+<div id="fxStrobe" class="fx"></div>
+<div id="fxBlackout" class="fx"></div>
 <div id="telop"><div id="telopLabel"></div><div id="telopDj"></div><div id="telopRecipe"></div></div>
 <script src="quality-logic.js"></script>
 <script src="audio-fx-logic.js"></script>
@@ -67,6 +72,9 @@
   var edge = document.getElementById('fxEdge');
   var ring = document.getElementById('fxRing');
   var ringShape = document.getElementById('fxRingShape');
+  var fxStrobe = document.getElementById('fxStrobe');
+  var fxBlackout = document.getElementById('fxBlackout');
+  var strobeOn = false, blackoutOn = false, lastStrobeFlash = 0;
   var smoother = L ? new L.FxSmoother() : null;
   var settings = { enabled: false, mode: 'glow', intensity: 0.6 };
   var levels = { low: 0, mid: 0, high: 0 };
@@ -122,6 +130,16 @@
         if (m.visible && m.dj) showTelop(m); else hideTelop();
         return;
       }
+      if (m.type === 'hotkey') {
+        if (m.action === 'blackout') {
+          blackoutOn = typeof m.active === 'boolean' ? m.active : !blackoutOn;
+          fxBlackout.classList.toggle('on', blackoutOn);
+        } else if (m.action === 'strobe') {
+          strobeOn = typeof m.active === 'boolean' ? m.active : !strobeOn;
+          if (!strobeOn) fxStrobe.style.opacity = '0';
+        }
+        return;
+      }
       if (m.type !== 'audiofx') return; // asset cmds/state pass through
       settings = L ? L.normalizeSettings(m.settings) : settings;
       if (m.levels) levels = m.levels;
@@ -136,6 +154,17 @@
     requestAnimationFrame(frameLoop);
     if (qualityProf.minFrameMs > 0 && (now - lastFxFrameAt) < (qualityProf.minFrameMs - 1)) return;
     lastFxFrameAt = now;
+    if (strobeOn) {
+      // Safety cap: <= 3 flashes/sec (334ms interval) & max opacity 0.35
+      if (now - lastStrobeFlash >= 334) {
+        lastStrobeFlash = now;
+        fxStrobe.style.opacity = '0.35';
+      } else if (now - lastStrobeFlash > 90) {
+        fxStrobe.style.opacity = '0';
+      }
+    } else {
+      fxStrobe.style.opacity = '0';
+    }
     if (!L || !smoother) return;
     // If the control window goes away, fade the overlay out instead
     // of freezing a bright layer on the Spout output.
