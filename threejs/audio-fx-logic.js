@@ -39,9 +39,14 @@ function bandEnergy(bins, sampleRate, loHz, hiHz) {
   return clamp01((sum / (hi - lo + 1)) / 255);
 }
 
-function bandEnergies(bins, sampleRate) {
+function bandEnergies(bins, sampleRate, opts) {
+  opts = opts && typeof opts === 'object' ? opts : {};
+  var loHz = isFinite(opts.lowCutHz) ? Math.max(20, Math.min(120, Number(opts.lowCutHz))) : BANDS.low[0];
+  var gate = isFinite(opts.gateThreshold) ? clamp01(opts.gateThreshold) : 0;
+  var rawLow = bandEnergy(bins, sampleRate, loHz, BANDS.low[1]);
+  var low = gate > 0 ? clamp01((rawLow - gate) / Math.max(0.01, 1 - gate)) : rawLow;
   return {
-    low: bandEnergy(bins, sampleRate, BANDS.low[0], BANDS.low[1]),
+    low: low,
     mid: bandEnergy(bins, sampleRate, BANDS.mid[0], BANDS.mid[1]),
     high: bandEnergy(bins, sampleRate, BANDS.high[0], BANDS.high[1])
   };

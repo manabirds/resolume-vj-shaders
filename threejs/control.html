@@ -260,6 +260,13 @@
   <label class="chk"><input type="checkbox" id="bpmAutoFollow" name="bpmAutoFollow"> 自動追従</label>
   <label class="chk"><input type="checkbox" id="bpmLock" name="bpmLock"> 手動ロック</label>
 </div>
+<div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px;">
+  <span class="note">低域ランブル対策:</span>
+  <button id="rumblePresetStd" class="mini">標準</button>
+  <button id="rumblePresetClub" class="mini">重低音クラブ用</button>
+  <label>低域カット <input id="rumbleLowCut" type="range" min="20" max="100" step="2" value="40" style="width:86px" name="rumbleLowCut"> <span id="rumbleLowCutVal" class="note">40Hz</span></label>
+  <label>しきい値 <input id="rumbleGate" type="range" min="0" max="25" step="1" value="2" style="width:86px" name="rumbleGate"> <span id="rumbleGateVal" class="note">0.02</span></label>
+</div>
 <p class="note" id="bpmListenStatus">ミキサーのライン入力推奨（会場マイクより安定）。音声はこのブラウザ内だけで処理し、サーバーへ送信しません。信頼度が低い間は自動適用しません。</p>
 <div class="row" style="margin-top:6px">
   <label class="chk"><input type="checkbox" id="genreEnable" name="genreEnable" checked> 推定ジャンルを表示</label>
@@ -1539,6 +1546,45 @@
   var stream = null, audioCtx = null, analyser = null, rafId = null;
   var detector = new L.OnsetDetector();
   var onsets = [], estimate = null, lastAutoApplied = 0;
+  var rumbleCfg = { lowCutHz: 40, gateThreshold: 0.02 };
+  try {
+    var savedRumble = JSON.parse(localStorage.getItem('kiwami_vj_stage_audio_rumble') || 'null');
+    if (savedRumble && typeof savedRumble === 'object') {
+      if (isFinite(savedRumble.lowCutHz)) rumbleCfg.lowCutHz = Number(savedRumble.lowCutHz);
+      if (isFinite(savedRumble.gateThreshold)) rumbleCfg.gateThreshold = Number(savedRumble.gateThreshold);
+    }
+  } catch (e) {}
+  function syncRumbleUi() {
+    if ($('rumbleLowCut')) $('rumbleLowCut').value = String(rumbleCfg.lowCutHz);
+    if ($('rumbleLowCutVal')) $('rumbleLowCutVal').textContent = rumbleCfg.lowCutHz + 'Hz';
+    if ($('rumbleGate')) $('rumbleGate').value = String(Math.round(rumbleCfg.gateThreshold * 100));
+    if ($('rumbleGateVal')) $('rumbleGateVal').textContent = rumbleCfg.gateThreshold.toFixed(2);
+    detector.minEnergy = Math.max(0.01, rumbleCfg.gateThreshold);
+    window.__vjRumbleCfg = rumbleCfg;
+  }
+  function saveRumble() {
+    syncRumbleUi();
+    try { localStorage.setItem('kiwami_vj_stage_audio_rumble', JSON.stringify(rumbleCfg)); } catch (e) {}
+  }
+  syncRumbleUi();
+  if ($('rumbleLowCut')) $('rumbleLowCut').addEventListener('input', function () {
+    rumbleCfg.lowCutHz = Number($('rumbleLowCut').value) || 40;
+    saveRumble();
+  });
+  if ($('rumbleGate')) $('rumbleGate').addEventListener('input', function () {
+    rumbleCfg.gateThreshold = (Number($('rumbleGate').value) || 0) / 100;
+    saveRumble();
+  });
+  if ($('rumblePresetStd')) $('rumblePresetStd').addEventListener('click', function () {
+    rumbleCfg = { lowCutHz: 40, gateThreshold: 0.02 };
+    detector.k = 1.6;
+    saveRumble();
+  });
+  if ($('rumblePresetClub')) $('rumblePresetClub').addEventListener('click', function () {
+    rumbleCfg = { lowCutHz: 68, gateThreshold: 0.08 };
+    detector.k = 1.8;
+    saveRumble();
+  });
 
   function status(msg) { $('bpmListenStatus').textContent = msg; }
 
@@ -1598,13 +1644,14 @@
     if (!analyser) return;
     var bins = new Uint8Array(analyser.frequencyBinCount);
     analyser.getByteFrequencyData(bins);
-    // Low band (~40-160Hz) carries the kick in club music.
+    // Low band (~40-160Hz by default, adjustable for heavy sub clubs).
     var nyquist = audioCtx.sampleRate / 2;
-    var lo = Math.max(1, Math.floor(40 / nyquist * bins.length));
+    var lo = Math.max(1, Math.floor(rumbleCfg.lowCutHz / nyquist * bins.length));
     var hi = Math.min(bins.length - 1, Math.ceil(160 / nyquist * bins.length));
     var sum = 0;
     for (var i = lo; i <= hi; i++) sum += bins[i];
-    var energy = (sum / (hi - lo + 1)) / 255;
+    var rawEnergy = hi >= lo ? (sum / (hi - lo + 1)) / 255 : 0;
+    var energy = rawEnergy < rumbleCfg.gateThreshold ? 0 : rawEnergy;
     var now = performance.now();
     var isOnset = detector.push(energy, now);
     if (isOnset) onsets.push(now);
@@ -1740,7 +1787,7 @@
       if (onset) pendingOnset = true;
       if (now - lastSentAt < 33) return; // ~30fps is plenty for overlay
       lastSentAt = now;
-      broadcast(L.bandEnergies(bins, sampleRate), pendingOnset);
+      broadcast(L.bandEnergies(bins, sampleRate, window.__vjRumbleCfg), pendingOnset);
       pendingOnset = false;
     }
   };
