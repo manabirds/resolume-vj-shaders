@@ -225,7 +225,9 @@
 <h2>素材メタデータ手動上書き</h2>
 <div class="row">
   <span id="metaOverrideCount" class="note">上書き 0件</span>
-  <button id="metaExport" class="mini">上書きを書き出し</button>
+  <input id="metaVenueName" placeholder="店舗/イベント名" style="width:120px" name="metaVenueName">
+  <button id="metaExport" class="mini">店舗プリセット書き出し</button>
+  <button id="metaShareCopy" class="mini">JSONコピー</button>
   <label class="mini">読み込み <input id="metaImportFile" type="file" accept=".json" style="width:180px" name="metaImportFile"></label>
   <button id="metaPrune" class="mini">消えた素材の上書きを掃除</button>
 </div>
@@ -1175,21 +1177,55 @@
   if ($('metaClose')) $('metaClose').addEventListener('click', function () {
     $('metaEditPanel').hidden = true; metaEditingFile = null;
   });
+  if ($('metaVenueName')) {
+    try { $('metaVenueName').value = localStorage.getItem('kiwami_vj_stage_venue_name') || ''; } catch (e) {}
+    $('metaVenueName').addEventListener('input', function () {
+      try { localStorage.setItem('kiwami_vj_stage_venue_name', $('metaVenueName').value.trim()); } catch (e) {}
+    });
+  }
+  function buildVenuePresetJson() {
+    var venue = $('metaVenueName') ? $('metaVenueName').value.trim() : '';
+    return {
+      venue: venue || 'default',
+      exportedAt: new Date().toISOString(),
+      overrides: overrides
+    };
+  }
   if ($('metaExport')) $('metaExport').addEventListener('click', function () {
-    var blob = new Blob([JSON.stringify(overrides, null, 2)], { type: 'application/json' });
+    var payload = buildVenuePresetJson();
+    var slug = payload.venue.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'default';
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
-    a.href = url; a.download = 'vj-meta-overrides.json'; a.click();
+    a.href = url; a.download = 'vj-venue-preset-' + slug + '.json'; a.click();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    metaStatus('店舗別プリセット（' + payload.venue + '）を書き出しました。');
+  });
+  if ($('metaShareCopy')) $('metaShareCopy').addEventListener('click', function () {
+    var payload = buildVenuePresetJson();
+    var txt = JSON.stringify(payload, null, 2);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () {
+        metaStatus('店舗別プリセット（' + payload.venue + '）のJSONをクリップボードにコピーしました。');
+      }).catch(function () { metaStatus('クリップボードへのコピーに失敗しました。'); });
+    }
   });
   if ($('metaImportFile')) $('metaImportFile').addEventListener('change', function (e) {
     var f = e.target.files && e.target.files[0]; if (!f || !MO) return;
     f.text().then(function (text) {
-      var imported = MO.parseOverridesJSON(text, L.TAGS);
+      var rawObj = null;
+      try { rawObj = JSON.parse(text); } catch (err) { rawObj = null; }
+      var importedVenue = (rawObj && typeof rawObj === 'object' && rawObj.overrides) ? (rawObj.venue || '') : '';
+      var sourceText = (rawObj && typeof rawObj === 'object' && rawObj.overrides) ? JSON.stringify(rawObj.overrides) : text;
+      var imported = MO.parseOverridesJSON(sourceText, L.TAGS);
       if (!imported) { metaStatus('読み込み失敗: JSON形式が不正なため取り込みませんでした。'); return; }
       Object.keys(imported).forEach(function (k) { overrides[k] = imported[k]; });
+      if (importedVenue && $('metaVenueName')) {
+        $('metaVenueName').value = importedVenue;
+        try { localStorage.setItem('kiwami_vj_stage_venue_name', importedVenue); } catch (err2) {}
+      }
       metaPersist();
-      metaStatus(Object.keys(imported).length + '件を読み込みました（既存と統合、読み込み側優先）。');
+      metaStatus((importedVenue ? '[' + importedVenue + '] ' : '') + Object.keys(imported).length + '件を読み込みました（既存と統合、読み込み側優先）。');
     }).catch(function () { metaStatus('読み込み失敗: ファイルを読めませんでした。'); });
     e.target.value = '';
   });
