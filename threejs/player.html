@@ -84,6 +84,22 @@
   var telop = document.getElementById('telop');
   var telopTimer = null;
   var bc = null;
+  function sendAck(kind, ok, detail, extra) {
+    if (!bc) return;
+    try {
+      var msg = { type: 'vj-ack', kind: kind, ok: ok !== false, detail: detail || '', ts: Date.now() };
+      if (extra) Object.keys(extra).forEach(function (k) { msg[k] = extra[k]; });
+      bc.postMessage(msg);
+    } catch (e) {}
+  }
+  if (frame) {
+    frame.addEventListener('load', function () {
+      if (frame.src) sendAck('scene', true, file || frame.src, { file: file });
+    });
+    frame.addEventListener('error', function () {
+      sendAck('scene', false, 'シーン読込失敗: ' + (file || frame.src), { file: file });
+    });
+  }
   // Rebuild the label/DJ/recipe lines if the markup is ever missing
   // them, so a shown telop can never be an empty .on box.
   function telopLine(id) {
@@ -115,6 +131,7 @@
     if (bc) {
       try { bc.postMessage({ type: 'telop-ack', dj: dj,
                              label: m.label || '' }); } catch (e) {}
+      sendAck('telop', true, (m.label ? m.label + ' ' : '') + dj, { dj: dj, label: m.label || '' });
     }
     // Control re-sends every second during set-off; if it goes away,
     // do not leave a stale name on the Spout output.
@@ -123,9 +140,24 @@
   }
 
   try { bc = new BroadcastChannel('vj-control'); } catch (e) { bc = null; }
+  var lastFxAckKey = '';
   if (bc) {
     bc.onmessage = function (ev) {
       var m = ev.data || {};
+      if (m.type === 'cmd' && m.cmd === 'navigate' && m.file) {
+        if (/^[A-Za-z0-9_.-]+\.html$/.test(m.file)) {
+          file = m.file;
+          var nextQual = m.quality || qualityProf.quality;
+          var nextFps = m.maxFps != null ? Number(m.maxFps) : qualityProf.maxFps;
+          frame.src = 'inbox/' + file + '?spout=1' +
+            (bpm ? '&bpm=' + encodeURIComponent(bpm) : '') +
+            '&quality=' + encodeURIComponent(nextQual) +
+            (nextFps > 0 ? '&maxFps=' + encodeURIComponent(String(nextFps)) : '');
+        } else {
+          sendAck('error', false, '不正な素材ファイル名: ' + String(m.file));
+        }
+        return;
+      }
       if (m.type === 'telop') {
         if (m.visible && m.dj) showTelop(m); else hideTelop();
         return;
@@ -134,14 +166,21 @@
         if (m.action === 'blackout') {
           blackoutOn = typeof m.active === 'boolean' ? m.active : !blackoutOn;
           fxBlackout.classList.toggle('on', blackoutOn);
+          sendAck('fx', true, 'blackout=' + (blackoutOn ? 'ON' : 'OFF'));
         } else if (m.action === 'strobe') {
           strobeOn = typeof m.active === 'boolean' ? m.active : !strobeOn;
           if (!strobeOn) fxStrobe.style.opacity = '0';
+          sendAck('fx', true, 'strobe=' + (strobeOn ? 'ON' : 'OFF'));
         }
         return;
       }
       if (m.type !== 'audiofx') return; // asset cmds/state pass through
       settings = L ? L.normalizeSettings(m.settings) : settings;
+      var fxKey = (settings.enabled ? '1' : '0') + ':' + settings.mode + ':' + Math.round((settings.intensity || 0) * 100);
+      if (fxKey !== lastFxAckKey) {
+        lastFxAckKey = fxKey;
+        sendAck('fx', true, settings.enabled ? ('audiofx:' + settings.mode) : 'audiofx:off');
+      }
       if (m.levels) levels = m.levels;
       if (m.onset) pendingOnset = true;
       lastMsgAt = performance.now();

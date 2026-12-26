@@ -151,9 +151,14 @@
         stage.src = buildUrl(currentState);
         stage.onload = () => {
           forwardToIframe({ type: 'threejs-control', payload: currentState });
+          sendOutputAck('scene', true, currentState.title || currentState.url);
+        };
+        stage.onerror = () => {
+          sendOutputAck('error', false, '出力シーン読込失敗: ' + (currentState.title || currentState.url));
         };
       } else {
         forwardToIframe({ type: 'threejs-control', payload: currentState });
+        sendOutputAck('fx', true, 'control-sync');
       }
     }
 
@@ -177,8 +182,10 @@
         if (msg.action === 'blackout') {
           blackoutActive = typeof msg.active === 'boolean' ? msg.active : !blackoutActive;
           fxBlackoutOut.classList.toggle('on', blackoutActive);
+          sendOutputAck('fx', true, 'blackout=' + (blackoutActive ? 'ON' : 'OFF'));
         } else if (msg.action === 'strobe') {
           strobeActive = typeof msg.active === 'boolean' ? msg.active : !strobeActive;
+          sendOutputAck('fx', true, 'strobe=' + (strobeActive ? 'ON' : 'OFF'));
         }
       } else if (msg.type === 'threejs-key') {
         try {
@@ -191,6 +198,11 @@
 
     // 1. BroadcastChannel (0ms same-browser multi-window / second monitor sync)
     let bc = null;
+    function sendOutputAck(kind, ok, detail) {
+      const msg = { type: 'threejs-ack', kind, ok: ok !== false, detail: detail || '', ts: Date.now() };
+      if (bc) { try { bc.postMessage(msg); } catch (e) {} }
+      if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify(msg)); } catch (e) {} }
+    }
     try {
       bc = new BroadcastChannel('vj-threejs-sync');
       bc.onmessage = (ev) => handleMsg(ev.data, 'BroadcastChannel');

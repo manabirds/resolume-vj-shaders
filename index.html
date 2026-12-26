@@ -289,7 +289,10 @@
     try {
       bc = new BroadcastChannel('vj-threejs-sync');
       bc.onmessage = (ev) => {
-        if (ev.data && ev.data.type === 'hello-threejs-output') broadcastSnapshot();
+        const d = ev.data;
+        if (!d) return;
+        if (d.type === 'hello-threejs-output') broadcastSnapshot();
+        else if (d.type === 'threejs-ack') handleOutputAck(d);
       };
     } catch (e) {}
 
@@ -307,6 +310,7 @@
           try {
             const msg = JSON.parse(ev.data);
             if (msg.type === 'hello-threejs-output') broadcastSnapshot();
+            else if (msg.type === 'threejs-ack') handleOutputAck(msg);
           } catch (e) {}
         };
         ws.onclose = () => {
@@ -317,6 +321,14 @@
       } catch (e) {}
     }
     connectWS();
+
+    function handleOutputAck(ack) {
+      if (!ack) return;
+      wsStatus.textContent = ack.ok === false
+        ? `ACK ERR: ${ack.detail || ack.kind}`
+        : `ACK ${(ack.kind || 'ok').toUpperCase()}`;
+      wsStatus.title = `${ack.kind || ''}: ${ack.detail || ''}`;
+    }
 
     function sendSync(msg) {
       if (bc) { try { bc.postMessage(msg); } catch (e) {} }

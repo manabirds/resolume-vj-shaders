@@ -920,6 +920,17 @@
       if (m.type === 'telop-ack' && telopTestTimer) {
         $('ttInfo').textContent = 'テロップを素材ウィンドウで表示中（' +
           (m.label ? m.label + ' ' : '') + m.dj + '）。';
+      } else if (m.type === 'vj-ack') {
+        if (!m.ok) {
+          $('statusText').textContent = '⚠ 出力エラー: ' + (m.detail || m.kind || 'unknown');
+        } else if (m.kind === 'scene') {
+          $('statusText').textContent = 'シーン切替完了: ' + (m.file || m.detail || '');
+        } else if (m.kind === 'fx') {
+          var fxEl = document.getElementById('fxStatus');
+          if (fxEl) fxEl.textContent = 'エフェクト適用ACK: ' + (m.detail || 'ok');
+        } else if (m.kind === 'telop' && telopTestTimer) {
+          $('ttInfo').textContent = 'テロップを素材ウィンドウで表示中（' + (m.detail || '') + '）。';
+        }
       }
     };
   }
