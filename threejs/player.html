@@ -8,7 +8,8 @@
   html, body { margin:0; padding:0; width:100%; height:100%;
                background:#000; overflow:hidden; }
   #asset { position:absolute; inset:0; width:100%; height:100%;
-           border:0; display:block; }
+           border:0; display:block; opacity:1; transition:opacity .7s ease; }
+  #asset.fading { opacity:0; }
   .fx { position:absolute; inset:0; pointer-events:none; opacity:0; }
   /* Soft centre glow whose opacity follows the audio level. */
   #fxGlow { background:radial-gradient(circle at 50% 50%,
@@ -132,6 +133,7 @@
   }
   if (frame) {
     frame.addEventListener('load', function () {
+      frame.classList.remove('fading');
       if (frame.src) sendAck('scene', true, file || frame.src, { file: file });
     });
     frame.addEventListener('error', function () {
@@ -187,10 +189,17 @@
           file = m.file;
           var nextQual = m.quality || qualityProf.quality;
           var nextFps = m.maxFps != null ? Number(m.maxFps) : qualityProf.maxFps;
-          frame.src = 'inbox/' + file + '?spout=1' +
+          var nextSrc = 'inbox/' + file + '?spout=1' +
             (bpm ? '&bpm=' + encodeURIComponent(bpm) : '') +
             '&quality=' + encodeURIComponent(nextQual) +
             (nextFps > 0 ? '&maxFps=' + encodeURIComponent(String(nextFps)) : '');
+          if (m.transition === 'crossfade') {
+            frame.classList.add('fading');
+            setTimeout(function () { frame.src = nextSrc; }, 280);
+          } else {
+            frame.classList.remove('fading');
+            frame.src = nextSrc;
+          }
         } else {
           sendAck('error', false, '不正な素材ファイル名: ' + String(m.file));
         }

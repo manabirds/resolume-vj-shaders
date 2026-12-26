@@ -160,6 +160,10 @@
       <option value="4">4分</option><option value="5">5分</option>
     </select></label>
   <label>セットオフ <input id="ttSetOffMin" type="number" min="0" max="15" value="5" style="width:56px" name="ttSetOffMin"> 分</label>
+  <label>遷移 <select id="ttTransitionMode" name="ttTransitionMode" style="width:auto">
+    <option value="crossfade">Crossfade</option>
+    <option value="cut">Cut</option>
+  </select></label>
   <button id="ttPreviewBtn">一晩分を編成プレビュー</button>
 </div>
 <div class="row" style="margin-top:6px">
@@ -599,14 +603,15 @@
   function play(file) {
     recentPlayed.push(file);
     if (recentPlayed.length > 12) recentPlayed.shift();
-    var qual = 'med', maxFps = '';
+    var qual = 'med', maxFps = '', transMode = 'crossfade';
     try {
       qual = localStorage.getItem('kiwami_vj_stage_quality') || 'med';
       maxFps = localStorage.getItem('kiwami_vj_stage_max_fps') || '';
+      transMode = localStorage.getItem('kiwami_vj_stage_tt_transition') || 'crossfade';
     } catch (e) {}
     var qSuffix = '&quality=' + encodeURIComponent(qual) + (maxFps && Number(maxFps) > 0 ? '&maxFps=' + encodeURIComponent(maxFps) : '');
     if (connected()) {
-      send({ type: 'cmd', cmd: 'navigate', file: file, quality: qual, maxFps: maxFps ? Number(maxFps) : 0 });
+      send({ type: 'cmd', cmd: 'navigate', file: file, quality: qual, maxFps: maxFps ? Number(maxFps) : 0, transition: transMode });
     } else if (loadJSON('kiwami_vj_stage_audio_fx', {}).enabled ||
                loadJSON('kiwami_vj_stage_dj_telop', { enabled: true }).enabled !== false) {
       window.open('player.html?file=' + encodeURIComponent(file) +
@@ -1016,6 +1021,12 @@
   setInterval(function () { if (promoState.enabled) sendPromo(); }, 1000);
 
   $('ttTelopEnable').checked = telopSettings.enabled;
+  if ($('ttTransitionMode')) {
+    try { $('ttTransitionMode').value = localStorage.getItem('kiwami_vj_stage_tt_transition') || 'crossfade'; } catch (e) {}
+    $('ttTransitionMode').addEventListener('change', function () {
+      try { localStorage.setItem('kiwami_vj_stage_tt_transition', $('ttTransitionMode').value); } catch (e) {}
+    });
+  }
   $('ttTelopEnable').addEventListener('change', function () {
     telopSettings = { enabled: $('ttTelopEnable').checked };
     saveJSON('kiwami_vj_stage_dj_telop', telopSettings);
