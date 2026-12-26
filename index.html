@@ -84,6 +84,15 @@
     .shortcut-hint { font-size: 10px; color: #94a3b8; line-height: 1.4; }
     .shortcut-hint kbd { background: rgba(255,255,255,0.12); padding: 1px 4px; border-radius: 3px; font-family: monospace; color: #e2e8f0; }
     #asset-list { flex: 1; overflow-y: auto; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
+    #cuePanel {
+      padding: 6px 10px; border-bottom: 1px solid rgba(250, 204, 21, 0.35);
+      background: rgba(250, 204, 21, 0.08); display: none; flex-direction: column; gap: 5px;
+    }
+    #cuePanel.active { display: flex; }
+    #cuePreviewWrap { display: flex; align-items: center; gap: 8px; }
+    #cueFrame { width: 112px; height: 63px; border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; background: #000; pointer-events: none; flex-shrink: 0; }
+    .cue-btn { margin-left: auto; font-size: 9px; padding: 1px 6px; border-radius: 3px; background: rgba(250, 204, 21, 0.2); border: 1px solid rgba(250, 204, 21, 0.5); color: #fde047; cursor: pointer; }
+    .cue-btn:hover { background: rgba(250, 204, 21, 0.4); }
     .asset-item {
       padding: 7px 9px; border-radius: 6px;
       background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.06);
@@ -190,6 +199,20 @@
       </div>
     </div>
 
+    <div id="cuePanel">
+      <div class="row" style="justify-content:space-between;">
+        <span style="font-size:10px;font-weight:800;color:#fde047;">NEXT CUE (事前プレビュー)</span>
+        <div class="row">
+          <button class="btn gold" id="btn-cue-go">▶ 送出</button>
+          <button class="btn" id="btn-cue-clear">✕</button>
+        </div>
+      </div>
+      <div id="cuePreviewWrap">
+        <iframe id="cueFrame" title="Next Cue Preview" tabindex="-1"></iframe>
+        <div id="cueTitle" style="font-size:11px;color:#f1f5f9;word-break:break-all;"></div>
+      </div>
+    </div>
+
     <div id="asset-list">
       <div class="status-msg">カタログを読み込み中...</div>
     </div>
@@ -240,6 +263,33 @@
     let allAssets = [];
     let filteredAssets = [];
     let currentIndex = 0;
+    let cuedAsset = null;
+    const cuePanel = document.getElementById('cuePanel');
+    const cueFrame = document.getElementById('cueFrame');
+    const cueTitle = document.getElementById('cueTitle');
+    function setCueAsset(meta) {
+      cuedAsset = meta || null;
+      if (!cuedAsset) {
+        cuePanel.classList.remove('active');
+        cueFrame.removeAttribute('src');
+        cueTitle.textContent = '';
+        return;
+      }
+      cuePanel.classList.add('active');
+      cueTitle.textContent = `${cuedAsset.theme} — ${cuedAsset.title}`;
+      const u = new URL(resolveAssetPath(cuedAsset), location.href);
+      u.searchParams.set('quality', 'low');
+      u.searchParams.set('maxFps', '15');
+      u.searchParams.set('alpha', (forceLayer3 || cuedAsset.defaultAlpha) ? '1' : '0');
+      cueFrame.src = u.toString();
+    }
+    document.getElementById('btn-cue-go').addEventListener('click', () => {
+      if (!cuedAsset) return;
+      const idx = filteredAssets.findIndex(a => a.name === cuedAsset.name);
+      if (idx >= 0) loadAsset(idx);
+      setCueAsset(null);
+    });
+    document.getElementById('btn-cue-clear').addEventListener('click', () => setCueAsset(null));
     let activeFilter = 'ALL';
     let forceLayer3 = urlParams.get('layer') === '3' || urlParams.get('alpha') === '1';
     let autoTimer = null;
@@ -463,9 +513,14 @@
             <span class="badge ${badgeClass}">${meta.layer}</span>
             <span class="badge badge-theme">${meta.theme}</span>
             ${meta.isRichText ? '<span class="badge badge-jp">3D TEXT</span>' : (meta.isJapan ? '<span class="badge badge-jp">和風</span>' : '')}
+            <button type="button" class="cue-btn" title="送出中と別に事前確認キューへセット">CUE</button>
           </div>
           <div class="asset-name">${meta.title}</div>
         `;
+        div.querySelector('.cue-btn').addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          setCueAsset(meta);
+        });
         div.addEventListener('click', () => loadAsset(idx));
         frag.appendChild(div);
       });
