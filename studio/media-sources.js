@@ -25,7 +25,7 @@ window.VJMediaKit = (function () {
     ringBars: 72,
     innerRadius: 0.24,
     barHeight: 0.14,
-    ringMirror: false,
+    ringMirror: true,
     // EQ Bars
     eqCount: 64,
     eqGap: 0.25,
@@ -160,41 +160,117 @@ window.VJMediaKit = (function () {
       if (this.mode === 'viz-radial') {
         const N = Math.max(16, Math.min(128, Math.round(Number(p.ringBars) || 72)));
         const minDim = Math.min(W, H) * masterScale;
-        const baseR = minDim * (Number(p.innerRadius) || 0.24) * (1 + bass * 0.12);
+        const kickBreath = 1 + bass * 0.06 + kick * 0.04;
+        const baseR = minDim * (Number(p.innerRadius) || 0.24) * kickBreath;
         const ampR = minDim * (Number(p.barHeight) || 0.14);
         const rot = timeSec * (Number(p.rotSpeed) || 0);
+        const baseLw = Math.max(0.5, Number(p.lineWidth) || 1.75);
+        const mirror = p.ringMirror !== false;
+        const half = mirror ? Math.max(8, Math.floor(N / 2)) : N;
+        const hiTransient = Math.min(1, Math.max(0, (high - 0.25) * 1.45));
 
-        ctx.lineWidth = Math.max(0.5, Number(p.lineWidth) || 1.75);
-        ctx.strokeStyle = this._resolveColor(p, timeSec, 0.2, 0.9);
+        // Cap glow in radial mode to prevent whiteout
+        if (p.glow > 0.01) {
+          ctx.shadowBlur = Math.min(6, p.glow * 7);
+        }
+
+        // 1. Mirror-symmetric dual radial spectrum (20Hz at bottom -> 20kHz at top) + tapered lines + peak-hold dots
+        const pts = new Array(N);
+        for (let i = 0; i < N; i++) {
+          let normPos;
+          let ang;
+          if (mirror) {
+            const sideIdx = i < half ? i : (N - 1 - i);
+            normPos = sideIdx / Math.max(1, half - 1);
+            // Low-end (0) anchored at bottom (+PI/2), sweeping symmetrically left/right to top (-PI/2)
+            const offset = ((sideIdx + 0.5) / half) * Math.PI;
+            ang = Math.PI * 0.5 + (i < half ? offset : -offset) + rot;
+          } else {
+            normPos = i / Math.max(1, N - 1);
+            ang = (i / N) * Math.PI * 2 - Math.PI * 0.5 + rot;
+          }
+
+          const binIdx = mirror ? Math.min(half - 1, i < half ? i : (N - 1 - i)) : i;
+          const v = getBin(binIdx, half);
+          const peakSlot = Math.min(this.peaks.length - 1, i);
+          if (v >= this.peaks[peakSlot]) {
+            this.peaks[peakSlot] = v;
+            this.peakHoldUntil[peakSlot] = timeSec + 0.22;
+          } else if (timeSec > this.peakHoldUntil[peakSlot]) {
+            this.peaks[peakSlot] = Math.max(v, this.peaks[peakSlot] - dt * 0.85);
+          }
+
+          const cosA = Math.cos(ang);
+          const sinA = Math.sin(ang);
+          const rIn = baseR - v * ampR * 0.26;
+          const rOut = baseR + v * ampR;
+          const rPeak = baseR + this.peaks[peakSlot] * ampR + 3.0;
+          pts[i] = {
+            xIn: cx + cosA * rIn,
+            yIn: cy + sinA * rIn,
+            xOut: cx + cosA * rOut,
+            yOut: cy + sinA * rOut,
+            xPeak: cx + cosA * rPeak,
+            yPeak: cy + sinA * rPeak,
+            normPos,
+            v,
+          };
+
+          // Delicate tapered radial spoke (inward + outward)
+          ctx.strokeStyle = this._resolveColor(p, timeSec, normPos, 0.45 + v * 0.5);
+          ctx.lineWidth = Math.max(0.65, baseLw * (0.55 + v * 0.55));
+          ctx.beginPath();
+          ctx.moveTo(pts[i].xIn, pts[i].yIn);
+          ctx.lineTo(pts[i].xOut, pts[i].yOut);
+          ctx.stroke();
+
+          // Peak-hold tip dot with crisp hi-hat transient flash on upper bands
+          const isHiFlash = normPos > 0.55 && hiTransient > 0.15;
+          ctx.fillStyle = isHiFlash
+            ? `rgba(255, 255, 255, ${(0.55 + hiTransient * 0.45).toFixed(2)})`
+            : this._resolveColor(p, timeSec, normPos, 0.72 + v * 0.25);
+          const dotR = isHiFlash ? 1.7 : 1.15;
+          ctx.beginPath();
+          ctx.arc(pts[i].xPeak, pts[i].yPeak, dotR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Subtle outer silhouette contour
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = this._resolveColor(p, timeSec, 0.25, 0.36);
+        ctx.lineWidth = Math.max(0.6, baseLw * 0.48);
         ctx.beginPath();
         for (let i = 0; i <= N; i++) {
-          const idx = i % N;
-          const sampleIdx = p.ringMirror ? (idx < N / 2 ? idx * 2 : (N - 1 - idx) * 2) : idx;
-          const v = getBin(sampleIdx % N, N);
-          const ang = (idx / N) * Math.PI * 2 - Math.PI * 0.5 + rot;
-          const r = baseR + v * ampR;
-          const x = cx + Math.cos(ang) * r;
-          const y = cy + Math.sin(ang) * r;
-          if (i === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
+          const pt = pts[i % N];
+          if (i === 0) ctx.moveTo(pt.xOut, pt.yOut);
+          else ctx.lineTo(pt.xOut, pt.yOut);
         }
         ctx.closePath();
         ctx.stroke();
 
-        // Inner crisp reference ring
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-        ctx.lineWidth = Math.max(0.5, (Number(p.lineWidth) || 1.5) * 0.6);
+        // 2. Ultra-thin logo-safe core ring (subtle kick/bass breathing)
+        const coreR = baseR * 0.82;
+        ctx.strokeStyle = `rgba(226, 244, 255, ${(0.34 + bass * 0.22).toFixed(2)})`;
+        ctx.lineWidth = Math.max(0.6, baseLw * (0.42 + bass * 0.24));
         ctx.beginPath();
-        ctx.arc(cx, cy, baseR * 0.86, 0, Math.PI * 2);
+        ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Cardinal ticks
-        ctx.strokeStyle = this._resolveColor(p, timeSec, 0.7, 0.5);
-        for (let k = 0; k < 8; k++) {
-          const a = (k / 8) * Math.PI * 2 + rot * 0.5;
+        // 3. Slowly counter-rotating inner reticle ticks
+        const reticleRot = -rot * 0.45;
+        const tickCount = 24;
+        for (let k = 0; k < tickCount; k++) {
+          const isMajor = (k % 6) === 0;
+          const a = (k / tickCount) * Math.PI * 2 + reticleRot;
+          const r0 = coreR * (isMajor ? 0.88 : 0.93);
+          const r1 = coreR * 0.99;
+          ctx.strokeStyle = isMajor
+            ? this._resolveColor(p, timeSec, 0.5, 0.58)
+            : 'rgba(200, 230, 255, 0.24)';
+          ctx.lineWidth = isMajor ? 1.1 : 0.65;
           ctx.beginPath();
-          ctx.moveTo(cx + Math.cos(a) * (baseR * 0.78), cy + Math.sin(a) * (baseR * 0.78));
-          ctx.lineTo(cx + Math.cos(a) * (baseR * 0.94), cy + Math.sin(a) * (baseR * 0.94));
+          ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+          ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
           ctx.stroke();
         }
       } else if (this.mode === 'viz-bars') {
