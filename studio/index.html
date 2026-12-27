@@ -2006,6 +2006,360 @@
     border: 1px solid rgba(0, 229, 255, 0.18); border-radius: 8px;
     font-size: 11px; color: #94a3b8; line-height: 1.5;
   }
+  /* ---- Smart Knob Mode Toggle & Ultra-Compact Single-Row SVG Rotary Knobs ---- */
+  .param-knob-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #94a3b8;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 999px;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+  }
+  .param-knob-toggle:hover {
+    color: #e2e8f0;
+    border-color: rgba(6, 182, 212, 0.55);
+    background: rgba(6, 182, 212, 0.12);
+  }
+  .param-knob-toggle.is-active {
+    color: #ecfeff;
+    border-color: var(--cyan);
+    background: rgba(6, 182, 212, 0.22);
+    box-shadow: 0 0 8px rgba(6, 182, 212, 0.28);
+  }
+  .param-knob-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    margin-bottom: 6px;
+  }
+  .deck-param-head .param-knob-toggle {
+    margin-left: auto;
+  }
+  .deck-param-strip {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+  }
+  .deck-param-knob-divider {
+    display: none;
+  }
+  .deck-param-card.is-knob-mode .deck-param-subhead {
+    display: none !important;
+  }
+  .deck-param-card.is-knob-mode .deck-param-strip {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+    padding: 2px 0;
+    min-height: 60px;
+  }
+  .deck-param-card.is-knob-mode .deck-param-list.is-knob-mode {
+    display: contents !important;
+  }
+  .deck-param-card.is-knob-mode .deck-param-knob-divider {
+    display: block;
+    width: 1px;
+    height: 40px;
+    align-self: center;
+    margin: 0 2px;
+    background: rgba(255, 255, 255, 0.12);
+    flex-shrink: 0;
+  }
+  .master-sliders-grid.is-knob-mode,
+  .text-param-list.is-knob-mode {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px 8px !important;
+    align-items: flex-start;
+  }
+  .is-knob-mode .text-param-row {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 2px !important;
+    padding: 2px 1px !important;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    flex: 0 0 auto;
+    width: 54px;
+    min-width: 50px;
+  }
+  .is-knob-mode .text-param-row .tp-range,
+  .is-knob-mode .text-param-row .tp-num {
+    display: none !important;
+  }
+  .is-knob-mode .text-param-row .tp-label {
+    order: 2;
+    width: 100%;
+    max-width: 54px;
+    font-size: 9.5px !important;
+    font-weight: 600;
+    line-height: 1.15;
+    text-align: center;
+    color: #e2e8f0;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .vj-knob-wrap {
+    order: 1;
+    position: relative;
+    width: 44px;
+    height: 44px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: ns-resize;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    outline: none;
+    border-radius: 50%;
+  }
+  .is-knob-mode .vj-knob-wrap {
+    display: flex;
+  }
+  .vj-knob-wrap:focus-visible {
+    box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.7);
+  }
+  .vj-knob-svg {
+    width: 44px;
+    height: 44px;
+    overflow: visible;
+    pointer-events: none;
+    transition: opacity 150ms ease, filter 150ms ease;
+  }
+  .is-knob-mode .text-param-row.is-knob-zero .vj-knob-svg {
+    opacity: 0.45;
+    filter: saturate(0.25);
+  }
+  .is-knob-mode .text-param-row.is-knob-zero .tp-label {
+    color: #64748b;
+  }
+  .is-knob-mode .text-param-row.is-knob-zero:hover .vj-knob-svg,
+  .is-knob-mode .text-param-row.is-knob-dragging .vj-knob-svg {
+    opacity: 0.95;
+    filter: saturate(0.85);
+  }
+  .vj-knob-track {
+    fill: none;
+    stroke: rgba(148, 163, 184, 0.24);
+    stroke-width: 4.6;
+    stroke-linecap: round;
+  }
+  .vj-knob-tick {
+    stroke: rgba(203, 213, 225, 0.45);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+  }
+  .vj-knob-tick-zero {
+    stroke: rgba(248, 250, 252, 0.75);
+    stroke-width: 1.7;
+  }
+  .vj-knob-arc {
+    fill: none;
+    stroke: var(--knob-accent, #00e5ff);
+    stroke-width: 4.6;
+    stroke-linecap: round;
+    filter: drop-shadow(0 0 3px var(--knob-glow, rgba(0, 229, 255, 0.55)));
+  }
+  .vj-knob-body {
+    fill: url(#vjKnobBodyGrad);
+    stroke: rgba(148, 163, 184, 0.35);
+    stroke-width: 1.2;
+  }
+  .vj-knob-wrap:hover .vj-knob-body,
+  .is-knob-dragging .vj-knob-body {
+    stroke: var(--knob-accent, #00e5ff);
+  }
+  .vj-knob-needle {
+    stroke: #f8fafc;
+    stroke-width: 2.3;
+    stroke-linecap: round;
+  }
+  .vj-knob-dot {
+    fill: var(--knob-accent, #00e5ff);
+    filter: drop-shadow(0 0 3px var(--knob-glow, rgba(0, 229, 255, 0.85)));
+  }
+  .vj-knob-pct {
+    display: none !important;
+  }
+  .is-knob-mode .deck-param-bool-row {
+    order: 50;
+    margin-left: auto;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(15, 23, 42, 0.78);
+    font-size: 10px;
+    font-weight: 700;
+    color: #94a3b8;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+  }
+  .is-knob-mode .deck-param-bool-row input[type="checkbox"] {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+  }
+  .is-knob-mode .deck-param-bool-row.is-checked,
+  .is-knob-mode .deck-param-bool-row:has(input:checked) {
+    color: #f8fafc;
+    border-color: var(--knob-accent, #00e5ff);
+    background: rgba(15, 23, 42, 0.95);
+    box-shadow: 0 0 8px var(--knob-glow, rgba(0, 229, 255, 0.35));
+  }
+  .is-knob-mode .deck-param-color-row {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    flex-shrink: 0;
+    width: 52px;
+  }
+  .is-knob-mode .deck-param-color-row .tp-label {
+    font-size: 9.5px;
+    color: #e2e8f0;
+    max-width: 52px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .is-knob-mode .deck-param-empty {
+    font-size: 10px;
+    white-space: nowrap;
+    padding: 0 4px;
+  }
+  /* Accent color overrides for visual clarity */
+  .text-param-row.accent-a { --knob-accent: #00e5ff; --knob-glow: rgba(0, 229, 255, 0.6); }
+  .text-param-row.accent-b { --knob-accent: #ff4fa3; --knob-glow: rgba(255, 79, 163, 0.6); }
+  .text-param-row.accent-fx { --knob-accent: #fbbf24; --knob-glow: rgba(251, 191, 36, 0.6); }
+  .deck-param-card[data-slot="A"] { --knob-accent: #00e5ff; --knob-glow: rgba(0, 229, 255, 0.6); }
+  .deck-param-card[data-slot="B"] { --knob-accent: #ff4fa3; --knob-glow: rgba(255, 79, 163, 0.6); }
+  .deck-param-card[data-slot="FX"] { --knob-accent: #fbbf24; --knob-glow: rgba(251, 191, 36, 0.6); }
+  .text-param-card { --knob-accent: #38bdf8; --knob-glow: rgba(56, 189, 248, 0.55); }
+  .fx-dock { --knob-accent: #fbbf24; --knob-glow: rgba(251, 191, 36, 0.55); }
+  .fx-calib-details { --knob-accent: #a78bfa; --knob-glow: rgba(167, 139, 250, 0.55); }
+  /* Live floating readout tooltip while dragging/hovering knob */
+  .vj-knob-tooltip {
+    position: fixed;
+    z-index: 99999;
+    pointer-events: none;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: rgba(7, 10, 18, 0.94);
+    border: 1px solid rgba(0, 229, 255, 0.65);
+    color: #f8fafc;
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65);
+    white-space: nowrap;
+    transform: translate(-50%, -100%);
+    opacity: 0;
+    transition: opacity 80ms ease;
+  }
+  .vj-knob-tooltip.is-visible {
+    opacity: 1;
+  }
+  .vj-knob-num-popup {
+    position: fixed;
+    z-index: 100000;
+    width: 68px;
+    height: 24px;
+    padding: 2px 5px;
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    color: #f8fafc;
+    background: rgba(9, 14, 26, 0.96);
+    border: 1px solid var(--knob-accent, #00e5ff);
+    border-radius: 5px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.75), 0 0 8px var(--knob-glow, rgba(0, 229, 255, 0.35));
+    outline: none;
+  }
+  .media-transport-bar {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin: 4px 0 6px;
+    padding: 4px 6px;
+    background: rgba(9, 14, 26, 0.72);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    border-radius: 6px;
+    flex-wrap: wrap;
+  }
+  .media-transport-bar button.sm {
+    height: 22px;
+    padding: 0 7px;
+    font-size: 11px;
+  }
+  .media-transport-time {
+    margin-left: auto;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: #94a3b8;
+    white-space: nowrap;
+  }
+  .sh-err-pill {
+    display: inline-flex; align-items: center; gap: 2px;
+    padding: 1px 5px; border-radius: 4px; font-size: 9.5px; font-weight: 800;
+    background: rgba(239, 68, 68, 0.18); border: 1px solid rgba(239, 68, 68, 0.55);
+    color: #fca5a5; cursor: pointer; flex-shrink: 0; letter-spacing: 0.04em;
+  }
+  .sh-err-pill:hover { background: rgba(239, 68, 68, 0.34); color: #fff; }
+  .sh-card.is-broken { border-color: rgba(239, 68, 68, 0.35); }
+  #btnHideErr.active { background: rgba(239, 68, 68, 0.18); border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+  .deck-param-badge.is-err {
+    color: #fca5a5; background: rgba(239, 68, 68, 0.18); border: 1px solid rgba(239, 68, 68, 0.5);
+    padding: 1px 6px; border-radius: 4px; cursor: pointer;
+  }
+  .deck-param-badge.is-err:hover { background: rgba(239, 68, 68, 0.35); color: #fff; }
+  #shaderErrModal {
+    position: fixed; inset: 0; z-index: 9999; display: none;
+    align-items: center; justify-content: center;
+    background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(4px);
+  }
+  #shaderErrModal.open { display: flex; }
+  #shaderErrBox {
+    width: min(560px, 92vw); max-height: 80vh; display: flex; flex-direction: column; gap: 10px;
+    background: #0f172a; border: 1px solid rgba(239, 68, 68, 0.55); border-radius: 10px;
+    padding: 14px 16px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7); color: #e2e8f0;
+  }
+  #shaderErrBox pre {
+    margin: 0; padding: 10px; border-radius: 6px; background: #020617;
+    border: 1px solid rgba(148, 163, 184, 0.2); color: #fca5a5;
+    font-size: 11.5px; line-height: 1.45; overflow: auto; max-height: 48vh; white-space: pre-wrap; word-break: break-word;
+  }
 </style>
 </head>
 <body>
@@ -7360,18 +7714,6 @@ YUGEN</textarea>
       badgeRow.appendChild(soloExpBtn);
     }
 
-    const knobToggleBtn = document.createElement('button');
-    knobToggleBtn.type = 'button';
-    knobToggleBtn.className = 'sm';
-    knobToggleBtn.textContent = smartKnobMode ? 'スライダー' : 'スマートノブ';
-    knobToggleBtn.title = 'パラメータ表示切替 (スマートノブ / スライダー)';
-    knobToggleBtn.setAttribute('aria-pressed', String(smartKnobMode));
-    knobToggleBtn.onclick = () => {
-      smartKnobMode = !smartKnobMode;
-      localStorage.setItem('kiwami_vj_deck_param_mode', smartKnobMode ? 'knob' : 'slider');
-      renderSlotInspector();
-    };
-    badgeRow.appendChild(knobToggleBtn);
 
     meta.appendChild(titleRow);
     meta.appendChild(badgeRow);
@@ -7392,72 +7734,92 @@ YUGEN</textarea>
       return;
     }
 
-    if (smartKnobMode) {
-      const accent = slotName === 'B' ? '#f472b6' : (slotName === 'FX' ? '#fbbf24' : '#22d3ee');
-      const strip = document.createElement('div');
-      strip.className = 'sk-strip';
-      strip.appendChild(createSmartKnob({
-        label: 'Hue Shift', min: 0, max: 1, step: 0.01, defaultVal: 0, decimals: 2, accent,
-        getValue: () => s.hueShift || 0, setValue: (v) => { s.hueShift = v; },
-      }));
-      strip.appendChild(createSmartKnob({
-        label: 'Black Cut', min: 0, max: 0.5, step: 0.01, defaultVal: 0.02, decimals: 2, accent,
-        getValue: () => s.blackCut ?? 0.02, setValue: (v) => { s.blackCut = v; },
-      }));
-      strip.appendChild(createSmartKnob({
-        label: 'Output Gain', min: 0.2, max: 2.5, step: 0.05, defaultVal: 1.0, decimals: 2, accent,
-        getValue: () => s.gain ?? 1.0, setValue: (v) => { s.gain = v; },
-      }));
-      const divider = document.createElement('div');
-      divider.className = 'sk-divider';
-      strip.appendChild(divider);
-      for (const p of (s.params || [])) {
-        if (p.type === 'bool') {
-          const pill = document.createElement('button');
-          pill.type = 'button';
-          pill.className = 'sk-pill' + (p.value ? ' on' : '');
-          pill.textContent = p.name === 'uAlphaMode' ? 'α Alpha' : shortKnobLabel(p.name);
-          pill.title = p.name;
-          pill.setAttribute('aria-pressed', String(Boolean(p.value)));
-          pill.onclick = () => {
-            p.value = !p.value;
-            pill.classList.toggle('on', p.value);
-            pill.setAttribute('aria-pressed', String(Boolean(p.value)));
-            broadcastFullSnapshot();
-          };
-          strip.appendChild(pill);
-        } else if (p.type === 'color') {
-          const cWrap = document.createElement('div');
-          cWrap.className = 'sk-color';
-          const c = p.value || [0, 0.9, 1, 1];
-          const hex = '#' + [0, 1, 2].map((i) => Math.round(Math.max(0, Math.min(1, c[i])) * 255).toString(16).padStart(2, '0')).join('');
-          cWrap.innerHTML = `<input type="color" value="${hex}" title="${p.name}"><span class="sk-label" title="${p.name}">${shortKnobLabel(p.name)}</span>`;
-          cWrap.querySelector('input').oninput = (e) => {
-            const h = e.target.value.slice(1);
-            p.value = [parseInt(h.slice(0,2),16)/255, parseInt(h.slice(2,4),16)/255, parseInt(h.slice(4,6),16)/255, 1];
-            broadcastFullSnapshot();
-          };
-          strip.appendChild(cWrap);
+    // Local Video Transport Controls (Play/Pause, Cue 0:00, Loop Reset, Timecode)
+    if (s.mediaType === 'video' && s.mediaEl && !s.mediaEl.srcObject) {
+      const v = s.mediaEl;
+      const bar = document.createElement('div');
+      bar.className = 'media-transport-bar';
+      const fmtT = (sec) => {
+        if (!Number.isFinite(sec) || sec < 0) return '0:00';
+        const m = Math.floor(sec / 60);
+        const r = Math.floor(sec % 60);
+        return `${m}:${String(r).padStart(2, '0')}`;
+      };
+      const btnPlay = document.createElement('button');
+      btnPlay.type = 'button';
+      btnPlay.className = 'sm cyan';
+      const syncPlayBtn = () => {
+        btnPlay.textContent = s.mediaPaused ? '▶ Play' : '⏸ Pause';
+        btnPlay.classList.toggle('amber', Boolean(s.mediaPaused));
+        btnPlay.classList.toggle('cyan', !s.mediaPaused);
+      };
+      syncPlayBtn();
+      btnPlay.onclick = () => {
+        s.mediaPaused = !s.mediaPaused;
+        if (s.mediaPaused) {
+          try { v.pause(); } catch (_) {}
         } else {
-          const min = Number(p.min ?? 0);
-          const max = Number(p.max ?? 1);
-          const defVal = Number(p.def ?? (min + max) * 0.5);
-          strip.appendChild(createSmartKnob({
-            label: p.name, min, max, step: (max - min) / 200 || 0.01,
-            defaultVal: defVal, decimals: 2, accent,
-            getValue: () => Number(p.value ?? defVal),
-            setValue: (v) => { p.value = v; },
-          }));
+          s._autoPaused = false;
+          v.play().catch(() => {});
         }
-      }
-      card.appendChild(strip);
-      return;
+        syncPlayBtn();
+      };
+
+      const btnCue = document.createElement('button');
+      btnCue.type = 'button';
+      btnCue.className = 'sm';
+      btnCue.textContent = '⏮ 0:00';
+      btnCue.title = '動画の先頭（または Loop In 位置）へ頭出し';
+      btnCue.onclick = () => {
+        const dur = Number.isFinite(v.duration) ? v.duration : 0;
+        const lpIn = (s.params || []).find((p) => p.name === 'Loop In');
+        v.currentTime = dur > 0 && lpIn ? Number(lpIn.value || 0) * dur : 0;
+        s._videoFrameDirty = true;
+      };
+
+      const btnLoopReset = document.createElement('button');
+      btnLoopReset.type = 'button';
+      btnLoopReset.className = 'sm';
+      btnLoopReset.textContent = '↺ Full';
+      btnLoopReset.title = 'Loop In / Out を全尺 (0.00 〜 1.00) にリセット';
+      btnLoopReset.onclick = () => {
+        (s.params || []).forEach((p) => {
+          if (p.name === 'Loop In') p.value = 0.0;
+          if (p.name === 'Loop Out') p.value = 1.0;
+        });
+        renderDeckParamCard(slotName);
+      };
+
+      const timeEl = document.createElement('span');
+      timeEl.className = 'media-transport-time';
+      const updateTime = () => {
+        if (!timeEl.isConnected || engine.slots[slotName].mediaEl !== v) return;
+        const rate = (v.playbackRate || 1.0).toFixed(2);
+        timeEl.textContent = `${fmtT(v.currentTime)} / ${fmtT(v.duration)} (${rate}x)`;
+      };
+      updateTime();
+      const timerId = setInterval(() => {
+        if (!timeEl.isConnected || engine.slots[slotName].mediaEl !== v) {
+          clearInterval(timerId);
+          return;
+        }
+        updateTime();
+      }, 250);
+
+      bar.appendChild(btnPlay);
+      bar.appendChild(btnCue);
+      bar.appendChild(btnLoopReset);
+      bar.appendChild(timeEl);
+      card.appendChild(bar);
     }
+
+    const strip = document.createElement('div');
+    strip.className = 'deck-param-strip';
 
     const colorSub = document.createElement('div');
     colorSub.className = 'deck-param-subhead';
     colorSub.textContent = 'Color / Gain / BlackCut';
-    card.appendChild(colorSub);
+    strip.appendChild(colorSub);
 
     const colorList = document.createElement('div');
     colorList.className = 'deck-param-list';
@@ -7479,12 +7841,21 @@ YUGEN</textarea>
       getValue: () => s.gain ?? 1.0,
       setValue: (v) => { s.gain = v; },
     }));
-    card.appendChild(colorList);
+    strip.appendChild(colorList);
+
+    if (s.params && s.params.length) {
+      const divider = document.createElement('div');
+      divider.className = 'deck-param-knob-divider';
+      divider.setAttribute('aria-hidden', 'true');
+      strip.appendChild(divider);
+    }
 
     const uniSub = document.createElement('div');
     uniSub.className = 'deck-param-subhead';
-    uniSub.textContent = 'ISF 2.0 Shader Uniforms';
-    card.appendChild(uniSub);
+    uniSub.textContent = (s.mediaType === 'video' || s.mediaType === 'image')
+      ? 'Media Transform & FX Parameters'
+      : 'ISF 2.0 Shader Uniforms';
+    strip.appendChild(uniSub);
 
     const uniList = document.createElement('div');
     uniList.className = 'deck-param-list';
@@ -7497,16 +7868,22 @@ YUGEN</textarea>
       for (const p of s.params) {
         if (p.type === 'bool') {
           const lbl = document.createElement('label');
-          lbl.className = 'deck-param-bool-row';
-          lbl.innerHTML = `<input type="checkbox" ${p.value ? 'checked' : ''}> <span>${p.name}</span>`;
-          lbl.querySelector('input').onchange = (e) => { p.value = e.target.checked; broadcastFullSnapshot(); };
+          lbl.className = 'deck-param-bool-row' + (p.value ? ' is-checked' : '');
+          lbl.title = p.name;
+          lbl.dataset.fullLabel = p.name;
+          lbl.innerHTML = `<input type="checkbox" ${p.value ? 'checked' : ''}> <span class="bool-label-text">${p.name}</span>`;
+          lbl.querySelector('input').onchange = (e) => {
+            p.value = e.target.checked;
+            lbl.classList.toggle('is-checked', e.target.checked);
+            broadcastFullSnapshot();
+          };
           uniList.appendChild(lbl);
         } else if (p.type === 'color') {
           const row = document.createElement('div');
           row.className = 'deck-param-color-row';
           const c = p.value || [0, 0.9, 1, 1];
           const hex = '#' + [0, 1, 2].map((i) => Math.round(Math.max(0, Math.min(1, c[i])) * 255).toString(16).padStart(2, '0')).join('');
-          row.innerHTML = `<span class="tp-label" title="${p.name}">${p.name}</span><input type="color" value="${hex}" style="width:44px;height:24px;padding:1px;">`;
+          row.innerHTML = `<span class="tp-label" title="${p.name}" data-full-label="${p.name}">${p.name}</span><input type="color" value="${hex}" style="width:44px;height:24px;padding:1px;">`;
           row.querySelector('input').oninput = (e) => {
             const h = e.target.value.slice(1);
             p.value = [parseInt(h.slice(0,2),16)/255, parseInt(h.slice(2,4),16)/255, parseInt(h.slice(4,6),16)/255, 1];
@@ -7531,7 +7908,8 @@ YUGEN</textarea>
         }
       }
     }
-    card.appendChild(uniList);
+    strip.appendChild(uniList);
+    card.appendChild(strip);
   }
 
   function renderSlotInspector() {
@@ -9528,6 +9906,536 @@ YUGEN</textarea>
   syncMfxUI();
   loadCatalog();
   mainRafId = requestAnimationFrame(loop);
+})();
+</script>
+<script>
+(() => {
+  const STORAGE_KEY = 'vj_param_knob_modes_v1';
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const START_DEG = -135;
+  const END_DEG = 135;
+  const SWEEP_DEG = END_DEG - START_DEG;
+  const CX = 27;
+  const CY = 27;
+  const ARC_R = 21;
+  const BODY_R = 14.5;
+
+  // Shared SVG gradient defs (hidden)
+  const defsSvg = document.createElementNS(SVG_NS, 'svg');
+  defsSvg.setAttribute('width', '0');
+  defsSvg.setAttribute('height', '0');
+  defsSvg.style.position = 'absolute';
+  defsSvg.style.pointerEvents = 'none';
+  defsSvg.innerHTML = `<defs>
+    <radialGradient id="vjKnobBodyGrad" cx="38%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#2c3a57"/>
+      <stop offset="58%" stop-color="#151d30"/>
+      <stop offset="100%" stop-color="#0b101c"/>
+    </radialGradient>
+  </defs>`;
+  document.body.appendChild(defsSvg);
+
+  // Floating tooltip for precise feedback while dragging
+  const tooltip = document.createElement('div');
+  tooltip.className = 'vj-knob-tooltip';
+  document.body.appendChild(tooltip);
+
+  function loadModeMap() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch { return {}; }
+  }
+  function saveModeMap(map) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(map)); } catch {}
+  }
+  const modeMap = loadModeMap();
+
+  function polar(r, deg) {
+    const rad = (deg - 90) * Math.PI / 180;
+    return [CX + r * Math.cos(rad), CY + r * Math.sin(rad)];
+  }
+  function describeArc(r, startDeg, endDeg) {
+    if (Math.abs(endDeg - startDeg) < 0.05) return '';
+    const s = Math.min(startDeg, endDeg);
+    const e = Math.max(startDeg, endDeg);
+    const [x1, y1] = polar(r, s);
+    const [x2, y2] = polar(r, e);
+    const largeArc = (e - s) > 180 ? 1 : 0;
+    return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+  }
+
+  function formatDisplay(val, step) {
+    if (!Number.isFinite(val)) return '0';
+    if (step >= 1) return String(Math.round(val));
+    if (step >= 0.1) return val.toFixed(1);
+    if (step >= 0.01) return val.toFixed(2);
+    return val.toFixed(3);
+  }
+
+  function clampAndStep(val, min, max, step) {
+    const clamped = Math.max(min, Math.min(max, val));
+    if (step > 0) {
+      const snapped = Math.round((clamped - min) / step) * step + min;
+      return Math.max(min, Math.min(max, Number(snapped.toFixed(6))));
+    }
+    return clamped;
+  }
+
+  function createSvgEl(tag, attrs = {}) {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    return el;
+  }
+
+  function formatSmartKnobLabel(raw, isBool) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    if (s === 'Hue Shift') return 'Hue';
+    if (s === 'Black Cut') return 'Cut';
+    if (s === 'Output Gain') return 'Gain';
+    if (s === 'uAlphaMode' || s === 'AlphaMode') return isBool ? 'α Alpha' : 'Alpha';
+    let out = s.replace(/^u_?([A-Za-z])/, (m, c) => (s.startsWith('u_') || c === c.toUpperCase() ? c : m));
+    if (out.length > 10 && out.endsWith('ness')) out = out.slice(0, -4);
+    return out;
+  }
+
+  let activeNumPopupClose = null;
+
+  function attachKnobToRow(row) {
+    if (row.dataset.vjKnobBound === '1') return;
+    const range = row.querySelector('input.tp-range[type="range"]');
+    if (!range) return;
+    row.dataset.vjKnobBound = '1';
+
+    const labelEl = row.querySelector('.tp-label');
+    const numEl = row.querySelector('input.tp-num');
+    const labelText = (labelEl?.dataset?.fullLabel || labelEl?.textContent || range.getAttribute('aria-label') || 'Param').trim();
+    if (labelEl && !labelEl.dataset.fullLabel) {
+      labelEl.dataset.fullLabel = labelText;
+    }
+    const min = Number(range.min === '' ? 0 : range.min);
+    const max = Number(range.max === '' ? 1 : range.max);
+    const step = Number(range.step === '' || range.step === 'any' ? ((max - min) / 100 || 0.01) : range.step);
+    const isBipolar = min < 0 && max > 0;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'vj-knob-wrap';
+    wrap.tabIndex = 0;
+    wrap.setAttribute('role', 'slider');
+    wrap.setAttribute('aria-label', labelText);
+    wrap.setAttribute('aria-valuemin', String(min));
+    wrap.setAttribute('aria-valuemax', String(max));
+
+    const svg = createSvgEl('svg', { class: 'vj-knob-svg', viewBox: '0 0 54 54', 'aria-hidden': 'true' });
+
+    // Background 270-degree track
+    svg.appendChild(createSvgEl('path', {
+      class: 'vj-knob-track',
+      d: describeArc(ARC_R, START_DEG, END_DEG),
+    }));
+
+    // Scale tick marks (5 ticks for clarity + zero tick for bipolar)
+    const tickCount = 5;
+    for (let i = 0; i < tickCount; i++) {
+      const deg = START_DEG + (SWEEP_DEG * i) / (tickCount - 1);
+      const isCenter = i === Math.floor(tickCount / 2);
+      const [x1, y1] = polar(ARC_R + 3.8, deg);
+      const [x2, y2] = polar(ARC_R + 5.6, deg);
+      svg.appendChild(createSvgEl('line', {
+        class: isCenter && isBipolar ? 'vj-knob-tick vj-knob-tick-zero' : 'vj-knob-tick',
+        x1: x1.toFixed(2), y1: y1.toFixed(2),
+        x2: x2.toFixed(2), y2: y2.toFixed(2),
+      }));
+    }
+
+    // Active progress arc
+    const arcEl = createSvgEl('path', { class: 'vj-knob-arc', d: '' });
+    svg.appendChild(arcEl);
+
+    // Dial body
+    svg.appendChild(createSvgEl('circle', { class: 'vj-knob-body', cx: CX, cy: CY, r: BODY_R }));
+
+    // High-contrast indicator needle + glowing tip dot
+    const needleEl = createSvgEl('line', { class: 'vj-knob-needle', x1: CX, y1: CY, x2: CX, y2: CY - BODY_R + 2 });
+    const dotEl = createSvgEl('circle', { class: 'vj-knob-dot', cx: CX, cy: CY - BODY_R + 3, r: 2.2 });
+    svg.appendChild(needleEl);
+    svg.appendChild(dotEl);
+
+    const pctBadge = document.createElement('span');
+    pctBadge.className = 'vj-knob-pct';
+
+    wrap.appendChild(svg);
+    wrap.appendChild(pctBadge);
+    row.appendChild(wrap);
+
+    function syncVisual(force) {
+      const rawVal = range.value;
+      if (!force && row._lastKnobVal === rawVal) return;
+      row._lastKnobVal = rawVal;
+      const val = Number(rawVal);
+      const ratio = max > min ? Math.max(0, Math.min(1, (val - min) / (max - min))) : 0;
+      const deg = START_DEG + ratio * SWEEP_DEG;
+
+      // Active arc: from zero for bipolar, from start for unipolar
+      let arcStart = START_DEG;
+      if (isBipolar) {
+        const zeroRatio = (0 - min) / (max - min);
+        arcStart = START_DEG + zeroRatio * SWEEP_DEG;
+      }
+      arcEl.setAttribute('d', describeArc(ARC_R, arcStart, deg));
+
+      const [nx1, ny1] = polar(4.2, deg);
+      const [nx2, ny2] = polar(BODY_R - 1.2, deg);
+      needleEl.setAttribute('x1', nx1.toFixed(2));
+      needleEl.setAttribute('y1', ny1.toFixed(2));
+      needleEl.setAttribute('x2', nx2.toFixed(2));
+      needleEl.setAttribute('y2', ny2.toFixed(2));
+
+      const [dx, dy] = polar(BODY_R - 3.6, deg);
+      dotEl.setAttribute('cx', dx.toFixed(2));
+      dotEl.setAttribute('cy', dy.toFixed(2));
+
+      const isZero = isBipolar ? Math.abs(val) < 1e-6 : ratio <= 0.005;
+      row.classList.toggle('is-knob-zero', isZero);
+
+      wrap.setAttribute('aria-valuenow', String(val));
+    }
+
+    function applyValue(next) {
+      const clamped = clampAndStep(next, min, max, step);
+      if (String(clamped) === range.value && Number(range.value) === clamped) return;
+      range.value = String(clamped);
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+      range.dispatchEvent(new Event('change', { bubbles: true }));
+      syncVisual(true);
+    }
+
+    function showTooltip(val) {
+      const r = wrap.getBoundingClientRect();
+      tooltip.textContent = `${labelText}: ${formatDisplay(val, step)}`;
+      tooltip.style.left = `${r.left + r.width / 2}px`;
+      tooltip.style.top = `${r.top - 6}px`;
+      tooltip.classList.add('is-visible');
+    }
+    function hideTooltip() {
+      tooltip.classList.remove('is-visible');
+    }
+
+    function openNumPopup() {
+      if (activeNumPopupClose) activeNumPopupClose(false);
+      hideTooltip();
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.className = 'vj-knob-num-popup';
+      input.min = String(min);
+      input.max = String(max);
+      input.step = String(step);
+      input.value = formatDisplay(Number(range.value), step);
+      const cs = getComputedStyle(row);
+      const accent = cs.getPropertyValue('--knob-accent').trim();
+      const glow = cs.getPropertyValue('--knob-glow').trim();
+      if (accent) input.style.setProperty('--knob-accent', accent);
+      if (glow) input.style.setProperty('--knob-glow', glow);
+
+      const rect = wrap.getBoundingClientRect();
+      const left = Math.max(4, Math.min(window.innerWidth - 72, rect.left + rect.width / 2 - 34));
+      const top = Math.max(4, Math.min(window.innerHeight - 28, rect.top + rect.height / 2 - 12));
+      input.style.left = `${left}px`;
+      input.style.top = `${top}px`;
+
+      document.body.appendChild(input);
+      input.focus();
+      input.select();
+
+      let closed = false;
+      const close = (refocusWrap) => {
+        if (closed) return;
+        closed = true;
+        if (activeNumPopupClose === close) activeNumPopupClose = null;
+        document.removeEventListener('pointerdown', onOutsidePointerDown, true);
+        input.removeEventListener('blur', onBlur);
+        input.removeEventListener('keydown', onKeyDown);
+        input.remove();
+        if (refocusWrap && wrap.isConnected) wrap.focus();
+      };
+      const onOutsidePointerDown = (ev) => {
+        if (!input.contains(ev.target)) close(false);
+      };
+      const onBlur = () => close(false);
+      const onKeyDown = (ev) => {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          const parsed = parseFloat(input.value);
+          if (Number.isFinite(parsed)) applyValue(parsed);
+          close(true);
+        } else if (ev.key === 'Escape') {
+          ev.preventDefault();
+          close(true);
+        }
+      };
+
+      activeNumPopupClose = close;
+      document.addEventListener('pointerdown', onOutsidePointerDown, true);
+      input.addEventListener('blur', onBlur);
+      input.addEventListener('keydown', onKeyDown);
+    }
+
+    // Pointer click & vertical/horizontal slide drag
+    let dragging = false;
+    let startY = 0;
+    let startX = 0;
+    let startVal = 0;
+
+    wrap.addEventListener('pointerenter', () => {
+      if (!activeNumPopupClose) showTooltip(Number(range.value));
+    });
+    wrap.addEventListener('pointerleave', () => {
+      if (!dragging) hideTooltip();
+    });
+    wrap.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      e.preventDefault();
+      dragging = true;
+      startY = e.clientY;
+      startX = e.clientX;
+      startVal = Number(range.value);
+      row.classList.add('is-knob-dragging');
+      wrap.setPointerCapture(e.pointerId);
+      showTooltip(startVal);
+    });
+    wrap.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dy = startY - e.clientY;
+      const dx = e.clientX - startX;
+      const deltaPx = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
+      const sensitivity = e.shiftKey ? 0.2 : 1.0;
+      const rangeSpan = max - min;
+      const next = startVal + (deltaPx / 140) * rangeSpan * sensitivity;
+      applyValue(next);
+      showTooltip(Number(range.value));
+    });
+    const stopDrag = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      row.classList.remove('is-knob-dragging');
+      try { wrap.releasePointerCapture(e.pointerId); } catch {}
+      hideTooltip();
+    };
+    wrap.addEventListener('pointerup', stopDrag);
+    wrap.addEventListener('pointercancel', stopDrag);
+
+    // Mouse wheel support
+    wrap.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const dir = e.deltaY < 0 ? 1 : -1;
+      const mult = e.shiftKey ? 0.25 : (e.altKey ? 5 : 1);
+      const wheelStep = Math.max(step, (max - min) / 100);
+      const delta = dir * (e.shiftKey ? step : wheelStep * mult);
+      applyValue(Number(range.value) + delta);
+      showTooltip(Number(range.value));
+      clearTimeout(wrap._tipTimer);
+      wrap._tipTimer = setTimeout(hideTooltip, 700);
+    }, { passive: false });
+
+    // Double-click to open inline numeric input popup
+    wrap.addEventListener('dblclick', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openNumPopup();
+    });
+
+    // Keyboard support
+    wrap.addEventListener('keydown', (e) => {
+      const mult = e.shiftKey ? 5 : 1;
+      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        applyValue(Number(range.value) + step * mult);
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        applyValue(Number(range.value) - step * mult);
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        applyValue(min);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        applyValue(max);
+      }
+    });
+
+    // Sync when underlying slider or number input changes
+    range.addEventListener('input', syncVisual);
+    range.addEventListener('change', syncVisual);
+    if (numEl) numEl.addEventListener('change', () => requestAnimationFrame(syncVisual));
+
+    row._vjSyncKnob = syncVisual;
+    syncVisual(true);
+  }
+
+  function syncLabelsForLists(lists, active) {
+    lists.forEach((l) => {
+      l.querySelectorAll('.tp-label').forEach((lbl) => {
+        const full = lbl.dataset.fullLabel || lbl.textContent.trim();
+        if (!lbl.dataset.fullLabel) lbl.dataset.fullLabel = full;
+        lbl.textContent = active ? formatSmartKnobLabel(full, false) : full;
+      });
+      l.querySelectorAll('.deck-param-bool-row').forEach((boolRow) => {
+        const span = boolRow.querySelector('.bool-label-text') || boolRow.querySelector('span');
+        if (!span) return;
+        const full = boolRow.dataset.fullLabel || span.textContent.trim();
+        if (!boolRow.dataset.fullLabel) boolRow.dataset.fullLabel = full;
+        span.textContent = active ? formatSmartKnobLabel(full, true) : full;
+      });
+    });
+  }
+
+  function applyToggleState(btn, lists, key, card) {
+    const active = Boolean(modeMap[key]);
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', String(active));
+    btn.textContent = active ? '≡ スライダー' : '◔ スマートノブ';
+    btn.title = active ? 'スライダー表示に戻す' : 'スマートノブ表示に圧縮（ドラッグ/ホイール/ダブルクリック数値入力）';
+    lists.forEach((l) => l.classList.toggle('is-knob-mode', active));
+    if (card) card.classList.toggle('is-knob-mode', active);
+    syncLabelsForLists(lists, active);
+  }
+
+  function createToggleBtn(key, getLists, getCard) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'param-knob-toggle';
+    btn.dataset.knobKey = key;
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      modeMap[key] = !modeMap[key];
+      saveModeMap(modeMap);
+      const lists = getLists();
+      const card = getCard ? getCard() : null;
+      applyToggleState(btn, lists, key, card);
+      // Re-sync knob visuals on expand/collapse
+      lists.forEach((l) => l.querySelectorAll('.text-param-row').forEach((r) => r._vjSyncKnob && r._vjSyncKnob(true)));
+    });
+    applyToggleState(btn, getLists(), key, getCard ? getCard() : null);
+    return btn;
+  }
+
+  function initStaticTables() {
+    // 1. Composite Mixer Master Sliders
+    const masterGrid = document.querySelector('.master-sliders-grid');
+    if (masterGrid && !masterGrid.dataset.knobInit) {
+      masterGrid.dataset.knobInit = '1';
+      const head = masterGrid.closest('.card-box')?.querySelector('h3 .row');
+      const btn = createToggleBtn('mixer_master', () => [masterGrid]);
+      if (head) head.prepend(btn);
+      else {
+        const bar = document.createElement('div');
+        bar.className = 'param-knob-bar';
+        bar.appendChild(btn);
+        masterGrid.before(bar);
+      }
+    }
+
+    // 2. Text Parameter Card
+    const textCard = document.querySelector('.text-param-card');
+    if (textCard && !textCard.dataset.knobInit) {
+      textCard.dataset.knobInit = '1';
+      const lists = [...textCard.querySelectorAll('.text-param-list')];
+      const head = textCard.querySelector('.text-param-head');
+      const btn = createToggleBtn('text_params', () => lists);
+      if (head) head.insertBefore(btn, head.querySelector('button'));
+    }
+
+    // 3. Logo Parameters (keying + main)
+    const tabLogo = document.getElementById('tabLogoFx');
+    if (tabLogo && !tabLogo.dataset.knobInit) {
+      tabLogo.dataset.knobInit = '1';
+      const lists = [...tabLogo.querySelectorAll('.text-param-list')];
+      const head = tabLogo.querySelector('h3');
+      if (head && lists.length) {
+        const btn = createToggleBtn('logo_params', () => lists);
+        head.appendChild(btn);
+      }
+    }
+
+    // 4. Master Post-FX Dock
+    const fxDock = document.getElementById('fxDock');
+    if (fxDock && !fxDock.dataset.knobInit) {
+      fxDock.dataset.knobInit = '1';
+      const lists = [...fxDock.querySelectorAll('.text-param-list')];
+      const actions = fxDock.querySelector('.fx-dock-actions');
+      if (actions && lists.length) {
+        const btn = createToggleBtn('master_post_fx', () => lists);
+        actions.prepend(btn);
+      }
+    }
+
+    // 5. Audio Viz Common & Specific
+    ['vizCommonSliders', 'vizSpecificControls'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el || el.dataset.knobInit) return;
+      el.dataset.knobInit = '1';
+      const h3 = el.closest('.card-box')?.querySelector('h3');
+      if (h3) h3.appendChild(createToggleBtn(id, () => [el]));
+    });
+  }
+
+  function enhanceDeckCards() {
+    ['A', 'B', 'FX'].forEach((slot) => {
+      const card = document.getElementById('deckParamCard' + slot);
+      if (!card) return;
+      const lists = [...card.querySelectorAll('.deck-param-list')];
+      if (!lists.length) return;
+      const key = `deck_${slot}`;
+      const active = Boolean(modeMap[key]);
+      card.classList.toggle('is-knob-mode', active);
+      lists.forEach((l) => l.classList.toggle('is-knob-mode', active));
+      syncLabelsForLists(lists, active);
+      const head = card.querySelector('.deck-param-head');
+      if (head && !head.querySelector('.param-knob-toggle')) {
+        const btn = createToggleBtn(key, () => [...card.querySelectorAll('.deck-param-list')], () => card);
+        head.appendChild(btn);
+      }
+    });
+  }
+
+  function scanAllRows() {
+    document.querySelectorAll('.text-param-row').forEach(attachKnobToRow);
+    enhanceDeckCards();
+  }
+
+  // Initial setup
+  initStaticTables();
+  scanAllRows();
+
+  // Observe only dynamic parameter containers (never document.body) with rAF debounce
+  let scanScheduled = false;
+  const scheduleScan = () => {
+    if (scanScheduled) return;
+    scanScheduled = true;
+    requestAnimationFrame(() => {
+      scanScheduled = false;
+      scanAllRows();
+    });
+  };
+  const observer = new MutationObserver(scheduleScan);
+  ['deckParamCardA', 'deckParamCardB', 'deckParamCardFX', 'vizCommonSliders', 'vizSpecificControls'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) observer.observe(el, { childList: true, subtree: true });
+  });
+
+  // Periodic lightweight sync for programmatic slider changes (only runs when knob mode is active)
+  setInterval(() => {
+    const activeLists = document.querySelectorAll('.is-knob-mode');
+    if (!activeLists.length) return;
+    for (let i = 0; i < activeLists.length; i++) {
+      const rows = activeLists[i].querySelectorAll('.text-param-row');
+      for (let j = 0; j < rows.length; j++) {
+        if (rows[j]._vjSyncKnob) rows[j]._vjSyncKnob(false);
+      }
+    }
+  }, 220);
 })();
 </script>
 </body>
