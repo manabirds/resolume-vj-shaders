@@ -312,31 +312,99 @@
   }
 
   .media-bar { padding: 6px 7px; border-bottom: 1px solid var(--border); background: #0d1322; display: flex; flex-direction: column; gap: 5px; }
-  #catalogList {
+  .left-cat-tabs {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-bottom: 1px solid var(--border); background: #0a0e17; flex-shrink: 0;
+  }
+  .left-cat-tabs .tab-btn {
+    padding: 7px 6px; font-size: 11px; font-weight: 700; letter-spacing: .04em;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .left-tab-cnt {
+    font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums;
+    padding: 1px 5px; border-radius: 999px;
+    background: rgba(148, 163, 184, 0.16); color: #cbd5e1;
+  }
+  .tab-btn.active .left-tab-cnt {
+    background: rgba(0, 229, 255, 0.18); color: #67e8f9;
+  }
+  .left-tab-pane { display: none; flex: 1; min-height: 0; flex-direction: column; overflow: hidden; }
+  .left-tab-pane.active { display: flex; }
+  #catalogList, #mediaFileList {
     flex: 1; overflow-y: auto; padding: 4px 6px;
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
     align-content: start; gap: 3px;
   }
+  #mediaFileList.media-drop-zone {
+    border: none; border-radius: 0;
+  }
+  #mediaFileList.media-drop-zone.drag-over {
+    outline: 1px dashed var(--cyan); outline-offset: -3px; background: rgba(0, 229, 255, 0.08);
+  }
+  #mediaFileList .media-empty-hint {
+    grid-column: 1 / -1;
+    padding: 16px 8px;
+  }
   @media (max-width: 1180px) {
-    #catalogList { grid-template-columns: 1fr; }
+    #catalogList, #mediaFileList { grid-template-columns: 1fr; }
   }
   @container (max-width: 359px) {
-    #catalogList { grid-template-columns: 1fr; }
+    #catalogList, #mediaFileList { grid-template-columns: 1fr; }
   }
   .sh-card {
     padding: 3px 5px; border-radius: 5px; border: 1px solid var(--border); background: var(--panel2);
     display: flex; flex-direction: column; justify-content: center;
     min-height: 46px; min-width: 0; transition: border-color .12s;
   }
-  #catalogList .sh-card button.sm {
+  #catalogList .sh-card button.sm,
+  #mediaFileList .sh-card button.sm {
     height: 22px; min-height: 22px; padding: 0 4px; font-size: 10.5px; line-height: 20px; border-radius: 4px;
     display: inline-flex; align-items: center; justify-content: center;
   }
-  #catalogList .sh-card .sh-actions button.sm {
+  #catalogList .sh-card .sh-actions button.sm,
+  #mediaFileList .sh-card .sh-actions button.sm {
     flex: 1 1 0; min-width: 0; padding: 0 3px;
   }
-  #catalogList .sh-card button.sh-menu-btn {
+  #catalogList .sh-card button.sh-menu-btn,
+  #mediaFileList .sh-card button.sh-menu-btn {
     height: 20px; min-height: 20px; min-width: 22px; padding: 0 4px; font-size: 11px; line-height: 1; flex-shrink: 0;
+  }
+  #mediaFileList .sh-card .media-del-btn {
+    color: var(--muted); border-color: transparent; background: transparent; opacity: 0.7;
+  }
+  #mediaFileList .sh-card .media-del-btn:hover {
+    opacity: 1; background: rgba(239, 68, 68, 0.22); border-color: rgba(239, 68, 68, 0.65); color: #fecaca;
+  }
+  .media-filter-chips {
+    display: flex; flex-wrap: wrap; gap: 3px; align-items: center;
+  }
+  .media-chip {
+    padding: 2px 7px; font-size: 10px; font-weight: 700; line-height: 1.3;
+    border-radius: 999px; border: 1px solid var(--border);
+    background: var(--panel2); color: var(--muted); cursor: pointer;
+    transition: border-color .12s, color .12s, background .12s;
+  }
+  .media-chip:hover { color: #e2e8f0; border-color: #3b4f7a; }
+  .media-chip.active {
+    color: #67e8f9; border-color: rgba(0, 229, 255, 0.6);
+    background: rgba(0, 229, 255, 0.14);
+  }
+  .media-action-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    font-size: 10px; color: var(--muted);
+  }
+  .media-action-btns {
+    display: flex; align-items: center; gap: 3px; flex-wrap: wrap;
+  }
+  .media-action-btns button.sm {
+    height: 21px; min-height: 21px; padding: 0 6px; font-size: 10px; line-height: 19px;
+  }
+  .sh-thumb-box video.sh-thumb-video {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+  }
+  .sh-thumb-fallback {
+    width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+    font-size: 15px; color: var(--cyan);
   }
   .sh-card-menu {
     position: fixed; z-index: 420; min-width: 168px; padding: 4px;
@@ -2752,7 +2820,7 @@
     <div class="section-head">
       <span>Material Catalog</span>
       <div class="row">
-        <button id="btnThumbs" class="sm btn-icon" title="Toggle WebGL live thumbnails" aria-pressed="false">
+        <button id="btnThumbs" class="sm btn-icon" title="Toggle WebGL &amp; media thumbnails" aria-pressed="false">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="2" y="2.5" width="12" height="11" rx="2"/>
             <circle cx="5.75" cy="6.25" r="1.15" fill="currentColor" stroke="none"/>
@@ -2765,53 +2833,87 @@
         <button id="btnHideErr" class="sm active" title="Hide shaders with GLSL compile errors" aria-pressed="true">Hide ERR</button>
       </div>
     </div>
+    <div class="left-cat-tabs" role="tablist" aria-label="Material Catalog Source">
+      <button type="button" class="tab-btn active" data-left-tab="shaders" role="tab" aria-selected="true">SHADERS</button>
+      <button type="button" class="tab-btn" data-left-tab="media" role="tab" aria-selected="false">MEDIA <span class="left-tab-cnt" id="mediaLibTabCount">0</span></button>
+    </div>
 
-    <div class="cat-filters">
-      <div class="row">
-        <input id="searchInput" class="grow" type="search" placeholder="Search shaders (CYBERJAPAN, PULSAR, FX_...)">
-        <select id="layerFilter" style="width:88px" aria-label="Layer filter">
-          <option value="ALL">All Layers</option>
-          <option value="4">L4 Main</option>
-          <option value="3">L3 Overlay</option>
-          <option value="2">L2 BG</option>
-          <option value="1">L1 FX</option>
-        </select>
-      </div>
-      <button id="genreTriggerBtn" class="genre-trigger" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="genreBrowserDrawer" title="Open Genre Browser (/ or Ctrl+K)">
-        <span class="genre-trigger-left">
-          <span class="genre-trigger-icon" aria-hidden="true">⌘</span>
-          <span class="genre-trigger-name" id="genreTriggerName">All Categories</span>
-        </span>
-        <span class="genre-trigger-right">
-          <span class="genre-trigger-count" id="genreTriggerCount">0 items</span>
-          <span class="genre-trigger-kbd">Ctrl+K</span>
-          <span aria-hidden="true" style="color:var(--muted);font-size:11px;">▾</span>
-        </span>
-      </button>
-      <div class="genre-quick-bar is-empty" id="genreQuickBar" aria-label="Quick access genres"></div>
-      <div class="row" style="justify-content:space-between; font-size:10px; color:var(--muted);">
-        <span id="filterCount">0 items</span>
+    <div class="left-tab-pane active" id="leftTabShaders" role="tabpanel">
+      <div class="cat-filters">
         <div class="row">
-          <button id="btnRandA" class="sm cyan">🎲 A</button>
-          <button id="btnRandB" class="sm mag">🎲 B</button>
+          <input id="searchInput" class="grow" type="search" placeholder="Search shaders (CYBERJAPAN, PULSAR, FX_...)">
+          <select id="layerFilter" style="width:88px" aria-label="Layer filter">
+            <option value="ALL">All Layers</option>
+            <option value="4">L4 Main</option>
+            <option value="3">L3 Overlay</option>
+            <option value="2">L2 BG</option>
+            <option value="1">L1 FX</option>
+          </select>
+        </div>
+        <button id="genreTriggerBtn" class="genre-trigger" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="genreBrowserDrawer" title="Open Genre Browser (/ or Ctrl+K)">
+          <span class="genre-trigger-left">
+            <span class="genre-trigger-icon" aria-hidden="true">⌘</span>
+            <span class="genre-trigger-name" id="genreTriggerName">All Categories</span>
+          </span>
+          <span class="genre-trigger-right">
+            <span class="genre-trigger-count" id="genreTriggerCount">0 items</span>
+            <span class="genre-trigger-kbd">Ctrl+K</span>
+            <span aria-hidden="true" style="color:var(--muted);font-size:11px;">▾</span>
+          </span>
+        </button>
+        <div class="genre-quick-bar is-empty" id="genreQuickBar" aria-label="Quick access genres"></div>
+        <div class="row" style="justify-content:space-between; font-size:10px; color:var(--muted);">
+          <span id="filterCount">0 items</span>
+          <div class="row">
+            <button id="btnRandA" class="sm cyan">🎲 A</button>
+            <button id="btnRandB" class="sm mag">🎲 B</button>
+          </div>
+        </div>
+      </div>
+      <div class="cat-pager cat-pager-top" id="catalogPagerTop">
+        <span class="cat-pager-info" id="catalogPagerTopInfo">1–30 / 0</span>
+        <div class="cat-pager-btns">
+          <button type="button" id="btnCatPrevTop" aria-label="Previous page">‹ Prev</button>
+          <span class="cat-pager-page" id="catalogPagerTopPage">1 / 1</span>
+          <button type="button" id="btnCatNextTop" aria-label="Next page">Next ›</button>
+        </div>
+      </div>
+      <div id="catalogList"></div>
+      <div class="cat-pager cat-pager-bottom" id="catalogPagerBottom">
+        <span class="cat-pager-info" id="catalogPagerBottomInfo">1–30 / 0</span>
+        <div class="cat-pager-btns">
+          <button type="button" id="btnCatPrevBottom" aria-label="Previous page">‹ Prev</button>
+          <span class="cat-pager-page" id="catalogPagerBottomPage">1 / 1</span>
+          <button type="button" id="btnCatNextBottom" aria-label="Next page">Next ›</button>
         </div>
       </div>
     </div>
-    <div class="cat-pager cat-pager-top" id="catalogPagerTop">
-      <span class="cat-pager-info" id="catalogPagerTopInfo">1–30 / 0</span>
-      <div class="cat-pager-btns">
-        <button type="button" id="btnCatPrevTop" aria-label="Previous page">‹ Prev</button>
-        <span class="cat-pager-page" id="catalogPagerTopPage">1 / 1</span>
-        <button type="button" id="btnCatNextTop" aria-label="Next page">Next ›</button>
+
+    <div class="left-tab-pane" id="leftTabMedia" role="tabpanel">
+      <div class="cat-filters">
+        <div class="row">
+          <input id="mediaSearchInput" class="grow" type="search" placeholder="Search media (file / cam / screen)...">
+        </div>
+        <div class="media-filter-chips" id="mediaKindChips" role="group" aria-label="Media type filter">
+          <button type="button" class="media-chip active" data-media-kind="ALL">All</button>
+          <button type="button" class="media-chip" data-media-kind="video">Video</button>
+          <button type="button" class="media-chip" data-media-kind="image">Img</button>
+          <button type="button" class="media-chip" data-media-kind="cam">Cam</button>
+          <button type="button" class="media-chip" data-media-kind="screen">Screen</button>
+        </div>
+        <div class="media-action-row">
+          <span id="mediaFilterCount">0 items</span>
+          <div class="media-action-btns">
+            <button id="btnAddMediaFile" type="button" class="sm ok" title="ローカル動画・画像ファイルを追加">+ ファイル</button>
+            <button id="btnAddScreen" type="button" class="sm" title="画面・ウィンドウ共有ソースを追加">+ 画面</button>
+            <button id="btnRefreshCams" type="button" class="sm" title="カメラ権限を取得 / デバイス一覧を更新">↻ カメラ</button>
+          </div>
+          <input type="file" id="mediaFileInput" accept="video/mp4,video/webm,video/quicktime,image/png,image/jpeg,image/webp,image/gif,.mp4,.webm,.mov,.png,.jpg,.jpeg,.webp,.gif,.dxv" multiple style="display:none">
+        </div>
+        <div class="media-format-hint" style="margin:0;">推奨: MP4 (H.264) / WebM (VP9 Alpha)・DXV3/ProRes .mov 非対応</div>
       </div>
-    </div>
-    <div id="catalogList"></div>
-    <div class="cat-pager cat-pager-bottom" id="catalogPagerBottom">
-      <span class="cat-pager-info" id="catalogPagerBottomInfo">1–30 / 0</span>
-      <div class="cat-pager-btns">
-        <button type="button" id="btnCatPrevBottom" aria-label="Previous page">‹ Prev</button>
-        <span class="cat-pager-page" id="catalogPagerBottomPage">1 / 1</span>
-        <button type="button" id="btnCatNextBottom" aria-label="Next page">Next ›</button>
+      <div class="media-drop-zone" id="mediaFileList">
+        <div class="media-empty-hint">MP4 (H.264) / WebM (VP9) / PNG / JPG / WebP / GIF をドラッグ＆ドロップ、または上のボタンから追加</div>
       </div>
     </div>
   </section>
@@ -3063,12 +3165,11 @@
     </div>
   </section>
 
-  <!-- RIGHT COLUMN: 5 Inspector Tabs + Persistent Master Post-FX Dock -->
+  <!-- RIGHT COLUMN: 4 Inspector Tabs + Persistent Master Post-FX Dock -->
   <section class="col col-right">
     <div class="tabs" role="tablist">
       <button class="tab-btn active" data-tab="tabText">📝 TEXT</button>
       <button class="tab-btn" data-tab="tabLogoFx">🏷 LOGO</button>
-      <button class="tab-btn" data-tab="tabMedia">🎥 MEDIA</button>
       <button class="tab-btn" data-tab="tabAudioViz">🎵 VIZ</button>
       <button class="tab-btn" data-tab="tabPresets">🔗 SYNC</button>
     </div>
@@ -3232,42 +3333,7 @@ YUGEN</textarea>
       </div>
     </div>
 
-    <!-- TAB 4: Live Media Sources Library (WEBCAM / SCREEN / VIDEO & IMG) -->
-    <div class="tab-pane" id="tabMedia" role="tabpanel">
-      <div class="card-box">
-        <div class="media-sec-head">
-          <span class="media-sec-title">📹 WEBCAM (カメラ入力)</span>
-          <button id="btnRefreshCams" type="button" class="sm">+ カメラ権限を取得 / 更新</button>
-        </div>
-        <div class="media-card-list" id="webcamList">
-          <div class="media-empty-hint">カメラを検索中...</div>
-        </div>
-      </div>
-
-      <div class="card-box">
-        <div class="media-sec-head">
-          <span class="media-sec-title">🖥 SCREEN (画面キャプチャ)</span>
-          <button id="btnAddScreen" type="button" class="sm">+ 画面 / ウィンドウ追加</button>
-        </div>
-        <div class="media-card-list" id="screenList">
-          <div class="media-empty-hint">「+ 画面 / ウィンドウ追加」で共有ソースを追加できます</div>
-        </div>
-      </div>
-
-      <div class="card-box">
-        <div class="media-sec-head">
-          <span class="media-sec-title">🎬 VIDEO / IMG (ライブラリ)</span>
-          <button id="btnAddMediaFile" type="button" class="sm ok">+ ファイル追加</button>
-          <input type="file" id="mediaFileInput" accept="video/mp4,video/webm,video/quicktime,image/png,image/jpeg,image/webp,image/gif,.mp4,.webm,.mov,.png,.jpg,.jpeg,.webp,.gif,.dxv" multiple style="display:none">
-        </div>
-        <div class="media-format-hint">推奨フォーマット: MP4 (H.264) / WebM (VP9 Alpha) — ※DXV3・ProRes 等の .mov はブラウザ非対応</div>
-        <div class="media-drop-zone media-card-list" id="mediaFileList">
-          <div class="media-empty-hint">MP4 (H.264) / WebM (VP9) / PNG / JPG / WebP / GIF をドラッグ＆ドロップ、または「+ ファイル追加」</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- TAB 5: Standalone Audio Visualizer (FFT Ring / EQ Bars / Scope / Radar) -->
+    <!-- TAB 3: Standalone Audio Visualizer (FFT Ring / EQ Bars / Scope / Radar) -->
     <div class="tab-pane" id="tabAudioViz" role="tabpanel">
       <div class="card-box">
         <div class="media-sec-head">
@@ -5226,15 +5292,16 @@ YUGEN</textarea>
   // ---------------- Live Media Library (Webcam / Screen / Video & IMG with IndexedDB) ----------------
   const MEDIA_DB_NAME = 'kiwami_vj_media_db';
   const MEDIA_DB_STORE = 'media';
-  const webcamListEl = document.getElementById('webcamList');
-  const screenListEl = document.getElementById('screenList');
+  const STORAGE_LEFT_TAB = 'kiwami_vj_deck_left_tab';
   const mediaFileListEl = document.getElementById('mediaFileList');
 
   let webcamDevices = [];
+  let webcamErrorMsg = '';
   const webcamStreams = new Map(); // deviceId -> { stream, refs: Set<string> }
   const screenSources = []; // { id, title, stream, previewVideo }
   const mediaItems = []; // { id, name, mime, kind, size, createdAt, thumbDataUrl, url, ephemeral }
   let screenSeq = 0;
+  let mediaKindFilter = 'ALL';
 
   function mediaSlotActive(slotName, sourceId) {
     const s = engine.slots[slotName];
@@ -5261,10 +5328,19 @@ YUGEN</textarea>
       const slot = btn.dataset.mediaRoute;
       const srcId = btn.dataset.srcId;
       const active = mediaSlotActive(slot, srcId);
+      btn.classList.toggle('active', active);
       btn.classList.toggle('active-a', active && slot === 'A');
       btn.classList.toggle('active-b', active && slot === 'B');
       btn.classList.toggle('active-fx', active && slot === 'OVERLAY');
     });
+    if (mediaFileListEl) {
+      mediaFileListEl.querySelectorAll('.sh-card[data-src-id]').forEach((card) => {
+        const srcId = card.dataset.srcId;
+        card.classList.toggle('in-a', mediaSlotActive('A', srcId));
+        card.classList.toggle('in-b', mediaSlotActive('B', srcId));
+        card.classList.toggle('in-fx', mediaSlotActive('OVERLAY', srcId));
+      });
+    }
   }
 
   // 1. WEBCAM
@@ -5334,63 +5410,13 @@ YUGEN</textarea>
   }
 
   function renderWebcamList() {
-    if (!webcamListEl) return;
-    webcamListEl.innerHTML = '';
-    if (!webcamDevices.length) {
-      webcamListEl.innerHTML = '<div class="media-empty-hint">カメラが見つかりません。「+ カメラ権限を取得 / 更新」を押してください。</div>';
-      return;
-    }
-    webcamDevices.forEach((dev, idx) => {
-      const devId = dev.deviceId || 'default';
-      const srcId = `CAM_${devId.slice(0, 12)}`;
-      const isLive = webcamStreams.has(devId) && webcamStreams.get(devId).refs.size > 0;
-      const card = document.createElement('div');
-      card.className = 'media-card';
-
-      const thumb = document.createElement('div');
-      thumb.className = 'media-thumb';
-      thumb.innerHTML = `📹<span class="media-kind-badge">${isLive ? 'LIVE' : 'CAM'}</span>`;
-
-      const info = document.createElement('div');
-      info.className = 'media-info';
-      const name = document.createElement('div');
-      name.className = 'media-name';
-      name.textContent = dev.label || `Camera #${idx + 1}`;
-      name.title = name.textContent;
-
-      const actions = document.createElement('div');
-      actions.className = 'media-actions';
-      [['A', '→ A'], ['B', '→ B'], ['OVERLAY', 'FX']].forEach(([slot, label]) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'route-btn';
-        b.dataset.mediaRoute = slot;
-        b.dataset.srcId = srcId;
-        b.textContent = label;
-        b.onclick = () => routeWebcamToSlot(dev, slot);
-        actions.appendChild(b);
-      });
-      if (isLive) {
-        const stopBtn = document.createElement('button');
-        stopBtn.type = 'button';
-        stopBtn.className = 'route-btn danger';
-        stopBtn.title = 'カメラ接続を停止';
-        stopBtn.textContent = '⏹';
-        stopBtn.onclick = () => stopWebcamDevice(devId);
-        actions.appendChild(stopBtn);
-      }
-      info.appendChild(name);
-      info.appendChild(actions);
-      card.appendChild(thumb);
-      card.appendChild(info);
-      webcamListEl.appendChild(card);
-    });
-    syncMediaRouteButtons();
+    renderMediaFileList();
   }
 
   async function refreshWebcamList(requestPermission = false) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
-      if (webcamListEl) webcamListEl.innerHTML = '<div class="media-empty-hint">このブラウザはカメラAPIに対応していません</div>';
+      webcamErrorMsg = 'このブラウザはカメラAPIに対応していません';
+      renderMediaFileList();
       return;
     }
     try {
@@ -5400,10 +5426,12 @@ YUGEN</textarea>
       }
       const all = await navigator.mediaDevices.enumerateDevices();
       webcamDevices = all.filter((d) => d.kind === 'videoinput');
-      renderWebcamList();
+      webcamErrorMsg = '';
+      renderMediaFileList();
     } catch (e) {
+      webcamErrorMsg = 'カメラ権限の取得に失敗しました';
       showSetToast('カメラ権限の取得に失敗しました: ' + (e.message || e));
-      renderWebcamList();
+      renderMediaFileList();
     }
   }
   document.getElementById('btnRefreshCams').onclick = () => refreshWebcamList(true);
@@ -5441,64 +5469,7 @@ YUGEN</textarea>
   }
 
   function renderScreenList() {
-    if (!screenListEl) return;
-    screenListEl.innerHTML = '';
-    if (!screenSources.length) {
-      screenListEl.innerHTML = '<div class="media-empty-hint">「+ 画面 / ウィンドウ追加」で共有ソースを追加できます</div>';
-      return;
-    }
-    screenSources.forEach((src) => {
-      const card = document.createElement('div');
-      card.className = 'media-card';
-
-      const thumb = document.createElement('div');
-      thumb.className = 'media-thumb';
-      const pv = document.createElement('video');
-      pv.srcObject = src.stream;
-      pv.muted = true;
-      pv.playsInline = true;
-      pv.autoplay = true;
-      pv.play().catch(() => {});
-      thumb.appendChild(pv);
-      const badge = document.createElement('span');
-      badge.className = 'media-kind-badge';
-      badge.textContent = 'SCR';
-      thumb.appendChild(badge);
-
-      const info = document.createElement('div');
-      info.className = 'media-info';
-      const name = document.createElement('div');
-      name.className = 'media-name';
-      name.textContent = src.title;
-      name.title = src.title;
-
-      const actions = document.createElement('div');
-      actions.className = 'media-actions';
-      [['A', '→ A'], ['B', '→ B'], ['OVERLAY', 'FX']].forEach(([slot, label]) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'route-btn';
-        b.dataset.mediaRoute = slot;
-        b.dataset.srcId = src.id;
-        b.textContent = label;
-        b.onclick = () => routeScreenToSlot(src, slot);
-        actions.appendChild(b);
-      });
-      const del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'route-btn danger';
-      del.title = '共有を停止して一覧から削除';
-      del.textContent = '×';
-      del.onclick = () => removeScreenSource(src.id);
-      actions.appendChild(del);
-
-      info.appendChild(name);
-      info.appendChild(actions);
-      card.appendChild(thumb);
-      card.appendChild(info);
-      screenListEl.appendChild(card);
-    });
-    syncMediaRouteButtons();
+    renderMediaFileList();
   }
 
   document.getElementById('btnAddScreen').onclick = async () => {
@@ -5747,74 +5718,215 @@ YUGEN</textarea>
     renderMediaFileList();
   }
 
+  function getAllMediaEntries() {
+    const entries = [];
+    webcamDevices.forEach((dev, idx) => {
+      const devId = dev.deviceId || 'default';
+      const srcId = `CAM_${devId.slice(0, 12)}`;
+      const isLive = webcamStreams.has(devId) && webcamStreams.get(devId).refs.size > 0;
+      entries.push({
+        kind: 'cam',
+        id: srcId,
+        name: dev.label || `Camera #${idx + 1}`,
+        isLive,
+        devId,
+        dev,
+      });
+    });
+    screenSources.forEach((src) => {
+      entries.push({
+        kind: 'screen',
+        id: src.id,
+        name: src.title,
+        src,
+      });
+    });
+    mediaItems.forEach((item) => {
+      entries.push({
+        kind: item.kind,
+        id: item.id,
+        name: item.name,
+        item,
+      });
+    });
+    return entries;
+  }
+
+  function getFilteredMediaItems() {
+    const qEl = document.getElementById('mediaSearchInput');
+    const q = qEl ? qEl.value.trim().toLowerCase() : '';
+    const all = getAllMediaEntries();
+    return all.filter((entry) => {
+      if (mediaKindFilter !== 'ALL' && entry.kind !== mediaKindFilter) return false;
+      if (q && !(entry.name || '').toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }
+
   function renderMediaFileList() {
     if (!mediaFileListEl) return;
+    mediaFileListEl.classList.toggle('show-thumbs', showThumbs);
     mediaFileListEl.innerHTML = '';
-    if (!mediaItems.length) {
-      mediaFileListEl.innerHTML = '<div class="media-empty-hint">MP4 (H.264) / WebM (VP9) / PNG / JPG / WebP / GIF をドラッグ＆ドロップ、または「+ ファイル追加」</div>';
+
+    const allEntries = getAllMediaEntries();
+    const tabCntEl = document.getElementById('mediaLibTabCount');
+    if (tabCntEl) tabCntEl.textContent = String(allEntries.length);
+
+    const filtered = getFilteredMediaItems();
+    const cntEl = document.getElementById('mediaFilterCount');
+    if (cntEl) cntEl.textContent = `${filtered.length} / ${allEntries.length} items`;
+
+    if (!allEntries.length) {
+      const hint = webcamErrorMsg
+        ? `${webcamErrorMsg}。「+ ファイル」や「+ 画面」から追加、またはドラッグ＆ドロップできます。`
+        : 'MP4 (H.264) / WebM (VP9) / PNG / JPG / WebP / GIF をドラッグ＆ドロップ、または上のボタンから追加';
+      const empty = document.createElement('div');
+      empty.className = 'media-empty-hint';
+      empty.textContent = hint;
+      mediaFileListEl.appendChild(empty);
       return;
     }
-    mediaItems.forEach((item) => {
-      const card = document.createElement('div');
-      card.className = 'media-card' + (item.unsupported ? ' is-unsupported' : '');
+    if (!filtered.length) {
+      const empty = document.createElement('div');
+      empty.className = 'media-empty-hint';
+      empty.textContent = mediaKindFilter === 'cam' && webcamErrorMsg
+        ? webcamErrorMsg
+        : '条件に一致するメディアソースがありません';
+      mediaFileListEl.appendChild(empty);
+      return;
+    }
 
-      const thumb = document.createElement('div');
-      thumb.className = 'media-thumb';
-      if (item.thumbDataUrl && !item.unsupported) {
+    const frag = document.createDocumentFragment();
+    filtered.forEach((entry) => {
+      const item = entry.item;
+      const card = document.createElement('div');
+      card.dataset.srcId = entry.id;
+      let cls = 'sh-card';
+      if (mediaSlotActive('A', entry.id)) cls += ' in-a';
+      else if (mediaSlotActive('B', entry.id)) cls += ' in-b';
+      else if (mediaSlotActive('OVERLAY', entry.id)) cls += ' in-fx';
+      if (item && item.unsupported) cls += ' is-unsupported';
+      card.className = cls;
+
+      const body = document.createElement('div');
+      body.className = 'sh-body';
+
+      const thumbBox = document.createElement('div');
+      thumbBox.className = 'sh-thumb-box';
+      if (entry.kind === 'cam') {
+        const iconSpan = document.createElement('div');
+        iconSpan.className = 'sh-thumb-fallback';
+        iconSpan.textContent = '📹';
+        thumbBox.appendChild(iconSpan);
+      } else if (entry.kind === 'screen') {
+        const pv = document.createElement('video');
+        pv.className = 'sh-thumb-video';
+        pv.srcObject = entry.src.stream;
+        pv.muted = true;
+        pv.playsInline = true;
+        pv.autoplay = true;
+        pv.play().catch(() => {});
+        thumbBox.appendChild(pv);
+      } else if (item && item.thumbDataUrl && !item.unsupported) {
         const img = document.createElement('img');
+        img.className = 'sh-thumb is-ready';
         img.src = item.thumbDataUrl;
-        img.alt = item.name;
-        thumb.appendChild(img);
+        img.alt = entry.name;
+        thumbBox.appendChild(img);
       } else {
-        const iconSpan = document.createElement('span');
-        iconSpan.textContent = item.unsupported ? '⚠' : (item.kind === 'video' ? '🎬' : '🖼');
-        thumb.appendChild(iconSpan);
+        const iconSpan = document.createElement('div');
+        iconSpan.className = 'sh-thumb-fallback';
+        iconSpan.textContent = (item && item.unsupported) ? '⚠' : (entry.kind === 'video' ? '🎬' : '🖼');
+        thumbBox.appendChild(iconSpan);
       }
+
       const badge = document.createElement('span');
       badge.className = 'media-kind-badge';
-      badge.textContent = item.kind === 'video' ? 'VID' : 'IMG';
-      thumb.appendChild(badge);
+      if (entry.kind === 'cam') badge.textContent = entry.isLive ? 'LIVE' : 'CAM';
+      else if (entry.kind === 'screen') badge.textContent = 'SCR';
+      else badge.textContent = entry.kind === 'video' ? 'VID' : 'IMG';
+      thumbBox.appendChild(badge);
 
       const info = document.createElement('div');
-      info.className = 'media-info';
-      const name = document.createElement('div');
-      name.className = 'media-name';
-      name.textContent = item.ephemeral ? `${item.name} (Session)` : item.name;
-      name.title = item.name;
+      info.className = 'sh-info';
 
-      const actions = document.createElement('div');
-      actions.className = 'media-actions';
-      [['A', '→ A'], ['B', '→ B'], ['OVERLAY', 'FX']].forEach(([slot, label]) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'route-btn';
-        b.dataset.mediaRoute = slot;
-        b.dataset.srcId = item.id;
-        b.textContent = label;
-        b.onclick = () => routeMediaItemToSlot(item, slot);
-        actions.appendChild(b);
-      });
-      const del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'route-btn danger';
-      del.title = 'ライブラリから削除';
-      del.textContent = '×';
-      del.onclick = () => deleteMediaItem(item.id);
-      actions.appendChild(del);
+      const top = document.createElement('div');
+      top.className = 'sh-top';
+      const name = document.createElement('span');
+      name.className = 'sh-name';
+      name.textContent = (item && item.ephemeral) ? `${entry.name} (Session)` : entry.name;
+      name.title = entry.name;
+      top.appendChild(name);
 
-      info.appendChild(name);
-      if (item.unsupported) {
+      if (item && item.unsupported) {
         const warn = document.createElement('span');
         warn.className = 'media-warn-badge';
-        warn.textContent = '⚠ 非対応コーデック（MP4/WebM推奨）';
-        warn.title = `このファイルはブラウザで再生できないコーデックです。MP4 (H.264) または WebM (VP9 Alpha) に変換してください。${item.errorDetail ? '\n詳細: ' + item.errorDetail : ''}`;
-        info.appendChild(warn);
+        warn.textContent = '⚠';
+        warn.title = `非対応コーデック（MP4 H.264 / WebM VP9 推奨）${item.errorDetail ? '\n詳細: ' + item.errorDetail : ''}`;
+        top.appendChild(warn);
       }
+
+      if (entry.kind === 'cam' && entry.isLive) {
+        const stopBtn = document.createElement('button');
+        stopBtn.type = 'button';
+        stopBtn.className = 'sm sh-menu-btn media-del-btn';
+        stopBtn.title = 'カメラ接続を停止';
+        stopBtn.textContent = '⏹';
+        stopBtn.onclick = (e) => {
+          e.stopPropagation();
+          stopWebcamDevice(entry.devId);
+        };
+        top.appendChild(stopBtn);
+      } else if (entry.kind === 'screen') {
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'sm sh-menu-btn media-del-btn';
+        del.title = '共有を停止して一覧から削除';
+        del.textContent = '×';
+        del.onclick = (e) => {
+          e.stopPropagation();
+          removeScreenSource(entry.id);
+        };
+        top.appendChild(del);
+      } else if (item) {
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'sm sh-menu-btn media-del-btn';
+        del.title = 'ライブラリから削除';
+        del.textContent = '×';
+        del.onclick = (e) => {
+          e.stopPropagation();
+          deleteMediaItem(entry.id);
+        };
+        top.appendChild(del);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'sh-actions';
+      [['A', '→ A', 'cyan'], ['B', '→ B', 'mag'], ['OVERLAY', '→ FX', 'amber']].forEach(([slot, label, colorCls]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `sm ${colorCls}`;
+        b.dataset.mediaRoute = slot;
+        b.dataset.srcId = entry.id;
+        b.textContent = label;
+        b.onclick = (e) => {
+          e.stopPropagation();
+          if (entry.kind === 'cam') routeWebcamToSlot(entry.dev, slot);
+          else if (entry.kind === 'screen') routeScreenToSlot(entry.src, slot);
+          else routeMediaItemToSlot(item, slot);
+        };
+        actions.appendChild(b);
+      });
+
+      info.appendChild(top);
       info.appendChild(actions);
-      card.appendChild(thumb);
-      card.appendChild(info);
-      mediaFileListEl.appendChild(card);
+      body.appendChild(thumbBox);
+      body.appendChild(info);
+      card.appendChild(body);
+      frag.appendChild(card);
     });
+    mediaFileListEl.appendChild(frag);
     syncMediaRouteButtons();
   }
 
@@ -5905,6 +6017,51 @@ YUGEN</textarea>
     addLocalMediaFiles(e.target.files);
     e.target.value = '';
   };
+
+  const mediaSearchInputEl = document.getElementById('mediaSearchInput');
+  if (mediaSearchInputEl) mediaSearchInputEl.oninput = () => renderMediaFileList();
+  document.querySelectorAll('#mediaKindChips .media-chip').forEach((chip) => {
+    chip.onclick = () => {
+      mediaKindFilter = chip.dataset.mediaKind || 'ALL';
+      document.querySelectorAll('#mediaKindChips .media-chip').forEach((c) => {
+        c.classList.toggle('active', c === chip);
+      });
+      renderMediaFileList();
+    };
+  });
+
+  function switchLeftCatalogTab(tabName, save = true) {
+    const normalized = tabName === 'media' ? 'media' : 'shaders';
+    const isMedia = normalized === 'media';
+    document.querySelectorAll('[data-left-tab]').forEach((btn) => {
+      const active = btn.dataset.leftTab === normalized;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    const shadersPane = document.getElementById('leftTabShaders');
+    const mediaPane = document.getElementById('leftTabMedia');
+    if (shadersPane) shadersPane.classList.toggle('active', !isMedia);
+    if (mediaPane) mediaPane.classList.toggle('active', isMedia);
+    for (const id of ['btnReloadCat', 'btnFavOnly', 'btnHideErr']) {
+      const el = document.getElementById(id);
+      if (el) el.style.display = isMedia ? 'none' : '';
+    }
+    if (save) {
+      try { localStorage.setItem(STORAGE_LEFT_TAB, normalized); } catch (_) {}
+    }
+    if (isMedia) {
+      closeCardActionMenu();
+      hideCatalogHoverTip();
+      renderMediaFileList();
+    }
+  }
+  document.querySelectorAll('[data-left-tab]').forEach((btn) => {
+    btn.onclick = () => switchLeftCatalogTab(btn.dataset.leftTab, true);
+  });
+  try {
+    const savedLeftTab = localStorage.getItem(STORAGE_LEFT_TAB);
+    if (savedLeftTab === 'media') switchLeftCatalogTab('media', false);
+  } catch (_) {}
 
   if (mediaFileListEl) {
     mediaFileListEl.ondragover = (e) => { e.preventDefault(); mediaFileListEl.classList.add('drag-over'); };
@@ -7040,18 +7197,18 @@ YUGEN</textarea>
 
   // ---------------- Tabs (Studio UI整理 stage1) ----------------
   function activateTab(tabId, save = true) {
-    const btn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+    const btn = document.querySelector(`.col-right .tabs .tab-btn[data-tab="${tabId}"]`);
     const pane = document.getElementById(tabId);
     if (!btn || !pane) return false;
-    document.querySelectorAll('.tab-btn').forEach((b) => {
+    document.querySelectorAll('.col-right .tabs .tab-btn').forEach((b) => {
       b.classList.toggle('active', b === btn);
       b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
     });
-    document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('active', p === pane));
+    document.querySelectorAll('.col-right .tab-pane').forEach((p) => p.classList.toggle('active', p === pane));
     if (save) { try { localStorage.setItem('kiwami_vj_deck_tab', tabId); } catch (e) {} }
     return true;
   }
-  document.querySelectorAll('.tab-btn').forEach((btn) => {
+  document.querySelectorAll('.col-right .tabs .tab-btn').forEach((btn) => {
     btn.setAttribute('role', 'tab');
     btn.onclick = () => activateTab(btn.dataset.tab);
   });
@@ -8169,6 +8326,7 @@ YUGEN</textarea>
     e.currentTarget.setAttribute('aria-pressed', String(showThumbs));
     if (!showThumbs) cancelCatalogThumbs();
     renderCatalogList();
+    if (typeof renderMediaFileList === 'function') renderMediaFileList();
   };
 
   async function assignSlot(slotName, item) {
