@@ -50,11 +50,14 @@
   button { cursor: pointer; font-weight: 600; transition: all .12s; white-space: nowrap; }
   button:hover { border-color: var(--cyan); background: #1a2235; }
   button.active, button.on { background: rgba(0,229,255,0.18); border-color: var(--cyan); color: var(--cyan); }
+  button.cyan { background: rgba(0,180,255,0.18); border-color: #0ea5e9; color: #7dd3fc; }
+  button.cyan:hover, button.cyan.active { background: rgba(0,180,255,0.34); border-color: var(--cyan); color: #fff; }
   button.mag { background: rgba(255,31,142,0.16); border-color: var(--magenta); color: #ff85c0; }
   button.mag:hover, button.mag.active { background: rgba(255,31,142,0.32); color: #fff; }
   button.ok { background: rgba(34,197,94,0.18); border-color: var(--green); color: #86efac; }
   button.warn { background: rgba(239,68,68,0.18); border-color: var(--red); color: #fca5a5; }
   button.amber { background: rgba(255,183,3,0.16); border-color: var(--amber); color: #fde68a; }
+  button.amber:hover, button.amber.active { background: rgba(255,183,3,0.32); color: #fff; }
   button.sm { padding: 4px 8px; font-size: 12px; }
 
   .layout { display: grid; grid-template-columns: 376px 1fr 404px; height: calc(100dvh - 48px); }
@@ -326,11 +329,32 @@
     min-height: 46px; min-width: 0; transition: border-color .12s;
   }
   #catalogList .sh-card button.sm {
-    height: 22px; min-height: 22px; padding: 0 5px; font-size: 11px; line-height: 20px; border-radius: 4px;
+    height: 22px; min-height: 22px; padding: 0 4px; font-size: 10.5px; line-height: 20px; border-radius: 4px;
     display: inline-flex; align-items: center; justify-content: center;
   }
-  #catalogList .sh-card button.sh-fav {
-    height: 20px; min-height: 20px; width: 22px; padding: 0; font-size: 11.5px; line-height: 1; flex-shrink: 0;
+  #catalogList .sh-card .sh-actions button.sm {
+    flex: 1 1 0; min-width: 0; padding: 0 3px;
+  }
+  #catalogList .sh-card button.sh-menu-btn {
+    height: 20px; min-height: 20px; min-width: 22px; padding: 0 4px; font-size: 11px; line-height: 1; flex-shrink: 0;
+  }
+  .sh-card-menu {
+    position: fixed; z-index: 420; min-width: 168px; padding: 4px;
+    border-radius: 8px; background: rgba(11, 16, 28, 0.98);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+    display: none; flex-direction: column; gap: 3px;
+  }
+  .sh-card-menu.is-open { display: flex; }
+  .sh-card-menu button {
+    width: 100%; text-align: left; justify-content: flex-start;
+    display: flex; align-items: center; gap: 7px;
+    padding: 6px 9px; font-size: 11.5px; font-weight: 600;
+    background: transparent; border: 1px solid transparent; border-radius: 5px;
+    color: #e2e8f0;
+  }
+  .sh-card-menu button:hover {
+    background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.4); color: #fff;
   }
   .sh-card:hover { border-color: #3b4f7a; }
   .sh-card.in-a { border-color: var(--cyan); box-shadow: inset 3px 0 0 var(--cyan); }
@@ -535,7 +559,7 @@
   }
   #previewCanvas { width: 100%; height: 100%; display: block; }
   .stage-overlay { position: absolute; top: 7px; left: 7px; right: 7px; display: flex; justify-content: space-between; pointer-events: none; }
-  .stage-badge { background: rgba(6,8,14,0.8); backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,0.12); border-radius: 5px; padding: 3px 8px; font-size: 11.5px; font-family: monospace; color: #cbd5e1; }
+  .stage-badge { background: rgba(6,8,14,0.88); border: 1px solid rgba(255,255,255,0.12); border-radius: 5px; padding: 3px 8px; font-size: 11.5px; font-family: monospace; color: #cbd5e1; }
 
   /* Resolume-Style Dynamic Set Bank & Transition Bar */
   .col-deck-shell {
@@ -915,7 +939,7 @@
   .led { width: 11px; height: 11px; border-radius: 50%; background: #1e293b; border: 1px solid #475569; transition: background-color 60ms ease, box-shadow 60ms ease; }
   .led.lit { background: var(--cyan); border-color: #67e8f9; box-shadow: 0 0 11px var(--cyan), 0 0 4px #ffffff; }
   .meter-bar { height: 9px; flex: 1; min-width: 36px; background: #141c2f; border: 1px solid rgba(255,255,255,0.08); border-radius: 5px; overflow: hidden; }
-  .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--magenta)); transition: width 40ms linear; }
+  .meter-fill { height: 100%; width: 100%; background: linear-gradient(90deg, var(--cyan), var(--magenta)); transform-origin: left center; transform: scaleX(0); will-change: transform; }
 
   /* 5 Right Inspector Tabs (TEXT first, AUDIO VIZ standalone) */
   .tabs { display: grid; grid-template-columns: repeat(5, 1fr); border-bottom: 1px solid var(--border); background: #0a0e17; }
@@ -1944,6 +1968,275 @@
     border: 1px solid rgba(0, 229, 255, 0.18); border-radius: 8px;
     font-size: 11px; color: #94a3b8; line-height: 1.5;
   }
+  /* ---- Compact Knob Mode Toggle & High-Visibility SVG Rotary Knobs ---- */
+  .param-knob-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #94a3b8;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 999px;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+  }
+  .param-knob-toggle:hover {
+    color: #e2e8f0;
+    border-color: rgba(6, 182, 212, 0.55);
+    background: rgba(6, 182, 212, 0.12);
+  }
+  .param-knob-toggle.is-active {
+    color: #ecfeff;
+    border-color: var(--cyan);
+    background: rgba(6, 182, 212, 0.22);
+    box-shadow: 0 0 8px rgba(6, 182, 212, 0.28);
+  }
+  .param-knob-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    margin-bottom: 6px;
+  }
+  .deck-param-head .param-knob-toggle {
+    margin-left: auto;
+  }
+  .master-sliders-grid.is-knob-mode,
+  .text-param-list.is-knob-mode,
+  .deck-param-list.is-knob-mode {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)) !important;
+    gap: 8px 6px !important;
+    align-items: start;
+  }
+  .is-knob-mode .text-param-row {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 3px !important;
+    padding: 5px 3px 4px !important;
+    background: rgba(9, 14, 26, 0.55);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 8px;
+    transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+    min-width: 0;
+  }
+  .is-knob-mode .text-param-row:hover {
+    border-color: rgba(6, 182, 212, 0.45);
+    background: rgba(15, 23, 42, 0.8);
+  }
+  .is-knob-mode .text-param-row.is-knob-dragging {
+    border-color: var(--cyan);
+    background: rgba(6, 182, 212, 0.1);
+    box-shadow: 0 0 10px rgba(6, 182, 212, 0.25);
+  }
+  .is-knob-mode .text-param-row .tp-range {
+    display: none !important;
+  }
+  .is-knob-mode .text-param-row .tp-label {
+    order: 1;
+    width: 100%;
+    font-size: 10px !important;
+    font-weight: 600;
+    line-height: 1.15;
+    text-align: center;
+    color: #cbd5e1;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .vj-knob-wrap {
+    order: 2;
+    position: relative;
+    width: 54px;
+    height: 54px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: ns-resize;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    outline: none;
+    border-radius: 50%;
+  }
+  .is-knob-mode .vj-knob-wrap {
+    display: flex;
+  }
+  .vj-knob-wrap:focus-visible {
+    box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.7);
+  }
+  .vj-knob-svg {
+    width: 54px;
+    height: 54px;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .vj-knob-track {
+    fill: none;
+    stroke: rgba(148, 163, 184, 0.24);
+    stroke-width: 4.6;
+    stroke-linecap: round;
+  }
+  .vj-knob-tick {
+    stroke: rgba(203, 213, 225, 0.45);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+  }
+  .vj-knob-tick-zero {
+    stroke: rgba(248, 250, 252, 0.75);
+    stroke-width: 1.7;
+  }
+  .vj-knob-arc {
+    fill: none;
+    stroke: var(--knob-accent, #00e5ff);
+    stroke-width: 4.6;
+    stroke-linecap: round;
+    filter: drop-shadow(0 0 3px var(--knob-glow, rgba(0, 229, 255, 0.55)));
+  }
+  .vj-knob-body {
+    fill: url(#vjKnobBodyGrad);
+    stroke: rgba(148, 163, 184, 0.35);
+    stroke-width: 1.2;
+  }
+  .vj-knob-wrap:hover .vj-knob-body,
+  .is-knob-dragging .vj-knob-body {
+    stroke: var(--knob-accent, #00e5ff);
+  }
+  .vj-knob-needle {
+    stroke: #f8fafc;
+    stroke-width: 2.3;
+    stroke-linecap: round;
+  }
+  .vj-knob-dot {
+    fill: var(--knob-accent, #00e5ff);
+    filter: drop-shadow(0 0 3px var(--knob-glow, rgba(0, 229, 255, 0.85)));
+  }
+  .vj-knob-pct {
+    position: absolute;
+    bottom: -1px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 8.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--knob-accent, #67e8f9);
+    background: rgba(7, 10, 18, 0.88);
+    padding: 0 3px;
+    border-radius: 3px;
+    line-height: 1.2;
+    pointer-events: none;
+    letter-spacing: 0.01em;
+  }
+  .is-knob-mode .text-param-row .tp-num {
+    order: 3;
+    width: 100% !important;
+    max-width: 62px;
+    height: 20px !important;
+    padding: 1px 4px !important;
+    font-size: 10.5px !important;
+    text-align: center !important;
+    border-radius: 5px;
+  }
+  .is-knob-mode .deck-param-bool-row,
+  .is-knob-mode .deck-param-color-row,
+  .is-knob-mode .deck-param-empty {
+    grid-column: 1 / -1;
+  }
+  /* Accent color overrides for visual clarity */
+  .text-param-row.accent-a { --knob-accent: #00e5ff; --knob-glow: rgba(0, 229, 255, 0.6); }
+  .text-param-row.accent-b { --knob-accent: #ff4fa3; --knob-glow: rgba(255, 79, 163, 0.6); }
+  .text-param-row.accent-fx { --knob-accent: #fbbf24; --knob-glow: rgba(251, 191, 36, 0.6); }
+  .deck-param-card[data-slot="A"] { --knob-accent: #00e5ff; --knob-glow: rgba(0, 229, 255, 0.6); }
+  .deck-param-card[data-slot="B"] { --knob-accent: #ff4fa3; --knob-glow: rgba(255, 79, 163, 0.6); }
+  .deck-param-card[data-slot="FX"] { --knob-accent: #fbbf24; --knob-glow: rgba(251, 191, 36, 0.6); }
+  .text-param-card { --knob-accent: #38bdf8; --knob-glow: rgba(56, 189, 248, 0.55); }
+  .fx-dock { --knob-accent: #fbbf24; --knob-glow: rgba(251, 191, 36, 0.55); }
+  .fx-calib-details { --knob-accent: #a78bfa; --knob-glow: rgba(167, 139, 250, 0.55); }
+  /* Live floating readout tooltip while dragging/hovering knob */
+  .vj-knob-tooltip {
+    position: fixed;
+    z-index: 99999;
+    pointer-events: none;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: rgba(7, 10, 18, 0.94);
+    border: 1px solid rgba(0, 229, 255, 0.65);
+    color: #f8fafc;
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65);
+    white-space: nowrap;
+    transform: translate(-50%, -100%);
+    opacity: 0;
+    transition: opacity 80ms ease;
+  }
+  .vj-knob-tooltip.is-visible {
+    opacity: 1;
+  }
+  .media-transport-bar {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin: 4px 0 6px;
+    padding: 4px 6px;
+    background: rgba(9, 14, 26, 0.72);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    border-radius: 6px;
+    flex-wrap: wrap;
+  }
+  .media-transport-bar button.sm {
+    height: 22px;
+    padding: 0 7px;
+    font-size: 11px;
+  }
+  .media-transport-time {
+    margin-left: auto;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: #94a3b8;
+    white-space: nowrap;
+  }
+  .sh-err-pill {
+    display: inline-flex; align-items: center; gap: 2px;
+    padding: 1px 5px; border-radius: 4px; font-size: 9.5px; font-weight: 800;
+    background: rgba(239, 68, 68, 0.18); border: 1px solid rgba(239, 68, 68, 0.55);
+    color: #fca5a5; cursor: pointer; flex-shrink: 0; letter-spacing: 0.04em;
+  }
+  .sh-err-pill:hover { background: rgba(239, 68, 68, 0.34); color: #fff; }
+  .sh-card.is-broken { border-color: rgba(239, 68, 68, 0.35); }
+  #btnHideErr.active { background: rgba(239, 68, 68, 0.18); border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+  .deck-param-badge.is-err {
+    color: #fca5a5; background: rgba(239, 68, 68, 0.18); border: 1px solid rgba(239, 68, 68, 0.5);
+    padding: 1px 6px; border-radius: 4px; cursor: pointer;
+  }
+  .deck-param-badge.is-err:hover { background: rgba(239, 68, 68, 0.35); color: #fff; }
+  #shaderErrModal {
+    position: fixed; inset: 0; z-index: 9999; display: none;
+    align-items: center; justify-content: center;
+    background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(4px);
+  }
+  #shaderErrModal.open { display: flex; }
+  #shaderErrBox {
+    width: min(560px, 92vw); max-height: 80vh; display: flex; flex-direction: column; gap: 10px;
+    background: #0f172a; border: 1px solid rgba(239, 68, 68, 0.55); border-radius: 10px;
+    padding: 14px 16px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7); color: #e2e8f0;
+  }
+  #shaderErrBox pre {
+    margin: 0; padding: 10px; border-radius: 6px; background: #020617;
+    border: 1px solid rgba(148, 163, 184, 0.2); color: #fca5a5;
+    font-size: 11.5px; line-height: 1.45; overflow: auto; max-height: 48vh; white-space: pre-wrap; word-break: break-word;
+  }
 </style>
 </head>
 <body>
@@ -2080,6 +2373,7 @@
         </button>
         <button id="btnReloadCat" class="sm" title="Reload catalog">↻</button>
         <button id="btnFavOnly" class="sm" title="Favorites only" aria-pressed="false">★</button>
+        <button id="btnHideErr" class="sm active" title="Hide shaders with GLSL compile errors" aria-pressed="true">Hide ERR</button>
       </div>
     </div>
 
@@ -2109,7 +2403,7 @@
       <div class="row" style="justify-content:space-between; font-size:10px; color:var(--muted);">
         <span id="filterCount">0 items</span>
         <div class="row">
-          <button id="btnRandA" class="sm">🎲 A</button>
+          <button id="btnRandA" class="sm cyan">🎲 A</button>
           <button id="btnRandB" class="sm mag">🎲 B</button>
         </div>
       </div>
@@ -2951,6 +3245,84 @@ YUGEN</textarea>
   let catalog = { items: [], categories: {}, total: 0 };
   let activeCategory = 'ALL';
   let favOnly = false;
+  const STORAGE_HIDE_ERR = 'kiwami_vj_deck_hide_err';
+  const STORAGE_BROKEN_SHADERS = 'kiwami_vj_deck_broken_shaders_v1';
+  let hideErr = localStorage.getItem(STORAGE_HIDE_ERR) !== 'false';
+  const KNOWN_BROKEN_SHADERS = {
+    APERTURE_001_10: "ERROR: 'uGlose' : undeclared identifier",
+    ASTROLABE_001_2: "ERROR: 'uGnv' : undeclared identifier",
+    Abstract_032: "ERROR: 'Object' : undeclared identifier",
+    Chrome_006: "ERROR: '=' : dimension mismatch",
+    Cyberpunk_001_5: "ERROR: 'max' : no matching overloaded function found",
+    Cyberpunk_046: "ERROR: 'x' : field selection requires structure/vector",
+    Cyberpunk_059: "ERROR: 'uGlev' : undeclared identifier",
+    DIALRING_001_3: "ERROR: 'lumn' : undeclared identifier",
+    DIAMOND_001_5: "ERROR: 'uGlog' : undeclared identifier",
+    DIFFRACT_001_7: "ERROR: 'uDisp' : undeclared identifier",
+    DIFFRACT_001_13: "ERROR: 'floatinterferencePattern' : undeclared identifier",
+    ECLIPSE_001_7: "ERROR: 'lumn' : undeclared identifier",
+    FILAMENT_001_16: "ERROR: 'hash22_d' : no matching overloaded function found",
+    Geometric_062: "ERROR: 'fi' : undeclared identifier",
+    HELIX_005: "ERROR: 'mix' : no matching overloaded function found",
+    HELIX_006: "ERROR: 'mix' : no matching overloaded function found",
+    HEXGRID_001_20: "ERROR: 'constructor' : too many arguments (vec2)",
+    Mecha_035: "ERROR: 'secondaryColor' : no matching overloaded function found",
+    POLARWAVE_001_3: "ERROR: 'uGleow' : undeclared identifier",
+    POLARWAVE_001_8: "ERROR: 'uGlov' : undeclared identifier",
+    PORTAL_001_19: "ERROR: 'smoothspace_aa' : no matching overloaded function found",
+    PULSAR_001_14: "ERROR: 'constructor' : too many arguments (vec2)",
+    Pop_001_40: "ERROR: 'stroke' : undeclared identifier",
+    RIBGLASS_001_20: "ERROR: 'refrNormX' : undeclared identifier",
+    SHOCKWAVE_001_9: "ERROR: 'constructor' : too many arguments (vec2)",
+    STARFIELD_001_7: "ERROR: 'n' : syntax error",
+    TRUCHET_001_12: "ERROR: '=' : dimension mismatch",
+    Techno_031: "ERROR: 'p' : undeclared identifier",
+    Techno_048: "ERROR: 'constructor' : not enough data provided for construction"
+  };
+  let brokenShadersMap = new Map(Object.entries(KNOWN_BROKEN_SHADERS));
+  try {
+    const savedBroken = JSON.parse(localStorage.getItem(STORAGE_BROKEN_SHADERS) || 'null');
+    if (savedBroken && typeof savedBroken === 'object') {
+      for (const [k, v] of Object.entries(savedBroken)) {
+        brokenShadersMap.set(k, String(v || 'GLSL compile error'));
+      }
+    }
+  } catch (e) {}
+  function persistBrokenShaders() {
+    try {
+      localStorage.setItem(STORAGE_BROKEN_SHADERS, JSON.stringify(Object.fromEntries(brokenShadersMap)));
+    } catch (e) {}
+  }
+  function markShaderBroken(id, errMsg) {
+    if (!id) return;
+    brokenShadersMap.set(id, String(errMsg || 'GLSL compile error').slice(0, 1200));
+    persistBrokenShaders();
+  }
+  function markShaderWorking(id) {
+    if (!id || !brokenShadersMap.has(id)) return;
+    brokenShadersMap.delete(id);
+    persistBrokenShaders();
+  }
+  function showShaderErrorModal(shaderId, errText) {
+    let modal = document.getElementById('shaderErrModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'shaderErrModal';
+      modal.innerHTML = `<div id="shaderErrBox" role="dialog" aria-modal="true" aria-labelledby="shaderErrTitle">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <strong id="shaderErrTitle" style="color:#fca5a5;font-size:13px;">GLSL Compile Error</strong>
+          <button type="button" class="sm" id="shaderErrClose">✕ Close</button>
+        </div>
+        <pre id="shaderErrLog"></pre>
+      </div>`;
+      modal.onclick = (ev) => { if (ev.target === modal) modal.classList.remove('open'); };
+      document.body.appendChild(modal);
+      document.getElementById('shaderErrClose').onclick = () => modal.classList.remove('open');
+    }
+    document.getElementById('shaderErrTitle').textContent = `GLSL Compile Error — ${shaderId || 'Unknown'}`;
+    document.getElementById('shaderErrLog').textContent = errText || 'Unknown WebGL2 shader compile/link error';
+    modal.classList.add('open');
+  }
   let showThumbs = false;
   let activeSlotTab = 'A';
   let activeColumn = -1;
@@ -4821,6 +5193,13 @@ YUGEN</textarea>
       v.muted = true;
       v.loop = true;
       v.playsInline = true;
+      v.preload = 'auto';
+      v.disablePictureInPicture = true;
+      v.disableRemotePlayback = true;
+      v._vjStop = () => {
+        try { v.pause(); } catch (_) {}
+        try { v.removeAttribute('src'); v.load(); } catch (_) {}
+      };
       v.onerror = () => {
         clearSourceFromAllSlots(item.id);
         showSetToast('ブラウザ非対応のため MP4 (H.264) / WebM (VP9) に変換してください');
@@ -6692,10 +7071,18 @@ YUGEN</textarea>
     }
   });
 
+  let catalogById = new Map();
+
   async function loadCatalog() {
     try {
       const resp = await fetch('catalog.json?t=' + Date.now());
       catalog = await resp.json();
+      catalogById = new Map();
+      for (let i = 0; i < catalog.items.length; i++) {
+        const it = catalog.items[i];
+        it._search = `${it.id}\n${it.cat}\n${it.desc || ''}`.toLowerCase();
+        catalogById.set(it.id, it);
+      }
       catalogPage = 1;
       buildCategoryMetadata();
       document.getElementById('catalogStats').textContent = `${catalog.total} Shaders · ${Object.keys(catalog.categories).length} Cats · 52 Text`;
@@ -6716,13 +7103,18 @@ YUGEN</textarea>
   function getFilteredItems() {
     const q = document.getElementById('searchInput').value.trim().toLowerCase();
     const lyr = document.getElementById('layerFilter').value;
-    return catalog.items.filter((it) => {
-      if (favOnly && !favorites.has(it.id)) return false;
-      if (activeCategory !== 'ALL' && it.cat !== activeCategory) return false;
-      if (lyr !== 'ALL' && String(it.layer) !== lyr) return false;
-      if (q && !(it.id.toLowerCase().includes(q) || it.cat.toLowerCase().includes(q) || (it.desc || '').toLowerCase().includes(q))) return false;
-      return true;
-    });
+    const out = [];
+    const items = catalog.items;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (hideErr && brokenShadersMap.has(it.id)) continue;
+      if (favOnly && !favorites.has(it.id)) continue;
+      if (activeCategory !== 'ALL' && it.cat !== activeCategory) continue;
+      if (lyr !== 'ALL' && String(it.layer) !== lyr) continue;
+      if (q && !(it._search || '').includes(q)) continue;
+      out.push(it);
+    }
+    return out;
   }
 
   let thumbGenToken = 0;
@@ -6747,6 +7139,8 @@ YUGEN</textarea>
   function applyThumbUrlToImg(img, url) {
     if (!img || !url) return;
     const box = img.closest('.sh-thumb-box');
+    const card = img.closest('.sh-card');
+    if (card && card.dataset.id) markShaderWorking(card.dataset.id);
     if (img.src === url && img.classList.contains('is-ready')) {
       if (box) box.classList.remove('is-loading', 'is-error');
       return;
@@ -6776,6 +7170,10 @@ YUGEN</textarea>
     if (box) {
       box.classList.remove('is-loading');
       box.classList.add('is-error');
+    }
+    const card = img.closest('.sh-card');
+    if (card && card.dataset.id && !brokenShadersMap.has(card.dataset.id)) {
+      markShaderBroken(card.dataset.id, 'Thumbnail WebGL2 compile error');
     }
   }
 
@@ -6965,7 +7363,73 @@ YUGEN</textarea>
     tip.style.top = `${Math.round(top)}px`;
   }
 
+  let shCardMenuEl = null;
+  let shCardMenuAnchor = null;
+  function closeCardActionMenu() {
+    if (shCardMenuEl) shCardMenuEl.classList.remove('is-open');
+    shCardMenuAnchor = null;
+  }
+  function openCardActionMenu(it, anchorBtn) {
+    if (!shCardMenuEl) {
+      shCardMenuEl = document.createElement('div');
+      shCardMenuEl.id = 'shCardMenuPopover';
+      shCardMenuEl.className = 'sh-card-menu';
+      shCardMenuEl.setAttribute('role', 'menu');
+      document.body.appendChild(shCardMenuEl);
+      document.addEventListener('click', (ev) => {
+        if (!shCardMenuEl.classList.contains('is-open')) return;
+        if (shCardMenuEl.contains(ev.target) || (shCardMenuAnchor && shCardMenuAnchor.contains(ev.target))) return;
+        closeCardActionMenu();
+      });
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape') closeCardActionMenu();
+      });
+      const catListEl = document.getElementById('catalogList');
+      if (catListEl) catListEl.addEventListener('scroll', closeCardActionMenu, { passive: true });
+    }
+    if (shCardMenuEl.classList.contains('is-open') && shCardMenuAnchor === anchorBtn) {
+      closeCardActionMenu();
+      return;
+    }
+    shCardMenuAnchor = anchorBtn;
+    const isFav = favorites.has(it.id);
+    shCardMenuEl.innerHTML = `
+      <button type="button" data-menu-act="fav">${isFav ? '★ お気に入り解除' : '☆ お気に入り登録'}</button>
+      ${!it.fx ? '<button type="button" data-menu-act="export">🎬 単体動画書き出し (Export)</button>' : ''}
+    `;
+    shCardMenuEl.querySelectorAll('button').forEach((mb) => {
+      mb.onclick = (ev) => {
+        ev.stopPropagation();
+        const act = mb.dataset.menuAct;
+        closeCardActionMenu();
+        if (act === 'fav') {
+          if (favorites.has(it.id)) favorites.delete(it.id); else favorites.add(it.id);
+          localStorage.setItem('kiwami_vj_deck_favs', JSON.stringify([...favorites]));
+          renderCatalogList();
+        } else if (act === 'export') {
+          if (typeof openExportModal === 'function') {
+            openExportModal({ targetMode: 'asset', item: it, label: it.id });
+          } else if (typeof runOfflineVideoExport === 'function') {
+            runOfflineVideoExport({ targetMode: 'asset', item: it, label: it.id });
+          }
+        }
+      };
+    });
+    shCardMenuEl.classList.add('is-open');
+    const r = anchorBtn.getBoundingClientRect();
+    const mr = shCardMenuEl.getBoundingClientRect();
+    const pad = 8;
+    let left = r.right - mr.width;
+    if (left < pad) left = pad;
+    if (left + mr.width > window.innerWidth - pad) left = window.innerWidth - mr.width - pad;
+    let top = r.bottom + 4;
+    if (top + mr.height > window.innerHeight - pad) top = Math.max(pad, r.top - mr.height - 4);
+    shCardMenuEl.style.left = `${Math.round(left)}px`;
+    shCardMenuEl.style.top = `${Math.round(top)}px`;
+  }
+
   function renderCatalogList(opts = {}) {
+    closeCardActionMenu();
     hideCatalogHoverTip();
     ensureCatalogHoverTip();
     const list = document.getElementById('catalogList');
@@ -7019,22 +7483,26 @@ YUGEN</textarea>
       if (engine.slots.A.id === it.id) cls += ' in-a';
       else if (engine.slots.B.id === it.id) cls += ' in-b';
       else if (engine.slots.FX.id === it.id) cls += ' in-fx';
+      const brokenErr = brokenShadersMap.get(it.id);
+      if (brokenErr) cls += ' is-broken';
       card.className = cls;
 
       const isFav = favorites.has(it.id);
       const cachedUrl = thumbRenderer.cache.get(it.id) || '';
       const thumbBoxCls = (showThumbs && !it.fx && !cachedUrl) ? 'sh-thumb-box is-loading' : 'sh-thumb-box';
+      const errPillHtml = brokenErr ? `<span class="sh-err-pill" data-act="err" title="${escapeHtml(brokenErr)}">ERR</span>` : '';
       card.innerHTML = `
         <div class="sh-body">
           <div class="${thumbBoxCls}"><img class="sh-thumb" loading="lazy" decoding="async" fetchpriority="low" alt=""></div>
           <div class="sh-info">
             <div class="sh-top">
               <span class="sh-name">${escapeHtml(it.id)}</span>
-              <button class="sm sh-fav ${isFav ? 'amber' : ''}" data-act="fav" aria-label="Toggle favorite">${isFav ? '★' : '☆'}</button>
+              ${errPillHtml}
+              <button class="sm sh-menu-btn ${isFav ? 'amber' : ''}" data-act="menu" aria-label="素材メニュー (お気に入り / 書き出し)" title="${isFav ? '★お気に入り済 · メニュー (お気に入り / Export)' : 'メニュー (お気に入り / Export)'}">${isFav ? '★⋮' : '⋮'}</button>
             </div>
             <div class="sh-actions">
-              ${!it.fx ? `<button class="sm" data-act="A">→ A</button><button class="sm mag" data-act="B">→ B</button><button class="sm sh-act-export" data-act="export" title="この素材を単体動画書き出し (Offline)">🎬</button>` : ''}
-              ${it.fx ? `<button class="sm amber" data-act="FX">→ FX</button>` : `<button class="sm" data-act="FX">FX</button>`}
+              ${!it.fx ? `<button class="sm cyan" data-act="A">→ A</button><button class="sm mag" data-act="B">→ B</button>` : ''}
+              <button class="sm amber" data-act="FX">→ FX</button>
             </div>
           </div>
         </div>
@@ -7057,11 +7525,20 @@ YUGEN</textarea>
           });
         }
       }
+      const errPillEl = card.querySelector('.sh-err-pill');
+      if (errPillEl) {
+        errPillEl.onclick = (e) => {
+          e.stopPropagation();
+          showShaderErrorModal(it.id, brokenShadersMap.get(it.id));
+        };
+      }
       card.querySelectorAll('button').forEach((b) => {
         b.onclick = (e) => {
           e.stopPropagation();
           const act = b.dataset.act;
-          if (act === 'fav') {
+          if (act === 'menu') {
+            openCardActionMenu(it, b);
+          } else if (act === 'fav') {
             if (favorites.has(it.id)) favorites.delete(it.id); else favorites.add(it.id);
             localStorage.setItem('kiwami_vj_deck_favs', JSON.stringify([...favorites]));
             renderCatalogList();
@@ -7108,7 +7585,11 @@ YUGEN</textarea>
   };
 
   async function assignSlot(slotName, item) {
-    await engine.loadShader(slotName, item);
+    const slot = await engine.loadShader(slotName, item);
+    if (item && !item.vizMode && !item.mediaType) {
+      if (slot && slot.error) markShaderBroken(item.id, slot.error);
+      else if (slot && slot.id === item.id) markShaderWorking(item.id);
+    }
     if (slotName === 'FX' && item) {
       engine.slots.FX.mix = Math.max(engine.slots.FX.mix, 0.65);
       if (typeof syncMasterSlidersUI === 'function') syncMasterSlidersUI();
@@ -7210,9 +7691,7 @@ YUGEN</textarea>
         thumbImg.hidden = false;
         thumbFallback.hidden = true;
       } else {
-        const catItem = (catalog && Array.isArray(catalog.items))
-          ? catalog.items.find((i) => i.id === s.id)
-          : null;
+        const catItem = catalogById.get(s.id) || null;
         if (catItem && !catItem.fx) {
           const targetId = s.id;
           thumbRenderer.getCached(catItem).then((dbUrl) => {
@@ -7241,9 +7720,15 @@ YUGEN</textarea>
     titleRow.appendChild(nameEl);
 
     const badgeEl = document.createElement('span');
-    badgeEl.className = 'deck-param-badge';
-    badgeEl.textContent = badgeText;
-    if (s.error) badgeEl.style.color = '#fca5a5';
+    badgeEl.className = 'deck-param-badge' + (s.error ? ' is-err' : '');
+    badgeEl.textContent = s.error ? 'ERR ⚠' : badgeText;
+    if (s.error) {
+      badgeEl.title = `${s.error}\n(クリックで詳細ログを表示)`;
+      badgeEl.onclick = (e) => {
+        e.stopPropagation();
+        showShaderErrorModal(s.id, s.error);
+      };
+    }
 
     const badgeRow = document.createElement('div');
     badgeRow.style.display = 'flex';
@@ -7305,9 +7790,90 @@ YUGEN</textarea>
     }));
     card.appendChild(colorList);
 
+    // Local Video Transport Controls (Play/Pause, Cue 0:00, Loop Reset, Timecode)
+    if (s.mediaType === 'video' && s.mediaEl && !s.mediaEl.srcObject) {
+      const v = s.mediaEl;
+      const bar = document.createElement('div');
+      bar.className = 'media-transport-bar';
+      const fmtT = (sec) => {
+        if (!Number.isFinite(sec) || sec < 0) return '0:00';
+        const m = Math.floor(sec / 60);
+        const r = Math.floor(sec % 60);
+        return `${m}:${String(r).padStart(2, '0')}`;
+      };
+      const btnPlay = document.createElement('button');
+      btnPlay.type = 'button';
+      btnPlay.className = 'sm cyan';
+      const syncPlayBtn = () => {
+        btnPlay.textContent = s.mediaPaused ? '▶ Play' : '⏸ Pause';
+        btnPlay.classList.toggle('amber', Boolean(s.mediaPaused));
+        btnPlay.classList.toggle('cyan', !s.mediaPaused);
+      };
+      syncPlayBtn();
+      btnPlay.onclick = () => {
+        s.mediaPaused = !s.mediaPaused;
+        if (s.mediaPaused) {
+          try { v.pause(); } catch (_) {}
+        } else {
+          s._autoPaused = false;
+          v.play().catch(() => {});
+        }
+        syncPlayBtn();
+      };
+
+      const btnCue = document.createElement('button');
+      btnCue.type = 'button';
+      btnCue.className = 'sm';
+      btnCue.textContent = '⏮ 0:00';
+      btnCue.title = '動画の先頭（または Loop In 位置）へ頭出し';
+      btnCue.onclick = () => {
+        const dur = Number.isFinite(v.duration) ? v.duration : 0;
+        const lpIn = (s.params || []).find((p) => p.name === 'Loop In');
+        v.currentTime = dur > 0 && lpIn ? Number(lpIn.value || 0) * dur : 0;
+        s._videoFrameDirty = true;
+      };
+
+      const btnLoopReset = document.createElement('button');
+      btnLoopReset.type = 'button';
+      btnLoopReset.className = 'sm';
+      btnLoopReset.textContent = '↺ Full';
+      btnLoopReset.title = 'Loop In / Out を全尺 (0.00 〜 1.00) にリセット';
+      btnLoopReset.onclick = () => {
+        (s.params || []).forEach((p) => {
+          if (p.name === 'Loop In') p.value = 0.0;
+          if (p.name === 'Loop Out') p.value = 1.0;
+        });
+        renderDeckParamCard(slotName);
+      };
+
+      const timeEl = document.createElement('span');
+      timeEl.className = 'media-transport-time';
+      const updateTime = () => {
+        if (!timeEl.isConnected || engine.slots[slotName].mediaEl !== v) return;
+        const rate = (v.playbackRate || 1.0).toFixed(2);
+        timeEl.textContent = `${fmtT(v.currentTime)} / ${fmtT(v.duration)} (${rate}x)`;
+      };
+      updateTime();
+      const timerId = setInterval(() => {
+        if (!timeEl.isConnected || engine.slots[slotName].mediaEl !== v) {
+          clearInterval(timerId);
+          return;
+        }
+        updateTime();
+      }, 250);
+
+      bar.appendChild(btnPlay);
+      bar.appendChild(btnCue);
+      bar.appendChild(btnLoopReset);
+      bar.appendChild(timeEl);
+      card.appendChild(bar);
+    }
+
     const uniSub = document.createElement('div');
     uniSub.className = 'deck-param-subhead';
-    uniSub.textContent = 'ISF 2.0 Shader Uniforms';
+    uniSub.textContent = (s.mediaType === 'video' || s.mediaType === 'image')
+      ? 'Media Transform & FX Parameters'
+      : 'ISF 2.0 Shader Uniforms';
     card.appendChild(uniSub);
 
     const uniList = document.createElement('div');
@@ -7535,14 +8101,17 @@ YUGEN</textarea>
   document.getElementById('btnClearFx').onclick = () => assignSlot('FX', null);
   document.getElementById('btnRandA').onclick = () => {
     const filtered = getFilteredItems();
-    const pool = filtered.filter((i) => !i.fx && i.layer !== 3);
-    const p = pool.length ? pool : catalog.items.filter((i) => !i.fx && i.layer !== 3);
+    const cleanFiltered = filtered.filter((i) => !i.fx && i.layer !== 3 && !brokenShadersMap.has(i.id));
+    const cleanAll = catalog.items.filter((i) => !i.fx && i.layer !== 3 && !brokenShadersMap.has(i.id));
+    const p = cleanFiltered.length ? cleanFiltered : (cleanAll.length ? cleanAll : catalog.items.filter((i) => !i.fx && i.layer !== 3));
     if (p.length) assignSlot('A', p[Math.floor(Math.random() * p.length)]);
   };
   document.getElementById('btnRandB').onclick = () => {
     const filtered = getFilteredItems();
-    const pool = filtered.filter((i) => !i.fx && i.layer === 3);
-    const p = pool.length ? pool : (filtered.filter((i) => !i.fx).length ? filtered.filter((i) => !i.fx) : catalog.items.filter((i) => !i.fx && i.layer === 3));
+    const cleanFiltered = filtered.filter((i) => !i.fx && i.layer === 3 && !brokenShadersMap.has(i.id));
+    const cleanAny = filtered.filter((i) => !i.fx && !brokenShadersMap.has(i.id));
+    const cleanAll = catalog.items.filter((i) => !i.fx && i.layer === 3 && !brokenShadersMap.has(i.id));
+    const p = cleanFiltered.length ? cleanFiltered : (cleanAny.length ? cleanAny : (cleanAll.length ? cleanAll : catalog.items.filter((i) => !i.fx && i.layer === 3)));
     if (p.length) assignSlot('B', p[Math.floor(Math.random() * p.length)]);
   };
 
@@ -7560,8 +8129,10 @@ YUGEN</textarea>
   }
 
   function randomizeCombo() {
-    const l4 = catalog.items.filter((i) => !i.fx && i.layer !== 3);
-    const l3 = catalog.items.filter((i) => !i.fx && i.layer === 3);
+    const l4Clean = catalog.items.filter((i) => !i.fx && i.layer !== 3 && !brokenShadersMap.has(i.id));
+    const l3Clean = catalog.items.filter((i) => !i.fx && i.layer === 3 && !brokenShadersMap.has(i.id));
+    const l4 = l4Clean.length ? l4Clean : catalog.items.filter((i) => !i.fx && i.layer !== 3);
+    const l3 = l3Clean.length ? l3Clean : catalog.items.filter((i) => !i.fx && i.layer === 3);
     const pickedA = l4.length ? l4[Math.floor(Math.random() * l4.length)] : null;
     const pickedB = l3.length ? l3[Math.floor(Math.random() * l3.length)] : null;
     if (pickedA) assignSlot('A', pickedA);
@@ -9216,6 +9787,19 @@ YUGEN</textarea>
   document.getElementById('layerFilter').onchange = () => { catalogPage = 1; renderCatalogList({ resetScroll: true }); };
   document.getElementById('btnReloadCat').onclick = loadCatalog;
   document.getElementById('btnFavOnly').onclick = (e) => { favOnly = !favOnly; e.currentTarget.classList.toggle('amber', favOnly); e.currentTarget.setAttribute('aria-pressed', String(favOnly)); catalogPage = 1; renderCatalogList({ resetScroll: true }); };
+  const btnHideErrEl = document.getElementById('btnHideErr');
+  if (btnHideErrEl) {
+    btnHideErrEl.classList.toggle('active', hideErr);
+    btnHideErrEl.setAttribute('aria-pressed', String(hideErr));
+    btnHideErrEl.onclick = (e) => {
+      hideErr = !hideErr;
+      localStorage.setItem(STORAGE_HIDE_ERR, String(hideErr));
+      e.currentTarget.classList.toggle('active', hideErr);
+      e.currentTarget.setAttribute('aria-pressed', String(hideErr));
+      catalogPage = 1;
+      renderCatalogList({ resetScroll: true });
+    };
+  }
 
   window.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -9266,6 +9850,11 @@ YUGEN</textarea>
   const leds = [0, 1, 2, 3].map((i) => document.getElementById('led' + i));
   const mBass = document.getElementById('mBass'), mMid = document.getElementById('mMid'), mHigh = document.getElementById('mHigh');
   const fpsBadge = document.getElementById('fpsBadge');
+  const mixNumElCached = document.getElementById('mixNum');
+  const autoBarsSelCached = document.getElementById('autoBarsSel');
+  const autoCountdownCached = document.getElementById('autoCountdown');
+  const audioSyncPayload = { type: 'audio', audio: engine.state.audio, bpm: engine.state.bpm };
+  let lastBassM = -1, lastMidM = -1, lastHighM = -1, lastFpsStr = '';
 
   let prevFrameNow = 0;
   function loop(now) {
@@ -9284,34 +9873,47 @@ YUGEN</textarea>
 
     if (beatIdx !== lastBeatIdx) {
       lastBeatIdx = beatIdx;
-      leds.forEach((l, i) => l.classList.toggle('lit', i === (beatIdx % 4)));
+      const litIdx = beatIdx & 3;
+      for (let i = 0; i < 4; i++) {
+        if (leds[i]) leds[i].classList.toggle('lit', i === litIdx);
+      }
       if (autoVj) {
-        const bars = parseInt(document.getElementById('autoBarsSel').value, 10) || 16;
+        const bars = parseInt(autoBarsSelCached ? autoBarsSelCached.value : '16', 10) || 16;
         const bps = bars * 4;
-        document.getElementById('autoCountdown').textContent = `Next ${Math.ceil((bps - (beatIdx % bps)) / 4)}b`;
+        if (autoCountdownCached) autoCountdownCached.textContent = `Next ${Math.ceil((bps - (beatIdx % bps)) / 4)}b`;
         if (beatIdx % bps === 0) randomizeCombo();
       }
     }
 
+    const au = engine.state.audio;
     if (audioMode === 'live' && analyser && freqData) {
       analyser.getByteFrequencyData(freqData);
-      const avg = (s, e) => { let sum = 0; for (let i = s; i < e; i++) sum += freqData[i]; return sum / ((e - s) * 255); };
-      engine.state.audio.bass = Math.min(1, avg(0, 8) * 1.4);
-      engine.state.audio.mid = Math.min(1, avg(8, 36) * 1.3);
-      engine.state.audio.high = Math.min(1, avg(36, 96) * 1.5);
-      engine.state.audio.volume = (engine.state.audio.bass + engine.state.audio.mid + engine.state.audio.high) / 3;
+      let s0 = 0, s1 = 0, s2 = 0;
+      for (let i = 0; i < 8; i++) s0 += freqData[i];
+      for (let i = 8; i < 36; i++) s1 += freqData[i];
+      for (let i = 36; i < 96; i++) s2 += freqData[i];
+      au.bass = Math.min(1, (s0 / (8 * 255)) * 1.4);
+      au.mid = Math.min(1, (s1 / (28 * 255)) * 1.3);
+      au.high = Math.min(1, (s2 / (60 * 255)) * 1.5);
+      au.volume = (au.bass + au.mid + au.high) * 0.3333333;
     } else if (audioMode === 'sim') {
-      engine.state.audio.bass = Math.pow(Math.max(0, 1.0 - beatPhase * 2.8), 2.2);
-      engine.state.audio.mid = Math.pow(Math.max(0, 1.0 - ((beatPhase + 0.5) % 1.0) * 2.6), 2.0) * 0.75;
-      engine.state.audio.high = Math.pow(Math.max(0, 1.0 - ((beatPhase * 2.0) % 1.0) * 3.0), 2.5) * 0.65;
-      engine.state.audio.volume = Math.max(engine.state.audio.bass, engine.state.audio.mid);
+      au.bass = Math.pow(Math.max(0, 1.0 - beatPhase * 2.8), 2.2);
+      au.mid = Math.pow(Math.max(0, 1.0 - ((beatPhase + 0.5) % 1.0) * 2.6), 2.0) * 0.75;
+      au.high = Math.pow(Math.max(0, 1.0 - ((beatPhase * 2.0) % 1.0) * 3.0), 2.5) * 0.65;
+      au.volume = Math.max(au.bass, au.mid);
     } else {
-      engine.state.audio.bass = engine.state.audio.mid = engine.state.audio.high = engine.state.audio.volume = 0;
+      au.bass = au.mid = au.high = au.volume = 0;
     }
 
-    mBass.style.width = `${Math.round(engine.state.audio.bass * 100)}%`;
-    mMid.style.width = `${Math.round(engine.state.audio.mid * 100)}%`;
-    mHigh.style.width = `${Math.round(engine.state.audio.high * 100)}%`;
+    // GPU-only scaleX update (zero layout reflow) with delta guard
+    if ((engine._frame & 1) === 0) {
+      const bQ = Math.round(au.bass * 100);
+      if (bQ !== lastBassM && mBass) { lastBassM = bQ; mBass.style.transform = `scaleX(${bQ * 0.01})`; }
+      const mQ = Math.round(au.mid * 100);
+      if (mQ !== lastMidM && mMid) { lastMidM = mQ; mMid.style.transform = `scaleX(${mQ * 0.01})`; }
+      const hQ = Math.round(au.high * 100);
+      if (hQ !== lastHighM && mHigh) { lastHighM = hQ; mHigh.style.transform = `scaleX(${hQ * 0.01})`; }
+    }
 
     if (mixBpmSync) {
       const p = ((beatsTotal / mixBpmInterval) % 1.0 + 1.0) % 1.0;
@@ -9321,8 +9923,7 @@ YUGEN</textarea>
         lastSyncedMix = mixVal;
         mixSliderEl.value = mixVal.toFixed(2);
         setRangeFillVar(mixSliderEl, 0, 1, mixVal);
-        const mixNumEl = document.getElementById('mixNum');
-        if (mixNumEl && document.activeElement !== mixNumEl) mixNumEl.value = mixVal.toFixed(2);
+        if (mixNumElCached && document.activeElement !== mixNumElCached) mixNumElCached.value = mixVal.toFixed(2);
       }
       if (mixCurveDot) {
         mixCurveDot.setAttribute('cx', (p * 60 + 2).toFixed(1));
@@ -9337,10 +9938,15 @@ YUGEN</textarea>
     engine.render(now);
 
     if ((engine._frame & 3) === 0) {
-      sendSync({ type: 'audio', audio: engine.state.audio, bpm: engine.state.bpm });
+      audioSyncPayload.bpm = engine.state.bpm;
+      sendSync(audioSyncPayload);
     }
     if ((engine._frame & 15) === 0) {
-      fpsBadge.textContent = `${engine.fps} FPS · ${engine.width}x${engine.height}`;
+      const nextFpsStr = `${engine.fps} FPS · ${engine.width}x${engine.height}`;
+      if (nextFpsStr !== lastFpsStr) {
+        lastFpsStr = nextFpsStr;
+        fpsBadge.textContent = nextFpsStr;
+      }
     }
   }
 
@@ -9349,6 +9955,435 @@ YUGEN</textarea>
   syncMfxUI();
   loadCatalog();
   mainRafId = requestAnimationFrame(loop);
+})();
+</script>
+<script>
+(() => {
+  const STORAGE_KEY = 'vj_param_knob_modes_v1';
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const START_DEG = -135;
+  const END_DEG = 135;
+  const SWEEP_DEG = END_DEG - START_DEG;
+  const CX = 27;
+  const CY = 27;
+  const ARC_R = 21;
+  const BODY_R = 14.5;
+
+  // Shared SVG gradient defs (hidden)
+  const defsSvg = document.createElementNS(SVG_NS, 'svg');
+  defsSvg.setAttribute('width', '0');
+  defsSvg.setAttribute('height', '0');
+  defsSvg.style.position = 'absolute';
+  defsSvg.style.pointerEvents = 'none';
+  defsSvg.innerHTML = `<defs>
+    <radialGradient id="vjKnobBodyGrad" cx="38%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#2c3a57"/>
+      <stop offset="58%" stop-color="#151d30"/>
+      <stop offset="100%" stop-color="#0b101c"/>
+    </radialGradient>
+  </defs>`;
+  document.body.appendChild(defsSvg);
+
+  // Floating tooltip for precise feedback while dragging
+  const tooltip = document.createElement('div');
+  tooltip.className = 'vj-knob-tooltip';
+  document.body.appendChild(tooltip);
+
+  function loadModeMap() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch { return {}; }
+  }
+  function saveModeMap(map) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(map)); } catch {}
+  }
+  const modeMap = loadModeMap();
+
+  function polar(r, deg) {
+    const rad = (deg - 90) * Math.PI / 180;
+    return [CX + r * Math.cos(rad), CY + r * Math.sin(rad)];
+  }
+  function describeArc(r, startDeg, endDeg) {
+    if (Math.abs(endDeg - startDeg) < 0.05) return '';
+    const s = Math.min(startDeg, endDeg);
+    const e = Math.max(startDeg, endDeg);
+    const [x1, y1] = polar(r, s);
+    const [x2, y2] = polar(r, e);
+    const largeArc = (e - s) > 180 ? 1 : 0;
+    return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+  }
+
+  function formatDisplay(val, step) {
+    if (!Number.isFinite(val)) return '0';
+    if (step >= 1) return String(Math.round(val));
+    if (step >= 0.1) return val.toFixed(1);
+    if (step >= 0.01) return val.toFixed(2);
+    return val.toFixed(3);
+  }
+
+  function clampAndStep(val, min, max, step) {
+    const clamped = Math.max(min, Math.min(max, val));
+    if (step > 0) {
+      const snapped = Math.round((clamped - min) / step) * step + min;
+      return Math.max(min, Math.min(max, Number(snapped.toFixed(6))));
+    }
+    return clamped;
+  }
+
+  function createSvgEl(tag, attrs = {}) {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    return el;
+  }
+
+  function attachKnobToRow(row) {
+    if (row.dataset.vjKnobBound === '1') return;
+    const range = row.querySelector('input.tp-range[type="range"]');
+    if (!range) return;
+    row.dataset.vjKnobBound = '1';
+
+    const labelEl = row.querySelector('.tp-label');
+    const numEl = row.querySelector('input.tp-num');
+    const labelText = (labelEl?.textContent || range.getAttribute('aria-label') || 'Param').trim();
+    const min = Number(range.min === '' ? 0 : range.min);
+    const max = Number(range.max === '' ? 1 : range.max);
+    const step = Number(range.step === '' || range.step === 'any' ? ((max - min) / 100 || 0.01) : range.step);
+    const defVal = Number(range.defaultValue !== '' ? range.defaultValue : range.value);
+    const isBipolar = min < 0 && max > 0;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'vj-knob-wrap';
+    wrap.tabIndex = 0;
+    wrap.setAttribute('role', 'slider');
+    wrap.setAttribute('aria-label', labelText);
+    wrap.setAttribute('aria-valuemin', String(min));
+    wrap.setAttribute('aria-valuemax', String(max));
+
+    const svg = createSvgEl('svg', { class: 'vj-knob-svg', viewBox: '0 0 54 54', 'aria-hidden': 'true' });
+
+    // Background 270-degree track
+    svg.appendChild(createSvgEl('path', {
+      class: 'vj-knob-track',
+      d: describeArc(ARC_R, START_DEG, END_DEG),
+    }));
+
+    // Scale tick marks (5 ticks for clarity + zero tick for bipolar)
+    const tickCount = isBipolar ? 5 : 5;
+    for (let i = 0; i < tickCount; i++) {
+      const deg = START_DEG + (SWEEP_DEG * i) / (tickCount - 1);
+      const isCenter = i === Math.floor(tickCount / 2);
+      const [x1, y1] = polar(ARC_R + 3.8, deg);
+      const [x2, y2] = polar(ARC_R + 5.6, deg);
+      svg.appendChild(createSvgEl('line', {
+        class: isCenter && isBipolar ? 'vj-knob-tick vj-knob-tick-zero' : 'vj-knob-tick',
+        x1: x1.toFixed(2), y1: y1.toFixed(2),
+        x2: x2.toFixed(2), y2: y2.toFixed(2),
+      }));
+    }
+
+    // Active progress arc
+    const arcEl = createSvgEl('path', { class: 'vj-knob-arc', d: '' });
+    svg.appendChild(arcEl);
+
+    // Dial body
+    svg.appendChild(createSvgEl('circle', { class: 'vj-knob-body', cx: CX, cy: CY, r: BODY_R }));
+
+    // High-contrast indicator needle + glowing tip dot
+    const needleEl = createSvgEl('line', { class: 'vj-knob-needle', x1: CX, y1: CY, x2: CX, y2: CY - BODY_R + 2 });
+    const dotEl = createSvgEl('circle', { class: 'vj-knob-dot', cx: CX, cy: CY - BODY_R + 3, r: 2.2 });
+    svg.appendChild(needleEl);
+    svg.appendChild(dotEl);
+
+    const pctBadge = document.createElement('span');
+    pctBadge.className = 'vj-knob-pct';
+
+    wrap.appendChild(svg);
+    wrap.appendChild(pctBadge);
+    row.appendChild(wrap);
+
+    function syncVisual(force) {
+      const rawVal = range.value;
+      if (!force && row._lastKnobVal === rawVal) return;
+      row._lastKnobVal = rawVal;
+      const val = Number(rawVal);
+      const ratio = max > min ? Math.max(0, Math.min(1, (val - min) / (max - min))) : 0;
+      const deg = START_DEG + ratio * SWEEP_DEG;
+
+      // Active arc: from zero for bipolar, from start for unipolar
+      let arcStart = START_DEG;
+      if (isBipolar) {
+        const zeroRatio = (0 - min) / (max - min);
+        arcStart = START_DEG + zeroRatio * SWEEP_DEG;
+      }
+      arcEl.setAttribute('d', describeArc(ARC_R, arcStart, deg));
+
+      const [nx1, ny1] = polar(4.2, deg);
+      const [nx2, ny2] = polar(BODY_R - 1.2, deg);
+      needleEl.setAttribute('x1', nx1.toFixed(2));
+      needleEl.setAttribute('y1', ny1.toFixed(2));
+      needleEl.setAttribute('x2', nx2.toFixed(2));
+      needleEl.setAttribute('y2', ny2.toFixed(2));
+
+      const [dx, dy] = polar(BODY_R - 3.6, deg);
+      dotEl.setAttribute('cx', dx.toFixed(2));
+      dotEl.setAttribute('cy', dy.toFixed(2));
+
+      const pctText = isBipolar
+        ? `${val >= 0 ? '+' : ''}${Math.round((val / Math.max(Math.abs(min), Math.abs(max))) * 100)}%`
+        : `${Math.round(ratio * 100)}%`;
+      pctBadge.textContent = pctText;
+      wrap.setAttribute('aria-valuenow', String(val));
+      wrap.title = `${labelText}: ${formatDisplay(val, step)} (${min} 〜 ${max})\nドラッグ / ホイールで操作 · Shiftで微調整 · ダブルクリックでリセット`;
+    }
+
+    function applyValue(next) {
+      const clamped = clampAndStep(next, min, max, step);
+      if (String(clamped) === range.value && Number(range.value) === clamped) return;
+      range.value = String(clamped);
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+      range.dispatchEvent(new Event('change', { bubbles: true }));
+      syncVisual();
+    }
+
+    function showTooltip(val) {
+      const r = wrap.getBoundingClientRect();
+      tooltip.textContent = `${labelText}: ${formatDisplay(val, step)}`;
+      tooltip.style.left = `${r.left + r.width / 2}px`;
+      tooltip.style.top = `${r.top - 6}px`;
+      tooltip.classList.add('is-visible');
+    }
+    function hideTooltip() {
+      tooltip.classList.remove('is-visible');
+    }
+
+    // Pointer click & vertical/horizontal slide drag
+    let dragging = false;
+    let startY = 0;
+    let startX = 0;
+    let startVal = 0;
+
+    wrap.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      e.preventDefault();
+      dragging = true;
+      startY = e.clientY;
+      startX = e.clientX;
+      startVal = Number(range.value);
+      row.classList.add('is-knob-dragging');
+      wrap.setPointerCapture(e.pointerId);
+      showTooltip(startVal);
+    });
+    wrap.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dy = startY - e.clientY;
+      const dx = e.clientX - startX;
+      const deltaPx = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
+      const sensitivity = e.shiftKey ? 0.2 : 1.0;
+      const rangeSpan = max - min;
+      const next = startVal + (deltaPx / 140) * rangeSpan * sensitivity;
+      applyValue(next);
+      showTooltip(Number(range.value));
+    });
+    const stopDrag = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      row.classList.remove('is-knob-dragging');
+      try { wrap.releasePointerCapture(e.pointerId); } catch {}
+      hideTooltip();
+    };
+    wrap.addEventListener('pointerup', stopDrag);
+    wrap.addEventListener('pointercancel', stopDrag);
+
+    // Mouse wheel support
+    wrap.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const dir = e.deltaY < 0 ? 1 : -1;
+      const mult = e.shiftKey ? 0.25 : (e.altKey ? 5 : 1);
+      const wheelStep = Math.max(step, (max - min) / 100);
+      const delta = dir * (e.shiftKey ? step : wheelStep * mult);
+      applyValue(Number(range.value) + delta);
+      showTooltip(Number(range.value));
+      clearTimeout(wrap._tipTimer);
+      wrap._tipTimer = setTimeout(hideTooltip, 700);
+    }, { passive: false });
+
+    // Double-click to reset default value
+    wrap.addEventListener('dblclick', (e) => {
+      e.preventDefault();
+      applyValue(defVal);
+      showTooltip(Number(range.value));
+      clearTimeout(wrap._tipTimer);
+      wrap._tipTimer = setTimeout(hideTooltip, 700);
+    });
+
+    // Keyboard support
+    wrap.addEventListener('keydown', (e) => {
+      const mult = e.shiftKey ? 5 : 1;
+      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        applyValue(Number(range.value) + step * mult);
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        applyValue(Number(range.value) - step * mult);
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        applyValue(min);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        applyValue(max);
+      }
+    });
+
+    // Sync when underlying slider or number input changes
+    range.addEventListener('input', syncVisual);
+    range.addEventListener('change', syncVisual);
+    if (numEl) numEl.addEventListener('change', () => requestAnimationFrame(syncVisual));
+
+    row._vjSyncKnob = syncVisual;
+    syncVisual(true);
+  }
+
+  function applyToggleState(btn, lists, key) {
+    const active = Boolean(modeMap[key]);
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', String(active));
+    btn.textContent = active ? '≡ スライダー' : '◔ ノブ縮小';
+    btn.title = active ? 'スライダー表示に戻す' : 'コンパクトなノブ表示に縮小（ホイール/ドラッグ操作）';
+    lists.forEach((l) => l.classList.toggle('is-knob-mode', active));
+  }
+
+  function createToggleBtn(key, getLists) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'param-knob-toggle';
+    btn.dataset.knobKey = key;
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      modeMap[key] = !modeMap[key];
+      saveModeMap(modeMap);
+      applyToggleState(btn, getLists(), key);
+      // Re-sync knob visuals on expand/collapse
+      getLists().forEach((l) => l.querySelectorAll('.text-param-row').forEach((r) => r._vjSyncKnob && r._vjSyncKnob()));
+    });
+    applyToggleState(btn, getLists(), key);
+    return btn;
+  }
+
+  function initStaticTables() {
+    // 1. Composite Mixer Master Sliders
+    const masterGrid = document.querySelector('.master-sliders-grid');
+    if (masterGrid && !masterGrid.dataset.knobInit) {
+      masterGrid.dataset.knobInit = '1';
+      const head = masterGrid.closest('.card-box')?.querySelector('h3 .row');
+      const btn = createToggleBtn('mixer_master', () => [masterGrid]);
+      if (head) head.prepend(btn);
+      else {
+        const bar = document.createElement('div');
+        bar.className = 'param-knob-bar';
+        bar.appendChild(btn);
+        masterGrid.before(bar);
+      }
+    }
+
+    // 2. Text Parameter Card
+    const textCard = document.querySelector('.text-param-card');
+    if (textCard && !textCard.dataset.knobInit) {
+      textCard.dataset.knobInit = '1';
+      const lists = [...textCard.querySelectorAll('.text-param-list')];
+      const head = textCard.querySelector('.text-param-head');
+      const btn = createToggleBtn('text_params', () => lists);
+      if (head) head.insertBefore(btn, head.querySelector('button'));
+    }
+
+    // 3. Logo Parameters (keying + main)
+    const tabLogo = document.getElementById('tabLogoFx');
+    if (tabLogo && !tabLogo.dataset.knobInit) {
+      tabLogo.dataset.knobInit = '1';
+      const lists = [...tabLogo.querySelectorAll('.text-param-list')];
+      const head = tabLogo.querySelector('h3');
+      if (head && lists.length) {
+        const btn = createToggleBtn('logo_params', () => lists);
+        head.appendChild(btn);
+      }
+    }
+
+    // 4. Master Post-FX Dock
+    const fxDock = document.getElementById('fxDock');
+    if (fxDock && !fxDock.dataset.knobInit) {
+      fxDock.dataset.knobInit = '1';
+      const lists = [...fxDock.querySelectorAll('.text-param-list')];
+      const actions = fxDock.querySelector('.fx-dock-actions');
+      if (actions && lists.length) {
+        const btn = createToggleBtn('master_post_fx', () => lists);
+        actions.prepend(btn);
+      }
+    }
+
+    // 5. Audio Viz Common & Specific
+    ['vizCommonSliders', 'vizSpecificControls'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el || el.dataset.knobInit) return;
+      el.dataset.knobInit = '1';
+      const h3 = el.closest('.card-box')?.querySelector('h3');
+      if (h3) h3.appendChild(createToggleBtn(id, () => [el]));
+    });
+  }
+
+  function enhanceDeckCards() {
+    ['A', 'B', 'FX'].forEach((slot) => {
+      const card = document.getElementById('deckParamCard' + slot);
+      if (!card) return;
+      const lists = [...card.querySelectorAll('.deck-param-list')];
+      if (!lists.length) return;
+      const key = `deck_${slot}`;
+      lists.forEach((l) => l.classList.toggle('is-knob-mode', Boolean(modeMap[key])));
+      const head = card.querySelector('.deck-param-head');
+      if (head && !head.querySelector('.param-knob-toggle')) {
+        const btn = createToggleBtn(key, () => [...card.querySelectorAll('.deck-param-list')]);
+        head.appendChild(btn);
+      }
+    });
+  }
+
+  function scanAllRows() {
+    document.querySelectorAll('.text-param-row').forEach(attachKnobToRow);
+    enhanceDeckCards();
+  }
+
+  // Initial setup
+  initStaticTables();
+  scanAllRows();
+
+  // Observe only dynamic parameter containers (never document.body) with rAF debounce
+  let scanScheduled = false;
+  const scheduleScan = () => {
+    if (scanScheduled) return;
+    scanScheduled = true;
+    requestAnimationFrame(() => {
+      scanScheduled = false;
+      scanAllRows();
+    });
+  };
+  const observer = new MutationObserver(scheduleScan);
+  ['deckParamCardA', 'deckParamCardB', 'deckParamCardFX', 'vizCommonSliders', 'vizSpecificControls'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) observer.observe(el, { childList: true, subtree: true });
+  });
+
+  // Periodic lightweight sync for programmatic slider changes (only runs when knob mode is active)
+  setInterval(() => {
+    const activeLists = document.querySelectorAll('.is-knob-mode');
+    if (!activeLists.length) return;
+    for (let i = 0; i < activeLists.length; i++) {
+      const rows = activeLists[i].querySelectorAll('.text-param-row');
+      for (let j = 0; j < rows.length; j++) {
+        if (rows[j]._vjSyncKnob) rows[j]._vjSyncKnob(false);
+      }
+    }
+  }, 220);
 })();
 </script>
 </body>

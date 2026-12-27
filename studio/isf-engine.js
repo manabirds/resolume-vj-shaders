@@ -132,6 +132,16 @@ window.VJShaderEngine = (function () {
     uniform float u_hueShift;
     uniform float u_audioBass;
     uniform float u_mediaFlipY;
+    uniform float u_mediaZoom;
+    uniform float u_mediaPosX;
+    uniform float u_mediaPosY;
+    uniform float u_mediaRot;
+    uniform float u_mediaPulse;
+    uniform float u_mediaContrast;
+    uniform float u_mediaSat;
+    uniform float u_mediaRgbSplit;
+    uniform float u_mediaMirror;
+    uniform float u_mediaLumaKey;
 
     vec3 _vjHueRot(vec3 col, float shift) {
       if (abs(shift) < 0.001) return col;
@@ -141,15 +151,54 @@ window.VJShaderEngine = (function () {
       return col * c + cross(k, col) * s + k * dot(k, col) * (1.0 - c);
     }
 
+    vec2 _applyMediaUv(vec2 uv) {
+      vec2 p = uv - 0.5;
+      if (u_mediaMirror >= 1.5) {
+        p = abs(p);
+      } else if (u_mediaMirror >= 0.5) {
+        p.x = abs(p.x);
+      }
+      p -= vec2(u_mediaPosX, u_mediaPosY) * 0.5;
+      float pulse = max(0.2, 1.0 - u_audioBass * u_mediaPulse);
+      p /= max(0.15, u_mediaZoom);
+      p *= pulse;
+      if (abs(u_mediaRot) > 0.001) {
+        float cr = cos(u_mediaRot), sr = sin(u_mediaRot);
+        p = mat2(cr, -sr, sr, cr) * p;
+      }
+      vec2 outUv = p + 0.5;
+      if (u_mediaFlipY > 0.5) outUv.y = 1.0 - outUv.y;
+      return outUv;
+    }
+
     void main() {
-      vec2 p = v_uv - 0.5;
-      p *= (1.0 - u_audioBass * 0.06);
-      vec2 uv = p + 0.5;
-      if (u_mediaFlipY > 0.5) uv.y = 1.0 - uv.y;
-      vec4 tex = texture(u_mediaTex, clamp(uv, 0.0, 1.0));
+      vec2 uv = _applyMediaUv(v_uv);
+      if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+        fragColor = vec4(0.0);
+        return;
+      }
+      vec4 tex;
+      if (u_mediaRgbSplit > 0.0005) {
+        vec2 off = vec2(u_mediaRgbSplit * (1.0 + u_audioBass * 0.8), 0.0);
+        float r = texture(u_mediaTex, clamp(uv + off, 0.0, 1.0)).r;
+        vec4 gA = texture(u_mediaTex, uv);
+        float b = texture(u_mediaTex, clamp(uv - off, 0.0, 1.0)).b;
+        tex = vec4(r, gA.g, b, gA.a);
+      } else {
+        tex = texture(u_mediaTex, uv);
+      }
       vec3 c = max(tex.rgb - vec3(u_blackCut), vec3(0.0)) / max(1.0 - u_blackCut, 0.001);
+      c = (c - 0.5) * u_mediaContrast + 0.5;
+      float luma = dot(c, vec3(0.299, 0.587, 0.114));
+      c = mix(vec3(luma), c, u_mediaSat);
       c = _vjHueRot(c, u_hueShift) * u_gain;
-      fragColor = vec4(clamp(c, 0.0, 1.0), tex.a);
+      c = clamp(c, 0.0, 1.0);
+      float a = tex.a;
+      if (u_mediaLumaKey > 0.005) {
+        float lk = smoothstep(u_mediaLumaKey * 0.5, u_mediaLumaKey + 0.06, dot(c, vec3(0.299, 0.587, 0.114)));
+        a *= lk;
+      }
+      fragColor = vec4(c, a);
     }
   `;
 
@@ -786,16 +835,31 @@ window.VJShaderEngine = (function () {
     const uniformDecls = [];
     let isEffect = Boolean(isEffectSlot);
     const inputNames = [];
+    const hostReservedNames = new Set([
+      'RENDERSIZE', 'TIME', 'TIMEDELTA', 'FRAMEINDEX', 'PASSINDEX', 'DATE',
+      'audioVolume', 'audioBass', 'audioMed', 'audioHigh', 'bpm', 'phase',
+      'inputImage', 'inputTexture',
+      'u_resolution', 'u_time', 'u_deltaTime', 'u_frame',
+      'u_blackCut', 'u_gain', 'u_hueShift', 'u_inputTex',
+      'isf_FragNormCoord', 'vv_FragNormCoord', 'fragColor', 'v_uv',
+    ]);
+    const seenInputNames = new Set();
 
     for (const inp of rawInputs) {
       const name = inp.NAME || inp.name;
       const type = String(inp.TYPE || inp.type || 'float').toLowerCase();
       if (!name) continue;
-      inputNames.push(name);
       if (type === 'image') {
         isEffect = true;
+        if (!seenInputNames.has(name)) {
+          inputNames.push(name);
+          seenInputNames.add(name);
+        }
         continue;
       }
+      if (hostReservedNames.has(name) || seenInputNames.has(name)) continue;
+      seenInputNames.add(name);
+      inputNames.push(name);
       if (type === 'audiofft' || type === 'audio') continue;
       if (type === 'bool') {
         uniformDecls.push(`uniform bool ${name};`);
@@ -813,21 +877,77 @@ window.VJShaderEngine = (function () {
       }
     }
 
-    // Remove duplicate uniform declarations & #version / precision directives
+    // Remove duplicate uniform declarations & #version / precision / legacy #extension directives
     const allStrip = inputNames.concat([
       'RENDERSIZE', 'TIME', 'TIMEDELTA', 'FRAMEINDEX', 'PASSINDEX', 'DATE',
       'audioVolume', 'audioBass', 'audioMed', 'audioHigh', 'bpm', 'phase', 'inputImage', 'inputTexture',
     ]);
     for (const u of allStrip) {
-      body = body.replace(new RegExp(`^\\s*uniform\\s+\\w+\\s+${u}\\s*;.*$`, 'gm'), '');
+      const esc = u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      body = body.replace(new RegExp(`^\\s*uniform\\s+(?:(?:lowp|mediump|highp)\\s+)?\\w+\\s+${esc}\\s*(?:=[^;]+)?\\s*;.*$`, 'gm'), '');
     }
     body = body.replace(/^\s*#version\s+.*$/gm, '');
+    body = body.replace(/^\s*#extension\s+GL_OES_standard_derivatives\s*:.*$/gm, '');
     body = body.replace(/^\s*precision\s+(?:lowp|mediump|highp)\s+float\s*;.*$/gm, '');
 
     // GLSL 120 -> ES 300 compatibility rewrites
     body = body.replace(/\bsmoothStep\s*\(/g, 'smoothstep(');
     body = body.replace(/\btexture2D\s*\(/g, 'texture(');
     body = body.replace(/\bgl_FragColor\b/g, 'fragColor');
+
+    // GLSL ES 3.00 reserved keyword guard ('active' is reserved in ES 3.00)
+    const inputSet = new Set(inputNames);
+    if (!inputSet.has('active') && /\bactive\b/.test(body)) {
+      body = body.replace(/\bactive\b/g, '_isf_active');
+    }
+
+    // Disambiguate functions that share a name with an injected/declared uniform (e.g. hueShift)
+    for (const u of allStrip) {
+      const esc = u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const fnDefRe = new RegExp(`\\b(?:void|float|int|bool|vec[234]|mat[234])\\s+${esc}\\s*\\(`);
+      if (fnDefRe.test(body)) {
+        body = body.replace(new RegExp(`\\b${esc}\\s*\\(`, 'g'), `_isf_fn_${u}(`);
+      }
+    }
+
+    // GLSL float % float compatibility (convert float-typed modulo to mod())
+    body = body.replace(/\b(float\s*\([^()]+\))\s*%\s*(\d+\.\d*|\.\d+|\d+\b)/g, (_, a, b) => {
+      const rhs = b.includes('.') ? b : `${b}.0`;
+      return `mod(${a}, ${rhs})`;
+    });
+    body = body.replace(/([a-zA-Z_]\w*(?:\s*\([^()]*\))?)\s*%\s*(\d+\.\d*|\.\d+)/g, 'mod($1, $2)');
+
+    // Safe host alias fallbacks when undeclared in shader body or INPUTS
+    const compatDefs = [];
+    const hasDecl = (id) => inputSet.has(id) || new RegExp(`\\b(?:uniform|const|float|int|vec[234])\\s+${id}\\b`).test(body);
+    if (/\baudioLow\b/.test(body) && !hasDecl('audioLow')) compatDefs.push('#define audioLow audioBass');
+    if (/\baudioMid\b/.test(body) && !hasDecl('audioMid')) compatDefs.push('#define audioMid audioMed');
+    if (/\baudioTreble\b/.test(body) && !hasDecl('audioTreble')) compatDefs.push('#define audioTreble audioHigh');
+    if (/\btime\b/.test(body) && !hasDecl('time') && !/\bfloat\s+time\s*=/.test(body)) compatDefs.push('#define time TIME');
+    if (/\bsaturate\s*\(/.test(body) && !/\bsaturate\s*\([^)]*\)\s*\{/.test(body)) compatDefs.push('#define saturate(x) clamp((x), 0.0, 1.0)');
+
+    // Polyfill common missing helpers when called without definition
+    const polyfills = [];
+    if (/\brgb2hsv\s*\(/.test(body) && !/\bvec3\s+rgb2hsv\s*\(/.test(body)) {
+      polyfills.push(`vec3 rgb2hsv(vec3 c) {
+  vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+  vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+  vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+  float d = q.x - min(q.w, q.y);
+  float e = 1.0e-10;
+  return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+}`);
+    }
+    if (/\bhsv2rgb\s*\(/.test(body) && !/\bvec3\s+hsv2rgb\s*\(/.test(body)) {
+      polyfills.push(`vec3 hsv2rgb(vec3 c) {
+  vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+  vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+  return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+}`);
+    }
+    if (/\brot\s*\(/.test(body) && !/\bmat2\s+rot\s*\(/.test(body)) {
+      polyfills.push(`mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }`);
+    }
 
     // Wrap void main() for blackCut, outputGain, hueShift post-adjust
     let hasMain = /\bvoid\s+main\s*\(\s*(?:void\s*)?\)/.test(body);
@@ -864,7 +984,9 @@ uniform sampler2D u_inputTex;
 #define IMG_PIXEL(s, c) texture(u_inputTex, clamp((c) / max(u_resolution, vec2(1.0)), vec2(0.0), vec2(1.0)))
 #define IMG_THIS_PIXEL(s) texture(u_inputTex, v_uv)
 #define IMG_THIS_NORM_PIXEL(s) texture(u_inputTex, v_uv)
+${compatDefs.join('\n')}
 ${uniformDecls.join('\n')}
+${polyfills.join('\n')}
 `;
 
     const footer = hasMain ? `
@@ -1122,9 +1244,126 @@ void main() {
       this.fboFb = [this._makeFbo(w, h), this._makeFbo(w, h)];
     }
 
+    _buildMediaParams(type) {
+      const list = [
+        { name: 'Zoom', type: 'float', min: 0.3, max: 3.0, def: 1.0, value: 1.0 },
+        { name: 'Pos X', type: 'float', min: -1.0, max: 1.0, def: 0.0, value: 0.0 },
+        { name: 'Pos Y', type: 'float', min: -1.0, max: 1.0, def: 0.0, value: 0.0 },
+        { name: 'Rotate', type: 'float', min: -180.0, max: 180.0, def: 0.0, value: 0.0 },
+        { name: 'Audio Pulse', type: 'float', min: 0.0, max: 0.35, def: 0.06, value: 0.06 },
+        { name: 'Contrast', type: 'float', min: 0.4, max: 2.2, def: 1.0, value: 1.0 },
+        { name: 'Saturation', type: 'float', min: 0.0, max: 2.5, def: 1.0, value: 1.0 },
+        { name: 'RGB Split', type: 'float', min: 0.0, max: 0.05, def: 0.0, value: 0.0 },
+        { name: 'Mirror', type: 'float', min: 0.0, max: 2.0, def: 0.0, value: 0.0 },
+        { name: 'Luma Key', type: 'float', min: 0.0, max: 0.8, def: 0.0, value: 0.0 },
+      ];
+      if (type === 'video') {
+        list.push(
+          { name: 'Loop In', type: 'float', min: 0.0, max: 0.95, def: 0.0, value: 0.0 },
+          { name: 'Loop Out', type: 'float', min: 0.05, max: 1.0, def: 1.0, value: 1.0 }
+        );
+      }
+      return list;
+    }
+
+    _getMediaParam(slot, name, fallback) {
+      const params = slot.params;
+      if (!params || !params.length) return fallback;
+      for (let i = 0; i < params.length; i++) {
+        if (params[i].name === name) return Number(params[i].value ?? fallback);
+      }
+      return fallback;
+    }
+
+    _detachVideoCallback(slot) {
+      if (slot._rvfcHandle && slot.mediaEl && typeof slot.mediaEl.cancelVideoFrameCallback === 'function') {
+        try { slot.mediaEl.cancelVideoFrameCallback(slot._rvfcHandle); } catch (_) {}
+      }
+      slot._rvfcHandle = null;
+      slot._videoFrameDirty = true;
+      slot._lastVideoTime = -1;
+      slot._autoPaused = false;
+    }
+
+    _attachVideoCallback(slot) {
+      const v = slot.mediaEl;
+      if (!v || typeof v.requestVideoFrameCallback !== 'function') return;
+      const onFrame = () => {
+        if (slot.mediaEl !== v) return;
+        slot._videoFrameDirty = true;
+        slot._rvfcHandle = v.requestVideoFrameCallback(onFrame);
+      };
+      slot._videoFrameDirty = true;
+      slot._rvfcHandle = v.requestVideoFrameCallback(onFrame);
+    }
+
+    _syncMediaVideoState(slot, isVisible) {
+      if (!slot || slot.mediaType !== 'video' || !slot.mediaEl) return;
+      const v = slot.mediaEl;
+      const isFileVideo = !v.srcObject;
+      if (isFileVideo) {
+        if (!isVisible) {
+          if (!v.paused) {
+            try { v.pause(); } catch (_) {}
+            slot._autoPaused = true;
+          }
+          return;
+        }
+        if (slot._autoPaused && !slot.mediaPaused) {
+          slot._autoPaused = false;
+          v.play().catch(() => {});
+        }
+        // Sync deck speed slider to video playbackRate (0.25x - 2.5x)
+        const targetRate = Math.max(0.25, Math.min(2.5, Number(slot.speed ?? 1.0) || 1.0));
+        if (Math.abs((v.playbackRate || 1.0) - targetRate) > 0.02) {
+          try { v.playbackRate = targetRate; } catch (_) {}
+        }
+        // Loop In / Loop Out section clamping
+        const dur = v.duration;
+        if (Number.isFinite(dur) && dur > 0.2) {
+          const loopIn = Math.max(0, Math.min(0.95, this._getMediaParam(slot, 'Loop In', 0.0)));
+          const loopOut = Math.max(loopIn + 0.02, Math.min(1.0, this._getMediaParam(slot, 'Loop Out', 1.0)));
+          if (loopIn > 0.001 || loopOut < 0.999) {
+            const inSec = loopIn * dur;
+            const outSec = loopOut * dur;
+            if (v.currentTime < inSec - 0.05 || v.currentTime >= outSec) {
+              v.currentTime = inSec;
+              slot._videoFrameDirty = true;
+            }
+          }
+        }
+      }
+    }
+
+    _uploadVideoFrameIfNeeded(slot, tex) {
+      const v = slot.mediaEl;
+      if (!v || v.readyState < 2) return;
+      const isStream = Boolean(v.srcObject);
+      const hasRvfc = typeof v.requestVideoFrameCallback === 'function';
+      let needUpload = false;
+      if (hasRvfc) {
+        needUpload = Boolean(slot._videoFrameDirty);
+      } else if (isStream) {
+        needUpload = true;
+      } else {
+        const ct = v.currentTime;
+        if (slot._videoFrameDirty || ct !== slot._lastVideoTime) {
+          slot._lastVideoTime = ct;
+          needUpload = true;
+        }
+      }
+      if (needUpload) {
+        slot._videoFrameDirty = false;
+        const gl = this.gl;
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v);
+      }
+    }
+
     setMediaSource(slotName, opts) {
       const slot = this.slots[slotName];
       if (!slot || slotName === 'FX') return;
+      this._detachVideoCallback(slot);
       if (slot.mediaEl && slot.mediaEl._vjStop) {
         try { slot.mediaEl._vjStop(); } catch (e) {}
       }
@@ -1133,6 +1372,7 @@ void main() {
       slot.error = null;
       slot.file = null;
       slot.rawSource = '';
+      slot.mediaPaused = false;
       if (!opts) {
         slot.id = null;
         slot.mediaType = null;
@@ -1151,7 +1391,12 @@ void main() {
       slot.mediaEl = opts.element || null;
       slot.vizMode = opts.vizMode || null;
       if (opts.opacity !== undefined) slot.opacity = opts.opacity;
-      if (opts.type === 'image' && opts.element) {
+      if (opts.type === 'video' || opts.type === 'image') {
+        slot.params = this._buildMediaParams(opts.type);
+      }
+      if (opts.type === 'video' && opts.element) {
+        this._attachVideoCallback(slot);
+      } else if (opts.type === 'image' && opts.element) {
         const gl = this.gl;
         gl.bindTexture(gl.TEXTURE_2D, this.mediaTex[slotName]);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, opts.element);
@@ -1260,7 +1505,7 @@ void main() {
         console.warn(`[Engine] Failed to compile ${shaderItem.id}:`, err);
         slot.prog = this.progFallback;
         slot.id = shaderItem.id;
-        slot.error = String(err.message || err).slice(0, 200);
+        slot.error = String(err.message || err).slice(0, 1200);
         return slot;
       }
     }
@@ -1324,6 +1569,31 @@ void main() {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.textCanvas);
     }
 
+    _getLoc(prog, name) {
+      let cache = prog._uLocs;
+      if (!cache) {
+        cache = Object.create(null);
+        prog._uLocs = cache;
+      }
+      let loc = cache[name];
+      if (loc === undefined) {
+        loc = this.gl.getUniformLocation(prog, name);
+        cache[name] = loc;
+      }
+      return loc;
+    }
+
+    _cachedHexRgb(hex) {
+      if (!this._hexCache) this._hexCache = Object.create(null);
+      const k = hex || '#000000';
+      let v = this._hexCache[k];
+      if (!v) {
+        v = hexToRgb01(k);
+        this._hexCache[k] = v;
+      }
+      return v;
+    }
+
     _drawSlot(slotName, slot, targetFbo, inputTex, dt, beatPhase) {
       const gl = this.gl;
       gl.bindFramebuffer(gl.FRAMEBUFFER, targetFbo.fbo);
@@ -1332,24 +1602,34 @@ void main() {
       // Handle Non-Shader Live Media / Audio Visualizer Sources!
       if (slot.mediaType && slotName !== 'FX') {
         const mTex = this.mediaTex[slotName];
-        if (slot.mediaType === 'video' && slot.mediaEl && slot.mediaEl.readyState >= 2) {
-          gl.bindTexture(gl.TEXTURE_2D, mTex);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, slot.mediaEl);
+        if (slot.mediaType === 'video' && slot.mediaEl) {
+          this._syncMediaVideoState(slot, true);
+          this._uploadVideoFrameIfNeeded(slot, mTex);
         } else if (slot.mediaType === 'viz' && this.audioViz[slotName]) {
           const vizCanvas = this.audioViz[slotName].draw(slot.vizMode, this.freqBins, this.state.audio, this.state.bpm, this._masterTime);
           gl.bindTexture(gl.TEXTURE_2D, mTex);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, vizCanvas);
         }
-        gl.useProgram(this.progMedia);
-        const u = (n) => gl.getUniformLocation(this.progMedia, n);
+        const progM = this.progMedia;
+        gl.useProgram(progM);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, mTex);
-        gl.uniform1i(u('u_mediaTex'), 0);
-        gl.uniform1f(u('u_blackCut'), slot.blackCut ?? 0.0);
-        gl.uniform1f(u('u_gain'), slot.gain ?? 1.0);
-        gl.uniform1f(u('u_hueShift'), slot.hueShift ?? 0.0);
-        gl.uniform1f(u('u_audioBass'), this.state.audio.bass);
-        gl.uniform1f(u('u_mediaFlipY'), 1.0);
+        gl.uniform1i(this._getLoc(progM, 'u_mediaTex'), 0);
+        gl.uniform1f(this._getLoc(progM, 'u_blackCut'), slot.blackCut ?? 0.0);
+        gl.uniform1f(this._getLoc(progM, 'u_gain'), slot.gain ?? 1.0);
+        gl.uniform1f(this._getLoc(progM, 'u_hueShift'), slot.hueShift ?? 0.0);
+        gl.uniform1f(this._getLoc(progM, 'u_audioBass'), this.state.audio.bass);
+        gl.uniform1f(this._getLoc(progM, 'u_mediaFlipY'), 1.0);
+        gl.uniform1f(this._getLoc(progM, 'u_mediaZoom'), this._getMediaParam(slot, 'Zoom', 1.0));
+        gl.uniform1f(this._getLoc(progM, 'u_mediaPosX'), this._getMediaParam(slot, 'Pos X', 0.0));
+        gl.uniform1f(this._getLoc(progM, 'u_mediaPosY'), this._getMediaParam(slot, 'Pos Y', 0.0));
+        gl.uniform1f(this._getLoc(progM, 'u_mediaRot'), this._getMediaParam(slot, 'Rotate', 0.0) * 0.0174532925);
+        gl.uniform1f(this._getLoc(progM, 'u_mediaPulse'), this._getMediaParam(slot, 'Audio Pulse', 0.06));
+        gl.uniform1f(this._getLoc(progM, 'u_mediaContrast'), this._getMediaParam(slot, 'Contrast', 1.0));
+        gl.uniform1f(this._getLoc(progM, 'u_mediaSat'), this._getMediaParam(slot, 'Saturation', 1.0));
+        gl.uniform1f(this._getLoc(progM, 'u_mediaRgbSplit'), this._getMediaParam(slot, 'RGB Split', 0.0));
+        gl.uniform1f(this._getLoc(progM, 'u_mediaMirror'), this._getMediaParam(slot, 'Mirror', 0.0));
+        gl.uniform1f(this._getLoc(progM, 'u_mediaLumaKey'), this._getMediaParam(slot, 'Luma Key', 0.0));
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         return;
       }
@@ -1360,31 +1640,33 @@ void main() {
         return;
       }
       slot.time += dt * (slot.speed ?? 1.0);
-      gl.useProgram(slot.prog);
-      const u = (n) => gl.getUniformLocation(slot.prog, n);
-      gl.uniform2f(u('u_resolution'), this.width, this.height);
-      gl.uniform1f(u('u_time'), slot.time);
-      gl.uniform1f(u('u_deltaTime'), dt);
-      gl.uniform1i(u('u_frame'), this._frame);
-      gl.uniform1f(u('bpm'), this.state.bpm);
-      gl.uniform1f(u('phase'), beatPhase);
-      gl.uniform1f(u('audioVolume'), this.state.audio.volume);
-      gl.uniform1f(u('audioBass'), this.state.audio.bass);
-      gl.uniform1f(u('audioMed'), this.state.audio.mid);
-      gl.uniform1f(u('audioHigh'), this.state.audio.high);
-      gl.uniform1f(u('u_blackCut'), slot.blackCut ?? 0.02);
-      gl.uniform1f(u('u_gain'), slot.gain ?? 1.0);
-      gl.uniform1f(u('u_hueShift'), slot.hueShift ?? 0.0);
+      const prog = slot.prog;
+      gl.useProgram(prog);
+      gl.uniform2f(this._getLoc(prog, 'u_resolution'), this.width, this.height);
+      gl.uniform1f(this._getLoc(prog, 'u_time'), slot.time);
+      gl.uniform1f(this._getLoc(prog, 'u_deltaTime'), dt);
+      gl.uniform1i(this._getLoc(prog, 'u_frame'), this._frame);
+      gl.uniform1f(this._getLoc(prog, 'bpm'), this.state.bpm);
+      gl.uniform1f(this._getLoc(prog, 'phase'), beatPhase);
+      gl.uniform1f(this._getLoc(prog, 'audioVolume'), this.state.audio.volume);
+      gl.uniform1f(this._getLoc(prog, 'audioBass'), this.state.audio.bass);
+      gl.uniform1f(this._getLoc(prog, 'audioMed'), this.state.audio.mid);
+      gl.uniform1f(this._getLoc(prog, 'audioHigh'), this.state.audio.high);
+      gl.uniform1f(this._getLoc(prog, 'u_blackCut'), slot.blackCut ?? 0.02);
+      gl.uniform1f(this._getLoc(prog, 'u_gain'), slot.gain ?? 1.0);
+      gl.uniform1f(this._getLoc(prog, 'u_hueShift'), slot.hueShift ?? 0.0);
 
       if (inputTex) {
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, inputTex);
-        gl.uniform1i(u('u_inputTex'), 0);
+        gl.uniform1i(this._getLoc(prog, 'u_inputTex'), 0);
       }
 
       const au = this.state.audio;
-      for (const p of slot.params) {
-        const loc = u(p.name);
+      const params = slot.params;
+      for (let i = 0; i < params.length; i++) {
+        const p = params[i];
+        const loc = this._getLoc(prog, p.name);
         if (!loc) continue;
         if (p.type === 'bool') {
           gl.uniform1i(loc, p.value ? 1 : 0);
@@ -1393,11 +1675,20 @@ void main() {
           gl.uniform4f(loc, c[0], c[1], c[2], c[3] ?? 1);
         } else {
           let val = Number(p.value);
-          const nl = p.name.toLowerCase();
-          if (nl === 'uaudiolow' || nl === 'uaudiosub' || nl === 'audiobass') val = Math.max(val, au.bass);
-          else if (nl === 'uaudiomid' || nl === 'audiomed') val = Math.max(val, au.mid);
-          else if (nl === 'uaudiohigh' || nl === 'audiohigh') val = Math.max(val, au.high);
-          else if (nl === 'uaudiofft' || nl === 'uaudio' || nl === 'audiopulse') val = Math.max(val, au.volume);
+          let ak = p._audioKey;
+          if (ak === undefined) {
+            const nl = p.name.toLowerCase();
+            if (nl === 'uaudiolow' || nl === 'uaudiosub' || nl === 'audiobass') ak = 1;
+            else if (nl === 'uaudiomid' || nl === 'audiomed') ak = 2;
+            else if (nl === 'uaudiohigh' || nl === 'audiohigh') ak = 3;
+            else if (nl === 'uaudiofft' || nl === 'uaudio' || nl === 'audiopulse') ak = 4;
+            else ak = 0;
+            p._audioKey = ak;
+          }
+          if (ak === 1) val = Math.max(val, au.bass);
+          else if (ak === 2) val = Math.max(val, au.mid);
+          else if (ak === 3) val = Math.max(val, au.high);
+          else if (ak === 4) val = Math.max(val, au.volume);
           gl.uniform1f(loc, val);
         }
       }
@@ -1421,31 +1712,45 @@ void main() {
 
       const beatPhase = (this._masterTime * (this.state.bpm / 60)) % 1.0;
 
-      // 1. Render Deck A & Deck B into FBOs (Shader OR Live Media/Visualizer)
-      this._drawSlot('A', this.slots.A, this.fboA, null, dt, beatPhase);
-      this._drawSlot('B', this.slots.B, this.fboB, null, dt, beatPhase);
+      const slotA = this.slots.A;
+      const slotB = this.slots.B;
+      const hasA = Boolean(slotA.prog || slotA.mediaType);
+      const hasB = Boolean(slotB.prog || slotB.mediaType);
+      const drawA = hasA && slotA.opacity > 0.001;
+      const drawB = hasB && slotB.opacity > 0.001 && (!hasA || this.state.mix > 0.001);
 
-      const hasA = Boolean(this.slots.A.prog || this.slots.A.mediaType);
-      const hasB = Boolean(this.slots.B.prog || this.slots.B.mediaType);
+      // 1. Render only active/visible Decks into FBOs (skip idle/zero-opacity decks to save GPU)
+      if (drawA) {
+        this._drawSlot('A', slotA, this.fboA, null, dt, beatPhase);
+      } else {
+        if (slotA.prog) slotA.time += dt * (slotA.speed ?? 1.0);
+        if (slotA.mediaType === 'video') this._syncMediaVideoState(slotA, false);
+      }
+      if (drawB) {
+        this._drawSlot('B', slotB, this.fboB, null, dt, beatPhase);
+      } else {
+        if (slotB.prog) slotB.time += dt * (slotB.speed ?? 1.0);
+        if (slotB.mediaType === 'video') this._syncMediaVideoState(slotB, false);
+      }
 
       // 2. Composite Pass (Deck A + Deck B -> fboMix)
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboMix.fbo);
       gl.viewport(0, 0, this.width, this.height);
-      gl.useProgram(this.progComposite);
-      const uc = (n) => gl.getUniformLocation(this.progComposite, n);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.fboA.tex); gl.uniform1i(uc('u_texA'), 0);
-      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.fboB.tex); gl.uniform1i(uc('u_texB'), 1);
-      gl.uniform1f(uc('u_hasA'), hasA ? 1.0 : 0.0);
-      gl.uniform1f(uc('u_hasB'), hasB ? 1.0 : 0.0);
-      gl.uniform1f(uc('u_opacityA'), this.slots.A.opacity);
-      gl.uniform1f(uc('u_opacityB'), this.slots.B.opacity);
-      gl.uniform1f(uc('u_mix'), this.state.mix);
-      gl.uniform1i(uc('u_blendMode'), this.state.blendMode);
-      gl.uniform1f(uc('u_lumaKeyB'), this.state.lumaKeyB ? 1.0 : 0.0);
-      gl.uniform1f(uc('u_transparent'), this.state.transparent ? 1.0 : 0.0);
-      gl.uniform1f(uc('u_audioBass'), this.state.audio.bass);
-      gl.uniform1f(uc('u_audioHigh'), this.state.audio.high);
-      gl.uniform1f(uc('u_time'), this._masterTime);
+      const progC = this.progComposite;
+      gl.useProgram(progC);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.fboA.tex); gl.uniform1i(this._getLoc(progC, 'u_texA'), 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.fboB.tex); gl.uniform1i(this._getLoc(progC, 'u_texB'), 1);
+      gl.uniform1f(this._getLoc(progC, 'u_hasA'), drawA ? 1.0 : 0.0);
+      gl.uniform1f(this._getLoc(progC, 'u_hasB'), drawB ? 1.0 : 0.0);
+      gl.uniform1f(this._getLoc(progC, 'u_opacityA'), slotA.opacity);
+      gl.uniform1f(this._getLoc(progC, 'u_opacityB'), slotB.opacity);
+      gl.uniform1f(this._getLoc(progC, 'u_mix'), this.state.mix);
+      gl.uniform1i(this._getLoc(progC, 'u_blendMode'), this.state.blendMode);
+      gl.uniform1f(this._getLoc(progC, 'u_lumaKeyB'), this.state.lumaKeyB ? 1.0 : 0.0);
+      gl.uniform1f(this._getLoc(progC, 'u_transparent'), this.state.transparent ? 1.0 : 0.0);
+      gl.uniform1f(this._getLoc(progC, 'u_audioBass'), this.state.audio.bass);
+      gl.uniform1f(this._getLoc(progC, 'u_audioHigh'), this.state.audio.high);
+      gl.uniform1f(this._getLoc(progC, 'u_time'), this._masterTime);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
       // 2.5 Optional Optical Feedback Trail Pass (ping-pong fboFb)
@@ -1456,13 +1761,13 @@ void main() {
         const nextFbo = this.fboFb[1 - this._fbIdx];
         gl.bindFramebuffer(gl.FRAMEBUFFER, nextFbo.fbo);
         gl.viewport(0, 0, this.width, this.height);
-        gl.useProgram(this.progFeedback);
-        const uf = (n) => gl.getUniformLocation(this.progFeedback, n);
-        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.fboMix.tex); gl.uniform1i(uf('u_curTex'), 0);
-        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, prevFbo.tex); gl.uniform1i(uf('u_prevTex'), 1);
-        gl.uniform1f(uf('u_feedback'), mfx.feedback);
-        gl.uniform1f(uf('u_fbZoom'), mfx.fbZoom);
-        gl.uniform1f(uf('u_fbRot'), mfx.fbRot);
+        const progF = this.progFeedback;
+        gl.useProgram(progF);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.fboMix.tex); gl.uniform1i(this._getLoc(progF, 'u_curTex'), 0);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, prevFbo.tex); gl.uniform1i(this._getLoc(progF, 'u_prevTex'), 1);
+        gl.uniform1f(this._getLoc(progF, 'u_feedback'), mfx.feedback);
+        gl.uniform1f(this._getLoc(progF, 'u_fbZoom'), mfx.fbZoom);
+        gl.uniform1f(this._getLoc(progF, 'u_fbRot'), mfx.fbRot);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         this._fbIdx = 1 - this._fbIdx;
         bgSourceTex = nextFbo.tex;
@@ -1481,101 +1786,105 @@ void main() {
       }
 
       const ovSlot = this.slots.OVERLAY;
-      const ovActive = Boolean(ovSlot && ovSlot.mediaType);
+      const ovActive = Boolean(ovSlot && ovSlot.mediaType && ovSlot.opacity > 0.001);
       if (ovActive) {
         const oTex = this.mediaTex.OVERLAY;
-        if (ovSlot.mediaType === 'video' && ovSlot.mediaEl && ovSlot.mediaEl.readyState >= 2) {
-          gl.bindTexture(gl.TEXTURE_2D, oTex);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ovSlot.mediaEl);
+        if (ovSlot.mediaType === 'video' && ovSlot.mediaEl) {
+          this._syncMediaVideoState(ovSlot, true);
+          this._uploadVideoFrameIfNeeded(ovSlot, oTex);
         } else if (ovSlot.mediaType === 'viz' && this.audioViz.OVERLAY) {
           const vCan = this.audioViz.OVERLAY.draw(ovSlot.vizMode, this.freqBins, this.state.audio, this.state.bpm, this._masterTime);
           gl.bindTexture(gl.TEXTURE_2D, oTex);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, vCan);
         }
+      } else if (ovSlot && ovSlot.mediaType === 'video') {
+        this._syncMediaVideoState(ovSlot, false);
       }
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, this.width, this.height);
-      gl.clearColor(0, 0, 0, this.state.transparent ? 0 : 1);
-      gl.clear(gl.COLOR_BUFFER_BIT);
+      if (this.state.transparent) {
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      }
 
-      gl.useProgram(this.progMaster);
-      const um = (n) => gl.getUniformLocation(this.progMaster, n);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, bgSourceTex); gl.uniform1i(um('u_bgTex'), 0);
-      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.fboFx.tex); gl.uniform1i(um('u_fxTex'), 1);
-      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.textTex); gl.uniform1i(um('u_textTex'), 2);
-      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.logoTex); gl.uniform1i(um('u_logoTex'), 3);
-      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.mediaTex.OVERLAY); gl.uniform1i(um('u_overlayTex'), 4);
-      gl.uniform1f(um('u_overlayEnabled'), ovActive ? 1.0 : 0.0);
-      gl.uniform1f(um('u_overlayOpacity'), ovSlot ? ovSlot.opacity : 0.85);
-      gl.uniform1f(um('u_tonemap'), this.state.tonemap ? 1.0 : 0.0);
-      gl.uniform2f(um('u_resolution'), this.width, this.height);
-      gl.uniform1f(um('u_time'), this._masterTime);
-      gl.uniform1f(um('u_useFx'), useFx ? 1.0 : 0.0);
-      gl.uniform1f(um('u_fxMix'), this.slots.FX.mix);
-      gl.uniform1f(um('u_transparent'), this.state.transparent ? 1.0 : 0.0);
-      gl.uniform1f(um('u_audioBass'), this.state.audio.bass);
-      gl.uniform1f(um('u_audioHigh'), this.state.audio.high);
+      const progMs = this.progMaster;
+      gl.useProgram(progMs);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, bgSourceTex); gl.uniform1i(this._getLoc(progMs, 'u_bgTex'), 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.fboFx.tex); gl.uniform1i(this._getLoc(progMs, 'u_fxTex'), 1);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.textTex); gl.uniform1i(this._getLoc(progMs, 'u_textTex'), 2);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.logoTex); gl.uniform1i(this._getLoc(progMs, 'u_logoTex'), 3);
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.mediaTex.OVERLAY); gl.uniform1i(this._getLoc(progMs, 'u_overlayTex'), 4);
+      gl.uniform1f(this._getLoc(progMs, 'u_overlayEnabled'), ovActive ? 1.0 : 0.0);
+      gl.uniform1f(this._getLoc(progMs, 'u_overlayOpacity'), ovSlot ? ovSlot.opacity : 0.85);
+      gl.uniform1f(this._getLoc(progMs, 'u_tonemap'), this.state.tonemap ? 1.0 : 0.0);
+      gl.uniform2f(this._getLoc(progMs, 'u_resolution'), this.width, this.height);
+      gl.uniform1f(this._getLoc(progMs, 'u_time'), this._masterTime);
+      gl.uniform1f(this._getLoc(progMs, 'u_useFx'), useFx ? 1.0 : 0.0);
+      gl.uniform1f(this._getLoc(progMs, 'u_fxMix'), this.slots.FX.mix);
+      gl.uniform1f(this._getLoc(progMs, 'u_transparent'), this.state.transparent ? 1.0 : 0.0);
+      gl.uniform1f(this._getLoc(progMs, 'u_audioBass'), this.state.audio.bass);
+      gl.uniform1f(this._getLoc(progMs, 'u_audioHigh'), this.state.audio.high);
 
       // Master Post-FX & Calibration
-      gl.uniform1f(um('u_kaleido'), mfx.kaleido);
-      gl.uniform1f(um('u_mirrorX'), mfx.mirrorX ? 1.0 : 0.0);
-      gl.uniform1f(um('u_mirrorY'), mfx.mirrorY ? 1.0 : 0.0);
-      gl.uniform1f(um('u_pixelate'), mfx.pixelate);
-      gl.uniform1f(um('u_scanlines'), mfx.scanlines);
-      gl.uniform1f(um('u_vignette'), mfx.vignette);
-      gl.uniform1f(um('u_brightness'), mfx.brightness);
-      gl.uniform1f(um('u_contrast'), mfx.contrast);
-      gl.uniform1f(um('u_saturation'), mfx.saturation);
-      gl.uniform1f(um('u_masterHue'), mfx.masterHue);
+      gl.uniform1f(this._getLoc(progMs, 'u_kaleido'), mfx.kaleido);
+      gl.uniform1f(this._getLoc(progMs, 'u_mirrorX'), mfx.mirrorX ? 1.0 : 0.0);
+      gl.uniform1f(this._getLoc(progMs, 'u_mirrorY'), mfx.mirrorY ? 1.0 : 0.0);
+      gl.uniform1f(this._getLoc(progMs, 'u_pixelate'), mfx.pixelate);
+      gl.uniform1f(this._getLoc(progMs, 'u_scanlines'), mfx.scanlines);
+      gl.uniform1f(this._getLoc(progMs, 'u_vignette'), mfx.vignette);
+      gl.uniform1f(this._getLoc(progMs, 'u_brightness'), mfx.brightness);
+      gl.uniform1f(this._getLoc(progMs, 'u_contrast'), mfx.contrast);
+      gl.uniform1f(this._getLoc(progMs, 'u_saturation'), mfx.saturation);
+      gl.uniform1f(this._getLoc(progMs, 'u_masterHue'), mfx.masterHue);
 
       // DJ Logo Layer
       const lg = this.state.logo;
-      gl.uniform1f(um('u_logoEnabled'), lg.enabled ? 1.0 : 0.0);
-      gl.uniform1f(um('u_logoOpacity'), lg.opacity);
-      gl.uniform1f(um('u_logoScale'), lg.scale);
-      gl.uniform1f(um('u_logoX'), lg.x);
-      gl.uniform1f(um('u_logoY'), lg.y);
-      gl.uniform1i(um('u_logoMotion'), lg.motion | 0);
-      gl.uniform1f(um('u_logoGlow'), lg.glow);
-      gl.uniform1f(um('u_logoAdd'), lg.addBlend ? 1.0 : 0.0);
-      gl.uniform1i(um('u_logoFit'), (lg.fit ?? 0) | 0);
-      gl.uniform2f(um('u_logoSize'), this._logoNaturalSize.w || 1, this._logoNaturalSize.h || 1);
-      const lkc = hexToRgb01(lg.keyColor || '#00ff00');
-      gl.uniform1i(um('u_logoKeyMode'), (lg.keyMode ?? 0) | 0);
-      gl.uniform3f(um('u_logoKeyColor'), lkc[0], lkc[1], lkc[2]);
-      gl.uniform1f(um('u_logoKeyThreshold'), lg.keyThreshold ?? 0.12);
-      gl.uniform1f(um('u_logoKeySoftness'), lg.keySoftness ?? 0.10);
+      gl.uniform1f(this._getLoc(progMs, 'u_logoEnabled'), lg.enabled ? 1.0 : 0.0);
+      gl.uniform1f(this._getLoc(progMs, 'u_logoOpacity'), lg.opacity);
+      gl.uniform1f(this._getLoc(progMs, 'u_logoScale'), lg.scale);
+      gl.uniform1f(this._getLoc(progMs, 'u_logoX'), lg.x);
+      gl.uniform1f(this._getLoc(progMs, 'u_logoY'), lg.y);
+      gl.uniform1i(this._getLoc(progMs, 'u_logoMotion'), lg.motion | 0);
+      gl.uniform1f(this._getLoc(progMs, 'u_logoGlow'), lg.glow);
+      gl.uniform1f(this._getLoc(progMs, 'u_logoAdd'), lg.addBlend ? 1.0 : 0.0);
+      gl.uniform1i(this._getLoc(progMs, 'u_logoFit'), (lg.fit ?? 0) | 0);
+      gl.uniform2f(this._getLoc(progMs, 'u_logoSize'), this._logoNaturalSize.w || 1, this._logoNaturalSize.h || 1);
+      const lkc = this._cachedHexRgb(lg.keyColor || '#00ff00');
+      gl.uniform1i(this._getLoc(progMs, 'u_logoKeyMode'), (lg.keyMode ?? 0) | 0);
+      gl.uniform3f(this._getLoc(progMs, 'u_logoKeyColor'), lkc[0], lkc[1], lkc[2]);
+      gl.uniform1f(this._getLoc(progMs, 'u_logoKeyThreshold'), lg.keyThreshold ?? 0.12);
+      gl.uniform1f(this._getLoc(progMs, 'u_logoKeySoftness'), lg.keySoftness ?? 0.10);
 
       const pf = this.state.perf;
-      gl.uniform1f(um('u_blackout'), pf.blackout ? 1.0 : 0.0);
-      gl.uniform1f(um('u_flash'), pf.flash);
-      gl.uniform1f(um('u_strobe'), pf.strobe ? 1.0 : 0.0);
-      gl.uniform1f(um('u_invert'), pf.invert ? 1.0 : 0.0);
-      gl.uniform1f(um('u_masterGlitch'), pf.glitch);
-      gl.uniform1f(um('u_masterChroma'), pf.chroma);
+      gl.uniform1f(this._getLoc(progMs, 'u_blackout'), pf.blackout ? 1.0 : 0.0);
+      gl.uniform1f(this._getLoc(progMs, 'u_flash'), pf.flash);
+      gl.uniform1f(this._getLoc(progMs, 'u_strobe'), pf.strobe ? 1.0 : 0.0);
+      gl.uniform1f(this._getLoc(progMs, 'u_invert'), pf.invert ? 1.0 : 0.0);
+      gl.uniform1f(this._getLoc(progMs, 'u_masterGlitch'), pf.glitch);
+      gl.uniform1f(this._getLoc(progMs, 'u_masterChroma'), pf.chroma);
       if (pf.flash > 0.001) pf.flash = Math.max(0, pf.flash - dt * 3.5);
 
       const tc = this.state.text;
-      const mc = hexToRgb01(tc.mainColor);
-      const ac = hexToRgb01(tc.accentColor);
-      gl.uniform1f(um('u_textEnabled'), tc.enabled ? 1.0 : 0.0);
-      gl.uniform1f(um('u_textOpacity'), tc.opacity);
-      gl.uniform1i(um('u_textStyle'), tc.style | 0);
-      gl.uniform1i(um('u_textMotion'), tc.motion | 0);
-      gl.uniform3f(um('u_textMain'), mc[0], mc[1], mc[2]);
-      gl.uniform3f(um('u_textAccent'), ac[0], ac[1], ac[2]);
-      gl.uniform1f(um('u_textExtrude'), tc.extrude);
-      gl.uniform1f(um('u_textGodRays'), tc.godRays);
-      gl.uniform1f(um('u_textChroma'), tc.chroma);
-      gl.uniform1f(um('u_textBloom'), tc.bloom);
-      gl.uniform1f(um('u_textGlitch'), tc.glitch);
-      gl.uniform1f(um('u_textTiltX'), tc.tiltX);
-      gl.uniform1f(um('u_textTiltY'), tc.tiltY);
-      gl.uniform1f(um('u_textSpeed'), tc.speed);
-      gl.uniform1f(um('u_textAmp'), tc.amp);
-      gl.uniform1f(um('u_textOutline'), tc.outline);
-      gl.uniform1f(um('u_textAudio'), tc.audioReact);
+      const mc = this._cachedHexRgb(tc.mainColor);
+      const ac = this._cachedHexRgb(tc.accentColor);
+      gl.uniform1f(this._getLoc(progMs, 'u_textEnabled'), tc.enabled ? 1.0 : 0.0);
+      gl.uniform1f(this._getLoc(progMs, 'u_textOpacity'), tc.opacity);
+      gl.uniform1i(this._getLoc(progMs, 'u_textStyle'), tc.style | 0);
+      gl.uniform1i(this._getLoc(progMs, 'u_textMotion'), tc.motion | 0);
+      gl.uniform3f(this._getLoc(progMs, 'u_textMain'), mc[0], mc[1], mc[2]);
+      gl.uniform3f(this._getLoc(progMs, 'u_textAccent'), ac[0], ac[1], ac[2]);
+      gl.uniform1f(this._getLoc(progMs, 'u_textExtrude'), tc.extrude);
+      gl.uniform1f(this._getLoc(progMs, 'u_textGodRays'), tc.godRays);
+      gl.uniform1f(this._getLoc(progMs, 'u_textChroma'), tc.chroma);
+      gl.uniform1f(this._getLoc(progMs, 'u_textBloom'), tc.bloom);
+      gl.uniform1f(this._getLoc(progMs, 'u_textGlitch'), tc.glitch);
+      gl.uniform1f(this._getLoc(progMs, 'u_textTiltX'), tc.tiltX);
+      gl.uniform1f(this._getLoc(progMs, 'u_textTiltY'), tc.tiltY);
+      gl.uniform1f(this._getLoc(progMs, 'u_textSpeed'), tc.speed);
+      gl.uniform1f(this._getLoc(progMs, 'u_textAmp'), tc.amp);
+      gl.uniform1f(this._getLoc(progMs, 'u_textOutline'), tc.outline);
+      gl.uniform1f(this._getLoc(progMs, 'u_textAudio'), tc.audioReact);
 
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
