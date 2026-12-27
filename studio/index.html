@@ -2125,10 +2125,17 @@
   }
   .master-sliders-grid.is-knob-mode,
   .text-param-list.is-knob-mode {
-    display: flex !important;
-    flex-wrap: wrap !important;
-    gap: 6px 8px !important;
-    align-items: flex-start;
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)) !important;
+    flex-direction: row !important;
+    gap: 8px 6px !important;
+    align-items: start !important;
+    justify-items: center !important;
+    width: 100% !important;
+  }
+  .fx-dock .text-param-list.is-knob-mode {
+    grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)) !important;
+    gap: 6px 4px !important;
   }
   .is-knob-mode .text-param-row {
     display: flex !important;
@@ -2141,6 +2148,11 @@
     border: none !important;
     border-radius: 0 !important;
     box-shadow: none !important;
+    width: 100%;
+    max-width: 66px;
+    min-width: 0;
+  }
+  .deck-param-card.is-knob-mode .text-param-row {
     flex: 0 0 auto;
     width: 54px;
     min-width: 50px;
@@ -2590,6 +2602,26 @@
       </div>
       <button id="btnSnap" class="sm" title="プレビューをPNG保存">📷 PNG</button>
       <button id="btnOpenRemote" class="sm" title="スマホ/タブレット用リモコン画面を開く">📱 Remote</button>
+    </div>
+    <div class="top-group" role="group" aria-label="パフォーマンス制御">
+      <select id="perfPresetSel" class="sm" title="パフォーマンスプリセット (ECO: 低スペックPC向け 30fps/DPR1.0 / DEFAULT: 60fps / HIGH: 120fps)" style="padding:3px 6px;font-size:11.5px;height:27px;">
+        <option value="eco">🌿 ECO</option>
+        <option value="default" selected>⚖ DEFAULT</option>
+        <option value="high">⚡ HIGH</option>
+        <option value="custom">⚙ CUSTOM</option>
+      </select>
+      <select id="targetFpsSel" class="sm" title="ライブプレビュー上限FPS (Offline録画には影響しません)" style="padding:3px 6px;font-size:11.5px;height:27px;">
+        <option value="24">24 fps</option>
+        <option value="25">25 fps</option>
+        <option value="30">30 fps</option>
+        <option value="45">45 fps</option>
+        <option value="60" selected>60 fps</option>
+        <option value="75">75 fps</option>
+        <option value="90">90 fps</option>
+        <option value="120">120 fps</option>
+        <option value="0">Max</option>
+      </select>
+      <button id="btnEcoToggle" type="button" class="sm" title="ワンタップ ECO モード切替 (30fps / DPR 1.0 / FFT 1024 / Feedback OFF)" aria-pressed="false">🌿 ECO</button>
     </div>
   </div>
 </header>
@@ -3549,10 +3581,37 @@ YUGEN</textarea>
   let exportActive = false;
   let mainRafId = 0;
 
+  const STORAGE_TARGET_FPS = 'kiwami_vj_deck_target_fps';
+  const STORAGE_PERF_PRESET = 'kiwami_vj_deck_perf_preset';
+  const PERF_PRESETS = {
+    eco: { fps: 30, dprCap: 1.0, fftSize: 1024, disableFeedback: true },
+    default: { fps: 60, dprCap: 1.5, fftSize: 2048, disableFeedback: false },
+    high: { fps: 120, dprCap: 2.0, fftSize: 2048, disableFeedback: false },
+  };
+  let perfPreset = 'default';
+  let targetFps = 60;
+  let perfDprCap = 1.5;
+  try {
+    const savedPreset = localStorage.getItem(STORAGE_PERF_PRESET);
+    if (savedPreset && (PERF_PRESETS[savedPreset] || savedPreset === 'custom')) {
+      perfPreset = savedPreset;
+      if (PERF_PRESETS[savedPreset]) {
+        targetFps = PERF_PRESETS[savedPreset].fps;
+        perfDprCap = PERF_PRESETS[savedPreset].dprCap;
+      }
+    }
+    const savedFps = localStorage.getItem(STORAGE_TARGET_FPS);
+    if (savedFps !== null && savedFps !== '') {
+      const parsedFps = parseInt(savedFps, 10);
+      if (Number.isFinite(parsedFps) && parsedFps >= 0) targetFps = parsedFps;
+    }
+  } catch (_) {}
+
   function fitPreview() {
     if (exportActive) return;
     const rect = canvas.parentElement.getBoundingClientRect();
-    engine.resize(Math.max(640, Math.round(rect.width * devicePixelRatio * 0.72)), Math.max(360, Math.round(rect.height * devicePixelRatio * 0.72)));
+    const dpr = Math.min(window.devicePixelRatio || 1, perfDprCap);
+    engine.resize(Math.max(640, Math.round(rect.width * dpr * 0.72)), Math.max(360, Math.round(rect.height * dpr * 0.72)));
   }
   fitPreview();
   window.addEventListener('resize', fitPreview);
@@ -10291,13 +10350,25 @@ YUGEN</textarea>
   let lastBassM = -1, lastMidM = -1, lastHighM = -1, lastFpsStr = '';
 
   let prevFrameNow = 0;
+  let lastRenderTs = 0;
   function loop(now) {
     if (exportActive) {
       mainRafId = 0;
       return;
     }
     mainRafId = requestAnimationFrame(loop);
-    if (prevFrameNow > 0 && (now - prevFrameNow) > 24) {
+    if (targetFps > 0) {
+      const minFrameMs = 1000 / targetFps;
+      if (lastRenderTs > 0 && (now - lastRenderTs) < minFrameMs * 0.96) {
+        return;
+      }
+      lastRenderTs = lastRenderTs > 0
+        ? (now - lastRenderTs > minFrameMs * 2.5 ? now : lastRenderTs + minFrameMs)
+        : now;
+    } else {
+      lastRenderTs = now;
+    }
+    if (prevFrameNow > 0 && (now - prevFrameNow) > 24 && (targetFps === 0 || targetFps >= 50)) {
       markThumbBusy(220);
     }
     prevFrameNow = now;
@@ -10407,6 +10478,92 @@ YUGEN</textarea>
         fpsBadge.textContent = nextFpsStr;
       }
     }
+  }
+
+  const perfPresetSelEl = document.getElementById('perfPresetSel');
+  const targetFpsSelEl = document.getElementById('targetFpsSel');
+  const btnEcoToggleEl = document.getElementById('btnEcoToggle');
+
+  function syncPerfUI() {
+    if (perfPresetSelEl) perfPresetSelEl.value = perfPreset;
+    if (targetFpsSelEl) {
+      const fpsStr = String(targetFps);
+      if ([...targetFpsSelEl.options].some((o) => o.value === fpsStr)) {
+        targetFpsSelEl.value = fpsStr;
+      }
+    }
+    if (btnEcoToggleEl) {
+      const isEco = perfPreset === 'eco';
+      btnEcoToggleEl.classList.toggle('active', isEco);
+      btnEcoToggleEl.classList.toggle('ok', isEco);
+      btnEcoToggleEl.setAttribute('aria-pressed', String(isEco));
+    }
+  }
+
+  function applyPerfPreset(nextPreset, opts = {}) {
+    const cfg = PERF_PRESETS[nextPreset];
+    if (!cfg) return;
+    perfPreset = nextPreset;
+    targetFps = cfg.fps;
+    perfDprCap = cfg.dprCap;
+    lastRenderTs = 0;
+    try {
+      localStorage.setItem(STORAGE_PERF_PRESET, perfPreset);
+      localStorage.setItem(STORAGE_TARGET_FPS, String(targetFps));
+    } catch (_) {}
+    if (MK && MK.setVizParams) {
+      MK.setVizParams({ fftSize: cfg.fftSize });
+      const fftSel = document.getElementById('vizFftSize');
+      if (fftSel) fftSel.value = String(cfg.fftSize);
+      if (typeof window._vjApplyAnalyserFftSize === 'function') {
+        window._vjApplyAnalyserFftSize(cfg.fftSize);
+      }
+    }
+    if (opts.applyFeedback !== false && cfg.disableFeedback && engine.state.masterFx.feedback > 0) {
+      engine.state.masterFx.feedback = 0;
+      syncMfxUI();
+    }
+    fitPreview();
+    syncPerfUI();
+  }
+
+  if (perfPresetSelEl) {
+    perfPresetSelEl.addEventListener('change', () => {
+      const val = perfPresetSelEl.value;
+      if (PERF_PRESETS[val]) {
+        applyPerfPreset(val);
+      } else {
+        perfPreset = 'custom';
+        try { localStorage.setItem(STORAGE_PERF_PRESET, 'custom'); } catch (_) {}
+        syncPerfUI();
+      }
+    });
+  }
+  if (targetFpsSelEl) {
+    targetFpsSelEl.addEventListener('change', () => {
+      const nextFps = parseInt(targetFpsSelEl.value, 10);
+      targetFps = Number.isFinite(nextFps) && nextFps >= 0 ? nextFps : 60;
+      lastRenderTs = 0;
+      const matched = Object.entries(PERF_PRESETS).find(([, c]) => c.fps === targetFps);
+      if (perfPreset !== 'custom' && (!PERF_PRESETS[perfPreset] || PERF_PRESETS[perfPreset].fps !== targetFps)) {
+        perfPreset = matched && perfPreset === 'eco' && targetFps === 30 ? 'eco' : 'custom';
+      }
+      try {
+        localStorage.setItem(STORAGE_TARGET_FPS, String(targetFps));
+        localStorage.setItem(STORAGE_PERF_PRESET, perfPreset);
+      } catch (_) {}
+      syncPerfUI();
+    });
+  }
+  if (btnEcoToggleEl) {
+    btnEcoToggleEl.addEventListener('click', () => {
+      applyPerfPreset(perfPreset === 'eco' ? 'default' : 'eco');
+    });
+  }
+  if (perfPreset === 'eco') {
+    applyPerfPreset('eco', { applyFeedback: true });
+  } else {
+    syncPerfUI();
   }
 
   syncTextUIFromState();
