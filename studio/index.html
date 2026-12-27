@@ -2246,6 +2246,115 @@
   .vj-knob-pct {
     display: none !important;
   }
+  .vj-knob-mod-arc {
+    fill: none;
+    stroke: var(--mod-color, #00e5ff);
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    opacity: 0;
+    pointer-events: none;
+    filter: drop-shadow(0 0 3px var(--mod-color, rgba(0, 229, 255, 0.7)));
+  }
+  .text-param-row[data-mod-band="L"] { --mod-color: #00e5ff; }
+  .text-param-row[data-mod-band="M"] { --mod-color: #ff4fa3; }
+  .text-param-row[data-mod-band="H"] { --mod-color: #fbbf24; }
+  .text-param-row[data-mod-band="L"] .vj-knob-mod-arc,
+  .text-param-row[data-mod-band="M"] .vj-knob-mod-arc,
+  .text-param-row[data-mod-band="H"] .vj-knob-mod-arc {
+    opacity: 0.85;
+  }
+  .vj-knob-mod-dot {
+    position: absolute;
+    bottom: -1px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 7px;
+    height: 7px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(148, 163, 184, 0.45);
+    background: rgba(15, 23, 42, 0.85);
+    cursor: pointer;
+    opacity: 0.55;
+    transition: transform 120ms ease, opacity 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+    z-index: 2;
+  }
+  .vj-knob-wrap:hover .vj-knob-mod-dot,
+  .text-param-row[data-mod-band="L"] .vj-knob-mod-dot,
+  .text-param-row[data-mod-band="M"] .vj-knob-mod-dot,
+  .text-param-row[data-mod-band="H"] .vj-knob-mod-dot {
+    opacity: 1;
+  }
+  .text-param-row[data-mod-band="L"] .vj-knob-mod-dot,
+  .text-param-row[data-mod-band="M"] .vj-knob-mod-dot,
+  .text-param-row[data-mod-band="H"] .vj-knob-mod-dot {
+    background: var(--mod-color, #00e5ff);
+    border-color: #ffffff;
+    box-shadow: 0 0 6px var(--mod-color, #00e5ff);
+  }
+  .vj-knob-mod-dot:hover {
+    transform: translateX(-50%) scale(1.35);
+  }
+  .vj-knob-mod-popover {
+    position: fixed;
+    z-index: 100001;
+    min-width: 174px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(8, 12, 24, 0.97);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72);
+    color: #e2e8f0;
+    font-size: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .vj-knob-mod-pop-title {
+    font-size: 10px;
+    font-weight: 700;
+    color: #94a3b8;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .vj-knob-mod-bands {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+  .vj-knob-mod-band-btn {
+    padding: 4px 0;
+    border-radius: 5px;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    background: rgba(15, 23, 42, 0.85);
+    color: #cbd5e1;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .vj-knob-mod-band-btn.is-active[data-band="OFF"] { border-color: #94a3b8; color: #f8fafc; background: rgba(51, 65, 85, 0.85); }
+  .vj-knob-mod-band-btn.is-active[data-band="L"] { border-color: #00e5ff; color: #00e5ff; background: rgba(0, 229, 255, 0.14); }
+  .vj-knob-mod-band-btn.is-active[data-band="M"] { border-color: #ff4fa3; color: #ff4fa3; background: rgba(255, 79, 163, 0.14); }
+  .vj-knob-mod-band-btn.is-active[data-band="H"] { border-color: #fbbf24; color: #fbbf24; background: rgba(251, 191, 36, 0.14); }
+  .vj-knob-mod-depth-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .vj-knob-mod-depth-row input[type="range"] {
+    flex: 1;
+    min-width: 78px;
+    accent-color: #38bdf8;
+  }
+  .vj-knob-mod-depth-val {
+    width: 36px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    color: #f8fafc;
+  }
   .is-knob-mode .deck-param-bool-row {
     order: 50;
     margin-left: auto;
@@ -3115,6 +3224,15 @@ YUGEN</textarea>
         </h3>
         <div class="viz-toggle-row">
           <label><input type="checkbox" id="vizBpmSync" checked> BPM Sync / Beat Pulse</label>
+        </div>
+        <div class="viz-select-row">
+          <span class="tp-label">FFT Size</span>
+          <select id="vizFftSize">
+            <option value="512">512 (Fast)</option>
+            <option value="1024">1024</option>
+            <option value="2048" selected>2048 (Precision)</option>
+            <option value="4096">4096 (Ultra)</option>
+          </select>
         </div>
         <div class="text-param-list" id="vizGroupAudio"></div>
       </div>
@@ -4779,6 +4897,7 @@ YUGEN</textarea>
 
     const applyValue = (raw, { updateText = true, broadcast = true } = {}) => {
       const v = clampRound(raw);
+      rangeEl._vjBaseValue = v;
       setValue(v);
       rangeEl.value = v;
       setRangeFillVar(rangeEl, min, max, v);
@@ -4787,6 +4906,9 @@ YUGEN</textarea>
       if (broadcast) broadcastFullSnapshot();
       return v;
     };
+    rangeEl._vjSetValueDirect = setValue;
+    rangeEl._vjGetValueDirect = getValue;
+    rangeEl._vjBaseValue = Number(getValue()) || 0;
     setRangeFillVar(rangeEl, min, max, Number(getValue()) || 0);
 
     rangeEl.oninput = () => {
@@ -5782,10 +5904,22 @@ YUGEN</textarea>
     if (!MK || !MK.getVizParams) return;
     const p = MK.getVizParams();
     const bpmCb = document.getElementById('vizBpmSync');
+    const fftSel = document.getElementById('vizFftSize');
     const colSel = document.getElementById('vizColorMode');
     if (bpmCb) {
       bpmCb.checked = Boolean(p.bpmSync);
       bpmCb.onchange = () => { MK.setVizParams({ bpmSync: bpmCb.checked }); saveVizParams(); };
+    }
+    if (fftSel) {
+      fftSel.value = String(p.fftSize || 2048);
+      fftSel.onchange = () => {
+        const nextFft = parseInt(fftSel.value, 10) || 2048;
+        MK.setVizParams({ fftSize: nextFft });
+        saveVizParams();
+        if (typeof window._vjApplyAnalyserFftSize === 'function') {
+          window._vjApplyAnalyserFftSize(nextFft);
+        }
+      };
     }
     if (colSel) {
       colSel.value = p.colorMode || 'cyan';
@@ -8306,6 +8440,7 @@ YUGEN</textarea>
       const v = Number(rawVal) || 0;
       if (rEl) {
         rEl.value = v;
+        rEl._vjBaseValue = v;
         setRangeFillVar(rEl, min, max, v);
       }
       if (nEl && document.activeElement !== nEl) {
@@ -10003,12 +10138,23 @@ YUGEN</textarea>
   document.getElementById('btnBpmHalf').onclick = () => { engine.state.bpm = Math.max(60, Math.round(engine.state.bpm / 2)); document.getElementById('bpmInput').value = engine.state.bpm; };
   document.getElementById('btnBpmDouble').onclick = () => { engine.state.bpm = Math.min(220, Math.round(engine.state.bpm * 2)); document.getElementById('bpmInput').value = engine.state.bpm; };
 
-  let audioCtx = null, analyser = null, freqData = null, audioMode = 'sim', audioSourceKind = 'sim';
+  let audioCtx = null, analyser = null, freqData = null, timeData = null, audioMode = 'sim', audioSourceKind = 'sim';
+  function applyAnalyserFftSize(nextSize) {
+    if (!analyser) return;
+    const valid = [512, 1024, 2048, 4096].includes(nextSize) ? nextSize : 2048;
+    analyser.fftSize = valid;
+    freqData = new Uint8Array(analyser.frequencyBinCount);
+    timeData = new Float32Array(analyser.fftSize);
+    engine.freqBins = freqData;
+    engine.timeDomain = timeData;
+  }
+  window._vjApplyAnalyserFftSize = applyAnalyserFftSize;
+
   function updateVizAudioSourceBadge() {
     const badge = document.getElementById('vizAudioSrcBadge');
     if (!badge) return;
-    const labelMap = { sim: 'SIM', mic: 'MIC', sys: 'SYS', off: 'OFF' };
-    badge.textContent = labelMap[audioSourceKind] || 'SIM';
+    const labelMap = { sim: 'Sim (擬似波形)', mic: 'Mic', sys: 'System', off: 'OFF' };
+    badge.textContent = labelMap[audioSourceKind] || 'Sim (擬似波形)';
     badge.classList.toggle('is-live', audioSourceKind === 'mic' || audioSourceKind === 'sys');
     badge.classList.toggle('is-off', audioSourceKind === 'off');
   }
@@ -10017,10 +10163,14 @@ YUGEN</textarea>
       const stream = useDisplay ? await navigator.mediaDevices.getDisplayMedia({ audio: true, video: true }) : await navigator.mediaDevices.getUserMedia({ audio: true });
       audioCtx = new AudioContext();
       const src = audioCtx.createMediaStreamSource(stream);
-      analyser = audioCtx.createAnalyser(); analyser.fftSize = 256;
+      analyser = audioCtx.createAnalyser();
+      analyser.smoothingTimeConstant = 0.25;
+      analyser.minDecibels = -80;
+      analyser.maxDecibels = 0;
+      const reqFft = Number(MK?.getVizParams?.().fftSize) || 2048;
       src.connect(analyser);
-      freqData = new Uint8Array(analyser.frequencyBinCount);
-      engine.freqBins = freqData;
+      engine.sampleRate = audioCtx.sampleRate || 48000;
+      applyAnalyserFftSize(reqFft);
       audioMode = 'live';
       audioSourceKind = useDisplay ? 'sys' : 'mic';
       updateVizAudioSourceBadge();
@@ -10172,13 +10322,19 @@ YUGEN</textarea>
     const au = engine.state.audio;
     if (audioMode === 'live' && analyser && freqData) {
       analyser.getByteFrequencyData(freqData);
+      if (timeData) analyser.getFloatTimeDomainData(timeData);
+      const nyquist = (audioCtx ? audioCtx.sampleRate : 48000) * 0.5;
+      const binHz = nyquist / freqData.length;
+      const bLowEnd = Math.max(2, Math.min(freqData.length - 1, Math.round(250 / binHz)));
+      const bMidEnd = Math.max(bLowEnd + 1, Math.min(freqData.length - 1, Math.round(4000 / binHz)));
+      const bHighEnd = Math.max(bMidEnd + 1, Math.min(freqData.length - 1, Math.round(16000 / binHz)));
       let s0 = 0, s1 = 0, s2 = 0;
-      for (let i = 0; i < 8; i++) s0 += freqData[i];
-      for (let i = 8; i < 36; i++) s1 += freqData[i];
-      for (let i = 36; i < 96; i++) s2 += freqData[i];
-      au.bass = Math.min(1, (s0 / (8 * 255)) * 1.4);
-      au.mid = Math.min(1, (s1 / (28 * 255)) * 1.3);
-      au.high = Math.min(1, (s2 / (60 * 255)) * 1.5);
+      for (let i = 1; i < bLowEnd; i++) s0 += freqData[i];
+      for (let i = bLowEnd; i < bMidEnd; i++) s1 += freqData[i];
+      for (let i = bMidEnd; i < bHighEnd; i++) s2 += freqData[i];
+      au.bass = Math.min(1, (s0 / (Math.max(1, bLowEnd - 1) * 255)) * 1.4);
+      au.mid = Math.min(1, (s1 / (Math.max(1, bMidEnd - bLowEnd) * 255)) * 1.35);
+      au.high = Math.min(1, (s2 / (Math.max(1, bHighEnd - bMidEnd) * 255)) * 1.5);
       au.volume = (au.bass + au.mid + au.high) * 0.3333333;
     } else if (audioMode === 'sim') {
       au.bass = Math.pow(Math.max(0, 1.0 - beatPhase * 2.8), 2.2);
@@ -10232,6 +10388,10 @@ YUGEN</textarea>
         const pulse = 0.85 + 0.55 * (1.0 - beatPhase);
         mixBpmSyncDot.style.transform = `scale(${pulse.toFixed(2)})`;
       }
+    }
+
+    if (typeof window._vjTickAudioMod === 'function') {
+      window._vjTickAudioMod(au);
     }
 
     engine.render(now);
@@ -10354,6 +10514,105 @@ YUGEN</textarea>
   }
 
   let activeNumPopupClose = null;
+  let activeModPopoverClose = null;
+
+  const knobModMap = new Map();
+  const linkedModEntries = new Set();
+  window._vjKnobModMap = knobModMap;
+  window._vjLinkedModEntries = linkedModEntries;
+
+  window._vjOpenKnobModPopover = (anchorEl, entry, applyModState) => {
+    if (activeModPopoverClose) activeModPopoverClose();
+    const pop = document.createElement('div');
+    pop.className = 'vj-knob-mod-popover';
+    pop.innerHTML = `
+      <div class="vj-knob-mod-pop-title">AUDIO MOD: ${entry.labelText}</div>
+      <div class="vj-knob-mod-bands">
+        <button type="button" class="vj-knob-mod-band-btn" data-band="OFF">OFF</button>
+        <button type="button" class="vj-knob-mod-band-btn" data-band="L">L</button>
+        <button type="button" class="vj-knob-mod-band-btn" data-band="M">M</button>
+        <button type="button" class="vj-knob-mod-band-btn" data-band="H">H</button>
+      </div>
+      <div class="vj-knob-mod-depth-row">
+        <span>Depth</span>
+        <input type="range" min="-1" max="1" step="0.05" value="${entry.depth}">
+        <span class="vj-knob-mod-depth-val">${entry.depth >= 0 ? '+' : ''}${entry.depth.toFixed(2)}</span>
+      </div>
+    `;
+
+    const bandBtns = [...pop.querySelectorAll('.vj-knob-mod-band-btn')];
+    const depthRange = pop.querySelector('input[type="range"]');
+    const depthValEl = pop.querySelector('.vj-knob-mod-depth-val');
+
+    const syncPop = () => {
+      bandBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.band === entry.band));
+      depthRange.value = String(entry.depth);
+      depthValEl.textContent = `${entry.depth >= 0 ? '+' : ''}${entry.depth.toFixed(2)}`;
+    };
+    syncPop();
+
+    bandBtns.forEach((b) => {
+      b.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        applyModState(b.dataset.band, entry.depth);
+        syncPop();
+      });
+    });
+    depthRange.addEventListener('input', (ev) => {
+      ev.stopPropagation();
+      const d = parseFloat(depthRange.value);
+      if (entry.band === 'OFF') applyModState('L', d);
+      else applyModState(entry.band, d);
+      syncPop();
+    });
+
+    document.body.appendChild(pop);
+    const rect = anchorEl.getBoundingClientRect();
+    const pw = pop.offsetWidth || 180;
+    const ph = pop.offsetHeight || 96;
+    const left = Math.max(6, Math.min(window.innerWidth - pw - 6, rect.left + rect.width / 2 - pw / 2));
+    const top = rect.top - ph - 8 > 6 ? rect.top - ph - 8 : Math.min(window.innerHeight - ph - 6, rect.bottom + 8);
+    pop.style.left = `${left}px`;
+    pop.style.top = `${top}px`;
+
+    let closed = false;
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      if (activeModPopoverClose === close) activeModPopoverClose = null;
+      document.removeEventListener('pointerdown', onOut, true);
+      document.removeEventListener('keydown', onKey, true);
+      pop.remove();
+    };
+    const onOut = (ev) => { if (!pop.contains(ev.target)) close(); };
+    const onKey = (ev) => { if (ev.key === 'Escape') close(); };
+    activeModPopoverClose = close;
+    document.addEventListener('pointerdown', onOut, true);
+    document.addEventListener('keydown', onKey, true);
+  };
+
+  window._vjTickAudioMod = (au) => {
+    if (linkedModEntries.size === 0 || !au) return;
+    for (const entry of linkedModEntries) {
+      if (!entry.row.isConnected) {
+        linkedModEntries.delete(entry);
+        continue;
+      }
+      const span = entry.max - entry.min;
+      if (span <= 0) continue;
+      const base = entry.range._vjBaseValue ?? Number(entry.range.value);
+      const bandLevel = entry.band === 'L' ? au.bass : (entry.band === 'M' ? au.mid : au.high);
+      const effective = Math.max(entry.min, Math.min(entry.max, base + bandLevel * entry.depth * span));
+      if (typeof entry.range._vjSetValueDirect === 'function') {
+        entry.range._vjSetValueDirect(effective);
+      }
+      const baseRatio = Math.max(0, Math.min(1, (base - entry.min) / span));
+      const effRatio = Math.max(0, Math.min(1, (effective - entry.min) / span));
+      const baseDeg = START_DEG + baseRatio * SWEEP_DEG;
+      const effDeg = START_DEG + effRatio * SWEEP_DEG;
+      entry.modArcEl.setAttribute('d', describeArc(ARC_R - 3.6, baseDeg, effDeg));
+    }
+  };
 
   function attachKnobToRow(row) {
     if (row.dataset.vjKnobBound === '1') return;
@@ -10406,6 +10665,10 @@ YUGEN</textarea>
     const arcEl = createSvgEl('path', { class: 'vj-knob-arc', d: '' });
     svg.appendChild(arcEl);
 
+    // Live audio-mod tracking arc (inner ring overlay)
+    const modArcEl = createSvgEl('path', { class: 'vj-knob-mod-arc', d: '' });
+    svg.appendChild(modArcEl);
+
     // Dial body
     svg.appendChild(createSvgEl('circle', { class: 'vj-knob-body', cx: CX, cy: CY, r: BODY_R }));
 
@@ -10418,9 +10681,75 @@ YUGEN</textarea>
     const pctBadge = document.createElement('span');
     pctBadge.className = 'vj-knob-pct';
 
+    const modDotBtn = document.createElement('button');
+    modDotBtn.type = 'button';
+    modDotBtn.className = 'vj-knob-mod-dot';
+    modDotBtn.title = 'Audio Mod: OFF (クリックで L/M/H 切替・右クリックで詳細)';
+    modDotBtn.setAttribute('aria-label', `${labelText} Audio Mod`);
+
     wrap.appendChild(svg);
     wrap.appendChild(pctBadge);
+    wrap.appendChild(modDotBtn);
     row.appendChild(wrap);
+
+    const modScopeEl = row.closest('[id]');
+    const modKey = `${modScopeEl ? modScopeEl.id : 'global'}::${labelText}`;
+    const savedMod = window._vjKnobModMap ? window._vjKnobModMap.get(modKey) : null;
+    const modEntry = {
+      row,
+      range,
+      modArcEl,
+      modDotBtn,
+      min,
+      max,
+      labelText,
+      modKey,
+      band: savedMod ? savedMod.band : 'OFF',
+      depth: savedMod ? savedMod.depth : 0.35,
+    };
+
+    function applyModState(nextBand, nextDepth) {
+      modEntry.band = nextBand;
+      if (Number.isFinite(nextDepth)) modEntry.depth = Math.max(-1, Math.min(1, nextDepth));
+      if (window._vjKnobModMap) {
+        if (modEntry.band === 'OFF') window._vjKnobModMap.delete(modKey);
+        else window._vjKnobModMap.set(modKey, { band: modEntry.band, depth: modEntry.depth });
+      }
+      if (modEntry.band === 'OFF') {
+        row.removeAttribute('data-mod-band');
+        modArcEl.setAttribute('d', '');
+        modDotBtn.title = 'Audio Mod: OFF (クリックで L/M/H 切替・右クリックで詳細)';
+        if (window._vjLinkedModEntries) window._vjLinkedModEntries.delete(modEntry);
+        const base = range._vjBaseValue ?? Number(range.value);
+        if (typeof range._vjSetValueDirect === 'function') range._vjSetValueDirect(base);
+      } else {
+        row.setAttribute('data-mod-band', modEntry.band);
+        const sign = modEntry.depth >= 0 ? '+' : '';
+        modDotBtn.title = `Audio Mod: ${modEntry.band} (${sign}${modEntry.depth.toFixed(2)})`;
+        if (window._vjLinkedModEntries) window._vjLinkedModEntries.add(modEntry);
+      }
+    }
+
+    modDotBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+    });
+    modDotBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const order = ['OFF', 'L', 'M', 'H'];
+      const next = order[(order.indexOf(modEntry.band) + 1) % order.length];
+      applyModState(next, modEntry.depth);
+    });
+    wrap.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof window._vjOpenKnobModPopover === 'function') {
+        window._vjOpenKnobModPopover(wrap, modEntry, applyModState);
+      }
+    });
+    if (modEntry.band !== 'OFF') {
+      applyModState(modEntry.band, modEntry.depth);
+    }
 
     function syncVisual(force) {
       const rawVal = range.value;

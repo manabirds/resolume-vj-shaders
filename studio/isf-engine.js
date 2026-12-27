@@ -1076,6 +1076,8 @@ void main() {
         OVERLAY: new window.VJMediaKit.AudioVisualizer(960, 540),
       } : { A: null, B: null, OVERLAY: null };
       this.freqBins = null;
+      this.timeDomain = null;
+      this.sampleRate = 48000;
 
       this.slots = {
         A: { prog: null, params: [], id: null, file: null, rawSource: '', mediaType: null, mediaEl: null, vizMode: null, time: 0, speed: 1.0, opacity: 1.0, blackCut: 0.02, gain: 1.0, hueShift: 0.0, error: null },
@@ -1606,7 +1608,7 @@ void main() {
           this._syncMediaVideoState(slot, true);
           this._uploadVideoFrameIfNeeded(slot, mTex);
         } else if (slot.mediaType === 'viz' && this.audioViz[slotName]) {
-          const vizCanvas = this.audioViz[slotName].draw(slot.vizMode, this.freqBins, this.state.audio, this.state.bpm, this._masterTime);
+          const vizCanvas = this.audioViz[slotName].draw(slot.vizMode, this.freqBins, this.state.audio, this.state.bpm, this._masterTime, null, this.timeDomain, this.sampleRate);
           gl.bindTexture(gl.TEXTURE_2D, mTex);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, vizCanvas);
         }
@@ -1793,7 +1795,7 @@ void main() {
           this._syncMediaVideoState(ovSlot, true);
           this._uploadVideoFrameIfNeeded(ovSlot, oTex);
         } else if (ovSlot.mediaType === 'viz' && this.audioViz.OVERLAY) {
-          const vCan = this.audioViz.OVERLAY.draw(ovSlot.vizMode, this.freqBins, this.state.audio, this.state.bpm, this._masterTime);
+          const vCan = this.audioViz.OVERLAY.draw(ovSlot.vizMode, this.freqBins, this.state.audio, this.state.bpm, this._masterTime, null, this.timeDomain, this.sampleRate);
           gl.bindTexture(gl.TEXTURE_2D, oTex);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, vCan);
         }
