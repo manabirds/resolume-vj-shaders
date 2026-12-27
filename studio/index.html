@@ -1130,8 +1130,32 @@
   .rec-pop-actions button { flex: 1; font-size: 11px; padding: 5px 8px; }
   .sh-act-export { border-color: rgba(6, 182, 212, 0.45); color: #67e8f9; }
   .sh-act-export:hover { background: rgba(6, 182, 212, 0.18); }
-  .deck-export-btn { margin-left: auto; font-size: 10px; padding: 2px 6px; line-height: 1.2; border-color: rgba(6, 182, 212, 0.45); color: #67e8f9; }
+  .deck-export-btn { font-size: 10.5px; padding: 0 9px; line-height: 1; border-color: rgba(6, 182, 212, 0.45); color: #67e8f9; }
   .deck-export-btn:hover { background: rgba(6, 182, 212, 0.18); }
+  .deck-param-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+  .deck-param-actions .deck-export-btn,
+  .deck-param-actions .param-knob-toggle {
+    margin: 0;
+    margin-left: 0;
+    height: 28px;
+    padding: 0 9px;
+    line-height: 1;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    vertical-align: middle;
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
 
   /* Exclusive Export Mode Modal */
   .export-modal-overlay {
@@ -7697,6 +7721,9 @@ YUGEN</textarea>
     badgeRow.style.alignItems = 'center';
     badgeRow.style.gap = '6px';
     badgeRow.appendChild(badgeEl);
+
+    const actionsBox = document.createElement('div');
+    actionsBox.className = 'deck-param-actions';
     if ((slotName === 'A' || slotName === 'B') && (s.id || s.mediaType)) {
       const soloExpBtn = document.createElement('button');
       soloExpBtn.type = 'button';
@@ -7711,15 +7738,15 @@ YUGEN</textarea>
           runOfflineVideoExport({ targetMode: slotName, label: `${slotLabel}: ${s.id || 'Solo'}` });
         }
       };
-      badgeRow.appendChild(soloExpBtn);
+      actionsBox.appendChild(soloExpBtn);
     }
-
 
     meta.appendChild(titleRow);
     meta.appendChild(badgeRow);
 
     head.appendChild(thumbBox);
     head.appendChild(meta);
+    head.appendChild(actionsBox);
     card.appendChild(head);
 
     if (s.error) {
@@ -10102,8 +10129,15 @@ YUGEN</textarea>
       wrap.setAttribute('aria-valuenow', String(val));
     }
 
-    function applyValue(next) {
-      const clamped = clampAndStep(next, min, max, step);
+    function applyValue(next, fine = false) {
+      const effectiveStep = (fine && step > 0) ? Math.min(step / 10, 0.001) : step;
+      const clamped = clampAndStep(next, min, max, effectiveStep);
+      if (fine && range.step !== 'any') {
+        range.dataset.origStep = range.dataset.origStep || range.step || '';
+        range.step = 'any';
+      } else if (!fine && range.dataset.origStep !== undefined) {
+        range.step = range.dataset.origStep;
+      }
       if (String(clamped) === range.value && Number(range.value) === clamped) return;
       range.value = String(clamped);
       range.dispatchEvent(new Event('input', { bubbles: true }));
@@ -10111,9 +10145,10 @@ YUGEN</textarea>
       syncVisual(true);
     }
 
-    function showTooltip(val) {
+    function showTooltip(val, fine = false) {
       const r = wrap.getBoundingClientRect();
-      tooltip.textContent = `${labelText}: ${formatDisplay(val, step)}`;
+      const dispStep = (fine && step > 0) ? Math.min(step / 10, 0.001) : step;
+      tooltip.textContent = `${labelText}: ${formatDisplay(val, dispStep)}${fine ? ' (FINE)' : ''}`;
       tooltip.style.left = `${r.left + r.width / 2}px`;
       tooltip.style.top = `${r.top - 6}px`;
       tooltip.classList.add('is-visible');
@@ -10183,9 +10218,9 @@ YUGEN</textarea>
 
     // Pointer click & vertical/horizontal slide drag
     let dragging = false;
-    let startY = 0;
-    let startX = 0;
-    let startVal = 0;
+    let lastY = 0;
+    let lastX = 0;
+    let accumVal = 0;
 
     wrap.addEventListener('pointerenter', () => {
       if (!activeNumPopupClose) showTooltip(Number(range.value));
@@ -10197,23 +10232,26 @@ YUGEN</textarea>
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       e.preventDefault();
       dragging = true;
-      startY = e.clientY;
-      startX = e.clientX;
-      startVal = Number(range.value);
+      lastY = e.clientY;
+      lastX = e.clientX;
+      accumVal = Number(range.value);
       row.classList.add('is-knob-dragging');
       wrap.setPointerCapture(e.pointerId);
-      showTooltip(startVal);
+      showTooltip(accumVal, Boolean(e.shiftKey || e.ctrlKey));
     });
     wrap.addEventListener('pointermove', (e) => {
       if (!dragging) return;
-      const dy = startY - e.clientY;
-      const dx = e.clientX - startX;
+      const dy = lastY - e.clientY;
+      const dx = e.clientX - lastX;
+      lastY = e.clientY;
+      lastX = e.clientX;
       const deltaPx = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
-      const sensitivity = e.shiftKey ? 0.2 : 1.0;
+      const fine = Boolean(e.shiftKey || e.ctrlKey);
+      const sensitivity = fine ? 0.1 : 1.0;
       const rangeSpan = max - min;
-      const next = startVal + (deltaPx / 140) * rangeSpan * sensitivity;
-      applyValue(next);
-      showTooltip(Number(range.value));
+      accumVal = Math.max(min, Math.min(max, accumVal + (deltaPx / 140) * rangeSpan * sensitivity));
+      applyValue(accumVal, fine);
+      showTooltip(Number(range.value), fine);
     });
     const stopDrag = (e) => {
       if (!dragging) return;
@@ -10394,8 +10432,9 @@ YUGEN</textarea>
       syncLabelsForLists(lists, active);
       const head = card.querySelector('.deck-param-head');
       if (head && !head.querySelector('.param-knob-toggle')) {
+        const actions = head.querySelector('.deck-param-actions') || head;
         const btn = createToggleBtn(key, () => [...card.querySelectorAll('.deck-param-list')], () => card);
-        head.appendChild(btn);
+        actions.appendChild(btn);
       }
     });
   }
