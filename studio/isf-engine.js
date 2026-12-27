@@ -1377,6 +1377,7 @@ void main() {
       slot.mediaPaused = false;
       if (!opts) {
         slot.id = null;
+        slot.displayName = null;
         slot.mediaType = null;
         slot.mediaEl = null;
         slot.vizMode = null;
@@ -1389,6 +1390,7 @@ void main() {
         return;
       }
       slot.id = opts.id || ('MEDIA_' + opts.type.toUpperCase());
+      slot.displayName = opts.displayName || null;
       slot.mediaType = opts.type; // 'video' | 'image' | 'viz'
       slot.mediaEl = opts.element || null;
       slot.vizMode = opts.vizMode || null;
@@ -1449,6 +1451,7 @@ void main() {
       slot.mediaEl = null;
       slot.vizMode = null;
       slot.id = customId || slot.id || 'LIVE_CUSTOM';
+      slot.displayName = null;
       slot.rawSource = rawCode;
       slot.params = parsed.params;
       slot.error = null;
@@ -1468,6 +1471,7 @@ void main() {
       if (!shaderItem) {
         slot.prog = null;
         slot.id = null;
+        slot.displayName = null;
         slot.file = null;
         slot.rawSource = '';
         slot.params = [];
@@ -1491,6 +1495,7 @@ void main() {
         if (slot.prog && slot.prog !== this.progFallback) this.gl.deleteProgram(slot.prog);
         slot.prog = prog;
         slot.id = shaderItem.id;
+        slot.displayName = null;
         slot.file = shaderItem.file || null;
         slot.rawSource = src;
         slot.params = parsed.params;
@@ -1507,6 +1512,7 @@ void main() {
         console.warn(`[Engine] Failed to compile ${shaderItem.id}:`, err);
         slot.prog = this.progFallback;
         slot.id = shaderItem.id;
+        slot.displayName = null;
         slot.error = String(err.message || err).slice(0, 1200);
         return slot;
       }
