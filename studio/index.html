@@ -2228,6 +2228,58 @@
     font-size: 9px; font-weight: 800; letter-spacing: 0.06em;
     color: rgba(203, 213, 225, 0.55); user-select: none;
   }
+  .layer-fx-toggle-btn {
+    font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px;
+    border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06);
+    color: #cbd5e1; cursor: pointer; transition: all 0.14s; white-space: nowrap;
+  }
+  .layer-fx-toggle-btn:hover { background: rgba(255,255,255,0.12); color: #fff; }
+  .deck-param-card[data-slot="A"] .layer-fx-toggle-btn.has-active,
+  .deck-param-card[data-slot="A"] .layer-fx-toggle-btn.is-open {
+    border-color: var(--cyan); color: #67e8f9; background: rgba(6,182,212,0.16);
+  }
+  .deck-param-card[data-slot="B"] .layer-fx-toggle-btn.has-active,
+  .deck-param-card[data-slot="B"] .layer-fx-toggle-btn.is-open {
+    border-color: var(--magenta); color: #f9a8d4; background: rgba(255,31,142,0.16);
+  }
+  .deck-param-card[data-slot="FX"] .layer-fx-toggle-btn.has-active,
+  .deck-param-card[data-slot="FX"] .layer-fx-toggle-btn.is-open {
+    border-color: var(--amber); color: #fde047; background: rgba(255,183,3,0.16);
+  }
+  .layer-fx-drawer {
+    display: flex; flex-direction: column; gap: 5px;
+    padding: 7px 8px; border-radius: 6px;
+    background: rgba(8, 13, 24, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+  }
+  .deck-param-card[data-slot="A"] .layer-fx-drawer { border-color: rgba(6, 182, 212, 0.35); }
+  .deck-param-card[data-slot="B"] .layer-fx-drawer { border-color: rgba(255, 31, 142, 0.35); }
+  .deck-param-card[data-slot="FX"] .layer-fx-drawer { border-color: rgba(255, 183, 3, 0.35); }
+  .layer-fx-drawer[hidden] { display: none; }
+  .layer-fx-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    font-size: 10px; font-weight: 800; letter-spacing: 0.06em; color: #94a3b8;
+    padding-bottom: 3px; border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .layer-fx-row {
+    display: flex; align-items: center; gap: 5px; font-size: 10.5px; min-width: 0;
+  }
+  .layer-fx-lbl {
+    width: 62px; flex-shrink: 0; color: #94a3b8; font-weight: 600; font-size: 10px;
+  }
+  .layer-fx-row input[type="range"] { flex: 1; min-width: 0; height: 14px; }
+  .layer-fx-val {
+    width: 38px; flex-shrink: 0; text-align: right; font-variant-numeric: tabular-nums;
+    font-size: 10px; color: #e2e8f0;
+  }
+  .layer-fx-checks {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 10px; color: #cbd5e1;
+  }
+  .layer-fx-checks label { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
+  .layer-fx-sel {
+    background: rgba(15,23,42,0.9); border: 1px solid rgba(148,163,184,0.28);
+    color: #f8fafc; border-radius: 4px; padding: 2px 5px; font-size: 10px;
+  }
   .deck-param-meta {
     flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;
   }
@@ -4326,6 +4378,15 @@ YUGEN</textarea>
           </select>
           <label style="display:flex;align-items:center;gap:3px;cursor:pointer;"><input type="checkbox" id="mfxMirrorX"> Mirror X</label>
           <label style="display:flex;align-items:center;gap:3px;cursor:pointer;"><input type="checkbox" id="mfxMirrorY"> Mirror Y</label>
+        </div>
+        <div class="fx-dock-controls" style="margin-top:4px;">
+          <label for="mfxTrailTarget">Trail 対象:</label>
+          <select id="mfxTrailTarget" style="width:118px;" title="Feedback / Trail を掛ける対象レイヤーを1つ選択（FBO共有・軽量）">
+            <option value="MASTER" selected>MASTER (既定)</option>
+            <option value="A">Deck A</option>
+            <option value="B">Deck B</option>
+            <option value="FL">FL (Front)</option>
+          </select>
         </div>
         <div class="text-param-list">
           <div class="text-param-row"><span class="tp-label" title="ダブルクリックでデフォルト値に戻す">Feedback</span><input type="text" inputmode="decimal" class="tp-num" id="mfxFbVal" value="0.00" aria-label="Feedback value"><input type="range" class="tp-range" id="mfxFb" min="0" max="0.92" step="0.02" value="0"></div>
@@ -8877,6 +8938,11 @@ YUGEN</textarea>
     if (typeof updateAllFxOffBtn === 'function') updateAllFxOffBtn();
     document.getElementById('mfxMirrorX').checked = m.mirrorX;
     document.getElementById('mfxMirrorY').checked = m.mirrorY;
+    const trailSel = document.getElementById('mfxTrailTarget');
+    if (trailSel) {
+      const tt = ['MASTER', 'A', 'B', 'FL'].includes(m.trailTarget) ? m.trailTarget : 'MASTER';
+      trailSel.value = tt;
+    }
     const fbQuickRange = document.getElementById('fbQuick');
     const fbQuickNum = document.getElementById('fbQuickVal');
     if (fbQuickRange) {
@@ -8931,8 +8997,16 @@ YUGEN</textarea>
   document.getElementById('mfxKaleido').onchange = (e) => { engine.state.masterFx.kaleido = parseInt(e.target.value, 10); syncMfxUI(); broadcastFullSnapshot(); };
   document.getElementById('mfxMirrorX').onchange = (e) => { engine.state.masterFx.mirrorX = e.target.checked; broadcastFullSnapshot(); };
   document.getElementById('mfxMirrorY').onchange = (e) => { engine.state.masterFx.mirrorY = e.target.checked; broadcastFullSnapshot(); };
+  const mfxTrailTargetEl = document.getElementById('mfxTrailTarget');
+  if (mfxTrailTargetEl) {
+    mfxTrailTargetEl.onchange = (e) => {
+      const v = e.target.value;
+      engine.state.masterFx.trailTarget = ['MASTER', 'A', 'B', 'FL'].includes(v) ? v : 'MASTER';
+      broadcastFullSnapshot();
+    };
+  }
   document.getElementById('btnResetMfx').onclick = () => {
-    Object.assign(engine.state.masterFx, { kaleido: 0, mirrorX: false, mirrorY: false, ...MFX_PARAM_DEFAULTS });
+    Object.assign(engine.state.masterFx, { kaleido: 0, mirrorX: false, mirrorY: false, trailTarget: 'MASTER', ...MFX_PARAM_DEFAULTS });
     syncMfxUI();
     broadcastFullSnapshot();
   };
@@ -10533,6 +10607,251 @@ YUGEN</textarea>
     return row;
   }
 
+  const STORAGE_LAYER_FX = 'kiwami_vj_deck_layer_fx_v1';
+  const layerFxOpenState = { A: false, B: false, FX: false };
+  const getLayerFxKey = (slotName) => (slotName === 'FX' ? 'FL' : slotName);
+
+  function countActiveLayerFx(fx) {
+    if (!fx) return 0;
+    let c = 0;
+    if (
+      Math.abs((fx.scale ?? 1) - 1) > 0.002 ||
+      Math.abs(fx.rotate ?? 0) > 0.1 ||
+      Math.abs(fx.posX ?? 0) > 0.002 ||
+      Math.abs(fx.posY ?? 0) > 0.002 ||
+      fx.mirrorX || fx.mirrorY
+    ) c++;
+    if ((fx.kaleido ?? 0) >= 2) c++;
+    if ((fx.polKaleido ?? 0) > 0.002) c++;
+    if ((fx.videoWall ?? 1) >= 2) c++;
+    if ((fx.glitch ?? 0) > 0.005) c++;
+    if ((fx.glow ?? 0) > 0.005) c++;
+    return c;
+  }
+
+  function saveLayerFxToStorage() {
+    try {
+      localStorage.setItem(STORAGE_LAYER_FX, JSON.stringify(engine.state.layerFx));
+    } catch (_) {}
+  }
+
+  (() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_LAYER_FX);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          const norm = window.VJShaderEngine && window.VJShaderEngine.normalizeLayerFx;
+          for (const k of ['A', 'B', 'FL']) {
+            if (parsed[k]) {
+              engine.state.layerFx[k] = norm ? norm(parsed[k]) : Object.assign({}, engine.state.layerFx[k], parsed[k]);
+            }
+          }
+        }
+      }
+    } catch (_) {}
+  })();
+
+  function buildLayerFxDrawer(slotName, fxBtn) {
+    const fxKey = getLayerFxKey(slotName);
+    const fx = engine.state.layerFx[fxKey];
+    const drawer = document.createElement('div');
+    drawer.className = 'layer-fx-drawer';
+    drawer.hidden = !layerFxOpenState[slotName];
+
+    const syncFxBadge = () => {
+      const cnt = countActiveLayerFx(fx);
+      fxBtn.textContent = cnt > 0 ? `FX ${cnt}` : 'FX';
+      fxBtn.classList.toggle('has-active', cnt > 0);
+      fxBtn.classList.toggle('is-open', Boolean(layerFxOpenState[slotName]));
+    };
+    syncFxBadge();
+
+    const head = document.createElement('div');
+    head.className = 'layer-fx-head';
+    const title = document.createElement('span');
+    title.textContent = `${fxKey} LAYER FX (軽量合成パス)`;
+    const resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.className = 'sm';
+    resetBtn.textContent = '↺ Reset';
+    resetBtn.title = `${fxKey} のレイヤーFXをすべてリセット`;
+    resetBtn.onclick = (e) => {
+      e.stopPropagation();
+      const createDef = window.VJShaderEngine && window.VJShaderEngine.createDefaultLayerFx;
+      engine.state.layerFx[fxKey] = createDef ? createDef() : {
+        scale: 1, rotate: 0, posX: 0, posY: 0, mirrorX: false, mirrorY: false,
+        kaleido: 0, polKaleido: 0, polSplits: 6, videoWall: 1, wallFlip: false, glitch: 0, glow: 0,
+      };
+      saveLayerFxToStorage();
+      broadcastFullSnapshot();
+      renderDeckParamCard(slotName);
+    };
+    head.appendChild(title);
+    head.appendChild(resetBtn);
+    drawer.appendChild(head);
+
+    const addSlider = (label, key, min, max, step, dec, defVal) => {
+      const row = document.createElement('div');
+      row.className = 'layer-fx-row';
+      const lbl = document.createElement('span');
+      lbl.className = 'layer-fx-lbl';
+      lbl.textContent = label;
+      lbl.title = `ダブルクリックで初期値 (${defVal}) に戻す`;
+      const rng = document.createElement('input');
+      rng.type = 'range';
+      rng.min = String(min);
+      rng.max = String(max);
+      rng.step = String(step);
+      rng.value = String(fx[key] ?? defVal);
+      const valEl = document.createElement('span');
+      valEl.className = 'layer-fx-val';
+      const fmt = (v) => (dec === 0 ? `${Math.round(v)}°` : Number(v).toFixed(dec));
+      valEl.textContent = fmt(fx[key] ?? defVal);
+      const applyVal = (v) => {
+        fx[key] = v;
+        valEl.textContent = fmt(v);
+        syncFxBadge();
+        saveLayerFxToStorage();
+      };
+      rng.oninput = () => applyVal(parseFloat(rng.value));
+      rng.onchange = () => broadcastFullSnapshot();
+      lbl.ondblclick = () => {
+        rng.value = String(defVal);
+        applyVal(defVal);
+        broadcastFullSnapshot();
+      };
+      row.appendChild(lbl);
+      row.appendChild(rng);
+      row.appendChild(valEl);
+      drawer.appendChild(row);
+    };
+
+    // 1. Transform
+    addSlider('Scale', 'scale', 0.25, 4.0, 0.05, 2, 1.0);
+    addSlider('Rotate', 'rotate', -180, 180, 1, 0, 0);
+    addSlider('Pos X', 'posX', -1.0, 1.0, 0.02, 2, 0.0);
+    addSlider('Pos Y', 'posY', -1.0, 1.0, 0.02, 2, 0.0);
+
+    const chkRow = document.createElement('div');
+    chkRow.className = 'layer-fx-row';
+    const chkLbl = document.createElement('span');
+    chkLbl.className = 'layer-fx-lbl';
+    chkLbl.textContent = 'Mirror';
+    const chkWrap = document.createElement('div');
+    chkWrap.className = 'layer-fx-checks';
+    [['mirrorX', 'Mirror X'], ['mirrorY', 'Mirror Y']].forEach(([k, text]) => {
+      const l = document.createElement('label');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = Boolean(fx[k]);
+      cb.onchange = () => {
+        fx[k] = cb.checked;
+        syncFxBadge();
+        saveLayerFxToStorage();
+        broadcastFullSnapshot();
+      };
+      l.appendChild(cb);
+      l.appendChild(document.createTextNode(text));
+      chkWrap.appendChild(l);
+    });
+    chkRow.appendChild(chkLbl);
+    chkRow.appendChild(chkWrap);
+    drawer.appendChild(chkRow);
+
+    // 2. Kaleido & 4. VideoWALL
+    const selRow = document.createElement('div');
+    selRow.className = 'layer-fx-row';
+    const kalLbl = document.createElement('span');
+    kalLbl.className = 'layer-fx-lbl';
+    kalLbl.textContent = 'Kaleido';
+    const kalSel = document.createElement('select');
+    kalSel.className = 'layer-fx-sel';
+    [[0, 'OFF'], [2, '2'], [3, '3'], [4, '4'], [6, '6'], [8, '8'], [12, '12']].forEach(([v, t]) => {
+      const o = document.createElement('option');
+      o.value = String(v);
+      o.textContent = t;
+      kalSel.appendChild(o);
+    });
+    kalSel.value = String(fx.kaleido ?? 0);
+    kalSel.onchange = () => {
+      fx.kaleido = parseInt(kalSel.value, 10) || 0;
+      syncFxBadge();
+      saveLayerFxToStorage();
+      broadcastFullSnapshot();
+    };
+
+    const wallLbl = document.createElement('span');
+    wallLbl.style.cssText = 'color:#94a3b8;font-weight:600;font-size:10px;margin-left:6px;';
+    wallLbl.textContent = 'WALL';
+    const wallSel = document.createElement('select');
+    wallSel.className = 'layer-fx-sel';
+    [[1, '1×1'], [2, '2×2'], [3, '3×3'], [4, '4×4']].forEach(([v, t]) => {
+      const o = document.createElement('option');
+      o.value = String(v);
+      o.textContent = t;
+      wallSel.appendChild(o);
+    });
+    wallSel.value = String(fx.videoWall ?? 1);
+    wallSel.onchange = () => {
+      fx.videoWall = parseInt(wallSel.value, 10) || 1;
+      syncFxBadge();
+      saveLayerFxToStorage();
+      broadcastFullSnapshot();
+    };
+
+    const flipLbl = document.createElement('label');
+    flipLbl.style.cssText = 'display:inline-flex;align-items:center;gap:3px;font-size:10px;color:#cbd5e1;cursor:pointer;margin-left:4px;';
+    const flipCb = document.createElement('input');
+    flipCb.type = 'checkbox';
+    flipCb.checked = Boolean(fx.wallFlip);
+    flipCb.onchange = () => {
+      fx.wallFlip = flipCb.checked;
+      saveLayerFxToStorage();
+      broadcastFullSnapshot();
+    };
+    flipLbl.appendChild(flipCb);
+    flipLbl.appendChild(document.createTextNode('Flip'));
+
+    selRow.appendChild(kalLbl);
+    selRow.appendChild(kalSel);
+    selRow.appendChild(wallLbl);
+    selRow.appendChild(wallSel);
+    selRow.appendChild(flipLbl);
+    drawer.appendChild(selRow);
+
+    // 3. PolKaleido (Amount + Splits)
+    addSlider('PolKaleido', 'polKaleido', 0.0, 1.0, 0.02, 2, 0.0);
+    const polRow = document.createElement('div');
+    polRow.className = 'layer-fx-row';
+    const polLbl = document.createElement('span');
+    polLbl.className = 'layer-fx-lbl';
+    polLbl.textContent = 'PolSplits';
+    const polSel = document.createElement('select');
+    polSel.className = 'layer-fx-sel';
+    [4, 6, 8].forEach((v) => {
+      const o = document.createElement('option');
+      o.value = String(v);
+      o.textContent = `${v} Splits`;
+      polSel.appendChild(o);
+    });
+    polSel.value = String(fx.polSplits ?? 6);
+    polSel.onchange = () => {
+      fx.polSplits = parseInt(polSel.value, 10) || 6;
+      saveLayerFxToStorage();
+      broadcastFullSnapshot();
+    };
+    polRow.appendChild(polLbl);
+    polRow.appendChild(polSel);
+    drawer.appendChild(polRow);
+
+    // 5. Glitch & 6. Glow
+    addSlider('Glitch', 'glitch', 0.0, 1.0, 0.02, 2, 0.0);
+    addSlider('Glow', 'glow', 0.0, 1.0, 0.02, 2, 0.0);
+
+    return drawer;
+  }
+
   function renderDeckParamCard(slotName) {
     const card = document.getElementById('deckParamCard' + slotName);
     if (!card) return;
@@ -10619,6 +10938,14 @@ YUGEN</textarea>
 
     const actionsBox = document.createElement('div');
     actionsBox.className = 'deck-param-actions';
+
+    const fxBtn = document.createElement('button');
+    fxBtn.type = 'button';
+    fxBtn.className = 'layer-fx-toggle-btn';
+    fxBtn.textContent = 'FX';
+    fxBtn.title = `${slotLabel} レイヤー別軽量 FX を開閉`;
+    actionsBox.appendChild(fxBtn);
+
     if ((slotName === 'A' || slotName === 'B') && (s.id || s.mediaType)) {
       const soloExpBtn = document.createElement('button');
       soloExpBtn.type = 'button';
@@ -10643,6 +10970,15 @@ YUGEN</textarea>
     head.appendChild(meta);
     head.appendChild(actionsBox);
     card.appendChild(head);
+
+    const fxDrawer = buildLayerFxDrawer(slotName, fxBtn);
+    fxBtn.onclick = (e) => {
+      e.stopPropagation();
+      layerFxOpenState[slotName] = !layerFxOpenState[slotName];
+      fxDrawer.hidden = !layerFxOpenState[slotName];
+      fxBtn.classList.toggle('is-open', Boolean(layerFxOpenState[slotName]));
+    };
+    card.appendChild(fxDrawer);
 
     if (slotName === 'FX' && !s.id) {
       return;

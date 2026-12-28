@@ -33,6 +33,166 @@ window.VJShaderEngine = (function () {
     }
   `;
 
+  const DEFAULT_LAYER_FX = Object.freeze({
+    scale: 1.0,
+    rotate: 0.0,
+    posX: 0.0,
+    posY: 0.0,
+    mirrorX: false,
+    mirrorY: false,
+    kaleido: 0,
+    polKaleido: 0.0,
+    polSplits: 6,
+    videoWall: 1,
+    wallFlip: false,
+    glitch: 0.0,
+    glow: 0.0,
+  });
+
+  function createDefaultLayerFx() {
+    return { ...DEFAULT_LAYER_FX };
+  }
+
+  function normalizeLayerFx(raw) {
+    const d = createDefaultLayerFx();
+    if (!raw || typeof raw !== 'object') return d;
+    if (Number.isFinite(Number(raw.scale))) d.scale = Math.max(0.25, Math.min(4.0, Number(raw.scale)));
+    if (Number.isFinite(Number(raw.rotate))) d.rotate = Math.max(-180.0, Math.min(180.0, Number(raw.rotate)));
+    if (Number.isFinite(Number(raw.posX))) d.posX = Math.max(-1.0, Math.min(1.0, Number(raw.posX)));
+    if (Number.isFinite(Number(raw.posY))) d.posY = Math.max(-1.0, Math.min(1.0, Number(raw.posY)));
+    d.mirrorX = Boolean(raw.mirrorX);
+    d.mirrorY = Boolean(raw.mirrorY);
+    const kal = Math.round(Number(raw.kaleido));
+    if ([0, 2, 3, 4, 6, 8, 12].includes(kal)) d.kaleido = kal;
+    if (Number.isFinite(Number(raw.polKaleido))) d.polKaleido = Math.max(0.0, Math.min(1.0, Number(raw.polKaleido)));
+    const ps = Math.round(Number(raw.polSplits));
+    if ([4, 6, 8].includes(ps)) d.polSplits = ps;
+    const vw = Math.round(Number(raw.videoWall));
+    if ([1, 2, 3, 4].includes(vw)) d.videoWall = vw;
+    d.wallFlip = Boolean(raw.wallFlip);
+    if (Number.isFinite(Number(raw.glitch))) d.glitch = Math.max(0.0, Math.min(1.0, Number(raw.glitch)));
+    if (Number.isFinite(Number(raw.glow))) d.glow = Math.max(0.0, Math.min(1.0, Number(raw.glow)));
+    return d;
+  }
+
+  function isLayerFxActive(fx) {
+    if (!fx) return false;
+    return (
+      Math.abs((fx.scale ?? 1.0) - 1.0) > 0.002 ||
+      Math.abs(fx.rotate ?? 0.0) > 0.1 ||
+      Math.abs(fx.posX ?? 0.0) > 0.002 ||
+      Math.abs(fx.posY ?? 0.0) > 0.002 ||
+      Boolean(fx.mirrorX) ||
+      Boolean(fx.mirrorY) ||
+      (fx.kaleido ?? 0) >= 2 ||
+      (fx.polKaleido ?? 0.0) > 0.002 ||
+      (fx.videoWall ?? 1) >= 2 ||
+      (fx.glitch ?? 0.0) > 0.005 ||
+      (fx.glow ?? 0.0) > 0.005
+    );
+  }
+
+  const LAYER_FX_GLSL = `
+    mat2 _lfxRot2(float a) {
+      float c = cos(a), s = sin(a);
+      return mat2(c, -s, s, c);
+    }
+    float _lfxHash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+    vec4 _sampleLayerFx(
+      sampler2D tex, vec2 baseUv, float t, float isActive,
+      float scale, float rotDeg, vec2 pos, vec2 mirror,
+      float kaleido, float polKal, float polSplits,
+      float videoWall, float wallFlip, float glitch, float glow
+    ) {
+      if (isActive < 0.5) {
+        return texture(tex, baseUv);
+      }
+      vec2 uv = baseUv;
+      // 1. Transform (Scale / Rotate / Pos / Mirror)
+      bool hasTrans = abs(scale - 1.0) > 0.002 || abs(rotDeg) > 0.1 || abs(pos.x) > 0.002 || abs(pos.y) > 0.002 || mirror.x > 0.5 || mirror.y > 0.5;
+      if (hasTrans) {
+        vec2 p = (uv - 0.5 - pos * 0.5) / max(0.05, scale);
+        if (abs(rotDeg) > 0.1) {
+          p = _lfxRot2(-rotDeg * 0.0174532925) * p;
+        }
+        if (mirror.x > 0.5) p.x = abs(p.x);
+        if (mirror.y > 0.5) p.y = abs(p.y);
+        uv = p + 0.5;
+      }
+      // 2. Kaleido
+      if (kaleido >= 2.0) {
+        vec2 kp = uv - 0.5;
+        float a = atan(kp.y, kp.x);
+        float r = length(kp);
+        float sec = 6.2831853 / floor(kaleido + 0.5);
+        a = abs(mod(a, sec) - sec * 0.5);
+        uv = vec2(cos(a), sin(a)) * r + 0.5;
+      }
+      // 3. PolKaleido (Polar coordinate kaleidoscope + radial loop)
+      if (polKal > 0.002) {
+        vec2 pp = uv - 0.5;
+        float r = length(pp);
+        float theta = atan(pp.y, pp.x);
+        float sec = 6.2831853 / max(2.0, polSplits);
+        float foldedTheta = abs(mod(theta, sec) - sec * 0.5);
+        float radLoop = fract(r * (1.0 + polKal * 2.5));
+        vec2 polUv = vec2(cos(foldedTheta), sin(foldedTheta)) * (radLoop * 0.7071) + 0.5;
+        uv = mix(uv, polUv, polKal);
+      }
+      // 4. VideoWALL (Tile split)
+      if (videoWall >= 2.0) {
+        vec2 wuv = uv * floor(videoWall + 0.5);
+        vec2 fuv = fract(wuv);
+        if (wallFlip > 0.5) {
+          vec2 tid = floor(wuv);
+          if (mod(tid.x, 2.0) > 0.5) fuv.x = 1.0 - fuv.x;
+          if (mod(tid.y, 2.0) > 0.5) fuv.y = 1.0 - fuv.y;
+        }
+        uv = fuv;
+      }
+      if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+        return vec4(0.0);
+      }
+      // 5. Glitch (Horizontal slice offset + RGB split)
+      vec4 col;
+      if (glitch > 0.005) {
+        float tQ = floor(t * 16.0);
+        float band = floor(uv.y * 24.0);
+        float trig = step(1.0 - min(0.92, glitch * 0.65), _lfxHash21(vec2(band, tQ)));
+        float xShift = (_lfxHash21(vec2(band, tQ + 7.13)) - 0.5) * 0.14 * glitch * trig;
+        vec2 gUv = vec2(fract(uv.x + xShift), uv.y);
+        float chr = 0.014 * glitch;
+        col.r = texture(tex, clamp(gUv + vec2(chr, 0.0), 0.0, 1.0)).r;
+        vec4 cMid = texture(tex, clamp(gUv, 0.0, 1.0));
+        col.g = cMid.g;
+        col.a = cMid.a;
+        col.b = texture(tex, clamp(gUv - vec2(chr, 0.0), 0.0, 1.0)).b;
+        uv = gUv;
+      } else {
+        col = texture(tex, uv);
+      }
+      // 6. Glow (Single-pass 4-tap diagonal + luma threshold + Reinhard anti-whiteout)
+      if (glow > 0.005) {
+        vec2 go = vec2(0.005 + glow * 0.012);
+        vec3 g1 = texture(tex, clamp(uv + vec2( go.x,  go.y), 0.0, 1.0)).rgb;
+        vec3 g2 = texture(tex, clamp(uv + vec2(-go.x,  go.y), 0.0, 1.0)).rgb;
+        vec3 g3 = texture(tex, clamp(uv + vec2( go.x, -go.y), 0.0, 1.0)).rgb;
+        vec3 g4 = texture(tex, clamp(uv + vec2(-go.x, -go.y), 0.0, 1.0)).rgb;
+        vec3 gAvg = (g1 + g2 + g3 + g4) * 0.25;
+        float gLuma = dot(gAvg, vec3(0.2126, 0.7152, 0.0722));
+        float gMask = smoothstep(0.35, 0.90, gLuma);
+        col.rgb += gAvg * gMask * glow * 1.4;
+        float pk = max(col.r, max(col.g, col.b));
+        col.rgb = col.rgb / (1.0 + pk * 0.35 * glow);
+      }
+      return col;
+    }
+  `;
+
   // Multi-layer composite shader (Deck A + Deck B + 10 blend/warp/mask modes)
   const COMPOSITE_FS = `#version 300 es
     precision highp float;
@@ -52,9 +212,16 @@ window.VJShaderEngine = (function () {
     uniform float u_audioHigh;
     uniform float u_time;
 
+    uniform float u_fxA_active, u_fxA_scale, u_fxA_rotate, u_fxA_kaleido, u_fxA_polKaleido, u_fxA_polSplits, u_fxA_videoWall, u_fxA_wallFlip, u_fxA_glitch, u_fxA_glow;
+    uniform vec2  u_fxA_pos, u_fxA_mirror;
+    uniform float u_fxB_active, u_fxB_scale, u_fxB_rotate, u_fxB_kaleido, u_fxB_polKaleido, u_fxB_polSplits, u_fxB_videoWall, u_fxB_wallFlip, u_fxB_glitch, u_fxB_glow;
+    uniform vec2  u_fxB_pos, u_fxB_mirror;
+
+    ${LAYER_FX_GLSL}
+
     void main() {
-      vec4 a = (u_hasA > 0.5) ? texture(u_texA, v_uv) : vec4(0.0);
-      vec4 b = (u_hasB > 0.5) ? texture(u_texB, v_uv) : vec4(0.0);
+      vec4 a = (u_hasA > 0.5) ? _sampleLayerFx(u_texA, v_uv, u_time, u_fxA_active, u_fxA_scale, u_fxA_rotate, u_fxA_pos, u_fxA_mirror, u_fxA_kaleido, u_fxA_polKaleido, u_fxA_polSplits, u_fxA_videoWall, u_fxA_wallFlip, u_fxA_glitch, u_fxA_glow) : vec4(0.0);
+      vec4 b = (u_hasB > 0.5) ? _sampleLayerFx(u_texB, v_uv, u_time, u_fxB_active, u_fxB_scale, u_fxB_rotate, u_fxB_pos, u_fxB_mirror, u_fxB_kaleido, u_fxB_polKaleido, u_fxB_polSplits, u_fxB_videoWall, u_fxB_wallFlip, u_fxB_glitch, u_fxB_glow) : vec4(0.0);
 
       a.rgb *= u_opacityA;
       b.rgb *= u_opacityB;
@@ -102,7 +269,7 @@ window.VJShaderEngine = (function () {
         } else if (u_blendMode == 8) {
           // TRUE COMPOSITE: Domain Warp (Shader B refracts & warps Shader A!)
           vec2 warpOff = (b.rg - vec2(0.5)) * (0.14 * u_mix * (1.0 + u_audioBass * 1.4));
-          vec3 warpedA = texture(u_texA, fract(v_uv + warpOff)).rgb * u_opacityA;
+          vec3 warpedA = _sampleLayerFx(u_texA, fract(v_uv + warpOff), u_time, u_fxA_active, u_fxA_scale, u_fxA_rotate, u_fxA_pos, u_fxA_mirror, u_fxA_kaleido, u_fxA_polKaleido, u_fxA_polSplits, u_fxA_videoWall, u_fxA_wallFlip, u_fxA_glitch, u_fxA_glow).rgb * u_opacityA;
           col = warpedA + b.rgb * bKey * (0.45 * u_mix);
         } else {
           // TRUE COMPOSITE: Mask Cutout (Shader B carves out Shader A!)
@@ -251,6 +418,11 @@ window.VJShaderEngine = (function () {
     uniform float u_contrast;
     uniform float u_saturation;
     uniform float u_masterHue;
+
+    // Per-Layer Lightweight FX for FL (FX / Overlay)
+    uniform float u_fxFL_active, u_fxFL_scale, u_fxFL_rotate, u_fxFL_kaleido, u_fxFL_polKaleido, u_fxFL_polSplits, u_fxFL_videoWall, u_fxFL_wallFlip, u_fxFL_glitch, u_fxFL_glow;
+    uniform vec2  u_fxFL_pos, u_fxFL_mirror;
+    ${LAYER_FX_GLSL}
 
     // DJ Logo Overlay Layer (Layer L)
     uniform float u_logoEnabled;
@@ -573,7 +745,7 @@ window.VJShaderEngine = (function () {
 
       vec4 bg = texture(u_bgTex, bgUV);
       if (u_useFx > 0.5 && u_fxMix > 0.001) {
-        vec4 fx = texture(u_fxTex, bgUV);
+        vec4 fx = _sampleLayerFx(u_fxTex, bgUV, u_time, u_fxFL_active, u_fxFL_scale, u_fxFL_rotate, u_fxFL_pos, u_fxFL_mirror, u_fxFL_kaleido, u_fxFL_polKaleido, u_fxFL_polSplits, u_fxFL_videoWall, u_fxFL_wallFlip, u_fxFL_glitch, u_fxFL_glow);
         bg = mix(bg, fx, u_fxMix);
       }
 
@@ -830,7 +1002,7 @@ window.VJShaderEngine = (function () {
           ovFxA = u_vizFxAlpha;
         }
         if (ovFxA > 0.005 && ovUv.x >= 0.0 && ovUv.x <= 1.0 && ovUv.y >= 0.0 && ovUv.y <= 1.0) {
-          vec4 ov = texture(u_overlayTex, ovUv);
+          vec4 ov = _sampleLayerFx(u_overlayTex, ovUv, u_time, u_fxFL_active, u_fxFL_scale, u_fxFL_rotate, u_fxFL_pos, u_fxFL_mirror, u_fxFL_kaleido, u_fxFL_polKaleido, u_fxFL_polSplits, u_fxFL_videoWall, u_fxFL_wallFlip, u_fxFL_glitch, u_fxFL_glow);
           if (u_overlayIsViz > 0.5 && u_vizFxBlur > 0.005) {
             vec2 bpx = (min(10.0, u_vizFxBlur * 10.0) / max(u_resolution, vec2(1.0)));
             ov = (ov + texture(u_overlayTex, clamp(ovUv + vec2(bpx.x, 0.0), 0.0, 1.0))
@@ -1262,10 +1434,16 @@ void main() {
           feedback: 0.0,
           fbZoom: 0.015,
           fbRot: 0.0,
+          trailTarget: 'MASTER',
           brightness: 1.0,
           contrast: 1.0,
           saturation: 1.0,
           masterHue: 0.0,
+        },
+        layerFx: {
+          A: createDefaultLayerFx(),
+          B: createDefaultLayerFx(),
+          FL: createDefaultLayerFx(),
         },
         logo: {
           enabled: false,
@@ -1873,6 +2051,65 @@ void main() {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
+    _getLoc(prog, name) {
+      if (!prog) return null;
+      if (!prog._locCache) prog._locCache = new Map();
+      if (prog._locCache.has(name)) return prog._locCache.get(name);
+      const loc = this.gl.getUniformLocation(prog, name);
+      prog._locCache.set(name, loc);
+      return loc;
+    }
+
+    _uploadLayerFxUniforms(prog, prefix, fx) {
+      const gl = this.gl;
+      const f = fx || DEFAULT_LAYER_FX;
+      const active = isLayerFxActive(f);
+      gl.uniform1f(this._getLoc(prog, `${prefix}_active`), active ? 1.0 : 0.0);
+      if (!active) return;
+      gl.uniform1f(this._getLoc(prog, `${prefix}_scale`), Number(f.scale ?? 1.0));
+      gl.uniform1f(this._getLoc(prog, `${prefix}_rotate`), Number(f.rotate ?? 0.0));
+      gl.uniform2f(this._getLoc(prog, `${prefix}_pos`), Number(f.posX ?? 0.0), Number(f.posY ?? 0.0));
+      gl.uniform2f(this._getLoc(prog, `${prefix}_mirror`), f.mirrorX ? 1.0 : 0.0, f.mirrorY ? 1.0 : 0.0);
+      gl.uniform1f(this._getLoc(prog, `${prefix}_kaleido`), Number(f.kaleido ?? 0));
+      gl.uniform1f(this._getLoc(prog, `${prefix}_polKaleido`), Number(f.polKaleido ?? 0.0));
+      gl.uniform1f(this._getLoc(prog, `${prefix}_polSplits`), Number(f.polSplits ?? 6));
+      gl.uniform1f(this._getLoc(prog, `${prefix}_videoWall`), Number(f.videoWall ?? 1));
+      gl.uniform1f(this._getLoc(prog, `${prefix}_wallFlip`), f.wallFlip ? 1.0 : 0.0);
+      gl.uniform1f(this._getLoc(prog, `${prefix}_glitch`), Number(f.glitch ?? 0.0));
+      gl.uniform1f(this._getLoc(prog, `${prefix}_glow`), Number(f.glow ?? 0.0));
+    }
+
+    _applyFeedbackPass(sourceTex) {
+      const gl = this.gl;
+      const mfx = this.state.masterFx;
+      if (!(mfx.feedback > 0.005) || !this.fboFb[0] || !this.fboFb[1]) return sourceTex;
+      const prevFbo = this.fboFb[this._fbIdx];
+      const nextFbo = this.fboFb[1 - this._fbIdx];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, nextFbo.fbo);
+      gl.viewport(0, 0, this.width, this.height);
+      gl.useProgram(this.progFeedback);
+      const uf = (n) => this._getLoc(this.progFeedback, n);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sourceTex); gl.uniform1i(uf('u_curTex'), 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, prevFbo.tex); gl.uniform1i(uf('u_prevTex'), 1);
+      gl.uniform1f(uf('u_feedback'), mfx.feedback);
+      gl.uniform1f(uf('u_fbZoom'), mfx.fbZoom);
+      gl.uniform1f(uf('u_fbRot'), mfx.fbRot);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      this._fbIdx = 1 - this._fbIdx;
+      return nextFbo.tex;
+    }
+
+    _clearFeedbackBuffers() {
+      const gl = this.gl;
+      for (const fb of this.fboFb) {
+        if (!fb) continue;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb.fbo);
+        gl.viewport(0, 0, this.width, this.height);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      }
+    }
+
     render(now) {
       const gl = this.gl;
       const dt = Math.min(0.05, Math.max(0.001, (now - this._lastNow) * 0.001));
@@ -1896,13 +2133,27 @@ void main() {
       const hasA = Boolean(this.slots.A.prog || this.slots.A.mediaType);
       const hasB = Boolean(this.slots.B.prog || this.slots.B.mediaType);
 
+      const mfx = this.state.masterFx;
+      const trailTarget = ['MASTER', 'A', 'B', 'FL'].includes(mfx.trailTarget) ? mfx.trailTarget : 'MASTER';
+      if (this._lastTrailTarget !== trailTarget) {
+        this._lastTrailTarget = trailTarget;
+        this._clearFeedbackBuffers();
+      }
+
+      let texA = this.fboA.tex;
+      let texB = this.fboB.tex;
+      if (mfx.feedback > 0.005) {
+        if (trailTarget === 'A' && hasA) texA = this._applyFeedbackPass(this.fboA.tex);
+        else if (trailTarget === 'B' && hasB) texB = this._applyFeedbackPass(this.fboB.tex);
+      }
+
       // 2. Composite Pass (Deck A + Deck B -> fboMix)
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboMix.fbo);
       gl.viewport(0, 0, this.width, this.height);
       gl.useProgram(this.progComposite);
-      const uc = (n) => gl.getUniformLocation(this.progComposite, n);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.fboA.tex); gl.uniform1i(uc('u_texA'), 0);
-      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.fboB.tex); gl.uniform1i(uc('u_texB'), 1);
+      const uc = (n) => this._getLoc(this.progComposite, n);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texA); gl.uniform1i(uc('u_texA'), 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texB); gl.uniform1i(uc('u_texB'), 1);
       gl.uniform1f(uc('u_hasA'), hasA ? 1.0 : 0.0);
       gl.uniform1f(uc('u_hasB'), hasB ? 1.0 : 0.0);
       gl.uniform1f(uc('u_opacityA'), this.slots.A.opacity);
@@ -1914,32 +2165,25 @@ void main() {
       gl.uniform1f(uc('u_audioBass'), this.state.audio.bass);
       gl.uniform1f(uc('u_audioHigh'), this.state.audio.high);
       gl.uniform1f(uc('u_time'), this._masterTime);
+      const lfx = this.state.layerFx || {};
+      this._uploadLayerFxUniforms(this.progComposite, 'u_fxA', lfx.A);
+      this._uploadLayerFxUniforms(this.progComposite, 'u_fxB', lfx.B);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-      // 2.5 Optional Optical Feedback Trail Pass (ping-pong fboFb)
-      const mfx = this.state.masterFx;
+      // 2.5 Optional Optical Feedback Trail Pass (MASTER target)
       let bgSourceTex = this.fboMix.tex;
-      if (mfx.feedback > 0.005 && this.fboFb[0] && this.fboFb[1]) {
-        const prevFbo = this.fboFb[this._fbIdx];
-        const nextFbo = this.fboFb[1 - this._fbIdx];
-        gl.bindFramebuffer(gl.FRAMEBUFFER, nextFbo.fbo);
-        gl.viewport(0, 0, this.width, this.height);
-        gl.useProgram(this.progFeedback);
-        const uf = (n) => gl.getUniformLocation(this.progFeedback, n);
-        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.fboMix.tex); gl.uniform1i(uf('u_curTex'), 0);
-        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, prevFbo.tex); gl.uniform1i(uf('u_prevTex'), 1);
-        gl.uniform1f(uf('u_feedback'), mfx.feedback);
-        gl.uniform1f(uf('u_fbZoom'), mfx.fbZoom);
-        gl.uniform1f(uf('u_fbRot'), mfx.fbRot);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-        this._fbIdx = 1 - this._fbIdx;
-        bgSourceTex = nextFbo.tex;
+      if (mfx.feedback > 0.005 && trailTarget === 'MASTER') {
+        bgSourceTex = this._applyFeedbackPass(this.fboMix.tex);
       }
 
       // 3. Optional FX Shader Pass (bgSourceTex -> fboFx)
       const useFx = Boolean(this.slots.FX.prog && this.slots.FX.mix > 0.001);
+      let fxOutTex = this.fboFx.tex;
       if (useFx) {
         this._drawSlot('FX', this.slots.FX, this.fboFx, bgSourceTex, dt, beatPhase);
+        if (mfx.feedback > 0.005 && trailTarget === 'FL') {
+          fxOutTex = this._applyFeedbackPass(this.fboFx.tex);
+        }
       }
 
       // 4. Update Text, Logo, & Topmost Overlay Textures
@@ -1987,7 +2231,8 @@ void main() {
       gl.useProgram(this.progMaster);
       const um = (n) => gl.getUniformLocation(this.progMaster, n);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, bgSourceTex); gl.uniform1i(um('u_bgTex'), 0);
-      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.fboFx.tex); gl.uniform1i(um('u_fxTex'), 1);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fxOutTex); gl.uniform1i(um('u_fxTex'), 1);
+      this._uploadLayerFxUniforms(this.progMaster, 'u_fxFL', lfx.FL);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.textTex); gl.uniform1i(um('u_textTex'), 2);
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.logoTex); gl.uniform1i(um('u_logoTex'), 3);
       const ovIsViz = Boolean(ovSlot && ovSlot.mediaType === 'viz');
@@ -2137,7 +2382,17 @@ void main() {
         if (s.text) Object.assign(this.state.text, s.text);
         if (s.perf) Object.assign(this.state.perf, s.perf);
         if (s.audio) Object.assign(this.state.audio, s.audio);
-        if (s.masterFx) Object.assign(this.state.masterFx, s.masterFx);
+        if (s.masterFx) {
+          Object.assign(this.state.masterFx, s.masterFx);
+          if (!['MASTER', 'A', 'B', 'FL'].includes(this.state.masterFx.trailTarget)) {
+            this.state.masterFx.trailTarget = 'MASTER';
+          }
+        }
+        if (s.layerFx && typeof s.layerFx === 'object') {
+          for (const k of ['A', 'B', 'FL']) {
+            this.state.layerFx[k] = normalizeLayerFx(s.layerFx[k]);
+          }
+        }
         if (s.logo) Object.assign(this.state.logo, s.logo);
         if (s.mapping) Object.assign(this.state.mapping, s.mapping);
       }
@@ -2565,5 +2820,5 @@ void main() {
     }
   }
 
-  return { Engine, ThumbnailRenderer, transpileISF };
+  return { Engine, ThumbnailRenderer, transpileISF, DEFAULT_LAYER_FX, createDefaultLayerFx, normalizeLayerFx, isLayerFxActive };
 })();
