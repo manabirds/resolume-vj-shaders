@@ -152,11 +152,10 @@
     width: min(760px, calc(100vw - 24px));
     max-height: calc(100dvh - 66px);
     display: flex; flex-direction: column;
-    background: rgba(13, 19, 31, 0.92);
-    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(10, 14, 24, 0.96);
+    border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 12px;
-    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(6, 182, 212, 0.12);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(6, 182, 212, 0.14);
     overflow: hidden;
     opacity: 0; transform: translateY(-6px) scale(0.985); pointer-events: none;
     transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1), transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -165,7 +164,7 @@
 
   .gb-sticky {
     padding: 12px 14px 10px;
-    background: rgba(10, 15, 26, 0.88);
+    background: rgba(10, 14, 24, 0.98);
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     display: flex; flex-direction: column; gap: 9px; flex-shrink: 0;
   }
@@ -242,6 +241,7 @@
     background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.08);
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     cursor: pointer; user-select: none; outline: none;
+    content-visibility: auto; contain-intrinsic-size: auto 50px;
     transition: background-color 120ms, border-color 120ms, transform 120ms;
   }
   .genre-card:hover { background: rgba(255, 255, 255, 0.075); border-color: rgba(255, 255, 255, 0.2); transform: translateY(-1px); }
@@ -298,8 +298,20 @@
   .gc-fav.is-fav { color: var(--amber); }
 
   .gb-empty { padding: 32px 16px; text-align: center; color: var(--muted); font-size: 12.5px; }
+  .gb-load-more-wrap {
+    grid-column: 1 / -1; display: flex; justify-content: center; padding: 8px 0 4px;
+  }
+  .gb-load-more {
+    height: 32px; padding: 0 16px; border-radius: 8px;
+    background: rgba(6, 182, 212, 0.14); border: 1px solid rgba(6, 182, 212, 0.35);
+    color: #67e8f9; font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: background-color 120ms, border-color 120ms;
+  }
+  .gb-load-more:hover {
+    background: rgba(6, 182, 212, 0.24); border-color: rgba(6, 182, 212, 0.6); color: #ecfeff;
+  }
   .gb-foot {
-    padding: 8px 14px; background: rgba(10, 15, 26, 0.88); border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 8px 14px; background: rgba(10, 14, 24, 0.98); border-top: 1px solid rgba(255, 255, 255, 0.08);
     display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); flex-shrink: 0;
   }
   .gb-foot kbd {
@@ -4555,7 +4567,14 @@ YUGEN</textarea>
   let genreBrowserOpen = false;
   let genreFocusIdx = -1;
   let genreVisibleList = [];
+  const GENRE_PAGE_SIZE = 36;
+  let genreRenderedCount = 0;
+  let genreLoadMoreObserver = null;
+  let genreSearchDebounceTimer = null;
   let categoryMetaMap = new Map();
+  let categoryAllMetas = [];
+  let categorySortedCache = new Map();
+  let categoryGroupCountsCache = new Map();
   let categoryRepItemMap = new Map();
   const categoryThumbUrlMap = new Map();
   const categoryThumbFailed = new Set();
@@ -9003,6 +9022,53 @@ YUGEN</textarea>
     return 'Other';
   }
 
+  function invalidateCategorySortCache(onlyDynamic = false) {
+    if (onlyDynamic) {
+      for (const key of categorySortedCache.keys()) {
+        if (key.endsWith('|recent') || key.endsWith('|favs')) {
+          categorySortedCache.delete(key);
+        }
+      }
+      return;
+    }
+    categorySortedCache.clear();
+    categoryGroupCountsCache.clear();
+  }
+
+  function getSortedCategoryMetas(layerKey, sortKey) {
+    const cacheKey = `${layerKey}|${sortKey}`;
+    const cached = categorySortedCache.get(cacheKey);
+    if (cached) return cached;
+
+    const list = layerKey === 'ALL'
+      ? categoryAllMetas.slice()
+      : categoryAllMetas.filter((m) => getLayerItemCount(m, layerKey) > 0);
+
+    if (sortKey === 'az') {
+      list.sort((a, b) => a.cat.localeCompare(b.cat));
+    } else if (sortKey === 'recent') {
+      const recentIdx = new Map(catRecent.map((c, i) => [c, i]));
+      list.sort((a, b) => {
+        const ra = recentIdx.has(a.cat) ? recentIdx.get(a.cat) : 9999;
+        const rb = recentIdx.has(b.cat) ? recentIdx.get(b.cat) : 9999;
+        if (ra !== rb) return ra - rb;
+        return b.total - a.total;
+      });
+    } else if (sortKey === 'favs') {
+      list.sort((a, b) => {
+        const fa = catFavs.has(a.cat) ? 0 : 1;
+        const fb = catFavs.has(b.cat) ? 0 : 1;
+        if (fa !== fb) return fa - fb;
+        return b.total - a.total;
+      });
+    } else {
+      list.sort((a, b) => getLayerItemCount(b, layerKey) - getLayerItemCount(a, layerKey) || a.cat.localeCompare(b.cat));
+    }
+
+    categorySortedCache.set(cacheKey, list);
+    return list;
+  }
+
   function buildCategoryMetadata() {
     categoryMetaMap = new Map();
     categoryRepItemMap = new Map();
@@ -9036,11 +9102,18 @@ YUGEN</textarea>
     }
     for (const m of categoryMetaMap.values()) {
       m.group = classifyCategoryGroup(m.cat, m);
+      m._searchLower = `${m.cat}\n${m.group}`.toLowerCase();
+      m._hue = getCategoryHue(m.cat);
+      m._initials = m.cat.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || m.cat.slice(0, 2).toUpperCase();
       const rep = categoryRepItemMap.get(m.cat);
       if (rep && thumbRenderer.cache.has(rep.id) && !categoryThumbUrlMap.has(m.cat)) {
         categoryThumbUrlMap.set(m.cat, thumbRenderer.cache.get(rep.id));
       }
     }
+    categoryAllMetas = [...categoryMetaMap.values()];
+    invalidateCategorySortCache(false);
+    // Pre-warm default layer/sort cache once at catalog load
+    getSortedCategoryMetas('ALL', catSort);
   }
 
   function resolveCategoryThumbUrl(cat) {
@@ -9167,7 +9240,15 @@ YUGEN</textarea>
         if (!ent.isIntersecting) continue;
         const cat = ent.target.dataset.cat;
         genreThumbObserver.unobserve(ent.target);
-        if (cat && cat !== 'ALL') enqueueGenreThumb(cat);
+        if (cat && cat !== 'ALL') {
+          const cachedUrl = resolveCategoryThumbUrl(cat);
+          if (cachedUrl) {
+            const thumbEl = ent.target.querySelector('.gc-thumb');
+            if (thumbEl) attachGenreThumbImg(thumbEl, cachedUrl, cat);
+          } else {
+            enqueueGenreThumb(cat);
+          }
+        }
       }
     }, { root, rootMargin: '80px 0px' });
     return genreThumbObserver;
@@ -9184,6 +9265,7 @@ YUGEN</textarea>
   function recordRecentCategory(cat) {
     if (!cat || cat === 'ALL') return;
     catRecent = [cat, ...catRecent.filter((c) => c !== cat)].slice(0, 8);
+    invalidateCategorySortCache(true);
     try { localStorage.setItem(STORAGE_CAT_RECENT, JSON.stringify(catRecent)); } catch (e) {}
   }
 
@@ -9191,6 +9273,7 @@ YUGEN</textarea>
     if (!cat || cat === 'ALL') return;
     if (catFavs.has(cat)) catFavs.delete(cat);
     else catFavs.add(cat);
+    invalidateCategorySortCache(true);
     try { localStorage.setItem(STORAGE_CAT_FAVS, JSON.stringify([...catFavs])); } catch (e) {}
     renderGenreQuickBar();
     if (genreBrowserOpen) renderGenreBrowser();
@@ -9283,6 +9366,110 @@ YUGEN</textarea>
 
   const GROUP_ORDER = ['All', 'Favorites', 'Recent', 'Geometric', 'Cyber / Neon', 'Abstract / Fluid', 'Japanese', 'FX', 'Other'];
 
+  function createGenreCardElement(entry, idx, obs) {
+    const card = document.createElement('div');
+    card.className = 'genre-card'
+      + (activeCategory === entry.cat ? ' selected' : '')
+      + (genreFocusIdx === idx ? ' focused' : '');
+    card.tabIndex = -1;
+    card.dataset.idx = String(idx);
+    card.dataset.cat = entry.cat;
+    card.setAttribute('role', 'option');
+    card.setAttribute('aria-selected', activeCategory === entry.cat ? 'true' : 'false');
+
+    const dots = entry.isAll
+      ? ''
+      : `${entry.l3Count ? '<span class="gc-dot l3" title="Layer 3"></span>' : ''}${entry.l4Count ? '<span class="gc-dot l4" title="Layer 4"></span>' : ''}${entry.fxCount ? '<span class="gc-dot fx" title="FX / Layer 1"></span>' : ''}`;
+    const isFav = !entry.isAll && catFavs.has(entry.cat);
+    const cachedThumb = entry.isAll ? '' : resolveCategoryThumbUrl(entry.cat);
+    const hue = entry.hue != null ? entry.hue : getCategoryHue(entry.cat);
+    const initials = entry.isAll
+      ? '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>'
+      : (entry.initials || entry.cat.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || entry.cat.slice(0, 2).toUpperCase());
+
+    card.innerHTML = `
+      <div class="gc-thumb" style="background:linear-gradient(135deg, hsla(${hue}, 42%, 18%, 0.95), rgba(9, 14, 24, 0.98));">
+        <span class="gc-thumb-fallback">${initials}</span>
+      </div>
+      <div class="gc-left">
+        <span class="gc-name" title="${entry.label}">${entry.label}</span>
+        ${dots ? `<span class="gc-dots">${dots}</span>` : ''}
+      </div>
+      <div class="gc-right">
+        <span class="gc-count">${entry.total}</span>
+        ${entry.isAll ? '' : `<button type="button" class="gc-fav ${isFav ? 'is-fav' : ''}" title="${isFav ? 'Unpin favorite' : 'Pin favorite'}" aria-label="Toggle favorite ${entry.cat}">${isFav ? '★' : '☆'}</button>`}
+      </div>
+    `;
+
+    const thumbEl = card.querySelector('.gc-thumb');
+    if (cachedThumb && thumbEl && idx < 18) {
+      attachGenreThumbImg(thumbEl, cachedThumb, entry.cat);
+    } else if (!entry.isAll && !categoryThumbFailed.has(entry.cat)) {
+      if (obs) obs.observe(card);
+      else if (idx < 24) {
+        if (cachedThumb && thumbEl) attachGenreThumbImg(thumbEl, cachedThumb, entry.cat);
+        else enqueueGenreThumb(entry.cat);
+      }
+    }
+
+    card.onclick = () => selectCategory(entry.cat, { closeBrowser: true, syncLayer: genreLayerFilter !== 'ALL' });
+    const favBtn = card.querySelector('.gc-fav');
+    if (favBtn) {
+      favBtn.onclick = (e) => {
+        e.stopPropagation();
+        toggleCategoryFav(entry.cat);
+      };
+    }
+    return card;
+  }
+
+  function appendGenreCards(count = GENRE_PAGE_SIZE) {
+    const gridEl = document.getElementById('genreGrid');
+    if (!gridEl) return;
+    if (genreRenderedCount >= genreVisibleList.length) return;
+
+    const oldMore = gridEl.querySelector('.gb-load-more-wrap');
+    if (oldMore) oldMore.remove();
+    if (genreLoadMoreObserver) genreLoadMoreObserver.disconnect();
+
+    const obs = ensureGenreThumbObserver();
+    const end = Math.min(genreVisibleList.length, genreRenderedCount + count);
+    const frag = document.createDocumentFragment();
+    for (let idx = genreRenderedCount; idx < end; idx++) {
+      frag.appendChild(createGenreCardElement(genreVisibleList[idx], idx, obs));
+    }
+    gridEl.appendChild(frag);
+    genreRenderedCount = end;
+
+    const remaining = genreVisibleList.length - genreRenderedCount;
+    if (remaining > 0) {
+      const wrap = document.createElement('div');
+      wrap.className = 'gb-load-more-wrap';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'gb-load-more';
+      btn.textContent = `さらに表示（残り ${remaining}件）`;
+      btn.onclick = () => appendGenreCards(GENRE_PAGE_SIZE);
+      wrap.appendChild(btn);
+      gridEl.appendChild(wrap);
+
+      if (typeof IntersectionObserver !== 'undefined') {
+        const root = document.getElementById('genreGridWrap');
+        if (!genreLoadMoreObserver && root) {
+          genreLoadMoreObserver = new IntersectionObserver((entries) => {
+            for (const ent of entries) {
+              if (ent.isIntersecting) {
+                appendGenreCards(GENRE_PAGE_SIZE);
+                break;
+              }
+            }
+          }, { root, rootMargin: '120px 0px' });
+        }
+        if (genreLoadMoreObserver) genreLoadMoreObserver.observe(wrap);
+      }
+    }
+  }
+
   function renderGenreBrowser() {
     const searchEl = document.getElementById('genreBrowserSearch');
     const clearEl = document.getElementById('genreBrowserClear');
@@ -9290,6 +9477,7 @@ YUGEN</textarea>
     const tabsEl = document.getElementById('genreGroupTabs');
     const gridEl = document.getElementById('genreGrid');
     const sumEl = document.getElementById('genreBrowserSummary');
+    const wrapEl = document.getElementById('genreGridWrap');
     if (!gridEl) return;
 
     const q = (searchEl?.value || '').trim().toLowerCase();
@@ -9300,16 +9488,18 @@ YUGEN</textarea>
       b.classList.toggle('active', b.dataset.layer === genreLayerFilter);
     });
 
-    const allMetas = [...categoryMetaMap.values()];
-    const layerFiltered = allMetas.filter((m) => genreLayerFilter === 'ALL' || getLayerItemCount(m, genreLayerFilter) > 0);
-    const searchFiltered = layerFiltered.filter((m) => !q || m.cat.toLowerCase().includes(q) || m.group.toLowerCase().includes(q));
+    const sortedMetas = getSortedCategoryMetas(genreLayerFilter, catSort);
+    const searchFiltered = q
+      ? sortedMetas.filter((m) => m._searchLower.includes(q))
+      : sortedMetas;
 
     const groupCounts = new Map();
     for (const g of GROUP_ORDER) groupCounts.set(g, 0);
-    for (const m of searchFiltered) {
-      groupCounts.set('All', (groupCounts.get('All') || 0) + 1);
-      if (catFavs.has(m.cat)) groupCounts.set('Favorites', (groupCounts.get('Favorites') || 0) + 1);
-      if (catRecent.includes(m.cat)) groupCounts.set('Recent', (groupCounts.get('Recent') || 0) + 1);
+    for (let i = 0; i < searchFiltered.length; i++) {
+      const m = searchFiltered[i];
+      groupCounts.set('All', groupCounts.get('All') + 1);
+      if (catFavs.has(m.cat)) groupCounts.set('Favorites', groupCounts.get('Favorites') + 1);
+      if (catRecent.includes(m.cat)) groupCounts.set('Recent', groupCounts.get('Recent') + 1);
       groupCounts.set(m.group, (groupCounts.get(m.group) || 0) + 1);
     }
     if (catGroup !== 'All' && (groupCounts.get(catGroup) || 0) === 0) {
@@ -9335,44 +9525,34 @@ YUGEN</textarea>
       tabsEl.appendChild(tab);
     }
 
-    let list = searchFiltered.filter((m) => {
-      if (catGroup === 'All') return true;
-      if (catGroup === 'Favorites') return catFavs.has(m.cat);
-      if (catGroup === 'Recent') return catRecent.includes(m.cat);
-      return m.group === catGroup;
-    });
-
-    const recentIdx = new Map(catRecent.map((c, i) => [c, i]));
-    list.sort((a, b) => {
-      if (catSort === 'az') return a.cat.localeCompare(b.cat);
-      if (catSort === 'recent') {
-        const ra = recentIdx.has(a.cat) ? recentIdx.get(a.cat) : 9999;
-        const rb = recentIdx.has(b.cat) ? recentIdx.get(b.cat) : 9999;
-        if (ra !== rb) return ra - rb;
-        return b.total - a.total;
-      }
-      if (catSort === 'favs') {
-        const fa = catFavs.has(a.cat) ? 0 : 1;
-        const fb = catFavs.has(b.cat) ? 0 : 1;
-        if (fa !== fb) return fa - fb;
-        return b.total - a.total;
-      }
-      return getLayerItemCount(b, genreLayerFilter) - getLayerItemCount(a, genreLayerFilter) || a.cat.localeCompare(b.cat);
-    });
+    const list = catGroup === 'All'
+      ? searchFiltered
+      : searchFiltered.filter((m) => {
+        if (catGroup === 'Favorites') return catFavs.has(m.cat);
+        if (catGroup === 'Recent') return catRecent.includes(m.cat);
+        return m.group === catGroup;
+      });
 
     genreVisibleList = [];
     if (catGroup === 'All' && !q) {
+      let layerTotal = catalog.total;
+      if (genreLayerFilter !== 'ALL') {
+        layerTotal = 0;
+        for (let i = 0; i < list.length; i++) layerTotal += getLayerItemCount(list[i], genreLayerFilter);
+      }
       genreVisibleList.push({
         cat: 'ALL',
         label: 'All Categories',
-        total: genreLayerFilter === 'ALL' ? catalog.total : list.reduce((s, m) => s + getLayerItemCount(m, genreLayerFilter), 0),
+        total: layerTotal,
         l3Count: 1,
         l4Count: 1,
         fxCount: 1,
         isAll: true,
+        hue: 195,
       });
     }
-    for (const m of list) {
+    for (let i = 0; i < list.length; i++) {
+      const m = list[i];
       genreVisibleList.push({
         cat: m.cat,
         label: m.cat,
@@ -9381,83 +9561,39 @@ YUGEN</textarea>
         l4Count: m.l4Count,
         fxCount: m.fxCount,
         isAll: false,
+        hue: m._hue,
+        initials: m._initials,
       });
     }
 
+    if (genreThumbObserver) genreThumbObserver.disconnect();
+    if (genreLoadMoreObserver) genreLoadMoreObserver.disconnect();
     gridEl.innerHTML = '';
+    genreRenderedCount = 0;
+    if (wrapEl) wrapEl.scrollTop = 0;
+
     if (!genreVisibleList.length) {
       gridEl.innerHTML = '<div class="gb-empty" style="grid-column:1/-1;">No matching categories found.</div>';
       sumEl.textContent = '0 categories';
       return;
     }
 
-    const frag = document.createDocumentFragment();
-    if (genreThumbObserver) genreThumbObserver.disconnect();
-    const obs = ensureGenreThumbObserver();
-
-    genreVisibleList.forEach((entry, idx) => {
-      const card = document.createElement('div');
-      card.className = 'genre-card'
-        + (activeCategory === entry.cat ? ' selected' : '')
-        + (genreFocusIdx === idx ? ' focused' : '');
-      card.tabIndex = -1;
-      card.dataset.idx = String(idx);
-      card.dataset.cat = entry.cat;
-      card.setAttribute('role', 'option');
-      card.setAttribute('aria-selected', activeCategory === entry.cat ? 'true' : 'false');
-
-      const dots = entry.isAll
-        ? ''
-        : `${entry.l3Count ? '<span class="gc-dot l3" title="Layer 3"></span>' : ''}${entry.l4Count ? '<span class="gc-dot l4" title="Layer 4"></span>' : ''}${entry.fxCount ? '<span class="gc-dot fx" title="FX / Layer 1"></span>' : ''}`;
-      const isFav = !entry.isAll && catFavs.has(entry.cat);
-      const cachedThumb = entry.isAll ? '' : resolveCategoryThumbUrl(entry.cat);
-      const hue = getCategoryHue(entry.cat);
-      const initials = entry.isAll
-        ? '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>'
-        : entry.cat.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || entry.cat.slice(0, 2).toUpperCase();
-
-      card.innerHTML = `
-        <div class="gc-thumb" style="background:linear-gradient(135deg, hsla(${hue}, 42%, 18%, 0.95), rgba(9, 14, 24, 0.98));">
-          <span class="gc-thumb-fallback">${initials}</span>
-        </div>
-        <div class="gc-left">
-          <span class="gc-name" title="${entry.label}">${entry.label}</span>
-          ${dots ? `<span class="gc-dots">${dots}</span>` : ''}
-        </div>
-        <div class="gc-right">
-          <span class="gc-count">${entry.total}</span>
-          ${entry.isAll ? '' : `<button type="button" class="gc-fav ${isFav ? 'is-fav' : ''}" title="${isFav ? 'Unpin favorite' : 'Pin favorite'}" aria-label="Toggle favorite ${entry.cat}">${isFav ? '★' : '☆'}</button>`}
-        </div>
-      `;
-
-      const thumbEl = card.querySelector('.gc-thumb');
-      if (cachedThumb && thumbEl) {
-        attachGenreThumbImg(thumbEl, cachedThumb, entry.cat);
-      } else if (!entry.isAll && !categoryThumbFailed.has(entry.cat)) {
-        if (obs) obs.observe(card);
-        else if (idx < 24) enqueueGenreThumb(entry.cat);
-      }
-
-      card.onclick = () => selectCategory(entry.cat, { closeBrowser: true, syncLayer: genreLayerFilter !== 'ALL' });
-      const favBtn = card.querySelector('.gc-fav');
-      if (favBtn) {
-        favBtn.onclick = (e) => {
-          e.stopPropagation();
-          toggleCategoryFav(entry.cat);
-        };
-      }
-      frag.appendChild(card);
-    });
-    gridEl.appendChild(frag);
+    const immediateAll = q.length > 0 || catGroup !== 'All';
+    const initialCount = immediateAll ? genreVisibleList.length : GENRE_PAGE_SIZE;
+    appendGenreCards(initialCount);
     sumEl.textContent = `${list.length} / ${categoryMetaMap.size} categories`;
 
     if (genreFocusIdx >= 0) {
+      if (genreFocusIdx >= genreRenderedCount) {
+        appendGenreCards(genreFocusIdx - genreRenderedCount + 1);
+      }
       const fCard = gridEl.querySelector(`.genre-card[data-idx="${genreFocusIdx}"]`);
       if (fCard) fCard.scrollIntoView({ block: 'nearest' });
     }
   }
 
   function openGenreBrowser() {
+    const t0 = performance.now();
     const drawer = document.getElementById('genreBrowserDrawer');
     const backdrop = document.getElementById('genreBrowserBackdrop');
     const trigger = document.getElementById('genreTriggerBtn');
@@ -9482,7 +9618,7 @@ YUGEN</textarea>
     renderGenreBrowser();
 
     const selIdx = genreVisibleList.findIndex((x) => x.cat === activeCategory);
-    if (selIdx >= 0) {
+    if (selIdx >= 0 && selIdx < genreRenderedCount) {
       genreFocusIdx = selIdx;
       const selCard = document.querySelector(`#genreGrid .genre-card[data-idx="${selIdx}"]`);
       if (selCard) {
@@ -9490,6 +9626,9 @@ YUGEN</textarea>
         requestAnimationFrame(() => selCard.scrollIntoView({ block: 'nearest' }));
       }
     }
+    const openMs = performance.now() - t0;
+    window.__genreBrowserLastOpenMs = openMs;
+    console.debug(`[GenreBrowser] open rendered ${genreRenderedCount}/${genreVisibleList.length} cards in ${openMs.toFixed(2)}ms`);
     requestAnimationFrame(() => {
       searchEl?.focus();
       searchEl?.select();
@@ -9500,11 +9639,16 @@ YUGEN</textarea>
     const drawer = document.getElementById('genreBrowserDrawer');
     const backdrop = document.getElementById('genreBrowserBackdrop');
     const trigger = document.getElementById('genreTriggerBtn');
+    const gridEl = document.getElementById('genreGrid');
     if (!drawer || !backdrop) return;
     genreBrowserOpen = false;
+    clearTimeout(genreSearchDebounceTimer);
     genreThumbQueue.length = 0;
     genreThumbQueuedSet.clear();
     if (genreThumbObserver) genreThumbObserver.disconnect();
+    if (genreLoadMoreObserver) genreLoadMoreObserver.disconnect();
+    if (gridEl) gridEl.innerHTML = '';
+    genreRenderedCount = 0;
     drawer.classList.remove('open');
     drawer.setAttribute('aria-hidden', 'true');
     backdrop.classList.remove('open');
@@ -9522,6 +9666,9 @@ YUGEN</textarea>
     if (!genreVisibleList.length) return;
     if (genreFocusIdx < 0) genreFocusIdx = 0;
     else genreFocusIdx = Math.max(0, Math.min(genreVisibleList.length - 1, genreFocusIdx + delta));
+    if (genreFocusIdx >= genreRenderedCount) {
+      appendGenreCards(Math.max(GENRE_PAGE_SIZE, genreFocusIdx - genreRenderedCount + 1));
+    }
     document.querySelectorAll('#genreGrid .genre-card').forEach((el) => {
       const idx = Number(el.dataset.idx);
       const active = idx === genreFocusIdx;
@@ -9537,10 +9684,14 @@ YUGEN</textarea>
   document.getElementById('genreBrowserBackdrop').onclick = closeGenreBrowser;
   document.getElementById('genreBrowserClose').onclick = closeGenreBrowser;
   document.getElementById('genreBrowserSearch').oninput = () => {
-    genreFocusIdx = 0;
-    renderGenreBrowser();
+    clearTimeout(genreSearchDebounceTimer);
+    genreSearchDebounceTimer = setTimeout(() => {
+      genreFocusIdx = 0;
+      renderGenreBrowser();
+    }, 100);
   };
   document.getElementById('genreBrowserClear').onclick = () => {
+    clearTimeout(genreSearchDebounceTimer);
     const s = document.getElementById('genreBrowserSearch');
     s.value = '';
     genreFocusIdx = -1;
