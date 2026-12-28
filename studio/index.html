@@ -66,7 +66,7 @@
   .col { display: flex; flex-direction: column; overflow: hidden; border-right: 1px solid var(--border); background: var(--panel); }
   .col:first-child { container-type: inline-size; }
   .col:last-child { border-right: none; }
-  .col-center { background: #06080d; }
+  .col-center { background: #06080d; position: relative; }
 
   .section-head {
     padding: 8px 10px; background: #0c101a; border-bottom: 1px solid var(--border);
@@ -915,11 +915,59 @@
     margin: 0 2px;
   }
   .bpm-fft-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .fft-meters-area {
+    flex: 1 1 auto;
+    min-width: 0;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
     align-items: center;
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 5px;
+    transition: background-color 120ms ease;
   }
+  .fft-meters-area:hover { background: rgba(255, 255, 255, 0.04); }
+  .bpm-fft-row[data-meter-mode="led"] .fft-meters-area {
+    display: flex;
+    gap: 12px;
+    flex: 0 1 auto;
+  }
+  .bpm-fft-row[data-meter-mode="led"] .meter-bar { display: none; }
+  .bpm-fft-row[data-meter-mode="bar"] .meter-led { display: none; }
+  .bpm-fft-row[data-meter-mode="off"] .fft-meters-area { display: none; }
+  .meter-led {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    opacity: 0.14;
+    will-change: opacity;
+    flex-shrink: 0;
+  }
+  .meter-led.bass { background: #22d3ee; box-shadow: 0 0 8px rgba(34, 211, 238, 0.75); }
+  .meter-led.mid  { background: #a855f7; box-shadow: 0 0 8px rgba(168, 85, 247, 0.75); }
+  .meter-led.high { background: #f472b6; box-shadow: 0 0 8px rgba(244, 114, 182, 0.75); }
+  .meter-mode-btn {
+    height: 20px;
+    min-height: 20px;
+    padding: 0 6px;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    border-radius: 4px;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.32);
+    color: #94a3b8;
+    flex-shrink: 0;
+  }
+  .meter-mode-btn:hover { border-color: var(--cyan); color: #e2e8f0; }
+  .meter-mode-btn.mode-led { border-color: rgba(168, 85, 247, 0.55); color: #d8b4fe; }
+  .meter-mode-btn.mode-off { border-color: rgba(100, 116, 139, 0.35); color: #64748b; }
   .fft-group {
     display: flex;
     align-items: center;
@@ -959,8 +1007,25 @@
     border-color: rgba(0, 229, 255, 0.72);
     box-shadow: 0 0 10px rgba(0, 229, 255, 0.22);
   }
+  .bpm-top-bar.has-pv-l {
+    padding-right: 196px;
+  }
   .pv-monitor-box.size-s { width: 176px; }
   .pv-monitor-box.size-m { width: 240px; }
+  .pv-monitor-box.size-l {
+    position: absolute;
+    top: 7px;
+    right: 10px;
+    width: min(480px, 48vw);
+    z-index: 60;
+    border-width: 2px;
+    border-color: rgba(56, 189, 248, 0.72);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.88), 0 0 0 1px rgba(0, 229, 255, 0.22);
+  }
+  .pv-monitor-box.size-l.is-swapped {
+    border-color: rgba(0, 229, 255, 0.9);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.88), 0 0 16px rgba(0, 229, 255, 0.35);
+  }
   .pv-monitor-box.size-off {
     width: auto;
     padding: 4px 6px;
@@ -1661,6 +1726,30 @@
     font-family: var(--vj-preview-font, inherit);
     font-size: 16px; font-weight: 900; line-height: 1.1; letter-spacing: 0.04em;
     user-select: none; white-space: nowrap;
+  }
+  .style-pv-btn {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    z-index: 3;
+    padding: 1px 5px;
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 13px;
+    border-radius: 3px;
+    background: rgba(6, 10, 20, 0.82);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    color: #7dd3fc;
+    cursor: pointer;
+    opacity: 0.86;
+    transition: opacity 120ms ease, background-color 120ms ease, border-color 120ms ease;
+  }
+  .style-btn:hover .style-pv-btn,
+  .style-pv-btn:hover {
+    opacity: 1;
+    background: rgba(0, 229, 255, 0.22);
+    border-color: var(--cyan);
+    color: #ffffff;
   }
   .style-label {
     display: flex; align-items: center; gap: 5px;
@@ -2643,6 +2732,25 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .logo-card-pv {
+    height: 20px;
+    min-height: 20px;
+    padding: 0 5px;
+    border-radius: 4px;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    background: rgba(6, 10, 20, 0.78);
+    color: #7dd3fc;
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 18px;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .logo-card-pv:hover {
+    background: rgba(0, 229, 255, 0.22);
+    border-color: var(--cyan);
+    color: #ffffff;
+  }
   .logo-card-del {
     width: 22px;
     height: 22px;
@@ -3562,11 +3670,14 @@
             <span class="led" id="led2"></span><span class="led" id="led3"></span>
           </div>
         </div>
-        <div class="bpm-fft-row">
-          <div class="fft-group"><span class="fft-label">BASS</span><div class="meter-bar"><div class="meter-fill" id="mBass"></div></div></div>
-          <div class="fft-group"><span class="fft-label">MID</span><div class="meter-bar"><div class="meter-fill" id="mMid"></div></div></div>
-          <div class="fft-group"><span class="fft-label">HIGH</span><div class="meter-bar"><div class="meter-fill" id="mHigh"></div></div></div>
-          <span id="autoCountdown"></span>
+        <div class="bpm-fft-row" id="bpmFftRow" data-meter-mode="bar">
+          <div class="fft-meters-area" id="fftMetersArea" title="クリックでメーター表示切替 (BAR / LED / OFF)">
+            <div class="fft-group"><span class="fft-label">BASS</span><div class="meter-bar"><div class="meter-fill" id="mBass"></div></div><span class="meter-led bass" id="ledBass" aria-hidden="true"></span></div>
+            <div class="fft-group"><span class="fft-label">MID</span><div class="meter-bar"><div class="meter-fill" id="mMid"></div></div><span class="meter-led mid" id="ledMid" aria-hidden="true"></span></div>
+            <div class="fft-group"><span class="fft-label">HIGH</span><div class="meter-bar"><div class="meter-fill" id="mHigh"></div></div><span class="meter-led high" id="ledHigh" aria-hidden="true"></span></div>
+          </div>
+          <button type="button" id="btnAudioMeterMode" class="meter-mode-btn" title="オーディオメーター表示切替 (BAR / LED / OFF)">BAR</button>
+          <span id="autoCountdown" style="margin-left:auto;"></span>
         </div>
       </div>
 
@@ -3577,6 +3688,7 @@
           <div class="pv-size-seg" role="group" aria-label="PVサイズ">
             <button type="button" data-pv-size="S">S</button>
             <button type="button" data-pv-size="M">M</button>
+            <button type="button" data-pv-size="L">L</button>
           </div>
         </div>
         <div class="pv-viewport" id="pvViewport">
@@ -3588,6 +3700,7 @@
             <div class="pv-size-seg" role="group" aria-label="PVサイズ・切替">
               <button type="button" data-pv-size="S" class="active">S</button>
               <button type="button" data-pv-size="M">M</button>
+              <button type="button" data-pv-size="L">L</button>
               <button type="button" data-pv-size="OFF">OFF</button>
               <button type="button" id="btnPvSwitch" class="pv-switch-btn" aria-pressed="false" title="メインモニターとPV表示を入れ替え（LIVE送出は継続）">⇄</button>
             </div>
@@ -3612,6 +3725,7 @@
           <button type="button" class="sm cyan pv-act" id="btnPvPromoteA" title="PV素材を Deck A へ送出">→A</button>
           <button type="button" class="sm mag pv-act" id="btnPvPromoteB" title="PV素材を Deck B へ送出">→B</button>
           <button type="button" class="sm amber pv-act" id="btnPvPromoteFL" title="PV素材を FL (Front Layer) へ送出">→FL</button>
+          <button type="button" class="sm cyan pv-act" id="btnPvApplyLive" style="display:none;" title="PVのTEXT/LOGO/VIZを本番レイヤーへ適用">LIVE反映</button>
           <button type="button" class="sm pv-act" id="btnPvClear" title="PVをクリア">✕</button>
         </div>
       </div>
@@ -4034,6 +4148,7 @@ YUGEN</textarea>
               <span class="viz-card-sub">Radial</span>
             </div>
             <div class="media-actions">
+              <button type="button" class="route-btn viz-pv-btn" data-viz-pv="viz-radial" title="PVモニターでプレビュー">PV</button>
               <button type="button" class="route-btn" data-viz-route="A" data-viz-mode="viz-radial">→ A</button>
               <button type="button" class="route-btn" data-viz-route="B" data-viz-mode="viz-radial">→ B</button>
               <button type="button" class="route-btn" data-viz-route="OVERLAY" data-viz-mode="viz-radial" title="FL: Front Layer（手前レイヤー）">L3 / FL</button>
@@ -4045,6 +4160,7 @@ YUGEN</textarea>
               <span class="viz-card-sub">Spectrum</span>
             </div>
             <div class="media-actions">
+              <button type="button" class="route-btn viz-pv-btn" data-viz-pv="viz-bars" title="PVモニターでプレビュー">PV</button>
               <button type="button" class="route-btn" data-viz-route="A" data-viz-mode="viz-bars">→ A</button>
               <button type="button" class="route-btn" data-viz-route="B" data-viz-mode="viz-bars">→ B</button>
               <button type="button" class="route-btn" data-viz-route="OVERLAY" data-viz-mode="viz-bars" title="FL: Front Layer（手前レイヤー）">L3 / FL</button>
@@ -4056,6 +4172,7 @@ YUGEN</textarea>
               <span class="viz-card-sub">Waveform</span>
             </div>
             <div class="media-actions">
+              <button type="button" class="route-btn viz-pv-btn" data-viz-pv="viz-scope" title="PVモニターでプレビュー">PV</button>
               <button type="button" class="route-btn" data-viz-route="A" data-viz-mode="viz-scope">→ A</button>
               <button type="button" class="route-btn" data-viz-route="B" data-viz-mode="viz-scope">→ B</button>
               <button type="button" class="route-btn" data-viz-route="OVERLAY" data-viz-mode="viz-scope" title="FL: Front Layer（手前レイヤー）">L3 / FL</button>
@@ -4067,6 +4184,7 @@ YUGEN</textarea>
               <span class="viz-card-sub">Sweep</span>
             </div>
             <div class="media-actions">
+              <button type="button" class="route-btn viz-pv-btn" data-viz-pv="viz-radar" title="PVモニターでプレビュー">PV</button>
               <button type="button" class="route-btn" data-viz-route="A" data-viz-mode="viz-radar">→ A</button>
               <button type="button" class="route-btn" data-viz-route="B" data-viz-mode="viz-radar">→ B</button>
               <button type="button" class="route-btn" data-viz-route="OVERLAY" data-viz-mode="viz-radar" title="FL: Front Layer（手前レイヤー）">L3 / FL</button>
@@ -5715,11 +5833,26 @@ YUGEN</textarea>
         <span class="style-preview" style="background:${pv.boxBg}">
           ${pv.overlayBg && pv.overlayBg !== 'none' ? `<span class="style-preview-overlay" style="background-image:${pv.overlayBg}"></span>` : ''}
           <span class="style-preview-txt" style="${pv.textCss}">VJ 極</span>
+          <span class="style-pv-btn" role="button" tabindex="0" title="PVモニターでプレビュー">PV</span>
         </span>
         <span class="style-label">
           <span class="style-num">${numPart}</span>
           <span class="style-name" title="${s.name}">${namePart}</span>
         </span>`;
+      const pvBtnEl = btn.querySelector('.style-pv-btn');
+      if (pvBtnEl) {
+        pvBtnEl.onclick = (e) => {
+          e.stopPropagation();
+          if (typeof sendTextToPv === 'function') sendTextToPv(s);
+        };
+        pvBtnEl.onkeydown = (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof sendTextToPv === 'function') sendTextToPv(s);
+          }
+        };
+      }
       btn.onclick = () => {
         Object.assign(engine.state.text, { enabled: true, style: s.id, mainColor: s.main, accentColor: s.accent });
         triggerTextInFx();
@@ -7942,6 +8075,12 @@ YUGEN</textarea>
       routeVizToSlot(btn.dataset.vizMode, btn.dataset.vizRoute);
     };
   });
+  document.querySelectorAll('[data-viz-pv]').forEach((btn) => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      if (typeof sendVizToPv === 'function') sendVizToPv(btn.dataset.vizPv);
+    };
+  });
 
   const btnClearVizEl = document.getElementById('btnClearViz');
   if (btnClearVizEl) {
@@ -8591,6 +8730,18 @@ YUGEN</textarea>
 
       card.appendChild(thumb);
       card.appendChild(meta);
+
+      const pvLogoBtn = document.createElement('button');
+      pvLogoBtn.type = 'button';
+      pvLogoBtn.className = 'logo-card-pv';
+      pvLogoBtn.textContent = 'PV';
+      pvLogoBtn.title = 'PVモニターでプレビュー';
+      pvLogoBtn.setAttribute('aria-label', `${item.name} をPVでプレビュー`);
+      pvLogoBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (typeof sendLogoToPv === 'function') sendLogoToPv(item);
+      };
+      card.appendChild(pvLogoBtn);
 
       if (!item.isBuiltin) {
         const delBtn = document.createElement('button');
@@ -14147,7 +14298,7 @@ YUGEN</textarea>
   const STORAGE_PV_SETTINGS = 'kiwami_vj_deck_pv_settings_v1';
   const PV_BASE_W = 320;
   const PV_BASE_H = 180;
-  const VALID_PV_SIZES = ['S', 'M', 'OFF'];
+  const VALID_PV_SIZES = ['S', 'M', 'L', 'OFF'];
   const VALID_PV_FPS = [0, 5, 10, 15, 24, 30, 60];
   const VALID_PV_SCALES = [0.25, 0.5, 0.75, 1];
 
@@ -14178,7 +14329,13 @@ YUGEN</textarea>
   const pvTitleBadge = document.getElementById('pvTitleBadge');
   const pvFpsSel = document.getElementById('pvFpsSel');
   const pvScaleSel = document.getElementById('pvScaleSel');
+  const btnPvA = document.getElementById('btnPvPromoteA');
+  const btnPvB = document.getElementById('btnPvPromoteB');
+  const btnPvFL = document.getElementById('btnPvPromoteFL');
+  const btnPvApplyLive = document.getElementById('btnPvApplyLive');
+  const btnPvClr = document.getElementById('btnPvClear');
   const btnPvSwitch = document.getElementById('btnPvSwitch');
+  const bpmTopBarEl = document.getElementById('bpmTopBar');
   const stageWrapEl = document.getElementById('stageDropZone');
   const stagePvCanvas = document.getElementById('stagePvCanvas');
   const stagePvBanner = document.getElementById('stagePvBanner');
@@ -14188,7 +14345,7 @@ YUGEN</textarea>
   pvGlCanvas.width = PV_BASE_W;
   pvGlCanvas.height = PV_BASE_H;
 
-  let pvSource = null; // { kind: 'shader'|'media'|'cam'|'screen'|'playlist', mode: 'shader'|'2d'|'unsupported', label, item?, entry?, plId? }
+  let pvSource = null; // { kind: 'shader'|'media'|'cam'|'screen'|'playlist'|'text'|'logo'|'viz', mode: 'shader'|'2d'|'unsupported', label, item?, entry?, plId?, styleObj?, logoItem?, vizMode? }
   let pvSwapped = false; // Always starts OFF on page load to avoid live misrecognition
   let pvErrorMsg = '';
   let pvLastDrawTs = 0;
@@ -14196,6 +14353,7 @@ YUGEN</textarea>
   let pvGlVs = null;
   let pvGlVao = null;
   let pvGlDummyTex = null;
+  let pvGlFxTestTex = null;
   let pvGlProg = null;
   let pvGlParams = [];
   let pvGlItemId = null;
@@ -14204,6 +14362,8 @@ YUGEN</textarea>
   let stagePvCtx = null;
   let pvMediaEl = null;
   let pvMediaStream = null;
+  let pvLogoObjUrl = null;
+  let pvAudioViz = null;
   let pvLoadSeq = 0;
 
   function stopPvMediaElement() {
@@ -14214,6 +14374,10 @@ YUGEN</textarea>
         try { pvMediaEl.removeAttribute('src'); pvMediaEl.load(); } catch (_) {}
       }
       pvMediaEl = null;
+    }
+    if (pvLogoObjUrl) {
+      try { URL.revokeObjectURL(pvLogoObjUrl); } catch (_) {}
+      pvLogoObjUrl = null;
     }
     if (pvMediaStream) {
       try { pvMediaStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
@@ -14256,7 +14420,7 @@ YUGEN</textarea>
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
 
-    // 1x1 black dummy texture for shaders calling IMG_THIS_PIXEL / IMG_NORM_PIXEL
+    // 1x1 black dummy texture for non-FX shaders calling IMG_THIS_PIXEL / IMG_NORM_PIXEL
     const dummyTex = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, dummyTex);
@@ -14266,10 +14430,36 @@ YUGEN</textarea>
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
+    // 64x64 vibrant cyber test-pattern texture so FX shaders (e.g. Effect_001_5) never render black in PV
+    const fxW = 64, fxH = 64;
+    const fxPixels = new Uint8Array(fxW * fxH * 4);
+    for (let y = 0; y < fxH; y++) {
+      for (let x = 0; x < fxW; x++) {
+        const idx = (y * fxW + x) * 4;
+        const grid = (x % 8 === 0 || y % 8 === 0);
+        const diag = ((x + y) % 16 < 3);
+        const r = grid ? 255 : (diag ? 255 : Math.round((x / fxW) * 210));
+        const g = grid ? 210 : (diag ? 40 : Math.round((y / fxH) * 230));
+        const b = grid ? 255 : (diag ? 160 : Math.round((1 - x / fxW) * 255));
+        fxPixels[idx] = r;
+        fxPixels[idx + 1] = g;
+        fxPixels[idx + 2] = b;
+        fxPixels[idx + 3] = 255;
+      }
+    }
+    const fxTestTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, fxTestTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, fxW, fxH, 0, gl.RGBA, gl.UNSIGNED_BYTE, fxPixels);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+
     pvGl = gl;
     pvGlVs = vs;
     pvGlVao = vao;
     pvGlDummyTex = dummyTex;
+    pvGlFxTestTex = fxTestTex;
     return gl;
   }
 
@@ -14386,12 +14576,15 @@ YUGEN</textarea>
 
   function syncPvUI() {
     if (pvMonitorBox) {
-      pvMonitorBox.classList.remove('size-s', 'size-m', 'size-off');
+      pvMonitorBox.classList.remove('size-s', 'size-m', 'size-l', 'size-off');
       pvMonitorBox.classList.add(`size-${pvSettings.size.toLowerCase()}`);
       pvMonitorBox.classList.toggle('is-swapped', pvSwapped);
       pvMonitorBox.querySelectorAll('[data-pv-size]').forEach((b) => {
         b.classList.toggle('active', b.dataset.pvSize === pvSettings.size);
       });
+    }
+    if (bpmTopBarEl) {
+      bpmTopBarEl.classList.toggle('has-pv-l', pvSettings.size === 'L');
     }
     if (stageWrapEl) {
       stageWrapEl.classList.toggle('is-pv-swapped', pvSwapped);
@@ -14404,6 +14597,12 @@ YUGEN</textarea>
     if (pvScaleSel) pvScaleSel.value = String(pvSettings.scale);
 
     const hasSrc = Boolean(pvSource);
+    const isOverlayPv = Boolean(pvSource && (pvSource.kind === 'text' || pvSource.kind === 'logo' || pvSource.kind === 'viz'));
+    if (btnPvA) btnPvA.style.display = isOverlayPv ? 'none' : '';
+    if (btnPvB) btnPvB.style.display = isOverlayPv ? 'none' : '';
+    if (btnPvFL) btnPvFL.style.display = isOverlayPv ? 'none' : '';
+    if (btnPvApplyLive) btnPvApplyLive.style.display = isOverlayPv ? '' : 'none';
+
     const show2dInSmall = pvSwapped || hasSrc;
     if (pv2dCanvas) pv2dCanvas.classList.toggle('is-active', show2dInSmall);
     if (pvEmptyLabel) pvEmptyLabel.style.display = (!pvSwapped && !hasSrc) ? 'flex' : 'none';
@@ -14580,6 +14779,107 @@ YUGEN</textarea>
     }
   }
 
+  function sendTextToPv(styleObj) {
+    if (!styleObj) return;
+    stopPvMediaElement();
+    pvLoadSeq++;
+    pvErrorMsg = '';
+    pvGlItemId = null;
+    pvSource = {
+      kind: 'text',
+      mode: '2d',
+      styleObj,
+      label: `TEXT: ${styleObj.name}`,
+    };
+    if (pvSettings.size === 'OFF') {
+      pvSettings.size = 'S';
+      savePvSettings();
+    }
+    pvLastDrawTs = 0;
+    syncPvUI();
+  }
+
+  function sendLogoToPv(logoItem) {
+    if (!logoItem) return;
+    stopPvMediaElement();
+    pvErrorMsg = '';
+    const seq = ++pvLoadSeq;
+    pvGlItemId = null;
+    pvSource = {
+      kind: 'logo',
+      mode: '2d',
+      logoItem,
+      label: `LOGO: ${logoItem.name}`,
+    };
+    if (pvSettings.size === 'OFF') {
+      pvSettings.size = 'S';
+      savePvSettings();
+    }
+    syncPvUI();
+
+    let srcUrl = '';
+    if (logoItem.isBuiltin && MK && MK.makeBuiltInLogoDataUrl) {
+      srcUrl = MK.makeBuiltInLogoDataUrl(logoItem.builtinKey);
+    } else if (logoItem.blob || logoItem.thumbBlob) {
+      pvLogoObjUrl = URL.createObjectURL(logoItem.blob || logoItem.thumbBlob);
+      srcUrl = pvLogoObjUrl;
+    }
+    if (!srcUrl) return;
+    const img = new Image();
+    img.onload = () => {
+      if (seq !== pvLoadSeq) return;
+      pvMediaEl = img;
+      pvLastDrawTs = 0;
+    };
+    img.onerror = () => {
+      if (seq !== pvLoadSeq) return;
+      pvErrorMsg = 'ERR: logo';
+      syncPvUI();
+    };
+    img.src = srcUrl;
+  }
+
+  function sendVizToPv(vizMode) {
+    if (!vizMode) return;
+    stopPvMediaElement();
+    pvLoadSeq++;
+    pvErrorMsg = '';
+    pvGlItemId = null;
+    pvSource = {
+      kind: 'viz',
+      mode: '2d',
+      vizMode,
+      label: `VIZ: ${vizMode.replace(/^viz-/, '').toUpperCase()}`,
+    };
+    if (pvSettings.size === 'OFF') {
+      pvSettings.size = 'S';
+      savePvSettings();
+    }
+    pvLastDrawTs = 0;
+    syncPvUI();
+  }
+
+  function applyPvOverlayToLive() {
+    if (!pvSource) return;
+    if (pvSource.kind === 'text' && pvSource.styleObj) {
+      const s = pvSource.styleObj;
+      Object.assign(engine.state.text, { enabled: true, style: s.id, mainColor: s.main, accentColor: s.accent });
+      triggerTextInFx();
+      syncTextUIFromState();
+      broadcastFullSnapshot();
+      showSetToast(`TEXT「${s.name}」を LIVE 適用しました`);
+    } else if (pvSource.kind === 'logo' && pvSource.logoItem) {
+      activateLogoItem(pvSource.logoItem, { enable: true });
+      showSetToast(`LOGO「${pvSource.logoItem.name}」を LIVE 適用しました`);
+    } else if (pvSource.kind === 'viz' && pvSource.vizMode) {
+      const ov = engine.slots.OVERLAY;
+      if (!(ov && ov.mediaType === 'viz' && ov.vizMode === pvSource.vizMode)) {
+        routeVizToSlot(pvSource.vizMode, 'OVERLAY');
+      }
+      showSetToast(`VIZ「${pvSource.vizMode.replace(/^viz-/, '').toUpperCase()}」を L3/FL へ LIVE 適用しました`);
+    }
+  }
+
   function promotePvToSlot(slotName) {
     if (!pvSource) {
       showSetToast('PVモニターに素材がありません');
@@ -14650,9 +14950,10 @@ YUGEN</textarea>
     gl.uniform1f(u('u_blackCut'), 0.01);
     gl.uniform1f(u('u_gain'), 1.0);
     gl.uniform1f(u('u_hueShift'), 0.0);
-    if (pvGlDummyTex) {
+    const inputTex = (pvSource && pvSource.item && pvSource.item.fx && pvGlFxTestTex) ? pvGlFxTestTex : pvGlDummyTex;
+    if (inputTex) {
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, pvGlDummyTex);
+      gl.bindTexture(gl.TEXTURE_2D, inputTex);
       gl.uniform1i(u('u_inputTex'), 0);
     }
     for (const p of pvGlParams) {
@@ -14677,6 +14978,112 @@ YUGEN</textarea>
     return true;
   }
 
+  function drawPvDarkCheckerBg(ctx, w, h) {
+    ctx.fillStyle = '#05070c';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#0b101c';
+    const sz = Math.max(10, Math.round(w / 24));
+    for (let y = 0; y < h; y += sz) {
+      const oddRow = ((y / sz) | 0) & 1;
+      for (let x = oddRow ? sz : 0; x < w; x += sz * 2) {
+        ctx.fillRect(x, y, sz, sz);
+      }
+    }
+  }
+
+  function drawPvTextPreview(ctx, w, h, src, now) {
+    drawPvDarkCheckerBg(ctx, w, h);
+    const s = src.styleObj || {};
+    const txtInputEl = document.getElementById('txtInput');
+    const rawText = (txtInputEl ? txtInputEl.value : '') || 'VJ 極楽鳥';
+    const lines = rawText.split(/\r?\n/).filter((l) => l.length > 0);
+    if (!lines.length) lines.push('VJ');
+    const fontSel = document.getElementById('txtFontSel');
+    const fontFamily = (fontSel && fontSel.value) || 'sans-serif';
+    const isVert = Boolean(document.getElementById('txtVertical')?.checked);
+    const mainCol = s.main || '#00e5ff';
+    const accentCol = s.accent || '#ff1f8e';
+    const pulse = 1 + 0.04 * (engine.state.audio.bass || 0);
+
+    ctx.save();
+    ctx.translate(w * 0.5, h * 0.5);
+    ctx.scale(pulse, pulse);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    if (isVert) {
+      const chars = lines.join('').slice(0, 10).split('');
+      const fSize = Math.max(14, Math.min(Math.round(h * 0.16), Math.round((h * 0.82) / Math.max(1, chars.length))));
+      ctx.font = `900 ${fSize}px ${fontFamily}`;
+      const startY = -((chars.length - 1) * fSize * 1.05) * 0.5;
+      chars.forEach((ch, idx) => {
+        const cy = startY + idx * fSize * 1.05;
+        ctx.shadowColor = accentCol;
+        ctx.shadowBlur = 12;
+        ctx.lineWidth = Math.max(2, fSize * 0.08);
+        ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+        ctx.strokeText(ch, 0, cy);
+        ctx.fillStyle = mainCol;
+        ctx.fillText(ch, 0, cy);
+      });
+    } else {
+      const maxLen = Math.max(...lines.map((l) => l.length), 1);
+      const baseSize = Math.min(Math.round(h * 0.34 / Math.max(1, lines.length * 0.72)), Math.round((w * 0.84) / Math.max(2, maxLen * 0.75)));
+      const fSize = Math.max(14, Math.min(Math.round(h * 0.38), baseSize));
+      ctx.font = `900 ${fSize}px ${fontFamily}`;
+      const lineH = fSize * 1.15;
+      const startY = -((lines.length - 1) * lineH) * 0.5;
+      lines.forEach((line, idx) => {
+        const cy = startY + idx * lineH;
+        const grad = ctx.createLinearGradient(-w * 0.35, cy - fSize * 0.5, w * 0.35, cy + fSize * 0.5);
+        grad.addColorStop(0, mainCol);
+        grad.addColorStop(1, accentCol);
+        // 3D extrude shadow
+        ctx.shadowColor = 'rgba(0,0,0,0.85)';
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = accentCol;
+        ctx.globalAlpha = 0.45;
+        ctx.fillText(line, 2, cy + 2, w * 0.9);
+        ctx.globalAlpha = 1;
+        // Glow + outline + fill
+        ctx.shadowColor = accentCol;
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = Math.max(2, fSize * 0.08);
+        ctx.strokeStyle = 'rgba(4, 7, 15, 0.92)';
+        ctx.strokeText(line, 0, cy, w * 0.9);
+        ctx.fillStyle = grad;
+        ctx.fillText(line, 0, cy, w * 0.9);
+      });
+    }
+    ctx.restore();
+  }
+
+  function drawPvLogoPreview(ctx, w, h) {
+    drawPvDarkCheckerBg(ctx, w, h);
+    if (!pvMediaEl || !pvMediaEl.complete) return;
+    const sw = pvMediaEl.naturalWidth || pvMediaEl.width || 0;
+    const sh = pvMediaEl.naturalHeight || pvMediaEl.height || 0;
+    if (sw > 0 && sh > 0) {
+      const pad = 0.84;
+      const scale = Math.min((w * pad) / sw, (h * pad) / sh);
+      const dw = sw * scale;
+      const dh = sh * scale;
+      ctx.drawImage(pvMediaEl, (w - dw) * 0.5, (h - dh) * 0.5, dw, dh);
+    }
+  }
+
+  function drawPvVizPreview(ctx, w, h, src, now) {
+    drawPvDarkCheckerBg(ctx, w, h);
+    if (!MK || !MK.AudioVisualizer) return;
+    if (!pvAudioViz) {
+      pvAudioViz = new MK.AudioVisualizer(PV_BASE_W, PV_BASE_H);
+    }
+    const vCan = pvAudioViz.draw(src.vizMode, engine.freqBins, engine.state.audio, engine.state.bpm || 138, now * 0.001);
+    if (vCan) {
+      ctx.drawImage(vCan, 0, 0, w, h);
+    }
+  }
+
   function tickPvMonitor(now, beatsTotal) {
     // When swapped, keep small PV box continuously mirroring LIVE OUTPUT (#previewCanvas)
     if (pvSwapped && pv2dCanvas && pvSettings.size !== 'OFF') {
@@ -14698,8 +15105,9 @@ YUGEN</textarea>
     if (!pvSwapped && pvSettings.size === 'OFF') return;
     if (!pvSwapped && !pvSource) return;
 
-    const dstW = pvSwapped ? 640 : PV_BASE_W;
-    const dstH = pvSwapped ? 360 : PV_BASE_H;
+    const useHiRes = pvSwapped || pvSettings.size === 'L';
+    const dstW = useHiRes ? 640 : PV_BASE_W;
+    const dstH = useHiRes ? 360 : PV_BASE_H;
     if (targetCanvas.width !== dstW || targetCanvas.height !== dstH) {
       targetCanvas.width = dstW;
       targetCanvas.height = dstH;
@@ -14745,6 +15153,12 @@ YUGEN</textarea>
         targetCtx.imageSmoothingEnabled = true;
         targetCtx.drawImage(pvGlCanvas, 0, 0, dstW, dstH);
       }
+    } else if (pvSource.kind === 'text') {
+      drawPvTextPreview(targetCtx, dstW, dstH, pvSource, now);
+    } else if (pvSource.kind === 'logo') {
+      drawPvLogoPreview(targetCtx, dstW, dstH);
+    } else if (pvSource.kind === 'viz') {
+      drawPvVizPreview(targetCtx, dstW, dstH, pvSource, now);
     } else if (pvSource.mode === '2d' && pvMediaEl) {
       const isVid = pvMediaEl.tagName === 'VIDEO';
       if (isVid && pvMediaEl.readyState < 2) return;
@@ -14797,15 +15211,49 @@ YUGEN</textarea>
       savePvSettings();
     };
   }
-  const btnPvA = document.getElementById('btnPvPromoteA');
-  const btnPvB = document.getElementById('btnPvPromoteB');
-  const btnPvFL = document.getElementById('btnPvPromoteFL');
-  const btnPvClr = document.getElementById('btnPvClear');
   if (btnPvA) btnPvA.onclick = () => promotePvToSlot('A');
   if (btnPvB) btnPvB.onclick = () => promotePvToSlot('B');
   if (btnPvFL) btnPvFL.onclick = () => promotePvToSlot('FX');
+  if (btnPvApplyLive) btnPvApplyLive.onclick = applyPvOverlayToLive;
   if (btnPvClr) btnPvClr.onclick = clearPvMonitor;
   syncPvUI();
+
+  // ---------------- Audio Meter Mode (BAR / LED / OFF) ----------------
+  const STORAGE_AUDIO_METER_MODE = 'kiwami_vj_deck_audio_meter_mode_v1';
+  const VALID_METER_MODES = ['bar', 'led', 'off'];
+  const bpmFftRowEl = document.getElementById('bpmFftRow');
+  const fftMetersAreaEl = document.getElementById('fftMetersArea');
+  const btnAudioMeterMode = document.getElementById('btnAudioMeterMode');
+  const ledBassEl = document.getElementById('ledBass');
+  const ledMidEl = document.getElementById('ledMid');
+  const ledHighEl = document.getElementById('ledHigh');
+  let audioMeterMode = 'bar';
+  try {
+    const savedMeterMode = localStorage.getItem(STORAGE_AUDIO_METER_MODE);
+    if (VALID_METER_MODES.includes(savedMeterMode)) audioMeterMode = savedMeterMode;
+  } catch (_) {}
+
+  function syncAudioMeterModeUI() {
+    if (bpmFftRowEl) bpmFftRowEl.dataset.meterMode = audioMeterMode;
+    if (btnAudioMeterMode) {
+      btnAudioMeterMode.textContent = audioMeterMode.toUpperCase();
+      btnAudioMeterMode.classList.toggle('mode-led', audioMeterMode === 'led');
+      btnAudioMeterMode.classList.toggle('mode-off', audioMeterMode === 'off');
+    }
+  }
+  function cycleAudioMeterMode() {
+    const idx = VALID_METER_MODES.indexOf(audioMeterMode);
+    audioMeterMode = VALID_METER_MODES[(idx + 1) % VALID_METER_MODES.length];
+    lastBassM = -1;
+    lastMidM = -1;
+    lastHighM = -1;
+    lastMeterUiTs = 0;
+    try { localStorage.setItem(STORAGE_AUDIO_METER_MODE, audioMeterMode); } catch (_) {}
+    syncAudioMeterModeUI();
+  }
+  if (fftMetersAreaEl) fftMetersAreaEl.onclick = cycleAudioMeterMode;
+  if (btnAudioMeterMode) btnAudioMeterMode.onclick = cycleAudioMeterMode;
+  syncAudioMeterModeUI();
 
   // ---------------- 60fps Main Render Loop ----------------
   const leds = [0, 1, 2, 3].map((i) => document.getElementById('led' + i));
@@ -14816,7 +15264,7 @@ YUGEN</textarea>
   const autoBarsSelCached = document.getElementById('autoBarsSel');
   const autoCountdownCached = document.getElementById('autoCountdown');
   const audioSyncPayload = { type: 'audio', audio: engine.state.audio, bpm: engine.state.bpm };
-  let lastBassM = -1, lastMidM = -1, lastHighM = -1, lastFpsStr = '';
+  let lastBassM = -1, lastMidM = -1, lastHighM = -1, lastMeterUiTs = 0, lastFpsStr = '';
 
   let prevFrameNow = 0;
   let lastRenderTs = 0;
@@ -14892,28 +15340,35 @@ YUGEN</textarea>
       au.bass = au.mid = au.high = au.volume = 0;
     }
 
-    // GPU-only scaleX/scaleY update (zero layout reflow) with delta guard
-    if ((engine._frame & 1) === 0) {
-      const bQ = Math.round(au.bass * 100);
-      if (bQ !== lastBassM) {
-        lastBassM = bQ;
-        const s = bQ * 0.01;
-        if (mBass) mBass.style.transform = `scaleX(${s})`;
-        if (vizMeterBass) vizMeterBass.style.transform = `scaleY(${Math.max(0.06, s)})`;
+    // GPU-only scaleX/opacity update (~25fps & delta >= 0.015 guard; skipped completely when OFF)
+    if (audioMeterMode !== 'off' && (now - lastMeterUiTs) >= 40) {
+      lastMeterUiTs = now;
+      if (Math.abs(au.bass - lastBassM) >= 0.015) {
+        lastBassM = au.bass;
+        if (audioMeterMode === 'bar') {
+          if (mBass) mBass.style.transform = `scaleX(${au.bass.toFixed(3)})`;
+        } else if (ledBassEl) {
+          ledBassEl.style.opacity = (0.14 + au.bass * 0.86).toFixed(2);
+        }
+        if (vizMeterBass) vizMeterBass.style.transform = `scaleY(${Math.max(0.06, au.bass).toFixed(3)})`;
       }
-      const mQ = Math.round(au.mid * 100);
-      if (mQ !== lastMidM) {
-        lastMidM = mQ;
-        const s = mQ * 0.01;
-        if (mMid) mMid.style.transform = `scaleX(${s})`;
-        if (vizMeterMid) vizMeterMid.style.transform = `scaleY(${Math.max(0.06, s)})`;
+      if (Math.abs(au.mid - lastMidM) >= 0.015) {
+        lastMidM = au.mid;
+        if (audioMeterMode === 'bar') {
+          if (mMid) mMid.style.transform = `scaleX(${au.mid.toFixed(3)})`;
+        } else if (ledMidEl) {
+          ledMidEl.style.opacity = (0.14 + au.mid * 0.86).toFixed(2);
+        }
+        if (vizMeterMid) vizMeterMid.style.transform = `scaleY(${Math.max(0.06, au.mid).toFixed(3)})`;
       }
-      const hQ = Math.round(au.high * 100);
-      if (hQ !== lastHighM) {
-        lastHighM = hQ;
-        const s = hQ * 0.01;
-        if (mHigh) mHigh.style.transform = `scaleX(${s})`;
-        if (vizMeterHigh) vizMeterHigh.style.transform = `scaleY(${Math.max(0.06, s)})`;
+      if (Math.abs(au.high - lastHighM) >= 0.015) {
+        lastHighM = au.high;
+        if (audioMeterMode === 'bar') {
+          if (mHigh) mHigh.style.transform = `scaleX(${au.high.toFixed(3)})`;
+        } else if (ledHighEl) {
+          ledHighEl.style.opacity = (0.14 + au.high * 0.86).toFixed(2);
+        }
+        if (vizMeterHigh) vizMeterHigh.style.transform = `scaleY(${Math.max(0.06, au.high).toFixed(3)})`;
       }
     }
 
