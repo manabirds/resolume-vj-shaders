@@ -72,7 +72,28 @@
   #metaEditPanel { border:1px solid #2a3355; border-radius:8px; padding:8px 10px; background:#101024; margin-top:6px; }
   #ttStatus { padding:8px 10px; border:1px solid #2a3355; border-radius:8px;
               background:#101024; font-size:13px; margin-top:6px; }
+  .vj-midi-panel { margin-top:8px; padding:8px; border-radius:8px; background:#101024; border:1px solid #2a3355; display:flex; flex-direction:column; gap:6px; font-size:12px; }
+  .vj-midi-toolbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .vj-midi-learn-btn { font-size:12px; padding:4px 10px; border-color:#38bdf8; background:#0c2d48; color:#e0f2fe; font-weight:700; }
+  .vj-midi-learn-btn.is-active { background:#dc2626; border-color:#fca5a5; color:#fff; }
+  .vj-midi-monitor { font-family:monospace; font-size:11px; color:#4ade80; background:#052e16; padding:2px 6px; border-radius:4px; }
+  .vj-midi-armed-badge { font-size:11px; color:#94a3b8; padding:3px 6px; border-radius:4px; background:rgba(255,255,255,0.04); }
+  .vj-midi-armed-badge.is-waiting { color:#fde68a; background:rgba(245,158,11,0.16); }
+  .vj-midi-armed-badge.is-armed { color:#fecaca; background:rgba(239,68,68,0.25); font-weight:700; }
+  .vj-midi-target-pick { display:flex; gap:6px; align-items:center; }
+  .vj-midi-target-sel { flex:1; font-size:12px; padding:4px 6px; }
+  .vj-midi-arm-btn, .vj-midi-actions button, .vj-midi-del-btn { font-size:11px; padding:3px 8px; }
+  .vj-midi-map-list { max-height:140px; overflow-y:auto; display:flex; flex-direction:column; gap:3px; }
+  .vj-midi-map-row { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:3px 6px; border-radius:4px; background:rgba(255,255,255,0.04); font-size:11px; }
+  .vj-midi-empty { font-size:11px; color:#8892b0; font-style:italic; }
+  .vj-midi-actions { display:flex; gap:6px; flex-wrap:wrap; }
+  html.vj-midi-learn-active [data-midi-target],
+  html.vj-midi-learn-active #fxIntensity,
+  html.vj-midi-learn-active #ttTelopEnable,
+  html.vj-midi-learn-active #ttTelopTest,
+  html.vj-midi-learn-active #metaBrightness { outline:1px dashed #f472b6; cursor:crosshair !important; }
 </style>
+<script src="../midi-mapper.js"></script>
 </head>
 <body>
 <h1>VJ CONTROL</h1>
@@ -315,6 +336,7 @@
 </div>
 <div id="midiFallbackAlert" class="note" style="display:none;margin-top:4px;padding:6px 8px;border-radius:6px;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.55);color:#fde68a;"></div>
 <p class="note" id="midiStatus">DAWやDJ機材のMIDIクロック（24ppqn）でBPMを同期します。MTCは表示のみです。自動追従は音声判定の自動追従と排他で、手動ロック中は適用しません。Chrome系ブラウザ＋HTTPSが必要です。</p>
+<div id="stageMidiMapHost"></div>
 
 <h2>音響反映エフェクト</h2>
 <div class="row">
@@ -2323,7 +2345,98 @@
         (st.mtc.dropFrame ? ' DF' : '') + '）' : '--';
   }
 
+  var stageMidiTargets = [
+    {
+      id: 'nextAsset',
+      label: 'シーン／素材 次へ',
+      onTrigger: function () { sendKey('ArrowRight', false); }
+    },
+    {
+      id: 'prevAsset',
+      label: 'シーン／素材 前へ',
+      onTrigger: function () { sendKey('ArrowLeft', false); }
+    },
+    {
+      id: 'randomAsset',
+      label: 'シーン／素材 ランダム切替',
+      onTrigger: function () {
+        if (window.__vjControl && typeof window.__vjControl.getAssets === 'function') {
+          var list = window.__vjControl.getAssets() || [];
+          if (list.length) window.__vjControl.play(list[Math.floor(Math.random() * list.length)].file);
+        }
+      }
+    },
+    {
+      id: 'fxIntensity',
+      label: '音響反映・出力強さ (0〜100%)',
+      element: function () { return $('fxIntensity'); },
+      onCC: function (norm) {
+        var el = $('fxIntensity');
+        if (!el) return;
+        el.value = String(Math.round(norm * 100));
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    },
+    {
+      id: 'metaBrightness',
+      label: '出力明るさ (1.0〜5.0)',
+      element: function () { return $('metaBrightness'); },
+      onCC: function (norm) {
+        var el = $('metaBrightness');
+        if (!el) return;
+        var val = (1 + norm * 4).toFixed(1);
+        el.value = val;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    },
+    {
+      id: 'telopToggle',
+      label: 'DJ名テロップ 有効切替',
+      element: function () { return $('ttTelopEnable'); },
+      onTrigger: function () {
+        var el = $('ttTelopEnable');
+        if (el) {
+          el.checked = !el.checked;
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }
+    },
+    {
+      id: 'telopTest',
+      label: 'DJ名テロップ 表示テスト',
+      element: function () { return $('ttTelopTest'); },
+      onTrigger: function () {
+        var el = $('ttTelopTest');
+        if (el) el.click();
+      }
+    },
+    {
+      id: 'blackout',
+      label: 'BLACKOUT (暗転切替)',
+      onTrigger: function () {
+        send({ type: 'hotkey', action: 'blackout' });
+        sendKey('b', false);
+      }
+    }
+  ];
+
+  var stageMidiMapper = window.VJMidiMapper
+    ? window.VJMidiMapper.createMapper({
+        storageKey: 'kiwami_vj_stage_midi_map_v1',
+        targets: stageMidiTargets
+      })
+    : null;
+  if (stageMidiMapper && $('stageMidiMapHost')) {
+    stageMidiMapper.mountPanel($('stageMidiMapHost'));
+  }
+  window.__vjStageMidiMapper = stageMidiMapper;
+
   function onMessage(ev) {
+    if (stageMidiMapper && stageMidiMapper.handleMidiMessage(ev)) {
+      return;
+    }
     var tag = tracker.feed(ev.data, ev.timeStamp);
     if (!tag) return;
     var st = tracker.state();

@@ -3500,6 +3500,30 @@
     border: 1px solid rgba(148, 163, 184, 0.2); color: #fca5a5;
     font-size: 11.5px; line-height: 1.45; overflow: auto; max-height: 48vh; white-space: pre-wrap; word-break: break-word;
   }
+  /* MIDI Mapping Panel */
+  .vj-midi-box { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 8px; background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(255, 255, 255, 0.1); }
+  .vj-midi-dev-row { display: flex; gap: 4px; align-items: center; }
+  .vj-midi-dev-row select { flex: 1; min-width: 0; font-size: 11px; padding: 3px 6px; }
+  .vj-midi-panel { display: flex; flex-direction: column; gap: 5px; font-size: 11px; }
+  .vj-midi-toolbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .vj-midi-learn-btn { font-size: 10px; padding: 3px 8px; border-radius: 5px; border: 1px solid rgba(34, 211, 238, 0.35); background: rgba(34, 211, 238, 0.1); color: #cffafe; cursor: pointer; font-weight: 700; }
+  .vj-midi-learn-btn.is-active { background: #ef4444; border-color: #fca5a5; color: #fff; box-shadow: 0 0 10px rgba(239, 68, 68, 0.45); }
+  .vj-midi-monitor { font-family: monospace; font-size: 10px; color: #34d399; background: rgba(6, 78, 59, 0.35); padding: 2px 6px; border-radius: 4px; }
+  .vj-midi-armed-badge { font-size: 10px; color: #94a3b8; padding: 3px 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.04); }
+  .vj-midi-armed-badge.is-waiting { color: #fde68a; background: rgba(245, 158, 11, 0.14); }
+  .vj-midi-armed-badge.is-armed { color: #fecaca; background: rgba(239, 68, 68, 0.22); font-weight: 700; }
+  .vj-midi-target-pick { display: flex; gap: 4px; align-items: center; }
+  .vj-midi-target-sel { flex: 1; min-width: 0; font-size: 10px; padding: 3px 6px; }
+  .vj-midi-arm-btn, .vj-midi-actions button, .vj-midi-del-btn { font-size: 10px; padding: 2px 7px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(30, 41, 59, 0.85); color: #e2e8f0; cursor: pointer; }
+  .vj-midi-map-list { max-height: 110px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+  .vj-midi-map-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.04); font-size: 10px; }
+  .vj-midi-map-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vj-midi-empty { font-size: 10px; color: #64748b; font-style: italic; }
+  .vj-midi-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+  html.vj-midi-learn-active [data-midi-target],
+  html.vj-midi-learn-active .fx-pad,
+  html.vj-midi-learn-active #colDeck .col-btn,
+  html.vj-midi-learn-active .vj-knob-wrap { outline: 1px dashed rgba(244, 114, 182, 0.75); cursor: crosshair !important; }
 </style>
 </head>
 <body>
@@ -4544,7 +4568,14 @@ YUGEN</textarea>
           <button type="button" id="btnSpoutCmdInlineCopy" class="sm ok">コピー</button>
           <button type="button" id="btnSpoutCmdInlineClose" class="sm">×</button>
         </div>
-        <div id="midiStatus" style="font-size:10px;color:var(--muted);">🎹 WebMIDI: 待機中</div>
+        <div class="vj-midi-box">
+          <div class="vj-midi-dev-row">
+            <select id="deckMidiDevSel" aria-label="WebMIDI入力デバイス"><option value="">MIDI入力デバイス未接続</option></select>
+            <button type="button" id="btnDeckMidiRefresh" class="sm" title="MIDIデバイス再検出">🔄</button>
+          </div>
+          <div id="midiStatus" style="font-size:10px;color:var(--muted);">🎹 WebMIDI: 待機中</div>
+          <div id="deckMidiMapHost"></div>
+        </div>
       </div>
     </div>
 
@@ -4770,6 +4801,7 @@ YUGEN</textarea>
 <script src="media-sources.js"></script>
 <script src="isf-engine.js"></script>
 <script src="video-exporter.js"></script>
+<script src="../midi-mapper.js"></script>
 <script>
 /*!
  * Kiwami VJ-Deck — Proprietary Visual Engine Controller
@@ -4782,6 +4814,7 @@ YUGEN</textarea>
   const TC = window.VJTextCatalog;
   const MK = window.VJMediaKit;
   const canvas = document.getElementById('previewCanvas');
+  const stagePvCanvas = document.getElementById('stagePvCanvas');
   const engine = new window.VJShaderEngine.Engine(canvas);
   const thumbRenderer = new window.VJShaderEngine.ThumbnailRenderer();
 
@@ -4864,9 +4897,10 @@ YUGEN</textarea>
     }
     canvas.style.width = `${Math.round(cssW)}px`;
     canvas.style.height = `${Math.round(cssH)}px`;
-    if (typeof stagePvCanvas !== 'undefined' && stagePvCanvas) {
-      stagePvCanvas.style.width = `${Math.round(cssW)}px`;
-      stagePvCanvas.style.height = `${Math.round(cssH)}px`;
+    const pvEl = (typeof stagePvCanvas !== 'undefined' && stagePvCanvas) ? stagePvCanvas : document.getElementById('stagePvCanvas');
+    if (pvEl) {
+      pvEl.style.width = `${Math.round(cssW)}px`;
+      pvEl.style.height = `${Math.round(cssH)}px`;
     }
     const extActive = (typeof outputWin !== 'undefined' && outputWin && !outputWin.closed) ||
       (typeof spoutActive !== 'undefined' && spoutActive) ||
@@ -11744,7 +11778,7 @@ YUGEN</textarea>
     } catch (_) {}
   }
 
-  function saveAssetFxSparse(assetKey, fxObj, paramsArr) {
+  function saveAssetFxSparse(assetKey, fxObj, paramsArr, deckBasicObj, audioModObj, isFxSlot) {
     if (!assetKey) return;
     const store = ensureAssetFxStore();
     const isAct = window.VJShaderEngine && window.VJShaderEngine.isLayerFxActive;
@@ -11752,12 +11786,32 @@ YUGEN</textarea>
     const sparseParams = {};
     if (Array.isArray(paramsArr)) {
       for (const p of paramsArr) {
-        if (p && p.name !== undefined && p.default !== undefined && JSON.stringify(p.value) !== JSON.stringify(p.default)) {
-          sparseParams[p.name] = p.value;
+        const defVal = p && p.def !== undefined ? p.def : (p ? p.default : undefined);
+        if (p && p.name !== undefined && defVal !== undefined && JSON.stringify(p.value) !== JSON.stringify(defVal)) {
+          sparseParams[p.name] = Array.isArray(p.value) ? p.value.slice() : p.value;
         }
       }
     }
-    if (!fxActive && Object.keys(sparseParams).length === 0) {
+    const sparseBasic = {};
+    if (deckBasicObj && typeof deckBasicObj === 'object') {
+      const defCut = isFxSlot ? 0.0 : 0.02;
+      if (Number.isFinite(deckBasicObj.hueShift) && Math.abs(deckBasicObj.hueShift) > 0.001) sparseBasic.hueShift = Number(deckBasicObj.hueShift);
+      if (Number.isFinite(deckBasicObj.blackCut) && Math.abs(deckBasicObj.blackCut - defCut) > 0.001) sparseBasic.blackCut = Number(deckBasicObj.blackCut);
+      if (Number.isFinite(deckBasicObj.gain) && Math.abs(deckBasicObj.gain - 1.0) > 0.005) sparseBasic.gain = Number(deckBasicObj.gain);
+      if (Number.isFinite(deckBasicObj.speed) && Math.abs(deckBasicObj.speed - 1.0) > 0.005) sparseBasic.speed = Number(deckBasicObj.speed);
+    }
+    const sparseMod = {};
+    if (audioModObj && typeof audioModObj === 'object') {
+      for (const [k, v] of Object.entries(audioModObj)) {
+        if (v && v.band && v.band !== 'OFF') {
+          sparseMod[k] = { band: v.band, depth: Number(v.depth ?? 0.35) };
+        }
+      }
+    }
+    const hasParams = Object.keys(sparseParams).length > 0;
+    const hasBasic = Object.keys(sparseBasic).length > 0;
+    const hasMod = Object.keys(sparseMod).length > 0;
+    if (!fxActive && !hasParams && !hasBasic && !hasMod) {
       if (store[assetKey]) {
         delete store[assetKey];
         flushAssetFxStore();
@@ -11767,7 +11821,9 @@ YUGEN</textarea>
     const norm = window.VJShaderEngine && window.VJShaderEngine.normalizeLayerFx;
     store[assetKey] = {
       fx: fxActive ? (norm ? norm(fxObj) : { ...fxObj }) : null,
-      params: Object.keys(sparseParams).length ? sparseParams : null,
+      shaderParams: hasParams ? sparseParams : null,
+      deckBasic: hasBasic ? sparseBasic : null,
+      audioMod: hasMod ? sparseMod : null,
       ts: Date.now(),
     };
     flushAssetFxStore();
@@ -11805,10 +11861,37 @@ YUGEN</textarea>
       };
     }
     const sl = engine.slots && engine.slots[slotName];
-    if (rec && rec.params && sl && Array.isArray(sl.params)) {
+    const savedParams = rec && (rec.shaderParams || rec.params);
+    if (savedParams && sl && Array.isArray(sl.params)) {
       for (const p of sl.params) {
-        if (Object.prototype.hasOwnProperty.call(rec.params, p.name)) {
-          p.value = rec.params[p.name];
+        if (Object.prototype.hasOwnProperty.call(savedParams, p.name)) {
+          const val = savedParams[p.name];
+          p.value = Array.isArray(val) ? val.slice() : val;
+        }
+      }
+    }
+    if (sl) {
+      const defCut = slotName === 'FX' ? 0.0 : 0.02;
+      const b = (rec && rec.deckBasic) ? rec.deckBasic : {};
+      sl.hueShift = Number.isFinite(b.hueShift) ? b.hueShift : 0.0;
+      sl.blackCut = Number.isFinite(b.blackCut) ? b.blackCut : defCut;
+      sl.gain = Number.isFinite(b.gain) ? b.gain : 1.0;
+      sl.speed = Number.isFinite(b.speed) ? b.speed : 1.0;
+      if (sl.mediaEl && Number.isFinite(sl.speed)) {
+        try { sl.mediaEl.playbackRate = sl.speed; } catch (_) {}
+      }
+      if (typeof syncMasterSlidersUI === 'function') syncMasterSlidersUI();
+    }
+    if (window._vjKnobModMap) {
+      const prefix = `deckParamCard${slotName}::`;
+      for (const k of Array.from(window._vjKnobModMap.keys())) {
+        if (k.startsWith(prefix)) window._vjKnobModMap.delete(k);
+      }
+      if (rec && rec.audioMod && typeof rec.audioMod === 'object') {
+        for (const [label, m] of Object.entries(rec.audioMod)) {
+          if (m && m.band && m.band !== 'OFF') {
+            window._vjKnobModMap.set(`${prefix}${label}`, { band: m.band, depth: Number(m.depth ?? 0.35) });
+          }
         }
       }
     }
@@ -11820,8 +11903,25 @@ YUGEN</textarea>
     if (!sl || !sl.id) return;
     const fxKey = getLayerFxKey(slotName);
     const aKey = getAssetFxKey(sl);
-    if (aKey) saveAssetFxSparse(aKey, engine.state.layerFx[fxKey], sl.params);
+    if (!aKey) return;
+    const deckBasic = {
+      hueShift: sl.hueShift ?? 0.0,
+      blackCut: sl.blackCut ?? (slotName === 'FX' ? 0.0 : 0.02),
+      gain: sl.gain ?? 1.0,
+      speed: sl.speed ?? 1.0,
+    };
+    const audioMod = {};
+    if (window._vjKnobModMap) {
+      const prefix = `deckParamCard${slotName}::`;
+      for (const [k, v] of window._vjKnobModMap.entries()) {
+        if (k.startsWith(prefix) && v && v.band && v.band !== 'OFF') {
+          audioMod[k.slice(prefix.length)] = { band: v.band, depth: v.depth };
+        }
+      }
+    }
+    saveAssetFxSparse(aKey, engine.state.layerFx[fxKey], sl.params, deckBasic, audioMod, slotName === 'FX');
   }
+  window._vjSaveSlotAssetFx = saveCurrentSlotAssetFx;
 
   function countActiveLayerFx(fx) {
     if (!fx) return 0;
@@ -12161,6 +12261,49 @@ YUGEN</textarea>
     fxBtn.title = `${slotLabel} レイヤー別軽量 FX を開閉`;
     actionsBox.appendChild(fxBtn);
 
+    if (s.id || s.mediaType) {
+      const slotResetBtn = document.createElement('button');
+      slotResetBtn.type = 'button';
+      slotResetBtn.className = 'sm';
+      slotResetBtn.textContent = '↺ Reset';
+      slotResetBtn.title = `${slotLabel} の FX / パラメータ / 色 / Audio Mod を初期化し素材別保存を削除`;
+      slotResetBtn.onclick = (e) => {
+        e.stopPropagation();
+        const fxKey = getLayerFxKey(slotName);
+        const createDef = window.VJShaderEngine && window.VJShaderEngine.createDefaultLayerFx;
+        engine.state.layerFx[fxKey] = createDef ? createDef() : {
+          scale: 1, rotate: 0, posX: 0, posY: 0, mirrorX: false, mirrorY: false,
+          kaleido: 0, polKaleido: 0, polSplits: 6, videoWall: 1, wallFlip: false, glitch: 0, glow: 0,
+        };
+        s.hueShift = 0.0;
+        s.blackCut = slotName === 'FX' ? 0.0 : 0.02;
+        s.gain = 1.0;
+        s.speed = 1.0;
+        if (s.mediaEl) { try { s.mediaEl.playbackRate = 1.0; } catch (_) {} }
+        if (Array.isArray(s.params)) {
+          for (const p of s.params) {
+            const defVal = p.def !== undefined ? p.def : p.default;
+            if (defVal !== undefined) p.value = Array.isArray(defVal) ? defVal.slice() : defVal;
+            else if (p.type === 'bool') p.value = false;
+            else if (p.type === 'color') p.value = [0, 0.9, 1, 1];
+            else p.value = 0;
+          }
+        }
+        if (window._vjKnobModMap) {
+          const prefix = `deckParamCard${slotName}::`;
+          for (const k of Array.from(window._vjKnobModMap.keys())) {
+            if (k.startsWith(prefix)) window._vjKnobModMap.delete(k);
+          }
+        }
+        if (s.id) deleteAssetFxEntry(getAssetFxKey(s));
+        saveLayerFxToStorage();
+        if (typeof syncMasterSlidersUI === 'function') syncMasterSlidersUI();
+        renderDeckParamCard(slotName);
+        broadcastFullSnapshot();
+      };
+      actionsBox.appendChild(slotResetBtn);
+    }
+
     if ((slotName === 'A' || slotName === 'B') && (s.id || s.mediaType)) {
       const soloExpBtn = document.createElement('button');
       soloExpBtn.type = 'button';
@@ -12277,6 +12420,7 @@ YUGEN</textarea>
         try { v.playbackRate = nextRate; } catch (_) {}
         syncSpeedBtn();
         updateTransport();
+        saveCurrentSlotAssetFx(slotName);
       };
 
       const timeEl = document.createElement('span');
@@ -12363,19 +12507,19 @@ YUGEN</textarea>
       label: 'Hue Shift',
       min: 0, max: 1, step: 0.01, defaultVal: 0, decimals: 2,
       getValue: () => s.hueShift || 0,
-      setValue: (v) => { s.hueShift = v; },
+      setValue: (v) => { s.hueShift = v; saveCurrentSlotAssetFx(slotName); },
     }));
     colorList.appendChild(createUniformSliderRow({
       label: 'Black Cut',
       min: 0, max: 0.5, step: 0.01, defaultVal: 0.02, decimals: 2,
       getValue: () => s.blackCut ?? 0.02,
-      setValue: (v) => { s.blackCut = v; },
+      setValue: (v) => { s.blackCut = v; saveCurrentSlotAssetFx(slotName); },
     }));
     colorList.appendChild(createUniformSliderRow({
       label: 'Output Gain',
       min: 0.2, max: 2.5, step: 0.05, defaultVal: 1.0, decimals: 2,
       getValue: () => s.gain ?? 1.0,
-      setValue: (v) => { s.gain = v; },
+      setValue: (v) => { s.gain = v; saveCurrentSlotAssetFx(slotName); },
     }));
     strip.appendChild(colorList);
 
@@ -12411,6 +12555,7 @@ YUGEN</textarea>
           lbl.querySelector('input').onchange = (e) => {
             p.value = e.target.checked;
             lbl.classList.toggle('is-checked', e.target.checked);
+            saveCurrentSlotAssetFx(slotName);
             broadcastFullSnapshot();
           };
           uniList.appendChild(lbl);
@@ -12423,6 +12568,7 @@ YUGEN</textarea>
           row.querySelector('input').oninput = (e) => {
             const h = e.target.value.slice(1);
             p.value = [parseInt(h.slice(0,2),16)/255, parseInt(h.slice(2,4),16)/255, parseInt(h.slice(4,6),16)/255, 1];
+            saveCurrentSlotAssetFx(slotName);
             broadcastFullSnapshot();
           };
           uniList.appendChild(row);
@@ -12439,7 +12585,7 @@ YUGEN</textarea>
             defaultVal: defVal,
             decimals: 2,
             getValue: () => Number(p.value ?? defVal),
-            setValue: (v) => { p.value = v; },
+            setValue: (v) => { p.value = v; saveCurrentSlotAssetFx(slotName); },
           }));
         }
       }
@@ -12650,8 +12796,8 @@ YUGEN</textarea>
   [
     { id: 'opA',  numId: 'opAVal',  min: 0, max: 1,    step: 0.01, def: 1.00, get: () => engine.slots.A.opacity, set: (v) => { engine.slots.A.opacity = v; } },
     { id: 'opB',  numId: 'opBVal',  min: 0, max: 1,    step: 0.01, def: 1.00, get: () => engine.slots.B.opacity, set: (v) => { engine.slots.B.opacity = v; } },
-    { id: 'spdA', numId: 'spdAVal', min: 0, max: 3,    step: 0.05, def: 1.00, get: () => engine.slots.A.speed,   set: (v) => { engine.slots.A.speed = v; } },
-    { id: 'spdB', numId: 'spdBVal', min: 0, max: 3,    step: 0.05, def: 1.00, get: () => engine.slots.B.speed,   set: (v) => { engine.slots.B.speed = v; } },
+    { id: 'spdA', numId: 'spdAVal', min: 0, max: 3,    step: 0.05, def: 1.00, get: () => engine.slots.A.speed,   set: (v) => { engine.slots.A.speed = v; saveCurrentSlotAssetFx('A'); } },
+    { id: 'spdB', numId: 'spdBVal', min: 0, max: 3,    step: 0.05, def: 1.00, get: () => engine.slots.B.speed,   set: (v) => { engine.slots.B.speed = v; saveCurrentSlotAssetFx('B'); } },
     { id: 'fxMix',numId: 'fxMixVal',min: 0, max: 1,    step: 0.01, def: 0.00, get: () => engine.slots.FX.mix,    set: (v) => { engine.slots.FX.mix = v; } },
     { id: 'fbQuick', numId: 'fbQuickVal', min: 0, max: 0.92, step: 0.02, def: 0.00, get: () => engine.state.masterFx.feedback, set: (v) => { engine.state.masterFx.feedback = v; }, onUpdate: () => syncMfxUI() },
   ].forEach((cfg) => {
@@ -15762,27 +15908,217 @@ YUGEN</textarea>
   let autoVj = false, lastBeatIdx = -1;
   document.getElementById('btnAutoVj').onclick = (e) => { autoVj = !autoVj; e.currentTarget.textContent = autoVj ? '⏸ Auto ON' : '▶ Auto OFF'; e.currentTarget.classList.toggle('ok', autoVj); e.currentTarget.setAttribute('aria-pressed', String(autoVj)); };
 
-  if (navigator.requestMIDIAccess) {
-    navigator.requestMIDIAccess().then((access) => {
-      document.getElementById('midiStatus').textContent = `🎹 WebMIDI: ${access.inputs.size} device(s) (CC1:Mix CC2:OpA CC3:OpB CC4:Rays CC5:Feedback)`;
-      access.inputs.forEach((inp) => {
-        inp.onmidimessage = (ev) => {
-          const [st, d1, d2] = ev.data; const v = d2 / 127;
-          if ((st & 0xf0) === 0xb0) {
-            if (d1 === 1) { engine.state.mix = v; syncMasterSlidersUI(); }
-            if (d1 === 2) { engine.slots.A.opacity = v; syncMasterSlidersUI(); }
-            if (d1 === 3) { engine.slots.B.opacity = v; syncMasterSlidersUI(); }
-            if (d1 === 4) { engine.state.text.godRays = v; syncTextUIFromState(); }
-            if (d1 === 5) { engine.state.masterFx.feedback = v * 0.9; syncMfxUI(); }
-            broadcastFullSnapshot();
-          } else if ((st & 0xf0) === 0x90 && d2 > 0) {
-            if (d1 >= 36 && d1 < 44) triggerColumn(d1 - 36);
-            else engine.state.perf.flash = 0.95;
-          }
-        };
+  (function initDeckMidi() {
+    const STORAGE_DECK_MIDI_DEV = 'kiwami_vj_deck_midi_dev_v1';
+    const statusEl = document.getElementById('midiStatus');
+    const devSel = document.getElementById('deckMidiDevSel');
+    const refreshBtn = document.getElementById('btnDeckMidiRefresh');
+    const mapHost = document.getElementById('deckMidiMapHost');
+
+    const bindSlider = (id, label, setter, min, max) => ({
+      id,
+      label,
+      element: () => document.getElementById(id),
+      onCC: (norm) => {
+        const el = document.getElementById(id);
+        const lo = min !== undefined ? min : (el ? Number(el.min || 0) : 0);
+        const hi = max !== undefined ? max : (el ? Number(el.max || 1) : 1);
+        const val = lo + norm * (hi - lo);
+        setter(val);
+        if (typeof syncMasterSlidersUI === 'function') syncMasterSlidersUI();
+        if (typeof syncMfxUI === 'function') syncMfxUI();
+        broadcastFullSnapshot();
+      },
+    });
+
+    const deckTargets = [
+      bindSlider('mixSlider', 'クロスフェーダー (A/B MIX)', (v) => { engine.state.mix = v; }, 0, 1),
+      bindSlider('opA', 'Deck A Opacity', (v) => { engine.slots.A.opacity = v; }, 0, 1),
+      bindSlider('opB', 'Deck B Opacity', (v) => { engine.slots.B.opacity = v; }, 0, 1),
+      bindSlider('spdA', 'Deck A Speed', (v) => { engine.slots.A.speed = v; saveCurrentSlotAssetFx('A'); }, 0, 3),
+      bindSlider('spdB', 'Deck B Speed', (v) => { engine.slots.B.speed = v; saveCurrentSlotAssetFx('B'); }, 0, 3),
+      bindSlider('fxMix', 'FX Dry-Wet', (v) => { engine.slots.FX.mix = v; }, 0, 1),
+      bindSlider('mfxFb', 'Master Feedback', (v) => { engine.state.masterFx.feedback = v; }, 0, 0.92),
+      bindSlider('mfxFbZoom', 'Master FB Zoom', (v) => { engine.state.masterFx.fbZoom = v; }, -0.05, 0.05),
+      bindSlider('mfxFbRot', 'Master FB Rotate', (v) => { engine.state.masterFx.fbRot = v; }, -0.08, 0.08),
+      bindSlider('mfxPix', 'Master Pixelate', (v) => { engine.state.masterFx.pixelate = v; }, 0, 1),
+      bindSlider('mfxScan', 'Master Scanlines', (v) => { engine.state.masterFx.scanlines = v; }, 0, 1),
+      bindSlider('mfxVig', 'Master Vignette', (v) => { engine.state.masterFx.vignette = v; }, 0, 1),
+      bindSlider('mfxBri', 'Master Brightness', (v) => { engine.state.masterFx.brightness = v; }, 0.2, 2.0),
+      bindSlider('mfxCon', 'Master Contrast', (v) => { engine.state.masterFx.contrast = v; }, 0.5, 2.0),
+      bindSlider('mfxSat', 'Master Saturation', (v) => { engine.state.masterFx.saturation = v; }, 0.0, 2.2),
+      bindSlider('mfxHue', 'Master Hue', (v) => { engine.state.masterFx.masterHue = v; }, 0.0, 1.0),
+      {
+        id: 'randA',
+        label: 'ランダム召喚 A',
+        element: () => document.getElementById('btnRandA'),
+        onTrigger: () => { const b = document.getElementById('btnRandA'); if (b) b.click(); },
+      },
+      {
+        id: 'randB',
+        label: 'ランダム召喚 B',
+        element: () => document.getElementById('btnRandB'),
+        onTrigger: () => { const b = document.getElementById('btnRandB'); if (b) b.click(); },
+      },
+      {
+        id: 'blackout',
+        label: 'BLACKOUT',
+        matchElement: (el) => Boolean(el.closest && el.closest('.fx-pad[data-fx="blackout"]')),
+        onTrigger: () => toggleFx('blackout'),
+      },
+    ];
+
+    for (let i = 0; i < 8; i++) {
+      const idx = i;
+      deckTargets.push({
+        id: `fxPad${idx}`,
+        label: `ライブFXパッド ${idx + 1}`,
+        matchElement: (el) => {
+          const pads = Array.from(document.querySelectorAll('.fx-pad'));
+          return Boolean(pads[idx] && (pads[idx] === el || pads[idx].contains(el)));
+        },
+        onTrigger: () => togglePad(idx),
       });
-    }).catch(() => {});
-  }
+    }
+    for (let i = 0; i < 8; i++) {
+      const idx = i;
+      deckTargets.push({
+        id: `bank${idx}`,
+        label: `セットバンク ${idx + 1}`,
+        matchElement: (el) => {
+          const btns = Array.from(document.querySelectorAll('#colDeck .col-btn'));
+          return Boolean(btns[idx] && (btns[idx] === el || btns[idx].contains(el)));
+        },
+        onTrigger: () => triggerColumn(idx),
+      });
+    }
+
+    const mapper = window.VJMidiMapper
+      ? window.VJMidiMapper.createMapper({
+          storageKey: 'kiwami_vj_deck_midi_map_v1',
+          targets: deckTargets,
+          onLearnAssigned: (tId, mKey) => {
+            showSetToast(`MIDI割り当て完了: ${tId} ← ${window.VJMidiMapper.formatMidiKey(mKey)}`);
+          },
+          onImportDone: (cnt) => showSetToast(`MIDIマッピング ${cnt} 件を読み込みました`),
+          onImportError: () => showSetToast('MIDIマッピングJSONの読み込みに失敗しました'),
+        })
+      : null;
+    if (mapper && mapHost) mapper.mountPanel(mapHost);
+    window._vjDeckMidiMapper = mapper;
+
+    let midiAccess = null;
+    let activeInput = null;
+    let clkTimes = [];
+
+    function handleMidiMsg(ev) {
+      const data = ev && ev.data;
+      if (!data || !data.length) return;
+      const st = data[0];
+      // MIDI Clock (24ppqn) support shared on the same selected input device
+      if (st === 0xf8) {
+        const now = ev.timeStamp || performance.now();
+        clkTimes.push(now);
+        if (clkTimes.length > 25) clkTimes.shift();
+        if (clkTimes.length >= 12) {
+          const span = clkTimes[clkTimes.length - 1] - clkTimes[0];
+          const avgTick = span / (clkTimes.length - 1);
+          if (avgTick > 0) {
+            const bpm = Math.round(Math.max(50, Math.min(220, 60000 / (avgTick * 24))));
+            if (typeof engine.setBpm === 'function') engine.setBpm(bpm);
+          }
+        }
+        return;
+      }
+
+      if (mapper && mapper.handleMidiMessage(ev)) return;
+
+      // Default fallback when no custom mapping exists for this MIDI message
+      if (data.length < 3) return;
+      const d1 = data[1], d2 = data[2], v = d2 / 127;
+      if ((st & 0xf0) === 0xb0) {
+        if (d1 === 1) { engine.state.mix = v; syncMasterSlidersUI(); }
+        if (d1 === 2) { engine.slots.A.opacity = v; syncMasterSlidersUI(); }
+        if (d1 === 3) { engine.slots.B.opacity = v; syncMasterSlidersUI(); }
+        if (d1 === 4) { engine.state.text.godRays = v; syncTextUIFromState(); }
+        if (d1 === 5) { engine.state.masterFx.feedback = v * 0.9; syncMfxUI(); }
+        broadcastFullSnapshot();
+      } else if ((st & 0xf0) === 0x90 && d2 > 0) {
+        if (d1 >= 36 && d1 < 44) triggerColumn(d1 - 36);
+        else engine.state.perf.flash = 0.95;
+      }
+    }
+
+    function attachInput() {
+      if (activeInput) activeInput.onmidimessage = null;
+      activeInput = null;
+      clkTimes = [];
+      if (!midiAccess || !devSel) return;
+      const targetId = devSel.value;
+      if (targetId === '__ALL__') {
+        midiAccess.inputs.forEach((inp) => { inp.onmidimessage = handleMidiMsg; });
+        if (statusEl) statusEl.textContent = `🎹 WebMIDI: 全デバイス (${midiAccess.inputs.size}件) 接続中`;
+        try { localStorage.setItem(STORAGE_DECK_MIDI_DEV, '__ALL__'); } catch (_) {}
+        return;
+      }
+      midiAccess.inputs.forEach((inp) => {
+        if (inp.id === targetId) activeInput = inp;
+        else inp.onmidimessage = null;
+      });
+      if (activeInput) {
+        activeInput.onmidimessage = handleMidiMsg;
+        if (statusEl) statusEl.textContent = `🎹 WebMIDI: ${activeInput.name || activeInput.id} 接続中`;
+        try { localStorage.setItem(STORAGE_DECK_MIDI_DEV, activeInput.id); } catch (_) {}
+      } else if (statusEl) {
+        statusEl.textContent = `🎹 WebMIDI: ${midiAccess.inputs.size} device(s) 待機中`;
+      }
+    }
+
+    function refreshDevices() {
+      if (!midiAccess || !devSel) return;
+      let savedId = '';
+      try { savedId = localStorage.getItem(STORAGE_DECK_MIDI_DEV) || ''; } catch (_) {}
+      const prev = devSel.value || savedId;
+      devSel.innerHTML = '';
+      if (midiAccess.inputs.size === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'MIDI入力デバイスなし';
+        devSel.appendChild(opt);
+      } else {
+        const allOpt = document.createElement('option');
+        allOpt.value = '__ALL__';
+        allOpt.textContent = `すべてのMIDI入力 (${midiAccess.inputs.size})`;
+        devSel.appendChild(allOpt);
+        let firstId = '';
+        midiAccess.inputs.forEach((inp) => {
+          if (!firstId) firstId = inp.id;
+          const opt = document.createElement('option');
+          opt.value = inp.id;
+          opt.textContent = inp.name || inp.id;
+          devSel.appendChild(opt);
+        });
+        if (prev && Array.from(devSel.options).some((o) => o.value === prev)) devSel.value = prev;
+        else devSel.value = '__ALL__';
+      }
+      attachInput();
+    }
+
+    if (devSel) devSel.addEventListener('change', attachInput);
+    if (refreshBtn) refreshBtn.addEventListener('click', refreshDevices);
+
+    if (navigator.requestMIDIAccess) {
+      navigator.requestMIDIAccess().then((access) => {
+        midiAccess = access;
+        access.onstatechange = refreshDevices;
+        refreshDevices();
+      }).catch(() => {
+        if (statusEl) statusEl.textContent = '🎹 WebMIDI: 権限未許可または非対応';
+      });
+    } else if (statusEl) {
+      statusEl.textContent = '🎹 WebMIDI: このブラウザは非対応';
+    }
+  })();
 
   document.getElementById('searchInput').oninput = () => { catalogPage = 1; renderCatalogList({ resetScroll: true }); };
   document.getElementById('layerFilter').onchange = () => { catalogPage = 1; renderCatalogList({ resetScroll: true }); };
@@ -15890,7 +16226,6 @@ YUGEN</textarea>
   const btnPvSwitch = document.getElementById('btnPvSwitch');
   const bpmTopBarEl = document.getElementById('bpmTopBar');
   const stageWrapEl = document.getElementById('stageDropZone');
-  const stagePvCanvas = document.getElementById('stagePvCanvas');
   const stagePvBanner = document.getElementById('stagePvBanner');
 
   // Offscreen WebGL2 canvas dedicated to PV shader rendering (never shares context with 2D display canvas)
@@ -16107,6 +16442,23 @@ YUGEN</textarea>
       if (pvGlProg) gl.deleteProgram(pvGlProg);
       pvGlProg = prog;
       pvGlParams = parsed.params || [];
+      const pvRec = typeof loadAssetFxSparse === 'function' ? loadAssetFxSparse(getAssetFxKey(item)) : null;
+      const pvSavedParams = pvRec && (pvRec.shaderParams || pvRec.params);
+      if (pvSavedParams) {
+        for (const p of pvGlParams) {
+          if (Object.prototype.hasOwnProperty.call(pvSavedParams, p.name)) {
+            const val = pvSavedParams[p.name];
+            p.value = Array.isArray(val) ? val.slice() : val;
+          }
+        }
+      }
+      if (pvRec && pvRec.fx) {
+        const norm = window.VJShaderEngine && window.VJShaderEngine.normalizeLayerFx;
+        pvLayerFx = norm ? norm(pvRec.fx) : { ...pvLayerFx, ...pvRec.fx };
+      } else {
+        const createDef = window.VJShaderEngine && window.VJShaderEngine.createDefaultLayerFx;
+        if (createDef) pvLayerFx = createDef();
+      }
       pvGlItemId = item.id;
       pvErrorMsg = '';
       pvLastDrawTs = 0;
@@ -16462,7 +16814,7 @@ YUGEN</textarea>
         const norm = window.VJShaderEngine && window.VJShaderEngine.normalizeLayerFx;
         engine.state.layerFx[fxKey] = norm ? norm(pvLayerFx) : { ...pvLayerFx };
         saveLayerFxToStorage();
-        if (assetKey) saveAssetFxSparse(assetKey, engine.state.layerFx[fxKey], null);
+        if (assetKey) saveCurrentSlotAssetFx(slotName);
         renderDeckParamCard(slotName);
         broadcastFullSnapshot();
       }
@@ -17637,6 +17989,9 @@ YUGEN</textarea>
         const sign = modEntry.depth >= 0 ? '+' : '';
         modDotBtn.title = `Audio Mod: ${modEntry.band} (${sign}${modEntry.depth.toFixed(2)})`;
         if (window._vjLinkedModEntries) window._vjLinkedModEntries.add(modEntry);
+      }
+      if (modScopeEl && /^deckParamCard(A|B|FX)$/.test(modScopeEl.id) && typeof window._vjSaveSlotAssetFx === 'function') {
+        window._vjSaveSlotAssetFx(modScopeEl.id.slice('deckParamCard'.length));
       }
     }
 

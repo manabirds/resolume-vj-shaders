@@ -1197,11 +1197,13 @@ window.VJShaderEngine = (function () {
       if (type === 'audiofft' || type === 'audio') continue;
       if (type === 'bool') {
         uniformDecls.push(`uniform bool ${name};`);
-        params.push({ name, type: 'bool', value: Boolean(inp.DEFAULT ?? inp.default ?? false) });
+        const def = Boolean(inp.DEFAULT ?? inp.default ?? false);
+        params.push({ name, type: 'bool', value: def, def });
       } else if (type === 'color') {
         uniformDecls.push(`uniform vec4 ${name};`);
         const d = inp.DEFAULT || inp.default || [0, 0.9, 1, 1];
-        params.push({ name, type: 'color', value: Array.isArray(d) ? d : [0, 0.9, 1, 1] });
+        const def = Array.isArray(d) ? d.slice() : [0, 0.9, 1, 1];
+        params.push({ name, type: 'color', value: def.slice(), def });
       } else {
         uniformDecls.push(`uniform float ${name};`);
         const min = Number(inp.MIN ?? inp.min ?? 0);
