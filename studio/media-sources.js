@@ -13,10 +13,12 @@ window.VJMediaKit = (function () {
     bpmSync: true,
     beatPulse: 0.60,
     gain: 1.00,
-    smoothing: 0.65,
+    smoothing: 0.30,
+    fftSize: 2048,
     scale: 1.00,
     rotSpeed: 0.25,
     lineWidth: 1.75,
+    anchor: 'center',
     glow: 0.35,
     opacity: 0.95,
     colorMode: 'cyan',
@@ -70,14 +72,19 @@ window.VJMediaKit = (function () {
       this.trailCanvas.height = height;
       this.trailCtx = this.trailCanvas.getContext('2d');
       this.peaks = new Float32Array(128);
+      this.peakHoldUntil = new Float32Array(128);
       this.smoothBins = new Float32Array(128);
       this.radarBlips = [];
       this.mode = 'viz-radial';
+      this.lastTimeSec = 0;
     }
 
     clear() {
       this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
       this.trailCtx.clearRect(0, 0, this.trailCanvas.width, this.trailCanvas.height);
+      this.peaks.fill(0);
+      this.peakHoldUntil.fill(0);
+      this.smoothBins.fill(0);
       this.radarBlips.length = 0;
     }
 
@@ -102,14 +109,17 @@ window.VJMediaKit = (function () {
       return `hsla(${(188 + shift + 360) % 360}, 98%, 54%, ${a})`;
     }
 
-    draw(mode, freqBins, audio, bpm, timeSec, overrideParams) {
+    draw(mode, freqBins, audio, bpm, timeSec, overrideParams, timeDomain, sampleRate) {
       this.mode = mode || this.mode;
       const p = overrideParams ? Object.assign({}, sharedVizParams, overrideParams) : sharedVizParams;
       const ctx = this.ctx;
       const W = this.canvas.width;
       const H = this.canvas.height;
+      const dt = this.lastTimeSec > 0 ? Math.max(0.001, Math.min(0.1, timeSec - this.lastTimeSec)) : (1 / 60);
+      this.lastTimeSec = timeSec;
+      const anchor = p.anchor || 'center';
       const cx = W * 0.5;
-      const cy = H * 0.5;
+      const cy = anchor === 'bottom' ? H * 0.72 : H * 0.5;
       const bass = audio ? audio.bass : 0;
       const mid = audio ? audio.mid : 0;
       const high = audio ? audio.high : 0;
@@ -123,16 +133,50 @@ window.VJMediaKit = (function () {
       ctx.clearRect(0, 0, W, H);
 
       const bins = freqBins && freqBins.length >= 32 ? freqBins : null;
+      const sr = Number(sampleRate) || 48000;
+      const nyquist = sr * 0.5;
       const gain = Math.max(0.2, Number(p.gain) || 1.0);
-      const smooth = Math.max(0, Math.min(0.98, Number(p.smoothing) ?? 0.65));
+      const smooth = Math.max(0, Math.min(0.98, Number(p.smoothing) ?? 0.30));
+      const attackAlpha = Math.min(1, Math.max(0.15, 1.0 - smooth * 0.45) * dt * 60);
+      const releaseAlpha = Math.min(1, Math.max(0.03, (1.0 - smooth) * 0.28) * dt * 60);
 
+      // Logarithmic 20Hz..20kHz frequency bin sampler with gentle +2.5dB/oct tilt
       const sampleRaw = (i, total) => {
         let raw;
+        const normPos = i / Math.max(1, total);
         if (bins) {
-          const idx = Math.min(bins.length - 1, Math.floor((i / total) * (bins.length * 0.72)));
-          raw = (bins[idx] / 255) * gain;
+          const minF = 20;
+          const maxF = Math.min(20000, nyquist);
+          const fLow = minF * Math.pow(maxF / minF, i / total);
+          const fHigh = minF * Math.pow(maxF / minF, (i + 1) / total);
+          const bLow = (fLow / nyquist) * bins.length;
+          const bHigh = (fHigh / nyquist) * bins.length;
+          let mag = 0;
+          if (bHigh - bLow < 1.0) {
+            const center = Math.max(0, Math.min(bins.length - 1, (bLow + bHigh) * 0.5));
+            const i0 = Math.floor(center);
+            const i1 = Math.min(bins.length - 1, i0 + 1);
+            const frac = center - i0;
+            mag = (bins[i0] * (1 - frac) + bins[i1] * frac) / 255;
+          } else {
+            const start = Math.max(0, Math.floor(bLow));
+            const end = Math.min(bins.length - 1, Math.ceil(bHigh));
+            let sum = 0;
+            let peak = 0;
+            let count = 0;
+            for (let k = start; k <= end; k++) {
+              const v = bins[k] / 255;
+              sum += v;
+              if (v > peak) peak = v;
+              count++;
+            }
+            const avg = count > 0 ? sum / count : 0;
+            mag = peak * 0.6 + avg * 0.4;
+          }
+          const tilt = 1.0 + 0.30 * normPos;
+          raw = Math.pow(mag, 1.12) * tilt * gain;
         } else {
-          const f = i / total;
+          const f = normPos;
           const w = Math.sin(f * 14 - timeSec * 5.2) * 0.5 + 0.5;
           raw = ((1 - f) * bass * 0.9 + Math.sin(f * Math.PI) * mid * 0.7 + f * high * 0.75 + w * 0.12) * gain;
         }
@@ -143,7 +187,8 @@ window.VJMediaKit = (function () {
         const slot = Math.min(this.smoothBins.length - 1, i);
         const raw = sampleRaw(i, total);
         const prev = this.smoothBins[slot] || 0;
-        const next = prev * smooth + raw * (1 - smooth);
+        const alpha = raw > prev ? attackAlpha : releaseAlpha;
+        const next = prev + (raw - prev) * alpha;
         this.smoothBins[slot] = next;
         return Math.max(0.01, Math.min(1.0, next));
       };
@@ -152,10 +197,11 @@ window.VJMediaKit = (function () {
       ctx.globalAlpha = Math.max(0, Math.min(1, Number(p.opacity) ?? 0.95));
       if (p.glow > 0.01) {
         ctx.shadowColor = this._resolveColor(p, timeSec, 0.25, 0.85);
-        ctx.shadowBlur = p.glow * 18;
+        ctx.shadowBlur = Math.min(10, p.glow * 12);
       }
 
-      const masterScale = Math.max(0.3, Number(p.scale) || 1.0) * pulseScale;
+      const anchorScale = anchor === 'full' ? 1.28 : (anchor === 'bottom' ? 0.86 : 1.0);
+      const masterScale = Math.max(0.3, Number(p.scale) || 1.0) * pulseScale * anchorScale;
 
       if (this.mode === 'viz-radial') {
         const N = Math.max(16, Math.min(128, Math.round(Number(p.ringBars) || 72)));
@@ -275,15 +321,17 @@ window.VJMediaKit = (function () {
         }
       } else if (this.mode === 'viz-bars') {
         const N = Math.max(16, Math.min(128, Math.round(Number(p.eqCount) || 64)));
-        const padX = W * 0.08;
-        const usableW = (W - padX * 2) * Math.min(1.3, Math.max(0.4, Number(p.scale) || 1));
+        const padX = anchor === 'full' ? W * 0.02 : W * 0.08;
+        const usableW = (W - padX * 2) * Math.min(1.35, Math.max(0.4, (Number(p.scale) || 1) * (anchor === 'full' ? 1.08 : 1)));
         const startX = cx - usableW * 0.5;
         const step = usableW / N;
         const gapRatio = Math.max(0, Math.min(0.8, Number(p.eqGap) ?? 0.25));
         const barW = Math.max(1, step * (1 - gapRatio));
-        const maxH = H * 0.62 * masterScale;
+        const maxH = H * (anchor === 'bottom' ? 0.48 : (anchor === 'full' ? 0.78 : 0.62)) * Math.max(0.3, Number(p.scale) || 1.0) * pulseScale;
         const layout = p.eqLayout || 'bottom';
-        const baseY = layout === 'mirror' ? cy : H * 0.84;
+        const baseY = layout === 'mirror'
+          ? (anchor === 'bottom' ? H * 0.74 : cy)
+          : (anchor === 'bottom' ? H * 0.93 : (anchor === 'full' ? H * 0.90 : H * 0.82));
 
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
         ctx.lineWidth = 1;
@@ -297,7 +345,12 @@ window.VJMediaKit = (function () {
             ? (i < N / 2 ? Math.floor((N / 2 - 1 - i) * 2) : Math.floor((i - N / 2) * 2))
             : i;
           const v = getBin(binIdx % N, N);
-          this.peaks[i] = Math.max(v, this.peaks[i] - 0.012);
+          if (v >= this.peaks[i]) {
+            this.peaks[i] = v;
+            this.peakHoldUntil[i] = timeSec + 0.28;
+          } else if (timeSec > this.peakHoldUntil[i]) {
+            this.peaks[i] = Math.max(v, this.peaks[i] - dt * 0.55);
+          }
           const h = v * (layout === 'mirror' ? maxH * 0.5 : maxH);
           const x = startX + i * step + (step - barW) * 0.5;
 
@@ -386,38 +439,66 @@ window.VJMediaKit = (function () {
         ctx.moveTo(cx, cy - maxR); ctx.lineTo(cx, cy + maxR);
         ctx.stroke();
       } else {
-        // Scope (Wave / Mirror / XY)
-        const N = 160;
+        // Scope (Wave / Mirror / XY) with Rising Zero-Crossing Trigger Lock
+        const td = timeDomain && timeDomain.length >= 128 ? timeDomain : null;
+        const N = td ? Math.min(512, Math.floor(td.length * 0.5)) : 160;
         const amp = Math.max(0.1, Number(p.scopeAmp) || 0.85) * masterScale;
         const sMode = p.scopeMode || 'wave';
         const rot = timeSec * (Number(p.rotSpeed) || 0);
         const trigOffset = p.scopeTrigger ? 0 : (timeSec * 3.5);
+
+        let trigStart = 0;
+        if (td && p.scopeTrigger) {
+          const searchEnd = Math.max(1, td.length - N - 1);
+          for (let k = 1; k < searchEnd; k++) {
+            if (td[k - 1] <= 0 && td[k] > 0) {
+              trigStart = k;
+              break;
+            }
+          }
+        }
 
         ctx.strokeStyle = this._resolveColor(p, timeSec, 0.25, 0.92);
         ctx.lineWidth = Math.max(0.5, Number(p.scopeLineWidth) || 1.5);
 
         if (sMode === 'xy') {
           ctx.beginPath();
+          const quadShift = Math.max(1, Math.floor(N * 0.25));
           for (let i = 0; i < N; i++) {
-            const t = (i / N) * Math.PI * 2;
-            const v1 = getBin(i % 64, 64);
-            const v2 = getBin((i + 16) % 64, 64);
-            const rx = Math.cos(t * 2 + rot) * (0.25 + v1 * 0.75) * Math.min(W, H) * 0.32 * amp;
-            const ry = Math.sin(t * 3 + timeSec * 2.4) * (0.25 + v2 * 0.75) * Math.min(W, H) * 0.32 * amp;
+            let rx, ry;
+            if (td) {
+              const s1 = Math.max(-1, Math.min(1, td[(trigStart + i) % td.length] * gain * 1.4));
+              const s2 = Math.max(-1, Math.min(1, td[(trigStart + i + quadShift) % td.length] * gain * 1.4));
+              rx = s1 * Math.min(W, H) * 0.34 * amp;
+              ry = s2 * Math.min(W, H) * 0.34 * amp;
+            } else {
+              const t = (i / N) * Math.PI * 2;
+              const v1 = getBin(i % 64, 64);
+              const v2 = getBin((i + 16) % 64, 64);
+              rx = Math.cos(t * 2 + rot) * (0.25 + v1 * 0.75) * Math.min(W, H) * 0.32 * amp;
+              ry = Math.sin(t * 3 + timeSec * 2.4) * (0.25 + v2 * 0.75) * Math.min(W, H) * 0.32 * amp;
+            }
             const x = cx + rx;
             const y = cy + ry;
             if (i === 0) ctx.moveTo(x, y);
             else ctx.lineTo(x, y);
           }
-          ctx.closePath();
+          if (!td) ctx.closePath();
           ctx.stroke();
         } else {
+          const sampleScope = (i) => {
+            if (td) {
+              return Math.max(-1, Math.min(1, td[(trigStart + i) % td.length] * gain * 1.5));
+            }
+            const v = getBin(i % 64, 64);
+            return Math.sin(i * 0.22 + trigOffset + (p.scopeTrigger ? 0 : timeSec * 9.0)) * (0.15 + v * 0.85);
+          };
+
           ctx.beginPath();
           for (let i = 0; i < N; i++) {
             const x = (i / (N - 1)) * W;
-            const v = getBin(i % 64, 64);
-            const wave = Math.sin(i * 0.22 + trigOffset + timeSec * 9.0) * (0.15 + v * 0.85);
-            const y = cy + wave * H * 0.24 * amp;
+            const wave = sampleScope(i);
+            const y = cy - wave * H * 0.28 * amp;
             if (i === 0) ctx.moveTo(x, y);
             else ctx.lineTo(x, y);
           }
@@ -428,9 +509,8 @@ window.VJMediaKit = (function () {
             ctx.beginPath();
             for (let i = 0; i < N; i++) {
               const x = (i / (N - 1)) * W;
-              const v = getBin(i % 64, 64);
-              const wave = Math.sin(i * 0.22 + trigOffset + timeSec * 9.0) * (0.15 + v * 0.85);
-              const y = cy - wave * H * 0.24 * amp;
+              const wave = sampleScope(i);
+              const y = cy + wave * H * 0.28 * amp;
               if (i === 0) ctx.moveTo(x, y);
               else ctx.lineTo(x, y);
             }

@@ -160,11 +160,27 @@
       <option value="4">4分</option><option value="5">5分</option>
     </select></label>
   <label>セットオフ <input id="ttSetOffMin" type="number" min="0" max="15" value="5" style="width:56px" name="ttSetOffMin"> 分</label>
+  <label>遷移 <select id="ttTransitionMode" name="ttTransitionMode" style="width:auto">
+    <option value="crossfade">Crossfade</option>
+    <option value="cut">Cut</option>
+  </select></label>
   <button id="ttPreviewBtn">一晩分を編成プレビュー</button>
 </div>
 <div class="row" style="margin-top:6px">
   <label class="chk"><input type="checkbox" id="ttTelopEnable" name="ttTelopEnable" checked> セットオフ時にDJ名テロップを表示</label>
   <button id="ttTelopTest" class="mini">テロップ表示テスト</button>
+</div>
+<div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px;">
+  <label class="chk"><input type="checkbox" id="promoEnable" name="promoEnable"> 店舗ロゴ・告知オーバーレイ</label>
+  <input id="promoTitle" placeholder="店舗/イベント名" style="width:120px" name="promoTitle">
+  <input id="promoText" placeholder="告知（例: DRINK ¥500 / NEXT PARTY 1/10）" style="width:200px" name="promoText">
+  <select id="promoPos" style="width:auto" name="promoPos">
+    <option value="top-right">右上</option>
+    <option value="top-left">左上</option>
+    <option value="bottom-right">右下</option>
+  </select>
+  <label class="mini">ロゴ画像 <input id="promoLogoFile" type="file" accept="image/*" style="width:150px" name="promoLogoFile"></label>
+  <button id="promoLogoClear" class="mini">画像クリア</button>
 </div>
 <p class="note">イントロで現在のDJ、クールダウンで次のDJ名を素材ウィンドウ下部に表示します（本編では出しません）。テロップはプレイヤーシェル経由のため、既に直接開いている素材ウィンドウには出ません。一度閉じて素材を選び直してください。</p>
 <div id="ttInfo" class="note"></div>
@@ -209,7 +225,9 @@
 <h2>素材メタデータ手動上書き</h2>
 <div class="row">
   <span id="metaOverrideCount" class="note">上書き 0件</span>
-  <button id="metaExport" class="mini">上書きを書き出し</button>
+  <input id="metaVenueName" placeholder="店舗/イベント名" style="width:120px" name="metaVenueName">
+  <button id="metaExport" class="mini">店舗プリセット書き出し</button>
+  <button id="metaShareCopy" class="mini">JSONコピー</button>
   <label class="mini">読み込み <input id="metaImportFile" type="file" accept=".json" style="width:180px" name="metaImportFile"></label>
   <button id="metaPrune" class="mini">消えた素材の上書きを掃除</button>
 </div>
@@ -260,11 +278,23 @@
   <label class="chk"><input type="checkbox" id="bpmAutoFollow" name="bpmAutoFollow"> 自動追従</label>
   <label class="chk"><input type="checkbox" id="bpmLock" name="bpmLock"> 手動ロック</label>
 </div>
+<div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px;">
+  <span class="note">低域ランブル対策:</span>
+  <button id="rumblePresetStd" class="mini">標準</button>
+  <button id="rumblePresetClub" class="mini">重低音クラブ用</button>
+  <label>低域カット <input id="rumbleLowCut" type="range" min="20" max="100" step="2" value="40" style="width:86px" name="rumbleLowCut"> <span id="rumbleLowCutVal" class="note">40Hz</span></label>
+  <label>しきい値 <input id="rumbleGate" type="range" min="0" max="25" step="1" value="2" style="width:86px" name="rumbleGate"> <span id="rumbleGateVal" class="note">0.02</span></label>
+</div>
 <p class="note" id="bpmListenStatus">ミキサーのライン入力推奨（会場マイクより安定）。音声はこのブラウザ内だけで処理し、サーバーへ送信しません。信頼度が低い間は自動適用しません。</p>
 <div class="row" style="margin-top:6px">
   <label class="chk"><input type="checkbox" id="genreEnable" name="genreEnable" checked> 推定ジャンルを表示</label>
   <div>推定ジャンル <strong id="genreEstVal">--</strong></div>
   <div id="genreEstDetail" class="note"></div>
+</div>
+<div id="genreSuggestBox" class="row" style="margin-top:4px;display:none;flex-wrap:wrap;gap:6px;">
+  <span class="note">おすすめ候補（自動切替なし）:</span>
+  <button id="genreSuggestApplyPl" class="mini">このレシピの推奨素材をプレイリストへ追加</button>
+  <span id="genreSuggestAssets" class="note"></span>
 </div>
 <p class="note">上の音声入力から勢い・明るさ・密度とBPMを読み、ジャンルレシピに近い順を表示します（表示のみで、タイムテーブルや素材は自動切替しません）。タイムテーブル実行中は現在の枠のジャンルを事前情報として少し優先します。</p>
 
@@ -273,11 +303,17 @@
   <select id="midiDevSel" style="max-width:220px" name="midiDevSel"><option value="">入力デバイス未接続</option></select>
   <button id="midiConnectToggle">MIDI接続</button>
   <label class="chk"><input type="checkbox" id="midiAutoFollow" name="midiAutoFollow"> MIDIクロックに自動追従</label>
+  <label class="chk"><input type="checkbox" id="midiBarSync" name="midiBarSync"> 小節頭に同期(テロップ/パルス)</label>
+  <label>途絶時 <select id="midiFallbackMode" name="midiFallbackMode" style="width:auto">
+    <option value="hold">直前BPMホールド</option>
+    <option value="audio">音声判定へ切替</option>
+  </select></label>
 </div>
 <div class="row" style="margin-top:6px">
   <div>受信 <span id="midiClockVal">--</span></div>
   <div>MTC <span id="midiMtcVal">--</span></div>
 </div>
+<div id="midiFallbackAlert" class="note" style="display:none;margin-top:4px;padding:6px 8px;border-radius:6px;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.55);color:#fde68a;"></div>
 <p class="note" id="midiStatus">DAWやDJ機材のMIDIクロック（24ppqn）でBPMを同期します。MTCは表示のみです。自動追従は音声判定の自動追従と排他で、手動ロック中は適用しません。Chrome系ブラウザ＋HTTPSが必要です。</p>
 
 <h2>音響反映エフェクト</h2>
@@ -291,7 +327,41 @@
   <label>強さ <input id="fxIntensity" type="range" min="0" max="100" value="60" style="width:110px" name="fxIntensity"></label>
   <span id="fxIntensityVal" class="note">60%</span>
 </div>
+<div class="row" style="margin-top:4px;flex-wrap:wrap;gap:6px;">
+  <span class="note">帯域ルーティング:</span>
+  <label>グロー元 <select id="fxRouteGlow" name="fxRouteGlow" style="width:auto">
+    <option value="low">Low</option><option value="mid">Mid</option><option value="high">High</option><option value="onset">Onset</option><option value="downbeat">Downbeat</option>
+  </select></label>
+  <label>リング元 <select id="fxRouteRing" name="fxRouteRing" style="width:auto">
+    <option value="onset">Onset</option><option value="downbeat">Downbeat</option><option value="low">Low</option><option value="mid">Mid</option><option value="high">High</option>
+  </select></label>
+  <label>エッジ元 <select id="fxRouteEdge" name="fxRouteEdge" style="width:auto">
+    <option value="high">High</option><option value="mid">Mid</option><option value="low">Low</option><option value="onset">Onset</option><option value="downbeat">Downbeat</option>
+  </select></label>
+</div>
 <p class="note" id="fxStatus">上の「判定開始」で同じ音声入力から低域・中域・高域を読み、素材ウィンドウ側にオーバーレイを重ねます。点滅は最大3回/秒・明るさ上限付き。有効時は素材をプレイヤーシェル（player.html）で開きます。既に直接開いている素材ウィンドウには重ならないため、一度閉じて素材を選び直してください。</p>
+
+<h2>Three.js BPM Sync FX</h2>
+<div class="row" style="flex-wrap:wrap;gap:6px;">
+  <label class="chk"><input type="checkbox" id="bpmFxEnable" name="bpmFxEnable"> 有効にする</label>
+  <select id="bpmFxMode" name="bpmFxMode" style="width:auto">
+    <option value="light_full">LIGHT: 全体</option>
+    <option value="light_center_out">LIGHT: 中央→周囲</option>
+    <option value="light_edge_soft">LIGHT: 周囲浅め</option>
+    <option value="light_edge_strong">LIGHT: 周囲強め</option>
+    <option value="glitch">Glitch</option>
+    <option value="rgb_glitch">RGB Glitch</option>
+    <option value="laser">LASER (拍ビーム)</option>
+    <option value="lidar">LiDAR (点群スキャン)</option>
+    <option value="soft_strobe">ストロボ控えめ版</option>
+    <option value="hue_invert">色相反転</option>
+    <option value="zoom_pulse">ズームパルス</option>
+    <option value="mirror">ミラー反転</option>
+  </select>
+  <label class="chk"><input type="checkbox" id="bpmFxAutoRotate" name="bpmFxAutoRotate" checked> 16小節自動ローテ(勢い連動)</label>
+  <label>強さ <input id="bpmFxIntensity" type="range" min="0" max="100" value="70" style="width:96px" name="bpmFxIntensity"></label>
+  <span id="bpmFxStatus" class="note">最大3回/秒・opacity上限0.35</span>
+</div>
 
 <h2>速度・演出</h2>
 <div class="row">
@@ -569,15 +639,23 @@
   function play(file) {
     recentPlayed.push(file);
     if (recentPlayed.length > 12) recentPlayed.shift();
+    var qual = 'med', maxFps = '', transMode = 'crossfade';
+    try {
+      qual = localStorage.getItem('kiwami_vj_stage_quality') || 'med';
+      maxFps = localStorage.getItem('kiwami_vj_stage_max_fps') || '';
+      transMode = localStorage.getItem('kiwami_vj_stage_tt_transition') || 'crossfade';
+    } catch (e) {}
+    var qSuffix = '&quality=' + encodeURIComponent(qual) + (maxFps && Number(maxFps) > 0 ? '&maxFps=' + encodeURIComponent(maxFps) : '');
     if (connected()) {
-      send({ type: 'cmd', cmd: 'navigate', file: file });
+      send({ type: 'cmd', cmd: 'navigate', file: file, quality: qual, maxFps: maxFps ? Number(maxFps) : 0, transition: transMode });
     } else if (loadJSON('kiwami_vj_stage_audio_fx', {}).enabled ||
+               loadJSON('kiwami_vj_stage_bpm_fx', {}).enabled ||
                loadJSON('kiwami_vj_stage_dj_telop', { enabled: true }).enabled !== false) {
       window.open('player.html?file=' + encodeURIComponent(file) +
-        '&bpm=' + encodeURIComponent(currentBpm()), 'vj-asset');
+        '&bpm=' + encodeURIComponent(currentBpm()) + qSuffix, 'vj-asset');
     } else {
       window.open('inbox/' + file + '?spout=1&bpm=' +
-        encodeURIComponent(currentBpm()), 'vj-asset');
+        encodeURIComponent(currentBpm()) + qSuffix, 'vj-asset');
     }
   }
 
@@ -832,7 +910,26 @@
   // Forward live keys typed in the control window to the asset window.
   window.addEventListener('keydown', function (e) {
     if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
-    var keys = ['[', ']', '{', '}', 'x', 'z', 'r', 'b', '1', '2', '3', '0', ' ',
+    if ((e.key === 'c' || e.key === 'C') && !e.repeat) {
+      e.preventDefault();
+      if (window.__vjControl && assets.length) {
+        var idx = Math.floor(Math.random() * assets.length);
+        play(assets[idx].file);
+      }
+      return;
+    }
+    if ((e.key === 's' || e.key === 'S') && !e.repeat) {
+      e.preventDefault();
+      send({ type: 'hotkey', action: 'strobe' });
+      return;
+    }
+    if ((e.key === 'b' || e.key === 'B') && !e.repeat) {
+      e.preventDefault();
+      send({ type: 'hotkey', action: 'blackout' });
+      sendKey('b', false);
+      return;
+    }
+    var keys = ['[', ']', '{', '}', 'x', 'z', 'r', '1', '2', '3', '0', ' ',
                 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
     if (keys.indexOf(e.key) !== -1) { e.preventDefault(); sendKey(e.key, e.shiftKey); }
   });
@@ -874,14 +971,99 @@
                             : { enabled: true };
   var telopBc = null;
   try { telopBc = new BroadcastChannel('vj-control'); } catch (e) { telopBc = null; }
-  function sendTelop(state) {
+  var pendingTelopQueue = null, pendingTelopTimer = null;
+  function sendTelopImmediate(state) {
     if (!telopBc) return;
     telopBc.postMessage({ type: 'telop', visible: !!state.visible,
       label: state.label || '', dj: state.dj || '',
       recipeName: state.recipeName || '', phase: state.phase || '' });
   }
+  function sendTelop(state) {
+    if (!telopBc) return;
+    if (!state || !state.visible) {
+      pendingTelopQueue = null;
+      if (pendingTelopTimer) { clearTimeout(pendingTelopTimer); pendingTelopTimer = null; }
+      sendTelopImmediate({ visible: false });
+      return;
+    }
+    var sync = window.__vjMidiBarSync;
+    if (sync && sync.enabled && sync.isClockActive() && !sync.isDownbeat()) {
+      pendingTelopQueue = state;
+      if (!pendingTelopTimer) {
+        pendingTelopTimer = setTimeout(function () {
+          pendingTelopTimer = null;
+          if (pendingTelopQueue) {
+            var q = pendingTelopQueue; pendingTelopQueue = null;
+            sendTelopImmediate(q);
+          }
+        }, 2200);
+      }
+      return;
+    }
+    pendingTelopQueue = null;
+    if (pendingTelopTimer) { clearTimeout(pendingTelopTimer); pendingTelopTimer = null; }
+    sendTelopImmediate(state);
+  }
+  window.__vjOnMidiDownbeat = function () {
+    if (pendingTelopQueue) {
+      var q = pendingTelopQueue; pendingTelopQueue = null;
+      if (pendingTelopTimer) { clearTimeout(pendingTelopTimer); pendingTelopTimer = null; }
+      sendTelopImmediate(q);
+    }
+  };
   function hideTelop() { sendTelop({ visible: false }); }
+  var promoState = loadJSON('kiwami_vj_stage_promo', { enabled: false, title: '', text: '', pos: 'top-right', logoDataUrl: '' });
+  if ($('promoEnable')) $('promoEnable').checked = !!promoState.enabled;
+  if ($('promoTitle')) $('promoTitle').value = promoState.title || '';
+  if ($('promoText')) $('promoText').value = promoState.text || '';
+  if ($('promoPos')) $('promoPos').value = promoState.pos || 'top-right';
+  function sendPromo() {
+    if (!telopBc) return;
+    telopBc.postMessage({
+      type: 'promo',
+      visible: !!promoState.enabled,
+      title: String(promoState.title || '').slice(0, 60),
+      text: String(promoState.text || '').slice(0, 120),
+      pos: promoState.pos || 'top-right',
+      logoDataUrl: promoState.logoDataUrl || ''
+    });
+  }
+  function savePromo() {
+    promoState.enabled = !!($('promoEnable') && $('promoEnable').checked);
+    promoState.title = $('promoTitle') ? $('promoTitle').value.trim() : '';
+    promoState.text = $('promoText') ? $('promoText').value.trim() : '';
+    promoState.pos = $('promoPos') ? $('promoPos').value : 'top-right';
+    saveJSON('kiwami_vj_stage_promo', promoState);
+    sendPromo();
+  }
+  ['promoEnable', 'promoTitle', 'promoText', 'promoPos'].forEach(function (id) {
+    if ($(id)) $(id).addEventListener(id === 'promoTitle' || id === 'promoText' ? 'input' : 'change', savePromo);
+  });
+  if ($('promoLogoFile')) $('promoLogoFile').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    if (f.size > 350000) { $('ttInfo').textContent = 'ロゴ画像は350KB以下にしてください。'; return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      promoState.logoDataUrl = String(reader.result || '');
+      savePromo();
+    };
+    reader.readAsDataURL(f);
+  });
+  if ($('promoLogoClear')) $('promoLogoClear').addEventListener('click', function () {
+    promoState.logoDataUrl = '';
+    if ($('promoLogoFile')) $('promoLogoFile').value = '';
+    savePromo();
+  });
+  setInterval(function () { if (promoState.enabled) sendPromo(); }, 1000);
+
   $('ttTelopEnable').checked = telopSettings.enabled;
+  if ($('ttTransitionMode')) {
+    try { $('ttTransitionMode').value = localStorage.getItem('kiwami_vj_stage_tt_transition') || 'crossfade'; } catch (e) {}
+    $('ttTransitionMode').addEventListener('change', function () {
+      try { localStorage.setItem('kiwami_vj_stage_tt_transition', $('ttTransitionMode').value); } catch (e) {}
+    });
+  }
   $('ttTelopEnable').addEventListener('change', function () {
     telopSettings = { enabled: $('ttTelopEnable').checked };
     saveJSON('kiwami_vj_stage_dj_telop', telopSettings);
@@ -895,6 +1077,17 @@
       if (m.type === 'telop-ack' && telopTestTimer) {
         $('ttInfo').textContent = 'テロップを素材ウィンドウで表示中（' +
           (m.label ? m.label + ' ' : '') + m.dj + '）。';
+      } else if (m.type === 'vj-ack') {
+        if (!m.ok) {
+          $('statusText').textContent = '⚠ 出力エラー: ' + (m.detail || m.kind || 'unknown');
+        } else if (m.kind === 'scene') {
+          $('statusText').textContent = 'シーン切替完了: ' + (m.file || m.detail || '');
+        } else if (m.kind === 'fx') {
+          var fxEl = document.getElementById('fxStatus');
+          if (fxEl) fxEl.textContent = 'エフェクト適用ACK: ' + (m.detail || 'ok');
+        } else if (m.kind === 'telop' && telopTestTimer) {
+          $('ttInfo').textContent = 'テロップを素材ウィンドウで表示中（' + (m.detail || '') + '）。';
+        }
       }
     };
   }
@@ -1019,21 +1212,55 @@
   if ($('metaClose')) $('metaClose').addEventListener('click', function () {
     $('metaEditPanel').hidden = true; metaEditingFile = null;
   });
+  if ($('metaVenueName')) {
+    try { $('metaVenueName').value = localStorage.getItem('kiwami_vj_stage_venue_name') || ''; } catch (e) {}
+    $('metaVenueName').addEventListener('input', function () {
+      try { localStorage.setItem('kiwami_vj_stage_venue_name', $('metaVenueName').value.trim()); } catch (e) {}
+    });
+  }
+  function buildVenuePresetJson() {
+    var venue = $('metaVenueName') ? $('metaVenueName').value.trim() : '';
+    return {
+      venue: venue || 'default',
+      exportedAt: new Date().toISOString(),
+      overrides: overrides
+    };
+  }
   if ($('metaExport')) $('metaExport').addEventListener('click', function () {
-    var blob = new Blob([JSON.stringify(overrides, null, 2)], { type: 'application/json' });
+    var payload = buildVenuePresetJson();
+    var slug = payload.venue.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'default';
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
-    a.href = url; a.download = 'vj-meta-overrides.json'; a.click();
+    a.href = url; a.download = 'vj-venue-preset-' + slug + '.json'; a.click();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    metaStatus('店舗別プリセット（' + payload.venue + '）を書き出しました。');
+  });
+  if ($('metaShareCopy')) $('metaShareCopy').addEventListener('click', function () {
+    var payload = buildVenuePresetJson();
+    var txt = JSON.stringify(payload, null, 2);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () {
+        metaStatus('店舗別プリセット（' + payload.venue + '）のJSONをクリップボードにコピーしました。');
+      }).catch(function () { metaStatus('クリップボードへのコピーに失敗しました。'); });
+    }
   });
   if ($('metaImportFile')) $('metaImportFile').addEventListener('change', function (e) {
     var f = e.target.files && e.target.files[0]; if (!f || !MO) return;
     f.text().then(function (text) {
-      var imported = MO.parseOverridesJSON(text, L.TAGS);
+      var rawObj = null;
+      try { rawObj = JSON.parse(text); } catch (err) { rawObj = null; }
+      var importedVenue = (rawObj && typeof rawObj === 'object' && rawObj.overrides) ? (rawObj.venue || '') : '';
+      var sourceText = (rawObj && typeof rawObj === 'object' && rawObj.overrides) ? JSON.stringify(rawObj.overrides) : text;
+      var imported = MO.parseOverridesJSON(sourceText, L.TAGS);
       if (!imported) { metaStatus('読み込み失敗: JSON形式が不正なため取り込みませんでした。'); return; }
       Object.keys(imported).forEach(function (k) { overrides[k] = imported[k]; });
+      if (importedVenue && $('metaVenueName')) {
+        $('metaVenueName').value = importedVenue;
+        try { localStorage.setItem('kiwami_vj_stage_venue_name', importedVenue); } catch (err2) {}
+      }
       metaPersist();
-      metaStatus(Object.keys(imported).length + '件を読み込みました（既存と統合、読み込み側優先）。');
+      metaStatus((importedVenue ? '[' + importedVenue + '] ' : '') + Object.keys(imported).length + '件を読み込みました（既存と統合、読み込み側優先）。');
     }).catch(function () { metaStatus('読み込み失敗: ファイルを読めませんでした。'); });
     e.target.value = '';
   });
@@ -1472,6 +1699,13 @@
       if (!plan) return null;
       var seg = segmentAt(nowMin());
       return seg ? seg.recipeId : null;
+    },
+    currentEnergy: function () {
+      if (!plan) return 3.0;
+      var seg = segmentAt(nowMin());
+      if (!seg) return 3.0;
+      var r = recipes.filter(function (x) { return x.id === seg.recipeId; })[0];
+      return (r && isFinite(r.energy)) ? Number(r.energy) : 3.0;
     }
   };
 
@@ -1490,9 +1724,48 @@
   var $ = function (id) { return document.getElementById(id); };
   var CONF_MIN = 0.55;          // below this, never auto-apply
   var WINDOW_MS = 20000;        // onset history kept for estimation
-  var stream = null, audioCtx = null, analyser = null, rafId = null;
+  var stream = null, audioCtx = null, analyser = null, rafId = null, workletNode = null;
   var detector = new L.OnsetDetector();
   var onsets = [], estimate = null, lastAutoApplied = 0;
+  var rumbleCfg = { lowCutHz: 40, gateThreshold: 0.02 };
+  try {
+    var savedRumble = JSON.parse(localStorage.getItem('kiwami_vj_stage_audio_rumble') || 'null');
+    if (savedRumble && typeof savedRumble === 'object') {
+      if (isFinite(savedRumble.lowCutHz)) rumbleCfg.lowCutHz = Number(savedRumble.lowCutHz);
+      if (isFinite(savedRumble.gateThreshold)) rumbleCfg.gateThreshold = Number(savedRumble.gateThreshold);
+    }
+  } catch (e) {}
+  function syncRumbleUi() {
+    if ($('rumbleLowCut')) $('rumbleLowCut').value = String(rumbleCfg.lowCutHz);
+    if ($('rumbleLowCutVal')) $('rumbleLowCutVal').textContent = rumbleCfg.lowCutHz + 'Hz';
+    if ($('rumbleGate')) $('rumbleGate').value = String(Math.round(rumbleCfg.gateThreshold * 100));
+    if ($('rumbleGateVal')) $('rumbleGateVal').textContent = rumbleCfg.gateThreshold.toFixed(2);
+    detector.minEnergy = Math.max(0.01, rumbleCfg.gateThreshold);
+    window.__vjRumbleCfg = rumbleCfg;
+  }
+  function saveRumble() {
+    syncRumbleUi();
+    try { localStorage.setItem('kiwami_vj_stage_audio_rumble', JSON.stringify(rumbleCfg)); } catch (e) {}
+  }
+  syncRumbleUi();
+  if ($('rumbleLowCut')) $('rumbleLowCut').addEventListener('input', function () {
+    rumbleCfg.lowCutHz = Number($('rumbleLowCut').value) || 40;
+    saveRumble();
+  });
+  if ($('rumbleGate')) $('rumbleGate').addEventListener('input', function () {
+    rumbleCfg.gateThreshold = (Number($('rumbleGate').value) || 0) / 100;
+    saveRumble();
+  });
+  if ($('rumblePresetStd')) $('rumblePresetStd').addEventListener('click', function () {
+    rumbleCfg = { lowCutHz: 40, gateThreshold: 0.02 };
+    detector.k = 1.6;
+    saveRumble();
+  });
+  if ($('rumblePresetClub')) $('rumblePresetClub').addEventListener('click', function () {
+    rumbleCfg = { lowCutHz: 68, gateThreshold: 0.08 };
+    detector.k = 1.8;
+    saveRumble();
+  });
 
   function status(msg) { $('bpmListenStatus').textContent = msg; }
 
@@ -1547,36 +1820,46 @@
     applyBpm(estimate.bpm);
   }
 
-  function tick() {
-    rafId = requestAnimationFrame(tick);
-    if (!analyser) return;
-    var bins = new Uint8Array(analyser.frequencyBinCount);
-    analyser.getByteFrequencyData(bins);
-    // Low band (~40-160Hz) carries the kick in club music.
-    var nyquist = audioCtx.sampleRate / 2;
-    var lo = Math.max(1, Math.floor(40 / nyquist * bins.length));
-    var hi = Math.min(bins.length - 1, Math.ceil(160 / nyquist * bins.length));
-    var sum = 0;
-    for (var i = lo; i <= hi; i++) sum += bins[i];
-    var energy = (sum / (hi - lo + 1)) / 255;
-    var now = performance.now();
+  function processAudioFrame(rawLow, levelsObj, bins, sampleRate, now) {
+    var energy = rawLow < rumbleCfg.gateThreshold ? 0 : rawLow;
     var isOnset = detector.push(energy, now);
     if (isOnset) onsets.push(now);
     if (window.__vjAudioFx) {
-      window.__vjAudioFx.send(bins, audioCtx.sampleRate, isOnset, now);
+      if (bins) window.__vjAudioFx.send(bins, sampleRate, isOnset, now);
+      else if (window.__vjAudioFx.sendLevels) window.__vjAudioFx.sendLevels(levelsObj, isOnset, now);
     }
     while (onsets.length && onsets[0] < now - WINDOW_MS) onsets.shift();
     estimate = L.estimateBpm(onsets);
     if (window.__vjGenreFeed) {
-      window.__vjGenreFeed(bins, audioCtx.sampleRate, isOnset, now, estimate);
+      if (bins) window.__vjGenreFeed(bins, sampleRate, isOnset, now, estimate);
+      else if (window.__vjGenreFeedLevels) window.__vjGenreFeedLevels(levelsObj, isOnset, now, estimate);
     }
     showEstimate();
     maybeAutoFollow(now);
   }
 
+  function tick() {
+    rafId = requestAnimationFrame(tick);
+    if (!analyser) return;
+    var bins = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteFrequencyData(bins);
+    // Low band (~40-160Hz by default, adjustable for heavy sub clubs).
+    var nyquist = audioCtx.sampleRate / 2;
+    var lo = Math.max(1, Math.floor(rumbleCfg.lowCutHz / nyquist * bins.length));
+    var hi = Math.min(bins.length - 1, Math.ceil(160 / nyquist * bins.length));
+    var sum = 0;
+    for (var i = lo; i <= hi; i++) sum += bins[i];
+    var rawEnergy = hi >= lo ? (sum / (hi - lo + 1)) / 255 : 0;
+    processAudioFrame(rawEnergy, null, bins, audioCtx.sampleRate, performance.now());
+  }
+
   function stop() {
     if (rafId) cancelAnimationFrame(rafId);
     rafId = null;
+    if (workletNode) {
+      try { workletNode.port.onmessage = null; workletNode.disconnect(); } catch (e) {}
+      workletNode = null;
+    }
     if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
     stream = null; analyser = null;
     if (audioCtx) audioCtx.close();
@@ -1601,15 +1884,39 @@
     navigator.mediaDevices.getUserMedia(constraints).then(function (s) {
       stream = s;
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 2048;
-      analyser.smoothingTimeConstant = 0.35;
-      audioCtx.createMediaStreamSource(s).connect(analyser);
+      var src = audioCtx.createMediaStreamSource(s);
       onsets = []; estimate = null; detector.reset();
       $('bpmListenToggle').textContent = '判定停止';
-      status('判定中… 低域のキックからオンセットを拾っています。信頼度が上がるまで数小節かかります。');
       refreshDevices(); // labels become available after permission
-      tick();
+      if (audioCtx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
+        audioCtx.audioWorklet.addModule('audio-analyzer-worklet.js').then(function () {
+          if (!audioCtx || !stream) return;
+          workletNode = new AudioWorkletNode(audioCtx, 'vj-bpm-audio-processor');
+          workletNode.port.onmessage = function (ev) {
+            var d = ev.data || {};
+            var gate = rumbleCfg.gateThreshold || 0;
+            var lowScaled = gate > 0 ? Math.max(0, (d.low - gate) / Math.max(0.01, 1 - gate)) : (d.low || 0);
+            processAudioFrame(d.low || 0, { low: lowScaled, mid: d.mid || 0, high: d.high || 0 }, null, audioCtx.sampleRate, performance.now());
+          };
+          src.connect(workletNode);
+          status('判定中（AudioWorklet別スレッド解析）… 低域のキックからオンセットを拾っています。');
+        }).catch(function () {
+          if (!audioCtx || !stream) return;
+          analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 2048;
+          analyser.smoothingTimeConstant = 0.35;
+          src.connect(analyser);
+          status('判定中（AnalyserNodeフォールバック）… 低域のキックからオンセットを拾っています。');
+          tick();
+        });
+      } else {
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 2048;
+        analyser.smoothingTimeConstant = 0.35;
+        src.connect(analyser);
+        status('判定中（AnalyserNodeフォールバック）… 低域のキックからオンセットを拾っています。');
+        tick();
+      }
     }).catch(function (err) {
       var name = err && err.name;
       status(name === 'NotAllowedError'
@@ -1664,6 +1971,9 @@
   $('fxMode').value = settings.mode;
   $('fxIntensity').value = Math.round(settings.intensity * 100);
   $('fxIntensityVal').textContent = $('fxIntensity').value + '%';
+  if ($('fxRouteGlow')) $('fxRouteGlow').value = settings.routing.glow;
+  if ($('fxRouteRing')) $('fxRouteRing').value = settings.routing.ring;
+  if ($('fxRouteEdge')) $('fxRouteEdge').value = settings.routing.edge;
 
   function broadcast(levels, onset) {
     if (!bc) return;
@@ -1675,7 +1985,12 @@
     settings = L.normalizeSettings({
       enabled: $('fxEnable').checked,
       mode: $('fxMode').value,
-      intensity: parseInt($('fxIntensity').value, 10) / 100
+      intensity: parseInt($('fxIntensity').value, 10) / 100,
+      routing: {
+        glow: $('fxRouteGlow') ? $('fxRouteGlow').value : 'low',
+        ring: $('fxRouteRing') ? $('fxRouteRing').value : 'onset',
+        edge: $('fxRouteEdge') ? $('fxRouteEdge').value : 'high'
+      }
     });
     $('fxIntensityVal').textContent =
       Math.round(settings.intensity * 100) + '%';
@@ -1686,6 +2001,9 @@
   $('fxEnable').addEventListener('change', save);
   $('fxMode').addEventListener('change', save);
   $('fxIntensity').addEventListener('input', save);
+  ['fxRouteGlow', 'fxRouteRing', 'fxRouteEdge'].forEach(function (id) {
+    if ($(id)) $(id).addEventListener('change', save);
+  });
 
   window.__vjAudioFx = {
     // Called from the BPM-detection tick with the shared analyser bins.
@@ -1694,10 +2012,70 @@
       if (onset) pendingOnset = true;
       if (now - lastSentAt < 33) return; // ~30fps is plenty for overlay
       lastSentAt = now;
-      broadcast(L.bandEnergies(bins, sampleRate), pendingOnset);
+      var sync = window.__vjMidiBarSync;
+      var pulseOnset = pendingOnset;
+      if (sync && sync.enabled && sync.isClockActive()) {
+        pulseOnset = pendingOnset && sync.isDownbeat();
+      }
+      broadcast(L.bandEnergies(bins, sampleRate, window.__vjRumbleCfg), pulseOnset);
+      pendingOnset = false;
+    },
+    sendLevels: function (levels, onset, now) {
+      if (!settings.enabled) return;
+      if (onset) pendingOnset = true;
+      if (now - lastSentAt < 33) return;
+      lastSentAt = now;
+      var sync = window.__vjMidiBarSync;
+      var pulseOnset = pendingOnset;
+      if (sync && sync.enabled && sync.isClockActive()) {
+        pulseOnset = pendingOnset && sync.isDownbeat();
+      }
+      broadcast(levels || { low: 0, mid: 0, high: 0 }, pulseOnset);
       pendingOnset = false;
     }
   };
+})();
+</script>
+<script src="bpm-fx-logic.js"></script>
+<script>
+(function () {
+  'use strict';
+  var B = window.VJBpmSyncFx;
+  if (!B) return;
+  var $ = function (id) { return document.getElementById(id); };
+  var bc = null;
+  try { bc = new BroadcastChannel('vj-control'); } catch (e) { bc = null; }
+  var cfg = B.normalizeSettings(JSON.parse(localStorage.getItem('kiwami_vj_stage_bpm_fx') || 'null') || {});
+  if ($('bpmFxEnable')) $('bpmFxEnable').checked = cfg.enabled;
+  if ($('bpmFxMode')) $('bpmFxMode').value = cfg.mode;
+  if ($('bpmFxAutoRotate')) $('bpmFxAutoRotate').checked = cfg.autoRotate;
+  if ($('bpmFxIntensity')) $('bpmFxIntensity').value = String(Math.round(cfg.intensity * 100));
+
+  function sendBpmFx() {
+    if (!bc) return;
+    var en = (window.__vjTimetable && window.__vjTimetable.currentEnergy) ? window.__vjTimetable.currentEnergy() : 3.0;
+    var bpm = (window.__vjControl && window.__vjControl.currentBpm) ? window.__vjControl.currentBpm() : 138;
+    bc.postMessage({
+      type: 'bpmsyncfx',
+      bpm: bpm,
+      settings: Object.assign({}, cfg, { energy: en })
+    });
+  }
+  function saveBpmFx() {
+    cfg = B.normalizeSettings({
+      enabled: !!($('bpmFxEnable') && $('bpmFxEnable').checked),
+      mode: $('bpmFxMode') ? $('bpmFxMode').value : 'light_full',
+      autoRotate: !!($('bpmFxAutoRotate') && $('bpmFxAutoRotate').checked),
+      intensity: $('bpmFxIntensity') ? parseInt($('bpmFxIntensity').value, 10) / 100 : 0.7
+    });
+    try { localStorage.setItem('kiwami_vj_stage_bpm_fx', JSON.stringify(cfg)); } catch (e) {}
+    sendBpmFx();
+  }
+  ['bpmFxEnable', 'bpmFxMode', 'bpmFxAutoRotate'].forEach(function (id) {
+    if ($(id)) $(id).addEventListener('change', saveBpmFx);
+  });
+  if ($('bpmFxIntensity')) $('bpmFxIntensity').addEventListener('input', saveBpmFx);
+  setInterval(function () { if (cfg.enabled) sendBpmFx(); }, 1000);
 })();
 </script>
 <script src="genre-logic.js"></script>
@@ -1720,9 +2098,12 @@
   var pendingOnsets = 0, lastSampleAt = 0, lastEvalAt = 0, lastBpm = null;
   var lastEstimate = null;
 
+  var lastAdoptedRecipe = null;
   function showIdle(msg) {
     $('genreEstVal').textContent = '--';
     $('genreEstDetail').textContent = msg || '';
+    if ($('genreSuggestBox')) $('genreSuggestBox').style.display = 'none';
+    lastAdoptedRecipe = null;
   }
   function reset() {
     win.reset(); tracker = new G.GenreTracker(3);
@@ -1759,6 +2140,59 @@
       ' 明るさ' + feat.brightness.toFixed(1) +
       ' 動き' + feat.motion.toFixed(1) +
       (priorId ? ' ／ 現在枠を事前情報に使用' : '');
+    lastAdoptedRecipe = shown;
+    renderGenreSuggestions(shown);
+  }
+
+  function pickRecommendedForRecipe(recipe) {
+    if (!recipe || !window.__vjControl || !window.__vjControl.getAssets) return [];
+    var all = window.__vjControl.getAssets() || [];
+    if (!all.length) return [];
+    var tags = (recipe.tags || []).map(function (t) { return String(t).toLowerCase(); });
+    var scored = all.map(function (a) {
+      var text = ((a.name || '') + ' ' + (a.theme || '') + ' ' + (a.file || '')).toLowerCase();
+      var s = 0;
+      tags.forEach(function (t) { if (t && text.indexOf(t) !== -1) s += 2; });
+      return { asset: a, score: s };
+    }).sort(function (x, y) { return y.score - x.score; });
+    return scored.slice(0, 3).map(function (x) { return x.asset; });
+  }
+
+  function renderGenreSuggestions(recipe) {
+    var box = $('genreSuggestBox');
+    var listSpan = $('genreSuggestAssets');
+    if (!box || !listSpan) return;
+    var picks = pickRecommendedForRecipe(recipe);
+    if (!picks.length) { box.style.display = 'none'; return; }
+    listSpan.innerHTML = '';
+    picks.forEach(function (a) {
+      var btn = document.createElement('button');
+      btn.className = 'mini';
+      btn.textContent = '▶ ' + (window.__vjControl.displayName ? window.__vjControl.displayName(a.file) : a.file);
+      btn.title = '1クリックで手動再生（自動切替なし）';
+      btn.addEventListener('click', function () {
+        if (window.__vjControl && window.__vjControl.play) window.__vjControl.play(a.file);
+      });
+      listSpan.appendChild(btn);
+    });
+    box.style.display = 'flex';
+  }
+
+  if ($('genreSuggestApplyPl')) {
+    $('genreSuggestApplyPl').addEventListener('click', function () {
+      if (!lastAdoptedRecipe) return;
+      var picks = pickRecommendedForRecipe(lastAdoptedRecipe);
+      if (!picks.length) return;
+      try {
+        var pl = JSON.parse(localStorage.getItem('kiwami_vj_stage_playlist') || '[]') || [];
+        var added = 0;
+        picks.forEach(function (a) {
+          if (pl.indexOf(a.file) === -1) { pl.push(a.file); added++; }
+        });
+        localStorage.setItem('kiwami_vj_stage_playlist', JSON.stringify(pl));
+        $('genreEstDetail').textContent += ' ／ 推奨' + added + '件をプレイリストへ追加しました';
+      } catch (e) {}
+    });
   }
 
   // Called from the BPM-detection tick with the shared analyser bins,
@@ -1772,6 +2206,17 @@
     if (now - lastSampleAt < 100) return; // 10 samples/s is plenty
     lastSampleAt = now;
     win.push(G.bandEnergies(bins, sampleRate), pendingOnsets, now);
+    pendingOnsets = 0;
+    if (now - lastEvalAt >= 2000) { lastEvalAt = now; evaluate(now); }
+  };
+  window.__vjGenreFeedLevels = function (levels, isOnset, now, bpmEst) {
+    if (!levels) { reset(); if (enabled) showIdle(''); return; }
+    if (!enabled) return;
+    if (isOnset) pendingOnsets++;
+    lastBpm = (bpmEst && bpmEst.confidence >= CONF_MIN) ? bpmEst.bpm : null;
+    if (now - lastSampleAt < 100) return;
+    lastSampleAt = now;
+    win.push(levels, pendingOnsets, now);
     pendingOnsets = 0;
     if (now - lastEvalAt >= 2000) { lastEvalAt = now; evaluate(now); }
   };
@@ -1805,28 +2250,74 @@
   }
   var saved = loadSaved();
   $('midiAutoFollow').checked = !!saved.autoFollow;
+  if ($('midiBarSync')) $('midiBarSync').checked = !!saved.barSync;
+  if ($('midiFallbackMode') && (saved.fallbackMode === 'hold' || saved.fallbackMode === 'audio')) {
+    $('midiFallbackMode').value = saved.fallbackMode;
+  }
+  var hadClock = false, inFallback = false, wasDownbeat = false;
+  window.__vjMidiBarSync = {
+    get enabled() { return !!($('midiBarSync') && $('midiBarSync').checked); },
+    isClockActive: function () { return !!access && !tracker.isStale(performance.now(), 1500); },
+    isDownbeat: function () { return M.isDownbeat(tracker.state().barPhase, 0.08); }
+  };
   function save() {
     try {
       localStorage.setItem('kiwami_vj_stage_midi_clock', JSON.stringify({
         deviceId: $('midiDevSel').value || '',
-        autoFollow: $('midiAutoFollow').checked
+        autoFollow: $('midiAutoFollow').checked,
+        barSync: !!($('midiBarSync') && $('midiBarSync').checked),
+        fallbackMode: $('midiFallbackMode') ? $('midiFallbackMode').value : 'hold'
       }));
     } catch (e) {}
+  }
+
+  function updateFallbackAlert(stale, now) {
+    var alertEl = $('midiFallbackAlert');
+    if (!alertEl) return;
+    if (!stale) {
+      hadClock = true;
+      if (inFallback) {
+        inFallback = false;
+        alertEl.style.display = 'none';
+        alertEl.textContent = '';
+        status('MIDIクロック復帰（自動追従を再開可能）。');
+      }
+      return;
+    }
+    if (!hadClock || !access) return;
+    if (!inFallback) {
+      inFallback = true;
+      var fbMode = $('midiFallbackMode') ? $('midiFallbackMode').value : 'hold';
+      var curBpm = window.__vjControl ? window.__vjControl.currentBpm() : '--';
+      if (fbMode === 'audio') {
+        if (!$('bpmLock').checked && $('bpmAutoFollow')) {
+          $('bpmAutoFollow').checked = true;
+        }
+        alertEl.textContent = '⚠ MIDIクロック途絶 — フォールバック: 音声判定へ切替（現在 ' + curBpm + ' BPM）';
+        status('MIDIクロック途絶: 音声BPM自動追従へフォールバックしました。');
+      } else {
+        alertEl.textContent = '⚠ MIDIクロック途絶 — フォールバック: 直前BPMホールド中（' + curBpm + ' BPM）';
+        status('MIDIクロック途絶: 直前BPM (' + curBpm + ') をホールド中です。');
+      }
+      alertEl.style.display = 'block';
+    }
   }
 
   function show(now) {
     if (now - lastShownAt < 100) return; // clock can arrive ~120/s
     lastShownAt = now;
     var st = tracker.state();
-    if (st.bpm) {
+    var stale = tracker.isStale(now, 1500);
+    if (st.bpm && !stale) {
       $('midiClockVal').textContent = st.bpm + ' BPM（信頼度 ' +
         Math.round(st.confidence * 100) + '%、' +
         (st.running ? '再生中' : '停止') + '、小節内 ' +
         Math.round(st.barPhase * 100) + '%）';
     } else {
-      $('midiClockVal').textContent = tracker.isStale(now, 1000)
-        ? '--（クロック未受信）' : '--（解析中）';
+      $('midiClockVal').textContent = stale
+        ? '--（クロック途絶/未受信）' : '--（解析中）';
     }
+    updateFallbackAlert(stale, now);
     $('midiMtcVal').textContent = st.mtcText
       ? st.mtcText + '（' + st.mtc.rate + 'fps' +
         (st.mtc.dropFrame ? ' DF' : '') + '）' : '--';
@@ -1836,6 +2327,9 @@
     var tag = tracker.feed(ev.data, ev.timeStamp);
     if (!tag) return;
     var st = tracker.state();
+    var db = M.isDownbeat(st.barPhase, 0.08);
+    if (db && !wasDownbeat && window.__vjOnMidiDownbeat) window.__vjOnMidiDownbeat();
+    wasDownbeat = db;
     if (tag === 'clock' && M.shouldApply({
           locked: $('bpmLock').checked,
           autoFollow: $('midiAutoFollow').checked,
@@ -1920,6 +2414,8 @@
     if (access) disconnect(); else connect();
   });
   $('midiDevSel').addEventListener('change', attach);
+  if ($('midiBarSync')) $('midiBarSync').addEventListener('change', save);
+  if ($('midiFallbackMode')) $('midiFallbackMode').addEventListener('change', save);
   $('midiAutoFollow').addEventListener('change', function () {
     // Exclusive with audio auto-follow: two BPM sources fighting is worse
     // than either one alone. Manual lock still wins over both.

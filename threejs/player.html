@@ -7,8 +7,10 @@
 <style>
   html, body { margin:0; padding:0; width:100%; height:100%;
                background:#000; overflow:hidden; }
-  #asset { position:absolute; inset:0; width:100%; height:100%;
-           border:0; display:block; }
+  #asset, #assetB { position:absolute; inset:0; width:100%; height:100%;
+           border:0; display:block; opacity:0; pointer-events:none; transition:opacity .7s ease; z-index:1; }
+  #asset.active, #assetB.active { opacity:1; pointer-events:auto; z-index:2; }
+  #asset.cut, #assetB.cut { transition:none; }
   .fx { position:absolute; inset:0; pointer-events:none; opacity:0; }
   /* Soft centre glow whose opacity follows the audio level. */
   #fxGlow { background:radial-gradient(circle at 50% 50%,
@@ -23,6 +25,10 @@
   #fxRingShape { width:62vmin; height:62vmin; border-radius:50%;
                  border:1.2vmin solid rgba(255,255,255,.9);
                  box-sizing:border-box; }
+  #fxStrobe { background:#fff; opacity:0; mix-blend-mode:screen; z-index:40; }
+  #fxBlackout { background:#000; opacity:0; z-index:50; transition:opacity .08s linear; }
+  #fxBlackout.on { opacity:1; }
+  #bpmFxCanvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:25; }
   /* DJ name telop during timetable set-off (intro / cooldown).
      Lower-third, fades in/out, never intercepts input. */
   #telop { position:absolute; left:6vw; bottom:7vh; pointer-events:none;
@@ -36,15 +42,34 @@
   #telopDj { font-size:6.4vmin; font-weight:700; line-height:1.15;
              letter-spacing:.04em; }
   #telopRecipe { font-size:2.6vmin; letter-spacing:.18em; opacity:.9; }
+  #promoOverlay { position:absolute; pointer-events:none; opacity:0; z-index:35;
+                  transition:opacity .45s ease; display:flex; align-items:center; gap:1.4vmin;
+                  padding:1.2vmin 1.8vmin; border-radius:1.2vmin;
+                  background:rgba(8,12,24,.72); border:1px solid rgba(255,255,255,.16);
+                  color:#f8fafc; font-family:system-ui, sans-serif; max-width:44vw; }
+  #promoOverlay.on { opacity:1; }
+  #promoOverlay.pos-top-right { top:4vh; right:4vw; }
+  #promoOverlay.pos-top-left { top:4vh; left:4vw; }
+  #promoOverlay.pos-bottom-right { bottom:6vh; right:4vw; }
+  #promoLogoImg { max-height:6.5vmin; max-width:16vmin; object-fit:contain; display:none; border-radius:.6vmin; }
+  #promoTitleEl { font-size:2.2vmin; font-weight:800; letter-spacing:.08em; color:#67e8f9; }
+  #promoTextEl { font-size:1.8vmin; opacity:.92; line-height:1.3; }
 </style>
 </head>
 <body>
-<iframe id="asset" title="VJ素材"></iframe>
+<iframe id="asset" class="active" title="VJ素材 A"></iframe>
+<iframe id="assetB" title="VJ素材 B"></iframe>
 <div id="fxGlow" class="fx"></div>
 <div id="fxEdge" class="fx"></div>
 <div id="fxRing" class="fx"><div id="fxRingShape"></div></div>
+<div id="fxStrobe" class="fx"></div>
+<div id="fxBlackout" class="fx"></div>
+<canvas id="bpmFxCanvas"></canvas>
 <div id="telop"><div id="telopLabel"></div><div id="telopDj"></div><div id="telopRecipe"></div></div>
+<div id="promoOverlay" class="pos-top-right"><img id="promoLogoImg" alt="logo"><div><div id="promoTitleEl"></div><div id="promoTextEl"></div></div></div>
+<script src="quality-logic.js"></script>
 <script src="audio-fx-logic.js"></script>
+<script src="bpm-fx-logic.js"></script>
 <script>
 (function () {
   'use strict';
@@ -52,17 +77,56 @@
   var q = new URLSearchParams(location.search);
   var file = q.get('file') || '';
   var bpm = q.get('bpm') || '';
+  var qualityProf = window.VJQuality ? window.VJQuality.parseQualityParams(location.search) : { quality: q.get('quality') || 'med', maxFps: Number(q.get('maxFps') || 60), minFrameMs: 0 };
   // Only plain asset filenames from inbox/ are accepted here.
-  var frame = document.getElementById('asset');
+  var frameA = document.getElementById('asset');
+  var frameB = document.getElementById('assetB');
+  var activeSlot = 'A';
+  var frame = frameA;
+  var stopBackTimer = null;
+  function getBackFrame() { return activeSlot === 'A' ? frameB : frameA; }
+  function swapFrames(useCut) {
+    var oldFrame = frame;
+    var nextFrame = getBackFrame();
+    nextFrame.classList.toggle('cut', !!useCut);
+    oldFrame.classList.toggle('cut', !!useCut);
+    nextFrame.classList.add('active');
+    oldFrame.classList.remove('active');
+    activeSlot = activeSlot === 'A' ? 'B' : 'A';
+    frame = nextFrame;
+    if (stopBackTimer) clearTimeout(stopBackTimer);
+    stopBackTimer = setTimeout(function () {
+      try { oldFrame.src = 'about:blank'; } catch (e) {}
+    }, useCut ? 60 : 800);
+  }
   if (/^[A-Za-z0-9_.-]+\.html$/.test(file)) {
     frame.src = 'inbox/' + file + '?spout=1' +
-      (bpm ? '&bpm=' + encodeURIComponent(bpm) : '');
+      (bpm ? '&bpm=' + encodeURIComponent(bpm) : '') +
+      '&quality=' + encodeURIComponent(qualityProf.quality) +
+      (qualityProf.maxFps > 0 ? '&maxFps=' + encodeURIComponent(String(qualityProf.maxFps)) : '');
   }
 
   var glow = document.getElementById('fxGlow');
   var edge = document.getElementById('fxEdge');
   var ring = document.getElementById('fxRing');
   var ringShape = document.getElementById('fxRingShape');
+  var fxStrobe = document.getElementById('fxStrobe');
+  var fxBlackout = document.getElementById('fxBlackout');
+  var bpmFxCanvas = document.getElementById('bpmFxCanvas');
+  var bpmFxCtx = bpmFxCanvas ? bpmFxCanvas.getContext('2d') : null;
+  var BpmFx = window.VJBpmSyncFx;
+  var bpmFxEngine = BpmFx ? new BpmFx.BpmSyncFxEngine() : null;
+  var bpmFxSettings = BpmFx ? BpmFx.normalizeSettings({}) : { enabled: false };
+  var liveBpmNum = Number(bpm) || 138;
+  function fitBpmFxCanvas() {
+    if (!bpmFxCanvas) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, qualityProf.pixelRatioCap || 1.5);
+    bpmFxCanvas.width = Math.max(320, Math.round(window.innerWidth * dpr * 0.5));
+    bpmFxCanvas.height = Math.max(180, Math.round(window.innerHeight * dpr * 0.5));
+  }
+  fitBpmFxCanvas();
+  window.addEventListener('resize', fitBpmFxCanvas);
+  var strobeOn = false, blackoutOn = false, lastStrobeFlash = 0;
   var smoother = L ? new L.FxSmoother() : null;
   var settings = { enabled: false, mode: 'glow', intensity: 0.6 };
   var levels = { low: 0, mid: 0, high: 0 };
@@ -71,7 +135,56 @@
 
   var telop = document.getElementById('telop');
   var telopTimer = null;
+  var promoEl = document.getElementById('promoOverlay');
+  var promoLogoImg = document.getElementById('promoLogoImg');
+  var promoTitleEl = document.getElementById('promoTitleEl');
+  var promoTextEl = document.getElementById('promoTextEl');
+  var promoTimer = null;
+  function applyPromo(m) {
+    if (!promoEl) return;
+    if (!m || !m.visible || (!m.title && !m.text && !m.logoDataUrl)) {
+      promoEl.classList.remove('on');
+      if (promoTimer) { clearTimeout(promoTimer); promoTimer = null; }
+      return;
+    }
+    promoEl.className = 'on pos-' + (['top-right', 'top-left', 'bottom-right'].indexOf(m.pos) >= 0 ? m.pos : 'top-right');
+    promoTitleEl.textContent = m.title || '';
+    promoTextEl.textContent = m.text || '';
+    if (m.logoDataUrl && /^data:image\//i.test(m.logoDataUrl)) {
+      promoLogoImg.src = m.logoDataUrl;
+      promoLogoImg.style.display = 'block';
+    } else {
+      promoLogoImg.removeAttribute('src');
+      promoLogoImg.style.display = 'none';
+    }
+    if (promoTimer) clearTimeout(promoTimer);
+    promoTimer = setTimeout(function () { promoEl.classList.remove('on'); }, 3500);
+  }
   var bc = null;
+  function sendAck(kind, ok, detail, extra) {
+    if (!bc) return;
+    try {
+      var msg = { type: 'vj-ack', kind: kind, ok: ok !== false, detail: detail || '', ts: Date.now() };
+      if (extra) Object.keys(extra).forEach(function (k) { msg[k] = extra[k]; });
+      bc.postMessage(msg);
+    } catch (e) {}
+  }
+  var pendingSwap = null;
+  [frameA, frameB].forEach(function (fr) {
+    fr.addEventListener('load', function () {
+      if (!fr.src || fr.src === 'about:blank') return;
+      if (pendingSwap && pendingSwap.target === fr) {
+        var useCut = pendingSwap.useCut;
+        pendingSwap = null;
+        swapFrames(useCut);
+      }
+      sendAck('scene', true, file || fr.src, { file: file });
+    });
+    fr.addEventListener('error', function () {
+      if (!fr.src || fr.src === 'about:blank') return;
+      sendAck('scene', false, 'シーン読込失敗: ' + (file || fr.src), { file: file });
+    });
+  });
   // Rebuild the label/DJ/recipe lines if the markup is ever missing
   // them, so a shown telop can never be an empty .on box.
   function telopLine(id) {
@@ -103,6 +216,7 @@
     if (bc) {
       try { bc.postMessage({ type: 'telop-ack', dj: dj,
                              label: m.label || '' }); } catch (e) {}
+      sendAck('telop', true, (m.label ? m.label + ' ' : '') + dj, { dj: dj, label: m.label || '' });
     }
     // Control re-sends every second during set-off; if it goes away,
     // do not leave a stale name on the Spout output.
@@ -111,15 +225,66 @@
   }
 
   try { bc = new BroadcastChannel('vj-control'); } catch (e) { bc = null; }
+  var lastFxAckKey = '';
   if (bc) {
     bc.onmessage = function (ev) {
       var m = ev.data || {};
+      if (m.type === 'cmd' && m.cmd === 'navigate' && m.file) {
+        if (/^[A-Za-z0-9_.-]+\.html$/.test(m.file)) {
+          file = m.file;
+          var nextQual = m.quality || qualityProf.quality;
+          var nextFps = m.maxFps != null ? Number(m.maxFps) : qualityProf.maxFps;
+          var nextSrc = 'inbox/' + file + '?spout=1' +
+            (bpm ? '&bpm=' + encodeURIComponent(bpm) : '') +
+            '&quality=' + encodeURIComponent(nextQual) +
+            (nextFps > 0 ? '&maxFps=' + encodeURIComponent(String(nextFps)) : '');
+          var back = getBackFrame();
+          pendingSwap = { target: back, useCut: m.transition === 'cut' };
+          back.src = nextSrc;
+        } else {
+          sendAck('error', false, '不正な素材ファイル名: ' + String(m.file));
+        }
+        return;
+      }
       if (m.type === 'telop') {
         if (m.visible && m.dj) showTelop(m); else hideTelop();
         return;
       }
+      if (m.type === 'promo') {
+        applyPromo(m);
+        sendAck('fx', true, m.visible ? 'promo:on' : 'promo:off');
+        return;
+      }
+      if (m.type === 'hotkey') {
+        if (m.action === 'blackout') {
+          blackoutOn = typeof m.active === 'boolean' ? m.active : !blackoutOn;
+          fxBlackout.classList.toggle('on', blackoutOn);
+          sendAck('fx', true, 'blackout=' + (blackoutOn ? 'ON' : 'OFF'));
+        } else if (m.action === 'strobe') {
+          strobeOn = typeof m.active === 'boolean' ? m.active : !strobeOn;
+          if (!strobeOn) fxStrobe.style.opacity = '0';
+          sendAck('fx', true, 'strobe=' + (strobeOn ? 'ON' : 'OFF'));
+        }
+        return;
+      }
+      if (m.type === 'bpmsyncfx') {
+        if (BpmFx) bpmFxSettings = BpmFx.normalizeSettings(m.settings);
+        if (isFinite(m.bpm) && m.bpm > 0) liveBpmNum = Number(m.bpm);
+        if (!bpmFxSettings.enabled && bpmFxEngine) {
+          bpmFxEngine.reset();
+          if (bpmFxCtx) bpmFxCtx.clearRect(0, 0, bpmFxCanvas.width, bpmFxCanvas.height);
+          frameA.style.transform = ''; frameB.style.transform = '';
+          frameA.style.filter = ''; frameB.style.filter = '';
+        }
+        return;
+      }
       if (m.type !== 'audiofx') return; // asset cmds/state pass through
       settings = L ? L.normalizeSettings(m.settings) : settings;
+      var fxKey = (settings.enabled ? '1' : '0') + ':' + settings.mode + ':' + Math.round((settings.intensity || 0) * 100);
+      if (fxKey !== lastFxAckKey) {
+        lastFxAckKey = fxKey;
+        sendAck('fx', true, settings.enabled ? ('audiofx:' + settings.mode) : 'audiofx:off');
+      }
       if (m.levels) levels = m.levels;
       if (m.onset) pendingOnset = true;
       lastMsgAt = performance.now();
@@ -127,8 +292,22 @@
     };
   }
 
+  var lastFxFrameAt = 0;
   function frameLoop(now) {
     requestAnimationFrame(frameLoop);
+    if (qualityProf.minFrameMs > 0 && (now - lastFxFrameAt) < (qualityProf.minFrameMs - 1)) return;
+    lastFxFrameAt = now;
+    if (strobeOn) {
+      // Safety cap: <= 3 flashes/sec (334ms interval) & max opacity 0.35
+      if (now - lastStrobeFlash >= 334) {
+        lastStrobeFlash = now;
+        fxStrobe.style.opacity = '0.35';
+      } else if (now - lastStrobeFlash > 90) {
+        fxStrobe.style.opacity = '0';
+      }
+    } else {
+      fxStrobe.style.opacity = '0';
+    }
     if (!L || !smoother) return;
     // If the control window goes away, fade the overlay out instead
     // of freezing a bright layer on the Spout output.
@@ -146,6 +325,64 @@
     glow.style.filter = tint;
     edge.style.filter = tint;
     ringShape.style.filter = tint;
+
+    if (bpmFxEngine && bpmFxCtx && bpmFxSettings.enabled) {
+      var bf = bpmFxEngine.step(now, liveBpmNum, bpmFxSettings);
+      var cw = bpmFxCanvas.width, ch = bpmFxCanvas.height;
+      bpmFxCtx.clearRect(0, 0, cw, ch);
+      if (bf.opacity > 0.002) {
+        bpmFxCtx.save();
+        var m = bf.mode;
+        if (m === 'light_full' || m === 'soft_strobe') {
+          bpmFxCtx.fillStyle = 'rgba(255,255,255,' + bf.opacity.toFixed(3) + ')';
+          bpmFxCtx.fillRect(0, 0, cw, ch);
+        } else if (m === 'light_center_out') {
+          var rg = bpmFxCtx.createRadialGradient(cw * 0.5, ch * 0.5, 0, cw * 0.5, ch * 0.5, Math.max(cw, ch) * 0.55);
+          rg.addColorStop(0, 'rgba(0,240,255,' + bf.opacity.toFixed(3) + ')');
+          rg.addColorStop(1, 'rgba(0,240,255,0)');
+          bpmFxCtx.fillStyle = rg;
+          bpmFxCtx.fillRect(0, 0, cw, ch);
+        } else if (m === 'light_edge_soft' || m === 'light_edge_strong') {
+          var eg = bpmFxCtx.createRadialGradient(cw * 0.5, ch * 0.5, cw * 0.25, cw * 0.5, ch * 0.5, Math.max(cw, ch) * 0.65);
+          eg.addColorStop(0, 'rgba(255,0,170,0)');
+          eg.addColorStop(1, 'rgba(255,0,170,' + bf.opacity.toFixed(3) + ')');
+          bpmFxCtx.fillStyle = eg;
+          bpmFxCtx.fillRect(0, 0, cw, ch);
+        } else if (m === 'laser') {
+          bpmFxCtx.strokeStyle = 'rgba(0,255,220,' + bf.opacity.toFixed(3) + ')';
+          bpmFxCtx.lineWidth = 2.5;
+          for (var li = 0; li < 4; li++) {
+            var ang = (bf.beatPhase * Math.PI * 1.4) + li * 0.7;
+            bpmFxCtx.beginPath();
+            bpmFxCtx.moveTo(cw * 0.5, ch * 0.95);
+            bpmFxCtx.lineTo(cw * 0.5 + Math.cos(ang - 2.2) * cw, ch * 0.95 + Math.sin(ang - 2.2) * ch);
+            bpmFxCtx.stroke();
+          }
+        } else if (m === 'lidar') {
+          var scanY = ((bf.barPhase * 2) % 1) * ch;
+          bpmFxCtx.fillStyle = 'rgba(56,189,248,' + bf.opacity.toFixed(3) + ')';
+          for (var px = 8; px < cw; px += 18) {
+            var py = scanY + Math.sin(px * 0.05 + bf.beatPhase * 6.28) * 14;
+            bpmFxCtx.fillRect(px, py, 3, 3);
+          }
+        } else if (m === 'glitch' || m === 'rgb_glitch') {
+          for (var gi = 0; gi < 5; gi++) {
+            var gy = ((gi * 0.19 + bf.beatPhase) % 1) * ch;
+            var gh = 6 + (gi % 3) * 8;
+            bpmFxCtx.fillStyle = m === 'rgb_glitch'
+              ? (gi % 2 === 0 ? 'rgba(255,0,90,' + bf.opacity.toFixed(3) + ')' : 'rgba(0,255,240,' + bf.opacity.toFixed(3) + ')')
+              : 'rgba(255,255,255,' + bf.opacity.toFixed(3) + ')';
+            bpmFxCtx.fillRect(0, gy, cw, gh);
+          }
+        }
+        bpmFxCtx.restore();
+      }
+      var sx = bf.mirrorX ? -bf.scale : bf.scale;
+      var tr = (sx !== 1 || bf.scale !== 1) ? ('scale(' + sx.toFixed(4) + ',' + bf.scale.toFixed(4) + ')') : '';
+      frame.style.transform = tr;
+      var flt = bf.invert ? ('hue-rotate(' + bf.hueDeg + 'deg) invert(0.35)') : (bf.hueDeg ? ('hue-rotate(' + bf.hueDeg + 'deg)') : '');
+      frame.style.filter = flt;
+    }
   }
   requestAnimationFrame(frameLoop);
 })();

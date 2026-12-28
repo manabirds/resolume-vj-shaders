@@ -193,9 +193,16 @@
     return true;
   }
 
+  function isDownbeat(barPhase, tolerance) {
+    if (!isNum(barPhase)) return false;
+    var tol = isNum(tolerance) ? tolerance : 0.08;
+    return barPhase < tol || barPhase > (1 - tol);
+  }
+
   var api = {
     MidiClockTracker: MidiClockTracker,
     shouldApply: shouldApply,
+    isDownbeat: isDownbeat,
     formatMtc: formatMtc,
     bpmFromInterval: bpmFromInterval,
     PPQN: PPQN

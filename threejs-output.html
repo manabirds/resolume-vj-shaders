@@ -18,6 +18,20 @@
       position: fixed; inset: 0; width: 100vw; height: 100vh;
       border: none; background: transparent; display: block;
     }
+    #fxStrobeOut, #fxBlackoutOut {
+      position: fixed; inset: 0; pointer-events: none; opacity: 0;
+    }
+    #fxStrobeOut { background: #fff; mix-blend-mode: screen; z-index: 20; }
+    #fxBlackoutOut { background: #000; z-index: 30; transition: opacity 0.08s linear; }
+    #fxBlackoutOut.on { opacity: 1; }
+    #outText2d {
+      position: fixed; left: 50%; bottom: 10vh; transform: translateX(-50%);
+      z-index: 15; pointer-events: none; text-align: center; display: none;
+      color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,0.9), 0 0 20px rgba(0,240,255,0.55);
+    }
+    #outText2d.on { display: block; }
+    #outText2dMain { font-size: 6vmin; font-weight: 800; letter-spacing: 0.08em; }
+    #outText2dSub { font-size: 2.4vmin; letter-spacing: 0.22em; opacity: 0.88; }
     #hud {
       position: fixed; top: 12px; left: 12px; z-index: 50;
       background: rgba(8, 12, 24, 0.82); backdrop-filter: blur(10px);
@@ -41,6 +55,9 @@
 </head>
 <body class="opaque">
   <iframe id="stage" allow="autoplay; microphone"></iframe>
+  <div id="outText2d"><div id="outText2dMain"></div><div id="outText2dSub"></div></div>
+  <div id="fxStrobeOut"></div>
+  <div id="fxBlackoutOut"></div>
   <div id="hud">
     <span class="dot" id="syncDot"></span>
     <span id="syncLabel">WAITING FOR THREE.JS LAUNCHER...</span>
@@ -50,6 +67,7 @@
     <span style="color:#94a3b8"><kbd>H</kbd> HUD · <kbd>F</kbd> Fullscreen · <kbd>T</kbd> Alpha · <kbd>M</kbd> MJPEG · <kbd>R</kbd> Rec</span>
   </div>
 
+  <script src="./threejs/quality-logic.js"></script>
   <script>
   (() => {
     'use strict';
@@ -63,6 +81,22 @@
     document.body.classList.toggle('opaque', !alphaMode);
 
     const stage = document.getElementById('stage');
+    const fxStrobeOut = document.getElementById('fxStrobeOut');
+    const fxBlackoutOut = document.getElementById('fxBlackoutOut');
+    let strobeActive = false, blackoutActive = false, lastStrobeAt = 0;
+    (function strobeTick(now) {
+      requestAnimationFrame(strobeTick);
+      if (strobeActive) {
+        if (now - lastStrobeAt >= 334) {
+          lastStrobeAt = now;
+          fxStrobeOut.style.opacity = '0.35';
+        } else if (now - lastStrobeAt > 90) {
+          fxStrobeOut.style.opacity = '0';
+        }
+      } else {
+        fxStrobeOut.style.opacity = '0';
+      }
+    })(0);
     const syncDot = document.getElementById('syncDot');
     const syncLabel = document.getElementById('syncLabel');
     const assetLabel = document.getElementById('assetLabel');
@@ -76,11 +110,38 @@
       bpm: Number(q.get('bpm') || 138),
       speed: Number(q.get('speed') || 1.0),
       gain: Number(q.get('gain') || 1.0),
-      quality: q.get('quality') || 'mid',
+      quality: (window.VJQuality ? window.VJQuality.normalizeQuality(q.get('quality') || 'med') : (q.get('quality') || 'med')),
+      maxFps: Number(q.get('maxFps') || (window.VJQuality ? window.VJQuality.getQualityProfile(q.get('quality') || 'med').maxFps : 60)),
       text: q.get('text') || '',
       sub: q.get('sub') || '',
       palette: Number(q.get('palette') || 0)
     };
+
+    const outText2d = document.getElementById('outText2d');
+    const outText2dMain = document.getElementById('outText2dMain');
+    const outText2dSub = document.getElementById('outText2dSub');
+    function applyOutText2d(st) {
+      if (st && st.textMode === '2d' && (st.text2d || st.sub2d)) {
+        outText2dMain.textContent = st.text2d || '';
+        outText2dSub.textContent = st.sub2d || '';
+        outText2d.classList.add('on');
+      } else {
+        outText2d.classList.remove('on');
+      }
+    }
+    const PALETTE_FILTERS = [
+      'none',
+      'hue-rotate(25deg) saturate(1.25)',
+      'hue-rotate(-45deg) saturate(1.3)',
+      'hue-rotate(115deg) saturate(1.15)',
+      'saturate(0.25) contrast(1.12)',
+      'hue-rotate(295deg) saturate(1.2)'
+    ];
+    function applyPaletteFilter(pal) {
+      const i = Math.max(0, Math.min(PALETTE_FILTERS.length - 1, Number(pal) || 0));
+      stage.style.filter = PALETTE_FILTERS[i];
+    }
+    applyPaletteFilter(currentState.palette);
 
     function buildUrl(st) {
       if (!st.url) return '';
@@ -89,7 +150,9 @@
       u.searchParams.set('layer', st.alpha ? '3' : '4');
       u.searchParams.set('spout', '1');
       u.searchParams.set('clean', '1');
-      u.searchParams.set('quality', st.quality || 'mid');
+      u.searchParams.set('quality', window.VJQuality ? window.VJQuality.normalizeQuality(st.quality) : (st.quality || 'med'));
+      if (Number(st.maxFps) > 0) u.searchParams.set('maxFps', String(st.maxFps));
+      if (Number(st.palette) > 0) u.searchParams.set('palette', String(st.palette));
       u.searchParams.set('bpm', String(st.bpm || 138));
       u.searchParams.set('gain', String(st.gain || 1.0));
       if (st.text) u.searchParams.set('text', st.text);
@@ -116,17 +179,24 @@
       Object.assign(currentState, payload);
       alphaMode = !!currentState.alpha;
       document.body.classList.toggle('opaque', !alphaMode);
+      applyPaletteFilter(currentState.palette);
+      applyOutText2d(currentState);
       assetLabel.textContent = currentState.title || '';
 
-      const loadKey = `${currentState.url}|${currentState.alpha}|${currentState.quality}`;
+      const loadKey = `${currentState.url}|${currentState.alpha}|${currentState.quality}|${currentState.maxFps || 0}`;
       if (currentState.url && loadKey !== lastLoadedKey) {
         lastLoadedKey = loadKey;
         stage.src = buildUrl(currentState);
         stage.onload = () => {
           forwardToIframe({ type: 'threejs-control', payload: currentState });
+          sendOutputAck('scene', true, currentState.title || currentState.url);
+        };
+        stage.onerror = () => {
+          sendOutputAck('error', false, '出力シーン読込失敗: ' + (currentState.title || currentState.url));
         };
       } else {
         forwardToIframe({ type: 'threejs-control', payload: currentState });
+        sendOutputAck('fx', true, 'control-sync');
       }
     }
 
@@ -138,7 +208,25 @@
         forwardToIframe(msg);
       } else if (msg.type === 'threejs-control') {
         Object.assign(currentState, msg.payload || {});
+        if (typeof currentState.palette !== 'undefined') applyPaletteFilter(currentState.palette);
+        applyOutText2d(currentState);
+        if (typeof currentState.blackout === 'boolean') {
+          blackoutActive = currentState.blackout;
+          fxBlackoutOut.classList.toggle('on', blackoutActive);
+        }
+        if (typeof currentState.strobe === 'boolean') {
+          strobeActive = currentState.strobe;
+        }
         forwardToIframe(msg);
+      } else if (msg.type === 'threejs-hotkey') {
+        if (msg.action === 'blackout') {
+          blackoutActive = typeof msg.active === 'boolean' ? msg.active : !blackoutActive;
+          fxBlackoutOut.classList.toggle('on', blackoutActive);
+          sendOutputAck('fx', true, 'blackout=' + (blackoutActive ? 'ON' : 'OFF'));
+        } else if (msg.action === 'strobe') {
+          strobeActive = typeof msg.active === 'boolean' ? msg.active : !strobeActive;
+          sendOutputAck('fx', true, 'strobe=' + (strobeActive ? 'ON' : 'OFF'));
+        }
       } else if (msg.type === 'threejs-key') {
         try {
           if (stage.contentWindow && msg.key) {
@@ -150,6 +238,11 @@
 
     // 1. BroadcastChannel (0ms same-browser multi-window / second monitor sync)
     let bc = null;
+    function sendOutputAck(kind, ok, detail) {
+      const msg = { type: 'threejs-ack', kind, ok: ok !== false, detail: detail || '', ts: Date.now() };
+      if (bc) { try { bc.postMessage(msg); } catch (e) {} }
+      if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify(msg)); } catch (e) {} }
+    }
     try {
       bc = new BroadcastChannel('vj-threejs-sync');
       bc.onmessage = (ev) => handleMsg(ev.data, 'BroadcastChannel');
@@ -282,6 +375,11 @@
         document.body.classList.toggle('opaque', !alphaMode);
         lastLoadedKey = '';
         applySnapshot(currentState, 'LocalKey');
+      } else if (e.key === 'b' || e.key === 'B') {
+        blackoutActive = !blackoutActive;
+        fxBlackoutOut.classList.toggle('on', blackoutActive);
+      } else if (e.key === 's' || e.key === 'S') {
+        strobeActive = !strobeActive;
       } else if (e.key === 'm' || e.key === 'M') {
         toggleMjpeg();
       } else if (e.key === 'r' || e.key === 'R') {

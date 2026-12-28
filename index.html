@@ -22,9 +22,23 @@
       position: fixed; inset: 0; width: 100vw; height: 100vh;
       border: none; background: transparent; z-index: 1;
     }
+    #fxStrobeStage, #fxBlackoutStage {
+      position: fixed; inset: 0; pointer-events: none; opacity: 0;
+    }
+    #fxStrobeStage { background: #fff; mix-blend-mode: screen; z-index: 5; }
+    #fxBlackoutStage { background: #000; z-index: 6; transition: opacity 0.08s linear; }
+    #fxBlackoutStage.on { opacity: 1; }
+    #stageText2d {
+      position: fixed; left: 50%; bottom: 10vh; transform: translateX(-50%);
+      z-index: 4; pointer-events: none; text-align: center; display: none;
+      color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,0.9), 0 0 20px rgba(0,240,255,0.55);
+    }
+    #stageText2d.on { display: block; }
+    #stageText2dMain { font-size: 6vmin; font-weight: 800; letter-spacing: 0.08em; }
+    #stageText2dSub { font-size: 2.4vmin; letter-spacing: 0.22em; opacity: 0.88; }
     #hud {
       position: fixed; top: 0; left: 0; width: 380px; max-width: 92vw; height: 100vh;
-      background: rgba(6, 10, 20, 0.92); backdrop-filter: blur(14px);
+      background: rgba(6, 10, 20, 0.95);
       border-right: 1px solid rgba(0, 240, 255, 0.28);
       z-index: 100; display: flex; flex-direction: column;
       transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s;
@@ -78,6 +92,15 @@
     .shortcut-hint { font-size: 10px; color: #94a3b8; line-height: 1.4; }
     .shortcut-hint kbd { background: rgba(255,255,255,0.12); padding: 1px 4px; border-radius: 3px; font-family: monospace; color: #e2e8f0; }
     #asset-list { flex: 1; overflow-y: auto; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
+    #cuePanel {
+      padding: 6px 10px; border-bottom: 1px solid rgba(250, 204, 21, 0.35);
+      background: rgba(250, 204, 21, 0.08); display: none; flex-direction: column; gap: 5px;
+    }
+    #cuePanel.active { display: flex; }
+    #cuePreviewWrap { display: flex; align-items: center; gap: 8px; }
+    #cueFrame { width: 112px; height: 63px; border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; background: #000; pointer-events: none; flex-shrink: 0; }
+    .cue-btn { margin-left: auto; font-size: 9px; padding: 1px 6px; border-radius: 3px; background: rgba(250, 204, 21, 0.2); border: 1px solid rgba(250, 204, 21, 0.5); color: #fde047; cursor: pointer; }
+    .cue-btn:hover { background: rgba(250, 204, 21, 0.4); }
     .asset-item {
       padding: 7px 9px; border-radius: 6px;
       background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.06);
@@ -93,10 +116,41 @@
     .badge-theme { background: rgba(139, 92, 246, 0.25); color: #c4b5fd; }
     .asset-name { font-size: 12px; font-weight: 600; color: #f1f5f9; word-break: break-all; }
     .status-msg { padding: 18px 10px; font-size: 12px; color: #94a3b8; text-align: center; line-height: 1.6; }
+    #authBanner {
+      position: fixed; top: 14px; right: 14px; z-index: 9999; max-width: 420px;
+      background: rgba(15, 23, 42, 0.97);
+      border: 1px solid rgba(244, 63, 94, 0.65); border-radius: 10px;
+      padding: 12px 14px; color: #f8fafc; box-shadow: 0 12px 32px rgba(0,0,0,0.65);
+      display: none; font-size: 12px; line-height: 1.5;
+    }
+    #authBanner.show { display: block; }
+    #authBanner h3 { font-size: 13px; color: #fda4af; margin-bottom: 4px; }
+    #authBanner .auth-actions { margin-top: 8px; display: flex; gap: 8px; justify-content: flex-end; }
+    #liveToast {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%) translateY(10px);
+      z-index: 9998; max-width: 90vw; padding: 8px 14px; border-radius: 8px;
+      background: rgba(15, 23, 42, 0.96); border: 1px solid rgba(0, 240, 255, 0.55);
+      color: #f8fafc; font-size: 12px; line-height: 1.45; white-space: pre-wrap;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6); opacity: 0; pointer-events: none;
+      transition: opacity 0.18s, transform 0.18s;
+    }
+    #liveToast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   </style>
 </head>
 <body>
+  <div id="liveToast" role="status" aria-live="polite"></div>
+  <div id="authBanner" role="alert" aria-live="assertive">
+    <h3 id="authBannerTitle"></h3>
+    <p id="authBannerMsg"></p>
+    <div class="auth-actions">
+      <button class="btn accent" id="authBannerRetry">再試行</button>
+      <button class="btn" id="authBannerClose">閉じる</button>
+    </div>
+  </div>
   <iframe id="stage" allow="autoplay; microphone"></iframe>
+  <div id="stageText2d"><div id="stageText2dMain"></div><div id="stageText2dSub"></div></div>
+  <div id="fxStrobeStage"></div>
+  <div id="fxBlackoutStage"></div>
 
   <aside id="hud">
     <div class="hud-header">
@@ -126,19 +180,40 @@
     <div id="assets-pane">
     <div class="panel-box">
       <div class="row">
-        <span style="min-width:46px;color:#94a3b8;">Text 3D</span>
+        <select id="textModeSelect" style="width:74px;flex-shrink:0;" title="テキストレイヤー分離 (OFF / 2D / 3D Rich)">
+          <option value="off">OFF</option>
+          <option value="2d">2D</option>
+          <option value="3d_rich" selected>3D Rich</option>
+        </select>
         <input type="text" id="liveText" placeholder="VJ極楽鳥 / VJ.Manabirds" value="VJ極楽鳥" />
-        <input type="text" id="liveSub" placeholder="Sub (EN)" value="VJ.Manabirds" style="width:115px;" />
+        <input type="text" id="liveSub" placeholder="Sub (EN)" value="VJ.Manabirds" style="width:105px;" />
         <button class="btn accent" id="btn-send-text">送信</button>
       </div>
       <div class="row">
         <span style="min-width:46px;color:#94a3b8;">BPM</span>
         <input type="number" id="bpmInput" value="138" min="60" max="200" style="width:62px;" />
         <span style="color:#94a3b8;">Quality</span>
-        <select id="qualitySelect" style="width:76px;">
+        <select id="qualitySelect" style="width:72px;">
           <option value="low">low</option>
-          <option value="mid" selected>mid</option>
+          <option value="med" selected>med</option>
           <option value="high">high</option>
+          <option value="ultra">ultra</option>
+        </select>
+        <span style="color:#94a3b8;">FPS</span>
+        <select id="maxFpsSelect" style="width:66px;" title="FPS上限（常設PC発熱対策）">
+          <option value="0">無制限</option>
+          <option value="30">30</option>
+          <option value="60" selected>60</option>
+          <option value="120">120</option>
+        </select>
+        <span style="color:#94a3b8;">Color</span>
+        <select id="paletteSelect" style="width:86px;" title="共通カラーパレット切替">
+          <option value="0">Default</option>
+          <option value="1">Cyber</option>
+          <option value="2">Crimson</option>
+          <option value="3">Emerald</option>
+          <option value="4">Mono Ice</option>
+          <option value="5">Sakura</option>
         </select>
       </div>
       <div class="row">
@@ -152,7 +227,21 @@
         <span class="tab" data-filter="L4">Layer 4 空間</span>
       </div>
       <div class="shortcut-hint">
-        <kbd>H</kbd> HUD / <kbd>←</kbd><kbd>→</kbd> 切替 / <kbd>L</kbd> 透過 / <kbd>A</kbd> オート切替 · Spout不要(Popout/WS/OBS/MJPEG同期対応)
+        <kbd>H</kbd> HUD / <kbd>←</kbd><kbd>→</kbd> 切替 / <kbd>C</kbd> 即Cut / <kbd>S</kbd> Strobe / <kbd>B</kbd> Blackout / <kbd>L</kbd> 透過 / <kbd>A</kbd> オート
+      </div>
+    </div>
+
+    <div id="cuePanel">
+      <div class="row" style="justify-content:space-between;">
+        <span style="font-size:10px;font-weight:800;color:#fde047;">NEXT CUE (事前プレビュー)</span>
+        <div class="row">
+          <button class="btn gold" id="btn-cue-go">▶ 送出</button>
+          <button class="btn" id="btn-cue-clear">✕</button>
+        </div>
+      </div>
+      <div id="cuePreviewWrap">
+        <iframe id="cueFrame" title="Next Cue Preview" tabindex="-1"></iframe>
+        <div id="cueTitle" style="font-size:11px;color:#f1f5f9;word-break:break-all;"></div>
       </div>
     </div>
 
@@ -166,6 +255,7 @@
     </div>
   </aside>
 
+  <script src="./threejs/quality-logic.js"></script>
   <script>
   (() => {
     'use strict';
@@ -184,25 +274,159 @@
     const searchInput = document.getElementById('searchInput');
     const liveText = document.getElementById('liveText');
     const liveSub = document.getElementById('liveSub');
+    const textModeSelect = document.getElementById('textModeSelect');
+    const stageText2d = document.getElementById('stageText2d');
+    const stageText2dMain = document.getElementById('stageText2dMain');
+    const stageText2dSub = document.getElementById('stageText2dSub');
+    function applyStageTextMode() {
+      const m = textModeSelect ? textModeSelect.value : '3d_rich';
+      if (m === '2d' && (liveText.value.trim() || liveSub.value.trim())) {
+        stageText2dMain.textContent = liveText.value.trim();
+        stageText2dSub.textContent = liveSub.value.trim();
+        stageText2d.classList.add('on');
+      } else {
+        stageText2d.classList.remove('on');
+      }
+    }
+    try {
+      const savedTm = localStorage.getItem('kiwami_vj_stage_text_mode');
+      if (savedTm && textModeSelect && [...textModeSelect.options].some(o => o.value === savedTm)) {
+        textModeSelect.value = savedTm;
+      }
+      applyStageTextMode();
+    } catch (e) {}
     const bpmInput = document.getElementById('bpmInput');
     const qualitySelect = document.getElementById('qualitySelect');
+    const maxFpsSelect = document.getElementById('maxFpsSelect');
+    const paletteSelect = document.getElementById('paletteSelect');
+    const PALETTE_FILTERS = [
+      'none',
+      'hue-rotate(25deg) saturate(1.25)',
+      'hue-rotate(-45deg) saturate(1.3)',
+      'hue-rotate(115deg) saturate(1.15)',
+      'saturate(0.25) contrast(1.12)',
+      'hue-rotate(295deg) saturate(1.2)'
+    ];
+    function applyStagePalette(idx) {
+      const i = Math.max(0, Math.min(PALETTE_FILTERS.length - 1, Number(idx) || 0));
+      stageEl.style.filter = PALETTE_FILTERS[i];
+    }
+    try {
+      const savedPal = urlParams.get('palette') || localStorage.getItem('kiwami_vj_stage_palette') || '0';
+      if (paletteSelect && [...paletteSelect.options].some(o => o.value === String(savedPal))) {
+        paletteSelect.value = String(savedPal);
+      }
+      applyStagePalette(paletteSelect ? paletteSelect.value : 0);
+    } catch (e) {}
 
     const urlParams = new URLSearchParams(window.location.search);
+    const QLogic = window.VJQuality;
+    (function initQualityFromUrlOrStorage() {
+      let savedQ = null, savedFps = null;
+      try {
+        savedQ = localStorage.getItem('kiwami_vj_stage_quality');
+        savedFps = localStorage.getItem('kiwami_vj_stage_max_fps');
+      } catch (e) {}
+      const initQ = urlParams.get('quality') || savedQ || 'med';
+      const normQ = QLogic ? QLogic.normalizeQuality(initQ) : (initQ === 'mid' ? 'med' : initQ);
+      if ([...qualitySelect.options].some(o => o.value === normQ)) qualitySelect.value = normQ;
+      const initFps = urlParams.has('maxFps') ? urlParams.get('maxFps') : (savedFps !== null ? savedFps : (QLogic ? String(QLogic.getQualityProfile(normQ).maxFps) : '60'));
+      if ([...maxFpsSelect.options].some(o => o.value === String(initFps))) maxFpsSelect.value = String(initFps);
+    })();
     let allAssets = [];
     let filteredAssets = [];
     let currentIndex = 0;
+    let cuedAsset = null;
+    const cuePanel = document.getElementById('cuePanel');
+    const cueFrame = document.getElementById('cueFrame');
+    const cueTitle = document.getElementById('cueTitle');
+    function setCueAsset(meta) {
+      cuedAsset = meta || null;
+      if (!cuedAsset) {
+        cuePanel.classList.remove('active');
+        cueFrame.removeAttribute('src');
+        cueTitle.textContent = '';
+        return;
+      }
+      cuePanel.classList.add('active');
+      cueTitle.textContent = `${cuedAsset.theme} — ${cuedAsset.title}`;
+      const u = new URL(resolveAssetPath(cuedAsset), location.href);
+      u.searchParams.set('quality', 'low');
+      u.searchParams.set('maxFps', '15');
+      u.searchParams.set('alpha', (forceLayer3 || cuedAsset.defaultAlpha) ? '1' : '0');
+      cueFrame.src = u.toString();
+    }
+    document.getElementById('btn-cue-go').addEventListener('click', () => {
+      if (!cuedAsset) return;
+      const idx = filteredAssets.findIndex(a => a.name === cuedAsset.name);
+      if (idx >= 0) loadAsset(idx);
+      setCueAsset(null);
+    });
+    document.getElementById('btn-cue-clear').addEventListener('click', () => setCueAsset(null));
     let activeFilter = 'ALL';
     let forceLayer3 = urlParams.get('layer') === '3' || urlParams.get('alpha') === '1';
     let autoTimer = null;
+    let blackoutActive = false, strobeActive = false, lastStrobeAt = 0, strobeRafId = 0;
+    const fxStrobeStage = document.getElementById('fxStrobeStage');
+    const fxBlackoutStage = document.getElementById('fxBlackoutStage');
+    function stageStrobeTick(now) {
+      if (!strobeActive) {
+        strobeRafId = 0;
+        fxStrobeStage.style.opacity = '0';
+        return;
+      }
+      strobeRafId = requestAnimationFrame(stageStrobeTick);
+      if (now - lastStrobeAt >= 334) {
+        lastStrobeAt = now;
+        fxStrobeStage.style.opacity = '0.35';
+      } else if (now - lastStrobeAt > 90) {
+        fxStrobeStage.style.opacity = '0';
+      }
+    }
+    function setStrobeActive(next) {
+      strobeActive = Boolean(next);
+      if (strobeActive && !strobeRafId) {
+        lastStrobeAt = 0;
+        strobeRafId = requestAnimationFrame(stageStrobeTick);
+      } else if (!strobeActive) {
+        if (strobeRafId) { cancelAnimationFrame(strobeRafId); strobeRafId = 0; }
+        fxStrobeStage.style.opacity = '0';
+      }
+    }
 
     if (urlParams.get('clean') === '1') hudEl.classList.add('hidden');
+    (function initAuthNotice() {
+      const authCode = (urlParams.get('auth') || '').trim().toLowerCase();
+      if (authCode !== 'auth_required' && authCode !== 'forbidden') return;
+      const banner = document.getElementById('authBanner');
+      const titleEl = document.getElementById('authBannerTitle');
+      const msgEl = document.getElementById('authBannerMsg');
+      if (!banner || !titleEl || !msgEl) return;
+      if (authCode === 'auth_required') {
+        titleEl.textContent = '認証が必要です (auth_required)';
+        msgEl.textContent = '保護されたリソースへアクセスするにはログインが必要です。サインイン済みのアカウントで再度アクセスしてください。';
+      } else {
+        titleEl.textContent = 'アクセス権限がありません (forbidden)';
+        msgEl.textContent = '現在のアカウントにはこの機能・ページへのアクセス権限がありません。アカウントを切り替えるか管理者へご確認ください。';
+      }
+      banner.classList.add('show');
+      document.getElementById('authBannerClose').addEventListener('click', () => banner.classList.remove('show'));
+      document.getElementById('authBannerRetry').addEventListener('click', () => {
+        const cleanUrl = new URL(location.href);
+        cleanUrl.searchParams.delete('auth');
+        location.href = cleanUrl.toString();
+      });
+    })();
 
     // Sync channels: BroadcastChannel + WebSocket (/ws)
     let bc = null;
     try {
       bc = new BroadcastChannel('vj-threejs-sync');
       bc.onmessage = (ev) => {
-        if (ev.data && ev.data.type === 'hello-threejs-output') broadcastSnapshot();
+        const d = ev.data;
+        if (!d) return;
+        if (d.type === 'hello-threejs-output') broadcastSnapshot();
+        else if (d.type === 'threejs-ack') handleOutputAck(d);
       };
     } catch (e) {}
 
@@ -220,6 +444,7 @@
           try {
             const msg = JSON.parse(ev.data);
             if (msg.type === 'hello-threejs-output') broadcastSnapshot();
+            else if (msg.type === 'threejs-ack') handleOutputAck(msg);
           } catch (e) {}
         };
         ws.onclose = () => {
@@ -230,6 +455,14 @@
       } catch (e) {}
     }
     connectWS();
+
+    function handleOutputAck(ack) {
+      if (!ack) return;
+      wsStatus.textContent = ack.ok === false
+        ? `ACK ERR: ${ack.detail || ack.kind}`
+        : `ACK ${(ack.kind || 'ok').toUpperCase()}`;
+      wsStatus.title = `${ack.kind || ''}: ${ack.detail || ''}`;
+    }
 
     function sendSync(msg) {
       if (bc) { try { bc.postMessage(msg); } catch (e) {} }
@@ -279,15 +512,25 @@
       const item = filteredAssets[currentIndex];
       if (!item) return null;
       const alpha = forceLayer3 || item.defaultAlpha;
+      const qual = QLogic ? QLogic.normalizeQuality(qualitySelect.value) : (qualitySelect.value || 'med');
+      const maxFps = Number(maxFpsSelect.value || 0);
+      const tMode = textModeSelect ? textModeSelect.value : '3d_rich';
       return {
         url: resolveAssetPath(item),
         title: `${item.theme} — ${item.title}`,
         alpha,
         bpm: Number(bpmInput.value) || 138,
-        quality: qualitySelect.value || 'mid',
-        text: liveText.value.trim(),
-        sub: liveSub.value.trim(),
-        gain: 1.0
+        quality: qual,
+        maxFps,
+        palette: paletteSelect ? Number(paletteSelect.value || 0) : 0,
+        textMode: tMode,
+        text: tMode === '3d_rich' ? liveText.value.trim() : '',
+        sub: tMode === '3d_rich' ? liveSub.value.trim() : '',
+        text2d: tMode === '2d' ? liveText.value.trim() : '',
+        sub2d: tMode === '2d' ? liveSub.value.trim() : '',
+        gain: 1.0,
+        blackout: blackoutActive,
+        strobe: strobeActive
       };
     }
 
@@ -305,6 +548,7 @@
       u.searchParams.set('alpha', payload.alpha ? '1' : '0');
       u.searchParams.set('layer', payload.alpha ? '3' : '4');
       u.searchParams.set('quality', payload.quality);
+      if (payload.maxFps > 0) u.searchParams.set('maxFps', String(payload.maxFps));
       u.searchParams.set('bpm', String(payload.bpm));
       if (payload.text) u.searchParams.set('text', payload.text);
       if (payload.sub) u.searchParams.set('sub', payload.sub);
@@ -318,24 +562,44 @@
         sendSync({ type: 'threejs-control', payload });
       };
 
-      document.querySelectorAll('.asset-item').forEach((el, idx) => {
-        el.classList.toggle('selected', idx === currentIndex);
-      });
+      if (selectedAssetEl) selectedAssetEl.classList.remove('selected');
+      const nextEl = listEl.children[currentIndex];
+      if (nextEl && nextEl.classList.contains('asset-item')) {
+        nextEl.classList.add('selected');
+        selectedAssetEl = nextEl;
+      } else {
+        selectedAssetEl = null;
+      }
       broadcastSnapshot();
     }
 
+    let selectedAssetEl = null;
+    listEl.addEventListener('click', (ev) => {
+      const itemEl = ev.target.closest('.asset-item');
+      if (!itemEl) return;
+      const idx = Number(itemEl.dataset.idx);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= filteredAssets.length) return;
+      if (ev.target.closest('.cue-btn')) {
+        ev.stopPropagation();
+        setCueAsset(filteredAssets[idx]);
+        return;
+      }
+      loadAsset(idx);
+    });
+
     function applyFilter() {
       const qStr = (searchInput.value || '').trim().toLowerCase();
-      filteredAssets = allAssets.filter(a => {
-        if (activeFilter === 'RICHTEXT' && !a.isRichText) return false;
-        if (activeFilter === 'JAPAN' && !a.isJapan) return false;
-        if (activeFilter === 'L3' && a.layer !== 'L3') return false;
-        if (activeFilter === 'L4' && a.layer !== 'L4') return false;
-        if (qStr && !(a.name.toLowerCase().includes(qStr) || a.theme.toLowerCase().includes(qStr) || a.title.toLowerCase().includes(qStr))) {
-          return false;
-        }
-        return true;
-      });
+      const out = [];
+      for (let i = 0; i < allAssets.length; i++) {
+        const a = allAssets[i];
+        if (activeFilter === 'RICHTEXT' && !a.isRichText) continue;
+        if (activeFilter === 'JAPAN' && !a.isJapan) continue;
+        if (activeFilter === 'L3' && a.layer !== 'L3') continue;
+        if (activeFilter === 'L4' && a.layer !== 'L4') continue;
+        if (qStr && !(a._search || '').includes(qStr)) continue;
+        out.push(a);
+      }
+      filteredAssets = out;
       countBadge.textContent = `(${filteredAssets.length}/${allAssets.length})`;
       currentIndex = 0;
       renderList();
@@ -344,26 +608,22 @@
 
     function renderList() {
       listEl.innerHTML = '';
+      selectedAssetEl = null;
       if (!filteredAssets.length) {
         listEl.innerHTML = '<div class="status-msg">該当する Three.js 映像がありません。</div>';
         return;
       }
       const frag = document.createDocumentFragment();
-      filteredAssets.forEach((meta, idx) => {
+      for (let idx = 0; idx < filteredAssets.length; idx++) {
+        const meta = filteredAssets[idx];
         const div = document.createElement('div');
-        div.className = `asset-item ${idx === currentIndex ? 'selected' : ''}`;
+        div.className = idx === currentIndex ? 'asset-item selected' : 'asset-item';
+        div.dataset.idx = String(idx);
+        if (idx === currentIndex) selectedAssetEl = div;
         const badgeClass = meta.layer === 'L3' ? 'badge-l3' : 'badge-l4';
-        div.innerHTML = `
-          <div class="asset-meta">
-            <span class="badge ${badgeClass}">${meta.layer}</span>
-            <span class="badge badge-theme">${meta.theme}</span>
-            ${meta.isRichText ? '<span class="badge badge-jp">3D TEXT</span>' : (meta.isJapan ? '<span class="badge badge-jp">和風</span>' : '')}
-          </div>
-          <div class="asset-name">${meta.title}</div>
-        `;
-        div.addEventListener('click', () => loadAsset(idx));
+        div.innerHTML = `<div class="asset-meta"><span class="badge ${badgeClass}">${meta.layer}</span><span class="badge badge-theme">${meta.theme}</span>${meta.isRichText ? '<span class="badge badge-jp">3D TEXT</span>' : (meta.isJapan ? '<span class="badge badge-jp">和風</span>' : '')}<button type="button" class="cue-btn" title="送出中と別に事前確認キューへセット">CUE</button></div><div class="asset-name">${meta.title}</div>`;
         frag.appendChild(div);
-      });
+      }
       listEl.appendChild(frag);
     }
 
@@ -394,7 +654,11 @@
         } catch (e) {}
       }
       allAssets = rawList
-        .map(parseAssetMeta)
+        .map((item) => {
+          const m = parseAssetMeta(item);
+          m._search = `${m.name}\n${m.theme}\n${m.title}`.toLowerCase();
+          return m;
+        })
         .sort((a, b) => b.name.localeCompare(a.name));
       applyFilter();
     }
@@ -420,11 +684,25 @@
         btnMic.textContent = 'Audio Mic: ON';
         btnMic.classList.add('active');
       } catch (e) {
-        alert('マイク取得に失敗しました（自動BPMパルスで動作します）');
+        showLiveToast('マイク取得に失敗しました（自動BPMパルスで動作します）');
       }
     }
 
+    let liveToastTimer = 0;
+    function showLiveToast(msg, durationMs = 3600) {
+      const el = document.getElementById('liveToast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(liveToastTimer);
+      liveToastTimer = setTimeout(() => el.classList.remove('show'), durationMs);
+    }
+
     const smoothAudio = { bass: 0, mid: 0, high: 0 };
+    const audioSyncMsg = { type: 'threejs-audio', audio: smoothAudio, bpm: 138 };
+    let cachedBpm = Number(bpmInput.value) || 138;
+    bpmInput.addEventListener('input', () => { cachedBpm = Number(bpmInput.value) || 138; });
+    bpmInput.addEventListener('change', () => { cachedBpm = Number(bpmInput.value) || 138; });
     let lastAudioSend = 0;
     function audioLoop(now) {
       requestAnimationFrame(audioLoop);
@@ -438,8 +716,7 @@
         for (let i = 36; i < 96; i++) rh += freqData[i];
         rb /= (8 * 255); rm /= (28 * 255); rh /= (60 * 255);
       } else {
-        const bpm = Number(bpmInput.value) || 138;
-        const beat = (now * 0.001) * (bpm / 60);
+        const beat = (now * 0.001) * (cachedBpm / 60);
         const phase = beat - Math.floor(beat);
         rb = Math.pow(1.0 - phase, 2.8);
         rm = 0.45 + 0.45 * Math.sin(beat * Math.PI * 0.5);
@@ -448,7 +725,8 @@
       smoothAudio.bass = smoothAudio.bass * 0.85 + rb * 0.15;
       smoothAudio.mid  = smoothAudio.mid  * 0.85 + rm * 0.15;
       smoothAudio.high = smoothAudio.high * 0.85 + rh * 0.15;
-      sendSync({ type: 'threejs-audio', audio: { ...smoothAudio }, bpm: Number(bpmInput.value) || 138 });
+      audioSyncMsg.bpm = cachedBpm;
+      sendSync(audioSyncMsg);
     }
     requestAnimationFrame(audioLoop);
 
@@ -478,6 +756,16 @@
       else if (e.key === 'ArrowLeft') loadAsset(currentIndex - 1);
       else if (e.key === 'l' || e.key === 'L') toggleLayer3();
       else if (e.key === 'a' || e.key === 'A') toggleAuto();
+      else if (e.key === 'c' || e.key === 'C') loadAsset(currentIndex + 1);
+      else if ((e.key === 'b' || e.key === 'B') && !e.repeat) {
+        blackoutActive = !blackoutActive;
+        fxBlackoutStage.classList.toggle('on', blackoutActive);
+        sendSync({ type: 'threejs-hotkey', action: 'blackout', active: blackoutActive });
+      }
+      else if ((e.key === 's' || e.key === 'S') && !e.repeat) {
+        setStrobeActive(!strobeActive);
+        sendSync({ type: 'threejs-hotkey', action: 'strobe', active: strobeActive });
+      }
       else if (e.key === 'r' || e.key === 'R') fetchAssets();
     }
 
@@ -490,8 +778,14 @@
     btnAuto.addEventListener('click', toggleAuto);
     document.getElementById('btn-refresh').addEventListener('click', fetchAssets);
     document.getElementById('btn-send-text').addEventListener('click', () => {
+      applyStageTextMode();
       broadcastSnapshot();
       sendSync({ type: 'threejs-control', payload: buildCurrentPayload() });
+    });
+    if (textModeSelect) textModeSelect.addEventListener('change', () => {
+      try { localStorage.setItem('kiwami_vj_stage_text_mode', textModeSelect.value); } catch (e) {}
+      applyStageTextMode();
+      loadAsset(currentIndex);
     });
     document.getElementById('btn-popout').addEventListener('click', () => {
       window.open('./threejs-output.html', 'VJThreeJSOutput', 'width=1280,height=720');
@@ -500,15 +794,40 @@
     document.getElementById('btn-obs-url').addEventListener('click', () => {
       const obsUrl = `${location.origin}/threejs-output.html?clean=1${forceLayer3 ? '&alpha=1' : ''}`;
       navigator.clipboard?.writeText(obsUrl).catch(() => {});
-      alert(`OBS / Resolume ブラウザソースURLをコピーしました:\n${obsUrl}`);
+      showLiveToast(`OBS / Resolume ブラウザソースURLをコピーしました:\n${obsUrl}`);
     });
     document.getElementById('btn-mjpeg-url').addEventListener('click', () => {
       const mjpegUrl = `${location.origin}/mjpeg/threejs`;
       navigator.clipboard?.writeText(mjpegUrl).catch(() => {});
-      alert(`Spout不要 HTTP Live MJPEG ストリームURLをコピーしました:\n${mjpegUrl}\n\n※Popout出力画面で「MJPEG Stream: ON」(または ?stream=1) にすると映像が流れます！`);
+      showLiveToast(`Spout不要 HTTP Live MJPEG ストリームURLをコピーしました:\n${mjpegUrl}\n\n※Popout出力画面で「MJPEG Stream: ON」(または ?stream=1) にすると映像が流れます！`);
     });
-    searchInput.addEventListener('input', applyFilter);
-    qualitySelect.addEventListener('change', () => loadAsset(currentIndex));
+    let searchDebounceTimer = 0;
+    searchInput.addEventListener('input', () => {
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(applyFilter, 180);
+    });
+    qualitySelect.addEventListener('change', () => {
+      const qVal = QLogic ? QLogic.normalizeQuality(qualitySelect.value) : qualitySelect.value;
+      try { localStorage.setItem('kiwami_vj_stage_quality', qVal); } catch (e) {}
+      if (QLogic) {
+        const defFps = String(QLogic.getQualityProfile(qVal).maxFps);
+        if ([...maxFpsSelect.options].some(o => o.value === defFps)) {
+          maxFpsSelect.value = defFps;
+          try { localStorage.setItem('kiwami_vj_stage_max_fps', defFps); } catch (e) {}
+        }
+      }
+      loadAsset(currentIndex);
+    });
+    maxFpsSelect.addEventListener('change', () => {
+      try { localStorage.setItem('kiwami_vj_stage_max_fps', maxFpsSelect.value); } catch (e) {}
+      loadAsset(currentIndex);
+    });
+    if (paletteSelect) paletteSelect.addEventListener('change', () => {
+      try { localStorage.setItem('kiwami_vj_stage_palette', paletteSelect.value); } catch (e) {}
+      applyStagePalette(paletteSelect.value);
+      broadcastSnapshot();
+      sendSync({ type: 'threejs-control', payload: buildCurrentPayload() });
+    });
     document.querySelectorAll('#filterTabs .tab').forEach(tab => {
       tab.addEventListener('click', () => {
         document.querySelectorAll('#filterTabs .tab').forEach(t => t.classList.remove('active'));
