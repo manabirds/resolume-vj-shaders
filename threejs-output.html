@@ -34,7 +34,7 @@
     #outText2dSub { font-size: 2.4vmin; letter-spacing: 0.22em; opacity: 0.88; }
     #hud {
       position: fixed; top: 12px; left: 12px; z-index: 50;
-      background: rgba(8, 12, 24, 0.82); backdrop-filter: blur(10px);
+      background: rgba(8, 12, 24, 0.9);
       border: 1px solid rgba(0, 240, 255, 0.35); border-radius: 8px;
       padding: 8px 12px; font-size: 12px;
       display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
@@ -83,20 +83,31 @@
     const stage = document.getElementById('stage');
     const fxStrobeOut = document.getElementById('fxStrobeOut');
     const fxBlackoutOut = document.getElementById('fxBlackoutOut');
-    let strobeActive = false, blackoutActive = false, lastStrobeAt = 0;
-    (function strobeTick(now) {
-      requestAnimationFrame(strobeTick);
-      if (strobeActive) {
-        if (now - lastStrobeAt >= 334) {
-          lastStrobeAt = now;
-          fxStrobeOut.style.opacity = '0.35';
-        } else if (now - lastStrobeAt > 90) {
-          fxStrobeOut.style.opacity = '0';
-        }
-      } else {
+    let strobeActive = false, blackoutActive = false, lastStrobeAt = 0, strobeRafId = 0;
+    function strobeTick(now) {
+      if (!strobeActive) {
+        strobeRafId = 0;
+        fxStrobeOut.style.opacity = '0';
+        return;
+      }
+      strobeRafId = requestAnimationFrame(strobeTick);
+      if (now - lastStrobeAt >= 334) {
+        lastStrobeAt = now;
+        fxStrobeOut.style.opacity = '0.35';
+      } else if (now - lastStrobeAt > 90) {
         fxStrobeOut.style.opacity = '0';
       }
-    })(0);
+    }
+    function setStrobeActive(next) {
+      strobeActive = Boolean(next);
+      if (strobeActive && !strobeRafId) {
+        lastStrobeAt = 0;
+        strobeRafId = requestAnimationFrame(strobeTick);
+      } else if (!strobeActive) {
+        if (strobeRafId) { cancelAnimationFrame(strobeRafId); strobeRafId = 0; }
+        fxStrobeOut.style.opacity = '0';
+      }
+    }
     const syncDot = document.getElementById('syncDot');
     const syncLabel = document.getElementById('syncLabel');
     const assetLabel = document.getElementById('assetLabel');
@@ -215,7 +226,7 @@
           fxBlackoutOut.classList.toggle('on', blackoutActive);
         }
         if (typeof currentState.strobe === 'boolean') {
-          strobeActive = currentState.strobe;
+          setStrobeActive(currentState.strobe);
         }
         forwardToIframe(msg);
       } else if (msg.type === 'threejs-hotkey') {
@@ -224,7 +235,7 @@
           fxBlackoutOut.classList.toggle('on', blackoutActive);
           sendOutputAck('fx', true, 'blackout=' + (blackoutActive ? 'ON' : 'OFF'));
         } else if (msg.action === 'strobe') {
-          strobeActive = typeof msg.active === 'boolean' ? msg.active : !strobeActive;
+          setStrobeActive(typeof msg.active === 'boolean' ? msg.active : !strobeActive);
           sendOutputAck('fx', true, 'strobe=' + (strobeActive ? 'ON' : 'OFF'));
         }
       } else if (msg.type === 'threejs-key') {
@@ -281,10 +292,14 @@
     const snapCanvas = document.createElement('canvas');
     const snapCtx = snapCanvas.getContext('2d');
 
+    let cachedInnerCanvas = null;
     function getInnerCanvas() {
       try {
-        return stage.contentDocument && stage.contentDocument.querySelector('canvas');
+        if (cachedInnerCanvas && cachedInnerCanvas.isConnected) return cachedInnerCanvas;
+        cachedInnerCanvas = stage.contentDocument && stage.contentDocument.querySelector('canvas');
+        return cachedInnerCanvas;
       } catch (e) {
+        cachedInnerCanvas = null;
         return null;
       }
     }
@@ -379,7 +394,7 @@
         blackoutActive = !blackoutActive;
         fxBlackoutOut.classList.toggle('on', blackoutActive);
       } else if (e.key === 's' || e.key === 'S') {
-        strobeActive = !strobeActive;
+        setStrobeActive(!strobeActive);
       } else if (e.key === 'm' || e.key === 'M') {
         toggleMjpeg();
       } else if (e.key === 'r' || e.key === 'R') {
