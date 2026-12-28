@@ -1501,6 +1501,8 @@ void main() {
       this._programCache = new Map();
       this._programCacheMax = 32;
       this._prepareInFlight = new Map();
+      this._compileQueue = Promise.resolve();
+      this.deckScale = 1.0;
       this._cacheHits = 0;
       this._cacheMisses = 0;
       this._khrParallel = this.gl.getExtension('KHR_parallel_shader_compile');
@@ -1557,7 +1559,24 @@ void main() {
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      return { fbo, tex };
+      return { fbo, tex, w, h };
+    }
+
+    setDeckScale(scale) {
+      const s = Number(scale);
+      const clamped = [0.5, 0.75, 1.0].includes(s) ? s : 1.0;
+      if (this.deckScale === clamped) return;
+      this.deckScale = clamped;
+      const w = this.width || 640;
+      const h = this.height || 360;
+      const dw = Math.max(160, Math.round(w * this.deckScale));
+      const dh = Math.max(90, Math.round(h * this.deckScale));
+      this._freeFbo(this.fboA);
+      this._freeFbo(this.fboB);
+      this._freeFbo(this.fboFx);
+      this.fboA = this._makeFbo(dw, dh);
+      this.fboB = this._makeFbo(dw, dh);
+      this.fboFx = this._makeFbo(dw, dh);
     }
 
     _freeFbo(obj) {
@@ -1574,6 +1593,8 @@ void main() {
       this.height = h;
       this.canvas.width = w;
       this.canvas.height = h;
+      const dw = Math.max(160, Math.round(w * (this.deckScale || 1.0)));
+      const dh = Math.max(90, Math.round(h * (this.deckScale || 1.0)));
       this._freeFbo(this.fboA);
       this._freeFbo(this.fboB);
       this._freeFbo(this.fboMix);
@@ -1582,10 +1603,10 @@ void main() {
       this._freeFbo(this.fboFb[1]);
       this._freeFbo(this.fboTransOld);
       this._freeFbo(this.fboTransNew);
-      this.fboA = this._makeFbo(w, h);
-      this.fboB = this._makeFbo(w, h);
+      this.fboA = this._makeFbo(dw, dh);
+      this.fboB = this._makeFbo(dw, dh);
       this.fboMix = this._makeFbo(w, h);
-      this.fboFx = this._makeFbo(w, h);
+      this.fboFx = this._makeFbo(dw, dh);
       this.fboFb = [this._makeFbo(w, h), this._makeFbo(w, h)];
       this.fboTransOld = this._makeFbo(w, h);
       this.fboTransNew = this._makeFbo(w, h);
@@ -1915,7 +1936,10 @@ void main() {
       if (key && this._prepareInFlight.has(key)) {
         return this._prepareInFlight.get(key);
       }
-      const run = (async () => {
+      const run = this._compileQueue.then(async () => {
+        if (key && this._programCache.has(key)) {
+          return { ready: true, cached: true };
+        }
         try {
           let src = shaderItem.rawSource || this._shaderCache.get(shaderItem.file);
           if (!src && shaderItem.file) {
@@ -1969,7 +1993,8 @@ void main() {
         } finally {
           if (key) this._prepareInFlight.delete(key);
         }
-      })();
+      });
+      this._compileQueue = run.catch(() => {});
       if (key) this._prepareInFlight.set(key, run);
       return run;
     }
@@ -2125,8 +2150,10 @@ void main() {
 
     _drawSlot(slotName, slot, targetFbo, inputTex, dt, beatPhase) {
       const gl = this.gl;
+      const fboW = targetFbo.w || this.width;
+      const fboH = targetFbo.h || this.height;
       gl.bindFramebuffer(gl.FRAMEBUFFER, targetFbo.fbo);
-      gl.viewport(0, 0, this.width, this.height);
+      gl.viewport(0, 0, fboW, fboH);
 
       // Handle Non-Shader Live Media / Audio Visualizer Sources!
       if (slot.mediaType && slotName !== 'FX') {
@@ -2171,7 +2198,7 @@ void main() {
       slot.time += dt * (slot.speed ?? 1.0);
       gl.useProgram(slot.prog);
       const u = (n) => gl.getUniformLocation(slot.prog, n);
-      gl.uniform2f(u('u_resolution'), this.width, this.height);
+      gl.uniform2f(u('u_resolution'), fboW, fboH);
       gl.uniform1f(u('u_time'), slot.time);
       gl.uniform1f(u('u_deltaTime'), dt);
       gl.uniform1i(u('u_frame'), this._frame);
@@ -2289,12 +2316,25 @@ void main() {
 
       const beatPhase = (this._masterTime * (this.state.bpm / 60)) % 1.0;
 
-      // 1. Render Deck A & Deck B into FBOs (Shader OR Live Media/Visualizer)
-      this._drawSlot('A', this.slots.A, this.fboA, null, dt, beatPhase);
-      this._drawSlot('B', this.slots.B, this.fboB, null, dt, beatPhase);
+      // 1. Render Deck A & Deck B into FBOs with Deck Culling (skip hidden/empty/crossfaded-out decks)
+      const hasRawA = Boolean(this.slots.A.prog || this.slots.A.mediaType);
+      const hasRawB = Boolean(this.slots.B.prog || this.slots.B.mediaType);
+      const opA = this.slots.A.opacity ?? 1.0;
+      const opB = this.slots.B.opacity ?? 1.0;
+      const mix = this.state.mix ?? 0.0;
+      const isCrossfadeOnly = this.state.blendMode === 0 && !this.state.lumaKeyB;
+      const renderB = hasRawB && opB > 0.001 && !(isCrossfadeOnly && mix <= 0.001);
+      const renderA = hasRawA && opA > 0.001 && !(isCrossfadeOnly && renderB && mix >= 0.999);
 
-      const hasA = Boolean(this.slots.A.prog || this.slots.A.mediaType);
-      const hasB = Boolean(this.slots.B.prog || this.slots.B.mediaType);
+      if (renderA) {
+        this._drawSlot('A', this.slots.A, this.fboA, null, dt, beatPhase);
+      }
+      if (renderB) {
+        this._drawSlot('B', this.slots.B, this.fboB, null, dt, beatPhase);
+      }
+
+      const hasA = renderA;
+      const hasB = renderB;
 
       const mfx = this.state.masterFx;
       const trailTarget = ['MASTER', 'A', 'B', 'FL'].includes(mfx.trailTarget) ? mfx.trailTarget : 'MASTER';
@@ -2983,5 +3023,5 @@ void main() {
     }
   }
 
-  return { Engine, ThumbnailRenderer, transpileISF, DEFAULT_LAYER_FX, createDefaultLayerFx, normalizeLayerFx, isLayerFxActive };
+  return { Engine, ThumbnailRenderer, transpileISF, DEFAULT_LAYER_FX, createDefaultLayerFx, normalizeLayerFx, isLayerFxActive, LAYER_FX_GLSL };
 })();
