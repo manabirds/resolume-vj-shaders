@@ -388,11 +388,11 @@
   .layer-auto-bar {
     display: flex; align-items: center; gap: 4px; padding: 4px 6px;
     border-radius: 6px; border: 1px solid rgba(148, 163, 184, 0.2);
-    background: rgba(15, 23, 42, 0.65); flex-wrap: nowrap; min-width: 0;
+    background: rgba(15, 23, 42, 0.65); flex-wrap: wrap; min-width: 0;
   }
   .layer-auto-seg { display: inline-flex; gap: 2px; flex-shrink: 0; }
   .layer-auto-seg button.sm {
-    height: 21px; min-height: 21px; padding: 0 6px; font-size: 10px; font-weight: 700;
+    height: 21px; min-height: 21px; padding: 0 5px; font-size: 10px; font-weight: 700;
     letter-spacing: .02em;
   }
   .layer-auto-seg button.sm.active[data-mode="hold"] {
@@ -404,6 +404,9 @@
   .layer-auto-seg button.sm.active[data-mode="rnd"] {
     background: rgba(255, 0, 170, 0.2); border-color: var(--magenta); color: #ff77d4;
   }
+  .layer-auto-seg button.sm.active[data-mode="list"] {
+    background: rgba(251, 191, 36, 0.22); border-color: var(--amber); color: #fde68a;
+  }
   .layer-auto-bar select {
     height: 21px; font-size: 10px; padding: 0 4px; min-width: 0;
   }
@@ -412,6 +415,34 @@
     font-variant-numeric: tabular-nums; white-space: nowrap; flex-shrink: 0;
   }
   .layer-auto-badge.is-live { color: var(--cyan); }
+  .layer-auto-badge.is-blank { color: #fbbf24; }
+  .layer-list-panel {
+    display: none; flex-direction: column; gap: 4px; padding: 5px 6px;
+    border-radius: 6px; border: 1px solid rgba(251, 191, 36, 0.35);
+    background: rgba(10, 15, 28, 0.9);
+  }
+  .layer-list-panel.is-open { display: flex; }
+  .layer-list-ctrl {
+    display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+  }
+  .layer-list-ctrl button.sm {
+    height: 21px; min-height: 21px; padding: 0 6px; font-size: 10px; font-weight: 700;
+  }
+  .layer-list-ctrl select {
+    height: 21px; font-size: 10px; padding: 0 4px; min-width: 0; flex: 1 1 84px;
+  }
+  .layer-list-time {
+    font-size: 10.5px; font-family: monospace; font-weight: 700; color: #fde68a;
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .layer-list-cues {
+    font-size: 9.5px; color: var(--muted); white-space: nowrap; margin-left: auto;
+  }
+  .layer-list-textarea {
+    width: 100%; min-height: 62px; resize: vertical; font-family: monospace; font-size: 10.5px;
+    line-height: 1.35; padding: 4px 6px; border-radius: 4px;
+    border: 1px solid #334155; background: #070b14; color: #e2e8f0;
+  }
   .preset-save-inline, .spout-cmd-inline {
     display: flex; align-items: center; gap: 4px; margin-bottom: 6px;
     padding: 4px 6px; border-radius: 6px; border: 1px solid rgba(56, 189, 248, 0.4);
@@ -558,7 +589,18 @@
   }
   #catalogList .sh-card .sh-actions button.sm,
   #mediaFileList .sh-card .sh-actions button.sm {
-    flex: 1 1 0; min-width: 0; padding: 0 3px;
+    flex: 1 1 0; min-width: 0; padding: 0 3px; white-space: nowrap;
+  }
+  .sh-actions button.sm.pv-btn,
+  .pl-deck-btns button.sm.pv-btn {
+    border-color: rgba(56, 189, 248, 0.45);
+    color: #7dd3fc;
+    background: rgba(14, 116, 144, 0.18);
+  }
+  .sh-actions button.sm.pv-btn:hover,
+  .pl-deck-btns button.sm.pv-btn:hover {
+    background: rgba(56, 189, 248, 0.28);
+    color: #e0f2fe;
   }
   #catalogList .sh-card button.sh-menu-btn,
   #mediaFileList .sh-card button.sh-menu-btn {
@@ -700,15 +742,24 @@
   .tag.l4 { background: rgba(0,229,255,0.20); color: #67e8f9; }
   .tag.fx { background: rgba(255,183,3,0.22); color: #fde68a; }
 
-  /* Top-of-Monitor BPM · AUDIO FFT · AUTO-VJ Bar */
+  /* Top-of-Monitor BPM · AUDIO FFT · AUTO-VJ Bar + Lightweight PV Monitor */
   .bpm-top-bar {
     padding: 7px 10px 6px;
     background: #0b101b;
     border-bottom: 1px solid var(--border);
     display: flex;
-    flex-direction: column;
-    gap: 6px;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 10px;
     flex-shrink: 0;
+  }
+  .bpm-bar-left {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
   }
   .bpm-top-row {
     display: flex;
@@ -725,8 +776,8 @@
     flex: 1;
     min-width: 0;
   }
-  .bpm-top-bar button,
-  .bpm-top-bar select {
+  .bpm-bar-left button,
+  .bpm-bar-left select {
     height: 36px;
     min-height: 36px;
     padding: 0 11px;
@@ -738,12 +789,12 @@
     justify-content: center;
     gap: 5px;
   }
-  .bpm-top-bar #btnTapBpm {
+  .bpm-bar-left #btnTapBpm {
     padding: 0 14px;
     font-weight: 700;
     letter-spacing: 0.03em;
   }
-  .bpm-top-bar #bpmInput {
+  .bpm-bar-left #bpmInput {
     height: 36px;
     width: 72px;
     padding: 0 6px;
@@ -755,13 +806,13 @@
     background: #070b14;
     border-color: rgba(6, 182, 212, 0.35);
   }
-  .bpm-top-bar #btnBpmHalf,
-  .bpm-top-bar #btnBpmDouble {
+  .bpm-bar-left #btnBpmHalf,
+  .bpm-bar-left #btnBpmDouble {
     padding: 0 10px;
     min-width: 38px;
     font-weight: 700;
   }
-  .bpm-top-bar #autoBarsSel {
+  .bpm-bar-left #autoBarsSel {
     width: 88px;
     padding: 0 8px;
     font-size: 13px;
@@ -801,15 +852,151 @@
     text-align: right;
     white-space: nowrap;
   }
+  .pv-monitor-box {
+    flex: 0 0 auto;
+    width: 176px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: #070b14;
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    border-radius: 6px;
+    padding: 4px;
+    align-self: center;
+  }
+  .pv-monitor-box.size-s { width: 176px; }
+  .pv-monitor-box.size-m { width: 240px; }
+  .pv-monitor-box.size-off {
+    width: auto;
+    padding: 4px 6px;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+  }
+  .pv-monitor-box.size-off .pv-viewport,
+  .pv-monitor-box.size-off .pv-micro-bar { display: none; }
+  .pv-off-bar {
+    display: none;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    color: #94a3b8;
+    white-space: nowrap;
+  }
+  .pv-monitor-box.size-off .pv-off-bar { display: inline-flex; }
+  .pv-viewport {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #02040a;
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+  }
+  #pvGlCanvas, #pv2dCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: none;
+  }
+  #pvGlCanvas.is-active, #pv2dCanvas.is-active { display: block; }
+  .pv-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: #475569;
+    letter-spacing: 0.08em;
+    pointer-events: none;
+  }
+  .pv-top-overlay {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    right: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 3px;
+    pointer-events: none;
+  }
+  .pv-title-badge {
+    background: rgba(6, 8, 14, 0.84);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 3px;
+    padding: 1px 4px;
+    font-size: 9px;
+    font-family: monospace;
+    color: #e2e8f0;
+    max-width: 62%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pv-size-seg {
+    display: inline-flex;
+    gap: 2px;
+    pointer-events: auto;
+    flex-shrink: 0;
+  }
+  .pv-size-seg button {
+    height: 16px;
+    min-height: 16px;
+    padding: 0 4px;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 14px;
+    border-radius: 3px;
+    background: rgba(15, 23, 42, 0.88);
+    color: #94a3b8;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+  }
+  .pv-size-seg button.active {
+    background: rgba(0, 229, 255, 0.22);
+    color: #67e8f9;
+    border-color: var(--cyan);
+  }
+  .pv-micro-bar {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  .pv-micro-bar select {
+    height: 20px;
+    min-height: 20px;
+    font-size: 9.5px;
+    padding: 0 2px;
+    background: #0f172a;
+    border-radius: 4px;
+    min-width: 0;
+    flex: 1 1 0;
+  }
+  .pv-micro-bar button.pv-act {
+    height: 20px;
+    min-height: 20px;
+    padding: 0 4px;
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 18px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
   @media (max-width: 1180px) {
-    .bpm-top-bar button,
-    .bpm-top-bar select,
-    .bpm-top-bar #bpmInput {
+    .bpm-bar-left button,
+    .bpm-bar-left select,
+    .bpm-bar-left #bpmInput {
       height: 34px;
       min-height: 34px;
       font-size: 12.5px;
     }
-    .bpm-top-bar #bpmInput { width: 64px; font-size: 15.5px; }
+    .bpm-bar-left #bpmInput { width: 64px; font-size: 15.5px; }
     .bpm-sep { display: none; }
   }
 
@@ -3164,37 +3351,84 @@
 
   <!-- CENTER COLUMN: BPM Bar + Live Stage + 8-Column Scene Launcher + Composite Mixer -->
   <section class="col col-center">
-    <!-- BPM + Audio FFT + Auto VJ (Monitor Top Bar) -->
+    <!-- BPM + Audio FFT + Auto VJ (Left) & Lightweight PV Monitor (Right) -->
     <div class="bpm-top-bar" id="bpmTopBar" aria-label="BPM・Audio FFT・Auto-VJ">
-      <div class="bpm-top-row">
-        <div class="bpm-controls">
-          <button id="btnTapBpm" class="ok">TAP BPM</button>
-          <input id="bpmInput" type="number" min="60" max="220" value="138" aria-label="BPM">
-          <button id="btnBpmHalf">÷2</button>
-          <button id="btnBpmDouble">×2</button>
-          <span class="bpm-sep" aria-hidden="true"></span>
-          <button id="btnMicAudio" aria-pressed="false"><span class="ui-ico" aria-hidden="true">🎙</span>Mic</button>
-          <button id="btnSysAudio" aria-pressed="false"><span class="ui-ico" aria-hidden="true">🔊</span>System</button>
-          <button id="btnPulseSim" class="active" aria-pressed="true"><span class="ui-ico" aria-hidden="true">💓</span>Sim</button>
-          <span class="bpm-sep" aria-hidden="true"></span>
-          <button id="btnAutoVj" aria-pressed="false">▶ Auto OFF</button>
-          <select id="autoBarsSel" aria-label="Auto VJ Bar Interval">
-            <option value="4">4 Bar</option>
-            <option value="8">8 Bar</option>
-            <option value="16" selected>16 Bar</option>
-            <option value="32">32 Bar</option>
-          </select>
+      <div class="bpm-bar-left">
+        <div class="bpm-top-row">
+          <div class="bpm-controls">
+            <button id="btnTapBpm" class="ok">TAP BPM</button>
+            <input id="bpmInput" type="number" min="60" max="220" value="138" aria-label="BPM">
+            <button id="btnBpmHalf">÷2</button>
+            <button id="btnBpmDouble">×2</button>
+            <span class="bpm-sep" aria-hidden="true"></span>
+            <button id="btnMicAudio" aria-pressed="false"><span class="ui-ico" aria-hidden="true">🎙</span>Mic</button>
+            <button id="btnSysAudio" aria-pressed="false"><span class="ui-ico" aria-hidden="true">🔊</span>System</button>
+            <button id="btnPulseSim" class="active" aria-pressed="true"><span class="ui-ico" aria-hidden="true">💓</span>Sim</button>
+            <span class="bpm-sep" aria-hidden="true"></span>
+            <button id="btnAutoVj" aria-pressed="false">▶ Auto OFF</button>
+            <select id="autoBarsSel" aria-label="Auto VJ Bar Interval">
+              <option value="4">4 Bar</option>
+              <option value="8">8 Bar</option>
+              <option value="16" selected>16 Bar</option>
+              <option value="32">32 Bar</option>
+            </select>
+          </div>
+          <div class="beat-leds" aria-label="4拍ビートインジケーター">
+            <span class="led" id="led0"></span><span class="led" id="led1"></span>
+            <span class="led" id="led2"></span><span class="led" id="led3"></span>
+          </div>
         </div>
-        <div class="beat-leds" aria-label="4拍ビートインジケーター">
-          <span class="led" id="led0"></span><span class="led" id="led1"></span>
-          <span class="led" id="led2"></span><span class="led" id="led3"></span>
+        <div class="bpm-fft-row">
+          <div class="fft-group"><span class="fft-label">BASS</span><div class="meter-bar"><div class="meter-fill" id="mBass"></div></div></div>
+          <div class="fft-group"><span class="fft-label">MID</span><div class="meter-bar"><div class="meter-fill" id="mMid"></div></div></div>
+          <div class="fft-group"><span class="fft-label">HIGH</span><div class="meter-bar"><div class="meter-fill" id="mHigh"></div></div></div>
+          <span id="autoCountdown"></span>
         </div>
       </div>
-      <div class="bpm-fft-row">
-        <div class="fft-group"><span class="fft-label">BASS</span><div class="meter-bar"><div class="meter-fill" id="mBass"></div></div></div>
-        <div class="fft-group"><span class="fft-label">MID</span><div class="meter-bar"><div class="meter-fill" id="mMid"></div></div></div>
-        <div class="fft-group"><span class="fft-label">HIGH</span><div class="meter-bar"><div class="meter-fill" id="mHigh"></div></div></div>
-        <span id="autoCountdown"></span>
+
+      <!-- Lightweight PV Monitor -->
+      <div class="pv-monitor-box size-s" id="pvMonitorBox" aria-label="PVプレビューモニター">
+        <div class="pv-off-bar">
+          <span>PV: OFF</span>
+          <div class="pv-size-seg" role="group" aria-label="PVサイズ">
+            <button type="button" data-pv-size="S">S</button>
+            <button type="button" data-pv-size="M">M</button>
+          </div>
+        </div>
+        <div class="pv-viewport" id="pvViewport">
+          <canvas id="pvGlCanvas"></canvas>
+          <canvas id="pv2dCanvas"></canvas>
+          <div class="pv-empty" id="pvEmptyLabel">PV EMPTY</div>
+          <div class="pv-top-overlay">
+            <span class="pv-title-badge" id="pvTitleBadge">PV: -</span>
+            <div class="pv-size-seg" role="group" aria-label="PVサイズ">
+              <button type="button" data-pv-size="S" class="active">S</button>
+              <button type="button" data-pv-size="M">M</button>
+              <button type="button" data-pv-size="OFF">OFF</button>
+            </div>
+          </div>
+        </div>
+        <div class="pv-micro-bar" id="pvMicroBar">
+          <select id="pvFpsSel" title="PV FPS上限" aria-label="PV FPS上限">
+            <option value="0">OFF</option>
+            <option value="5">5fps</option>
+            <option value="10">10fps</option>
+            <option value="15" selected>15fps</option>
+            <option value="24">24fps</option>
+            <option value="30">30fps</option>
+            <option value="60">60fps</option>
+          </select>
+          <select id="pvScaleSel" title="PV Shader解像度スケール" aria-label="PV Shader解像度スケール">
+            <option value="0.25">0.25x</option>
+            <option value="0.5" selected>0.5x</option>
+            <option value="0.75">0.75x</option>
+            <option value="1">1.0x</option>
+          </select>
+          <button type="button" class="sm cyan pv-act" id="btnPvPromoteA" title="PV素材を Deck A へ送出">→A</button>
+          <button type="button" class="sm mag pv-act" id="btnPvPromoteB" title="PV素材を Deck B へ送出">→B</button>
+          <button type="button" class="sm amber pv-act" id="btnPvPromoteFL" title="PV素材を FL (Front Layer) へ送出">→FL</button>
+          <button type="button" class="sm pv-act" id="btnPvClear" title="PVをクリア">✕</button>
+        </div>
       </div>
     </div>
 
@@ -3203,7 +3437,7 @@
       <canvas id="setTransitionCanvas" class="stage-transition-overlay" aria-hidden="true"></canvas>
       <div id="setDipOverlay" class="stage-dip-overlay" aria-hidden="true"></div>
       <div class="stage-overlay">
-        <div class="stage-badge" id="activeBadge">A: - | B: - | FX: OFF</div>
+        <div class="stage-badge" id="activeBadge">A: - | B: - | FL: OFF</div>
         <div class="stage-badge" id="fpsBadge">60 FPS</div>
       </div>
     </div>
@@ -3262,11 +3496,11 @@
       <!-- Composite Shader Mixer -->
       <div class="card-box">
         <h3>
-          <span>🔀 複合シェーダー・ミキサー (Deck A + Deck B + FX)</span>
+          <span>🔀 複合シェーダー・ミキサー (Deck A + Deck B + FL)</span>
           <div class="row">
             <button id="btnSwapAB" class="sm">⇄ Swap</button>
             <button id="btnClearB" class="sm">✕ B</button>
-            <button id="btnClearFx" class="sm">✕ FX</button>
+            <button id="btnClearFx" class="sm" title="FL: Front Layer（手前レイヤー）をクリア">✕ FL</button>
           </div>
         </h3>
         <div class="row">
@@ -3329,8 +3563,8 @@
             <input type="range" class="tp-range" id="spdB" min="0" max="3" step="0.05" value="1">
           </div>
           <div class="text-param-row compact master-param-row accent-fx">
-            <span class="tp-label" title="ダブルクリックでデフォルト値 (0.00) に戻す">FX Dry/Wet</span>
-            <input type="text" inputmode="decimal" class="tp-num" id="fxMixVal" value="0.65" aria-label="FX Dry/Wet">
+            <span class="tp-label" title="FL: Front Layer（手前レイヤー）Dry/Wet（ダブルクリックでデフォルト値 0.00 に戻す）">FL Dry/Wet</span>
+            <input type="text" inputmode="decimal" class="tp-num" id="fxMixVal" value="0.65" aria-label="FL Dry/Wet">
             <input type="range" class="tp-range" id="fxMix" min="0" max="1" step="0.01" value="0.65">
           </div>
           <div class="text-param-row compact master-param-row accent-fx">
@@ -3443,13 +3677,22 @@
           <button type="button" class="sm active" data-mode="hold" title="固定 (自動切替なし)">HOLD</button>
           <button type="button" class="sm" data-mode="seq" title="登録順に自動切替">SEQ</button>
           <button type="button" class="sm" data-mode="rnd" title="ランダムに自動切替">RND</button>
+          <button type="button" class="sm" data-mode="list" title="LRC / YouTubeチャプター形式でタイムスタンプ再生">LIST</button>
         </div>
-        <select id="textAutoBeatsSel" aria-label="TEXT切替間隔">
+        <select id="textAutoBeatsSel" aria-label="TEXT切替間隔" title="1サイクルのBeat数">
           <option value="4">4 Beat</option>
           <option value="8">8 Beat</option>
           <option value="16" selected>16 Beat</option>
           <option value="32">32 Beat</option>
           <option value="64">64 Beat</option>
+        </select>
+        <select id="textAutoBlankSel" aria-label="TEXT休止タイミング" title="サイクル後半の非表示（休止）Beat数">
+          <option value="0" selected>休止: 0b</option>
+          <option value="2">休止: 2b</option>
+          <option value="4">休止: 4b</option>
+          <option value="8">休止: 8b</option>
+          <option value="16">休止: 16b</option>
+          <option value="32">休止: 32b</option>
         </select>
         <select id="textAutoTargetSel" aria-label="TEXT切替対象">
           <option value="style">Style</option>
@@ -3457,6 +3700,20 @@
           <option value="both" selected>Both</option>
         </select>
         <span class="layer-auto-badge" id="textAutoBadge">HOLD</span>
+      </div>
+      <div class="layer-list-panel" id="textListPanel" aria-label="TEXT タイムスタンプリスト">
+        <div class="layer-list-ctrl">
+          <button type="button" class="sm ok" id="btnTextListPlay">▶ Start</button>
+          <button type="button" class="sm" id="btnTextListReset" title="先頭へリセット">↺</button>
+          <span class="layer-list-time" id="textListTime">00:00.0</span>
+          <select id="textListSyncSel" aria-label="TEXTリスト同期元" title="タイムスタンプ同期元">
+            <option value="manual">手動タイマー</option>
+            <option value="deckA">Deck A 動画</option>
+            <option value="deckB">Deck B 動画</option>
+          </select>
+          <span class="layer-list-cues" id="textListCueCount">0 cues</span>
+        </div>
+        <textarea class="layer-list-textarea" id="textListInput" rows="4" placeholder="[00:00.00] 幽玄 / YUGEN&#10;[00:12.50] AWAKEN&#10;[00:20.00] OFF&#10;または 0:00 Intro / 1:15 DROP!"></textarea>
       </div>
       <textarea id="txtInput" rows="2" placeholder="日本語・英語テキスト入力">幽玄
 YUGEN</textarea>
@@ -3540,15 +3797,38 @@ YUGEN</textarea>
             <button type="button" class="sm active" data-mode="hold" title="固定 (自動切替なし)">HOLD</button>
             <button type="button" class="sm" data-mode="seq" title="登録順に自動切替">SEQ</button>
             <button type="button" class="sm" data-mode="rnd" title="ランダムに自動切替">RND</button>
+            <button type="button" class="sm" data-mode="list" title="LRC / YouTubeチャプター形式でタイムスタンプ再生">LIST</button>
           </div>
-          <select id="logoAutoBeatsSel" aria-label="LOGO切替間隔">
+          <select id="logoAutoBeatsSel" aria-label="LOGO切替間隔" title="1サイクルのBeat数">
             <option value="4">4 Beat</option>
             <option value="8">8 Beat</option>
             <option value="16" selected>16 Beat</option>
             <option value="32">32 Beat</option>
             <option value="64">64 Beat</option>
           </select>
+          <select id="logoAutoBlankSel" aria-label="LOGO休止タイミング" title="サイクル後半の非表示（休止）Beat数">
+            <option value="0" selected>休止: 0b</option>
+            <option value="2">休止: 2b</option>
+            <option value="4">休止: 4b</option>
+            <option value="8">休止: 8b</option>
+            <option value="16">休止: 16b</option>
+            <option value="32">休止: 32b</option>
+          </select>
           <span class="layer-auto-badge" id="logoAutoBadge">HOLD</span>
+        </div>
+        <div class="layer-list-panel" id="logoListPanel" aria-label="LOGO タイムスタンプリスト" style="margin-bottom:6px;">
+          <div class="layer-list-ctrl">
+            <button type="button" class="sm ok" id="btnLogoListPlay">▶ Start</button>
+            <button type="button" class="sm" id="btnLogoListReset" title="先頭へリセット">↺</button>
+            <span class="layer-list-time" id="logoListTime">00:00.0</span>
+            <select id="logoListSyncSel" aria-label="LOGOリスト同期元" title="タイムスタンプ同期元">
+              <option value="manual">手動タイマー</option>
+              <option value="deckA">Deck A 動画</option>
+              <option value="deckB">Deck B 動画</option>
+            </select>
+            <span class="layer-list-cues" id="logoListCueCount">0 cues</span>
+          </div>
+          <textarea class="layer-list-textarea" id="logoListInput" rows="4" placeholder="[00:00.00] 1&#10;[00:15.00] OFF&#10;[00:25.00] 2&#10;番号(1..n)・ロゴ名・OFF/- に対応"></textarea>
         </div>
         <div class="logo-lib-wrap">
           <div class="logo-lib-bar">
@@ -3636,7 +3916,7 @@ YUGEN</textarea>
             <div class="media-actions">
               <button type="button" class="route-btn" data-viz-route="A" data-viz-mode="viz-radial">→ A</button>
               <button type="button" class="route-btn" data-viz-route="B" data-viz-mode="viz-radial">→ B</button>
-              <button type="button" class="route-btn" data-viz-route="OVERLAY" data-viz-mode="viz-radial">L3 / FX</button>
+              <button type="button" class="route-btn" data-viz-route="OVERLAY" data-viz-mode="viz-radial" title="FL: Front Layer（手前レイヤー）">L3 / FL</button>
             </div>
           </div>
           <div class="viz-card" data-viz-card="viz-bars">
@@ -3647,7 +3927,7 @@ YUGEN</textarea>
             <div class="media-actions">
               <button type="button" class="route-btn" data-viz-route="A" data-viz-mode="viz-bars">→ A</button>
               <button type="button" class="route-btn" data-viz-route="B" data-viz-mode="viz-bars">→ B</button>
-              <button type="button" class="route-btn" data-viz-route="OVERLAY" data-viz-mode="viz-bars">L3 / FX</button>
+              <button type="button" class="route-btn" data-viz-route="OVERLAY" data-viz-mode="viz-bars" title="FL: Front Layer（手前レイヤー）">L3 / FL</button>
             </div>
           </div>
           <div class="viz-card" data-viz-card="viz-scope">
@@ -3658,7 +3938,7 @@ YUGEN</textarea>
             <div class="media-actions">
               <button type="button" class="route-btn" data-viz-route="A" data-viz-mode="viz-scope">→ A</button>
               <button type="button" class="route-btn" data-viz-route="B" data-viz-mode="viz-scope">→ B</button>
-              <button type="button" class="route-btn" data-viz-route="OVERLAY" data-viz-mode="viz-scope">L3 / FX</button>
+              <button type="button" class="route-btn" data-viz-route="OVERLAY" data-viz-mode="viz-scope" title="FL: Front Layer（手前レイヤー）">L3 / FL</button>
             </div>
           </div>
           <div class="viz-card" data-viz-card="viz-radar">
@@ -3669,7 +3949,7 @@ YUGEN</textarea>
             <div class="media-actions">
               <button type="button" class="route-btn" data-viz-route="A" data-viz-mode="viz-radar">→ A</button>
               <button type="button" class="route-btn" data-viz-route="B" data-viz-mode="viz-radar">→ B</button>
-              <button type="button" class="route-btn" data-viz-route="OVERLAY" data-viz-mode="viz-radar">L3 / FX</button>
+              <button type="button" class="route-btn" data-viz-route="OVERLAY" data-viz-mode="viz-radar" title="FL: Front Layer（手前レイヤー）">L3 / FL</button>
             </div>
           </div>
         </div>
@@ -6209,13 +6489,14 @@ YUGEN</textarea>
 
       const actions = document.createElement('div');
       actions.className = 'sh-actions';
-      [['A', '→ A', 'cyan'], ['B', '→ B', 'mag'], ['OVERLAY', '→ FX', 'amber']].forEach(([slot, label, colorCls]) => {
+      [['A', 'A', 'cyan', 'Deck A へ送出'], ['B', 'B', 'mag', 'Deck B へ送出'], ['OVERLAY', 'FL', 'amber', 'FL: Front Layer（手前レイヤー）へ送出']].forEach(([slot, label, colorCls, ttl]) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = `sm ${colorCls}`;
         b.dataset.mediaRoute = slot;
         b.dataset.srcId = entry.id;
         b.textContent = label;
+        b.title = ttl;
         b.onclick = (e) => {
           e.stopPropagation();
           if (entry.kind === 'cam') routeWebcamToSlot(entry.dev, slot);
@@ -6224,6 +6505,16 @@ YUGEN</textarea>
         };
         actions.appendChild(b);
       });
+      const pvBtn = document.createElement('button');
+      pvBtn.type = 'button';
+      pvBtn.className = 'sm pv-btn';
+      pvBtn.textContent = 'PV';
+      pvBtn.title = 'PVモニターで事前確認（本番出力には影響しません）';
+      pvBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (typeof sendMediaToPv === 'function') sendMediaToPv(entry, item);
+      };
+      actions.appendChild(pvBtn);
       const menuBtn = document.createElement('button');
       menuBtn.type = 'button';
       menuBtn.className = 'sm sh-menu-btn';
@@ -6948,19 +7239,29 @@ YUGEN</textarea>
 
       const deckBtns = document.createElement('div');
       deckBtns.className = 'pl-deck-btns';
-      [['A', '→ A', 'cyan'], ['B', '→ B', 'mag'], ['FX', '→ FX', 'amber']].forEach(([slot, label, cCls]) => {
+      [['A', 'A', 'cyan', 'Deck A で再生開始'], ['B', 'B', 'mag', 'Deck B で再生開始'], ['FX', 'FL', 'amber', 'FL: Front Layer（手前レイヤー）で再生開始']].forEach(([slot, label, cCls, ttl]) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = `sm ${cCls}`;
         if (isActivePl && pb.slot === slot) b.classList.add('active');
         b.textContent = label;
-        b.title = `${pl.name} を Deck ${slot} で再生開始`;
+        b.title = `${pl.name} を ${ttl}`;
         b.onclick = (e) => {
           e.stopPropagation();
           startPlaylistPlayback(pl.id, slot, 0);
         };
         deckBtns.appendChild(b);
       });
+      const plPvBtn = document.createElement('button');
+      plPvBtn.type = 'button';
+      plPvBtn.className = 'sm pv-btn';
+      plPvBtn.textContent = 'PV';
+      plPvBtn.title = `${pl.name} の先頭アイテムをPVモニターで確認`;
+      plPvBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (typeof sendPlaylistToPv === 'function') sendPlaylistToPv(pl);
+      };
+      deckBtns.appendChild(plPvBtn);
 
       const crudBtns = document.createElement('div');
       crudBtns.className = 'pl-crud-btns';
@@ -7229,7 +7530,8 @@ YUGEN</textarea>
       if (isMed) {
         badge.textContent = it.mediaKind === 'cam' ? 'CAM' : (it.mediaKind === 'screen' ? 'SCR' : (it.mediaKind === 'image' ? 'IMG' : 'VID'));
       } else {
-        badge.textContent = it.layer === 'FX' ? 'FX' : (it.layer ? `L${it.layer}` : 'SHD');
+        badge.textContent = it.layer === 'FX' ? 'FL' : (it.layer ? `L${it.layer}` : 'SHD');
+        if (it.layer === 'FX') badge.title = 'FL: Front Layer（手前レイヤー）';
       }
 
       const name = document.createElement('span');
@@ -7243,8 +7545,8 @@ YUGEN</textarea>
       pill.className = `pl-timing-pill${hasCustomTiming ? ' is-custom' : ''}`;
       pill.textContent = hasCustomTiming
         ? `${it.timingValue}${it.timingMode === 'sec' ? 's' : 'b'}`
-        : `継承`;
-      pill.title = 'クリックで個別タイミング設定 (空欄で継承)';
+        : `リスト`;
+      pill.title = hasCustomTiming ? 'クリックで個別タイミング設定 (空欄でリスト設定に従う)' : 'プレイリスト共通設定に従う';
       pill.onclick = (e) => {
         e.stopPropagation();
         plInlineTimingUid = plInlineTimingUid === it.uid ? null : it.uid;
@@ -7282,14 +7584,14 @@ YUGEN</textarea>
         ed.onclick = (e) => e.stopPropagation();
         ed.innerHTML = `
           <span style="color:var(--muted);">個別:</span>
-          <select class="pl-it-mode" style="width:66px;">
-            <option value="">継承</option>
+          <select class="pl-it-mode" style="width:82px;">
+            <option value="">リスト設定</option>
             <option value="beat">Beat</option>
             <option value="sec">秒</option>
           </select>
           <input type="number" class="pl-it-val" min="1" max="3600" placeholder="${pl.timingValue}" style="width:52px;" />
           <button type="button" class="sm ok pl-it-save">適用</button>
-          <button type="button" class="sm pl-it-clear">継承に戻す</button>
+          <button type="button" class="sm pl-it-clear">リスト設定に戻す</button>
         `;
         const mSel = ed.querySelector('.pl-it-mode');
         const vIn = ed.querySelector('.pl-it-val');
@@ -9576,8 +9878,9 @@ YUGEN</textarea>
               <button class="sm sh-menu-btn ${isFav ? 'amber' : ''}" data-act="menu" aria-label="素材メニュー (お気に入り / 書き出し)" title="${isFav ? '★お気に入り済 · メニュー (お気に入り / Export)' : 'メニュー (お気に入り / Export)'}">${isFav ? '★⋮' : '⋮'}</button>
             </div>
             <div class="sh-actions">
-              ${!it.fx ? `<button class="sm cyan" data-act="A">→ A</button><button class="sm mag" data-act="B">→ B</button>` : ''}
-              <button class="sm amber" data-act="FX">→ FX</button>
+              ${!it.fx ? `<button class="sm cyan" data-act="A" title="Deck A へ送出">A</button><button class="sm mag" data-act="B" title="Deck B へ送出">B</button>` : ''}
+              <button class="sm amber" data-act="FX" title="FL: Front Layer（手前レイヤー）へ送出">FL</button>
+              <button class="sm pv-btn" data-act="PV" title="PVモニターで事前確認">PV</button>
             </div>
           </div>
         </div>
@@ -9623,6 +9926,8 @@ YUGEN</textarea>
             } else if (typeof runOfflineVideoExport === 'function') {
               runOfflineVideoExport({ targetMode: 'asset', item: it, label: it.id });
             }
+          } else if (act === 'PV') {
+            if (typeof sendShaderToPv === 'function') sendShaderToPv(it);
           } else {
             assignSlot(act, it);
           }
@@ -9731,8 +10036,8 @@ YUGEN</textarea>
     const fx = fullFx.slice(0, 14);
     const ov = fullOv ? ` | OV: ${fullOv.slice(0, 14)}` : '';
     const activeBadgeEl = document.getElementById('activeBadge');
-    activeBadgeEl.textContent = `A: ${a} | B: ${b} | FX: ${fx}${ov}`;
-    activeBadgeEl.title = `A: ${fullA} | B: ${fullB} | FX: ${fullFx}${fullOv ? ` | OV: ${fullOv}` : ''}`;
+    activeBadgeEl.textContent = `A: ${a} | B: ${b} | FL: ${fx}${ov}`;
+    activeBadgeEl.title = `A: ${fullA} | B: ${fullB} | FL: ${fullFx}${fullOv ? ` | OV: ${fullOv}` : ''}`;
     if (typeof syncMediaRouteButtons === 'function') syncMediaRouteButtons();
     if (typeof syncVizRouteButtons === 'function') syncVizRouteButtons();
   }
@@ -9784,7 +10089,7 @@ YUGEN</textarea>
     const card = document.getElementById('deckParamCard' + slotName);
     if (!card) return;
     const s = engine.slots[slotName];
-    const slotLabel = slotName === 'FX' ? 'FX SLOT' : `DECK ${slotName}`;
+    const slotLabel = slotName === 'FX' ? 'FL SLOT' : `DECK ${slotName}`;
     const displayName = getSlotDisplayName(s);
     const uniformCount = (s.params || []).length;
     const badgeText = s.mediaType
@@ -12063,9 +12368,11 @@ YUGEN</textarea>
 
   const STORAGE_TEXT_AUTO = 'kiwami_vj_deck_text_auto_v1';
   const STORAGE_LOGO_AUTO = 'kiwami_vj_deck_logo_auto_v1';
-  const VALID_AUTO_MODES = ['hold', 'seq', 'rnd'];
+  const VALID_AUTO_MODES = ['hold', 'seq', 'rnd', 'list'];
   const VALID_AUTO_BEATS = [4, 8, 16, 32, 64];
+  const VALID_AUTO_BLANKS = [0, 2, 4, 8, 16, 32];
   const VALID_TEXT_TARGETS = ['style', 'tag', 'both'];
+  const VALID_LIST_SYNCS = ['manual', 'deckA', 'deckB'];
 
   function loadLayerAutoState(storageKey, defaults, hasTarget = false) {
     try {
@@ -12073,7 +12380,10 @@ YUGEN</textarea>
       if (!raw || typeof raw !== 'object') return { ...defaults };
       const mode = VALID_AUTO_MODES.includes(raw.mode) ? raw.mode : defaults.mode;
       const beats = VALID_AUTO_BEATS.includes(Number(raw.beats)) ? Number(raw.beats) : defaults.beats;
-      const out = { mode, beats };
+      const blankBeats = VALID_AUTO_BLANKS.includes(Number(raw.blankBeats)) ? Number(raw.blankBeats) : defaults.blankBeats;
+      const listSync = VALID_LIST_SYNCS.includes(raw.listSync) ? raw.listSync : defaults.listSync;
+      const listText = typeof raw.listText === 'string' ? raw.listText : defaults.listText;
+      const out = { mode, beats, blankBeats, listSync, listText };
       if (hasTarget) {
         out.target = VALID_TEXT_TARGETS.includes(raw.target) ? raw.target : defaults.target;
       }
@@ -12087,12 +12397,79 @@ YUGEN</textarea>
     try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch (e) {}
   }
 
-  const textAutoState = loadLayerAutoState(STORAGE_TEXT_AUTO, { mode: 'hold', beats: 16, target: 'both' }, true);
-  const logoAutoState = loadLayerAutoState(STORAGE_LOGO_AUTO, { mode: 'hold', beats: 16 }, false);
+  const textAutoState = loadLayerAutoState(STORAGE_TEXT_AUTO, { mode: 'hold', beats: 16, blankBeats: 0, target: 'both', listSync: 'manual', listText: '' }, true);
+  const logoAutoState = loadLayerAutoState(STORAGE_LOGO_AUTO, { mode: 'hold', beats: 16, blankBeats: 0, listSync: 'manual', listText: '' }, false);
   let textAutoLastBeat = -1;
   let logoAutoLastBeat = -1;
   let textAutoBadgeLast = '';
   let logoAutoBadgeLast = '';
+
+  function parseTimestampCueList(rawText) {
+    const lines = String(rawText || '').split(/\r?\n/);
+    const cues = [];
+    const lrcRe = /\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+    const ytRe = /^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?(?:\s+[-–—|]?\s*|\s*$)(.*)$/;
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) continue;
+
+      lrcRe.lastIndex = 0;
+      const lrcMatches = [...line.matchAll(lrcRe)];
+      if (lrcMatches.length > 0) {
+        const text = line.replace(lrcRe, '').trim();
+        const isOff = !text || /^(off|-)$/i.test(text);
+        for (const m of lrcMatches) {
+          const mm = parseInt(m[1], 10);
+          const ss = parseInt(m[2], 10);
+          const msStr = (m[3] || '0').padEnd(3, '0').slice(0, 3);
+          const tSec = mm * 60 + ss + parseInt(msStr, 10) / 1000;
+          cues.push({ timeSec: tSec, text, isOff });
+        }
+        continue;
+      }
+
+      const ym = line.match(ytRe);
+      if (ym) {
+        const hh = ym[1] !== undefined ? parseInt(ym[1], 10) : 0;
+        const mm = parseInt(ym[2], 10);
+        const ss = parseInt(ym[3], 10);
+        const msStr = (ym[4] || '0').padEnd(3, '0').slice(0, 3);
+        const tSec = hh * 3600 + mm * 60 + ss + parseInt(msStr, 10) / 1000;
+        const text = (ym[5] || '').trim();
+        const isOff = !text || /^(off|-)$/i.test(text);
+        cues.push({ timeSec: tSec, text, isOff });
+      }
+    }
+    cues.sort((a, b) => a.timeSec - b.timeSec);
+    return cues;
+  }
+
+  function formatListClock(sec) {
+    const s = Math.max(0, Number(sec) || 0);
+    const mm = Math.floor(s / 60);
+    const rem = s - mm * 60;
+    const ss = Math.floor(rem);
+    const tenths = Math.floor((rem - ss) * 10);
+    return `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}.${tenths}`;
+  }
+
+  const textListPlayer = {
+    cues: parseTimestampCueList(textAutoState.listText),
+    playing: false,
+    elapsedSec: 0,
+    lastNow: 0,
+    activeCueIdx: -1,
+    lastClockStr: '',
+  };
+  const logoListPlayer = {
+    cues: parseTimestampCueList(logoAutoState.listText),
+    playing: false,
+    elapsedSec: 0,
+    lastNow: 0,
+    activeCueIdx: -1,
+    lastClockStr: '',
+  };
 
   function syncTextAutoUI() {
     const bar = document.getElementById('textAutoBar');
@@ -12104,14 +12481,39 @@ YUGEN</textarea>
       });
     }
     const beatsSel = document.getElementById('textAutoBeatsSel');
-    if (beatsSel) beatsSel.value = String(textAutoState.beats);
+    if (beatsSel) {
+      beatsSel.value = String(textAutoState.beats);
+      beatsSel.style.display = textAutoState.mode === 'list' ? 'none' : '';
+    }
+    const blankSel = document.getElementById('textAutoBlankSel');
+    if (blankSel) {
+      blankSel.value = String(textAutoState.blankBeats);
+      blankSel.style.display = textAutoState.mode === 'list' ? 'none' : '';
+    }
     const targetSel = document.getElementById('textAutoTargetSel');
-    if (targetSel) targetSel.value = textAutoState.target;
+    if (targetSel) {
+      targetSel.value = textAutoState.target;
+      targetSel.style.display = textAutoState.mode === 'list' ? 'none' : '';
+    }
+    const listPanel = document.getElementById('textListPanel');
+    if (listPanel) listPanel.classList.toggle('is-open', textAutoState.mode === 'list');
+    const listSyncSel = document.getElementById('textListSyncSel');
+    if (listSyncSel) listSyncSel.value = textAutoState.listSync;
+    const listInput = document.getElementById('textListInput');
+    if (listInput && listInput.value !== textAutoState.listText) listInput.value = textAutoState.listText;
+    const cueCountEl = document.getElementById('textListCueCount');
+    if (cueCountEl) cueCountEl.textContent = `${textListPlayer.cues.length} cues`;
+    const playBtn = document.getElementById('btnTextListPlay');
+    if (playBtn) playBtn.textContent = textListPlayer.playing ? '⏸ Pause' : '▶ Start';
+
     const badge = document.getElementById('textAutoBadge');
     if (badge) {
-      const txt = textAutoState.mode === 'hold' ? 'HOLD' : `${textAutoState.beats}b`;
+      const txt = textAutoState.mode === 'list'
+        ? (textListPlayer.playing ? 'LIST ▶' : 'LIST')
+        : (textAutoState.mode === 'hold' && textAutoState.blankBeats === 0 ? 'HOLD' : `${textAutoState.beats}b`);
       badge.textContent = txt;
-      badge.classList.toggle('is-live', textAutoState.mode !== 'hold');
+      badge.classList.toggle('is-live', textAutoState.mode !== 'hold' || textAutoState.blankBeats > 0);
+      badge.classList.remove('is-blank');
       textAutoBadgeLast = txt;
     }
   }
@@ -12126,12 +12528,34 @@ YUGEN</textarea>
       });
     }
     const beatsSel = document.getElementById('logoAutoBeatsSel');
-    if (beatsSel) beatsSel.value = String(logoAutoState.beats);
+    if (beatsSel) {
+      beatsSel.value = String(logoAutoState.beats);
+      beatsSel.style.display = logoAutoState.mode === 'list' ? 'none' : '';
+    }
+    const blankSel = document.getElementById('logoAutoBlankSel');
+    if (blankSel) {
+      blankSel.value = String(logoAutoState.blankBeats);
+      blankSel.style.display = logoAutoState.mode === 'list' ? 'none' : '';
+    }
+    const listPanel = document.getElementById('logoListPanel');
+    if (listPanel) listPanel.classList.toggle('is-open', logoAutoState.mode === 'list');
+    const listSyncSel = document.getElementById('logoListSyncSel');
+    if (listSyncSel) listSyncSel.value = logoAutoState.listSync;
+    const listInput = document.getElementById('logoListInput');
+    if (listInput && listInput.value !== logoAutoState.listText) listInput.value = logoAutoState.listText;
+    const cueCountEl = document.getElementById('logoListCueCount');
+    if (cueCountEl) cueCountEl.textContent = `${logoListPlayer.cues.length} cues`;
+    const playBtn = document.getElementById('btnLogoListPlay');
+    if (playBtn) playBtn.textContent = logoListPlayer.playing ? '⏸ Pause' : '▶ Start';
+
     const badge = document.getElementById('logoAutoBadge');
     if (badge) {
-      const txt = logoAutoState.mode === 'hold' ? 'HOLD' : `${logoAutoState.beats}b`;
+      const txt = logoAutoState.mode === 'list'
+        ? (logoListPlayer.playing ? 'LIST ▶' : 'LIST')
+        : (logoAutoState.mode === 'hold' && logoAutoState.blankBeats === 0 ? 'HOLD' : `${logoAutoState.beats}b`);
       badge.textContent = txt;
-      badge.classList.toggle('is-live', logoAutoState.mode !== 'hold');
+      badge.classList.toggle('is-live', logoAutoState.mode !== 'hold' || logoAutoState.blankBeats > 0);
+      badge.classList.remove('is-blank');
       logoAutoBadgeLast = txt;
     }
   }
@@ -12207,30 +12631,179 @@ YUGEN</textarea>
   }
 
   function tickTextLogoAutoPlay(beatIdx) {
-    if (textAutoState.mode !== 'hold') {
-      const rem = textAutoState.beats - (beatIdx % textAutoState.beats);
-      const badgeTxt = `${rem}b`;
+    if (textAutoState.mode !== 'list' && (textAutoState.mode !== 'hold' || textAutoState.blankBeats > 0)) {
+      const cycle = textAutoState.beats;
+      const pos = beatIdx % cycle;
+      const showBeats = textAutoState.blankBeats > 0 ? Math.max(1, cycle - textAutoState.blankBeats) : cycle;
+      const shouldShow = pos < showBeats;
+      const rem = shouldShow ? (showBeats - pos) : (cycle - pos);
+      const badgeTxt = shouldShow ? `${rem}b` : `OFF ${rem}b`;
+
       if (badgeTxt !== textAutoBadgeLast) {
         textAutoBadgeLast = badgeTxt;
         const badge = document.getElementById('textAutoBadge');
-        if (badge) badge.textContent = badgeTxt;
+        if (badge) {
+          badge.textContent = badgeTxt;
+          badge.classList.toggle('is-blank', !shouldShow);
+          badge.classList.toggle('is-live', shouldShow);
+        }
       }
-      if (beatIdx % textAutoState.beats === 0 && beatIdx !== textAutoLastBeat) {
+
+      let stepped = false;
+      if (textAutoState.mode !== 'hold' && pos === 0 && beatIdx !== textAutoLastBeat) {
         textAutoLastBeat = beatIdx;
+        if (textAutoState.blankBeats > 0 && !engine.state.text.enabled) {
+          engine.state.text.enabled = true;
+        }
         advanceTextAutoStep();
+        stepped = true;
+      }
+
+      if (!stepped && textAutoState.blankBeats > 0 && engine.state.text.enabled !== shouldShow) {
+        engine.state.text.enabled = shouldShow;
+        syncTextUIFromState();
+        broadcastFullSnapshot();
       }
     }
-    if (logoAutoState.mode !== 'hold') {
-      const rem = logoAutoState.beats - (beatIdx % logoAutoState.beats);
-      const badgeTxt = `${rem}b`;
+
+    if (logoAutoState.mode !== 'list' && (logoAutoState.mode !== 'hold' || logoAutoState.blankBeats > 0)) {
+      const cycle = logoAutoState.beats;
+      const pos = beatIdx % cycle;
+      const showBeats = logoAutoState.blankBeats > 0 ? Math.max(1, cycle - logoAutoState.blankBeats) : cycle;
+      const shouldShow = pos < showBeats;
+      const rem = shouldShow ? (showBeats - pos) : (cycle - pos);
+      const badgeTxt = shouldShow ? `${rem}b` : `OFF ${rem}b`;
+
       if (badgeTxt !== logoAutoBadgeLast) {
         logoAutoBadgeLast = badgeTxt;
         const badge = document.getElementById('logoAutoBadge');
-        if (badge) badge.textContent = badgeTxt;
+        if (badge) {
+          badge.textContent = badgeTxt;
+          badge.classList.toggle('is-blank', !shouldShow);
+          badge.classList.toggle('is-live', shouldShow);
+        }
       }
-      if (beatIdx % logoAutoState.beats === 0 && beatIdx !== logoAutoLastBeat) {
+
+      let stepped = false;
+      if (logoAutoState.mode !== 'hold' && pos === 0 && beatIdx !== logoAutoLastBeat) {
         logoAutoLastBeat = beatIdx;
+        if (logoAutoState.blankBeats > 0 && !engine.state.logo.enabled) {
+          engine.state.logo.enabled = true;
+          const chk = document.getElementById('logoEnabled');
+          if (chk) chk.checked = true;
+        }
         advanceLogoAutoStep();
+        stepped = true;
+      }
+
+      if (!stepped && logoAutoState.blankBeats > 0 && engine.state.logo.enabled !== shouldShow) {
+        engine.state.logo.enabled = shouldShow;
+        const chk = document.getElementById('logoEnabled');
+        if (chk) chk.checked = shouldShow;
+        broadcastFullSnapshot();
+      }
+    }
+  }
+
+  function resolveListSyncSec(player, syncMode, now) {
+    if (syncMode === 'deckA' || syncMode === 'deckB') {
+      const slot = syncMode === 'deckA' ? engine.slots.A : engine.slots.B;
+      if (slot && slot.mediaEl && slot.mediaEl.tagName === 'VIDEO' && Number.isFinite(slot.mediaEl.currentTime)) {
+        player.elapsedSec = slot.mediaEl.currentTime;
+        return player.elapsedSec;
+      }
+    }
+    if (player.playing) {
+      if (player.lastNow > 0) {
+        player.elapsedSec += Math.max(0, (now - player.lastNow) * 0.001);
+      }
+      player.lastNow = now;
+    } else {
+      player.lastNow = 0;
+    }
+    return player.elapsedSec;
+  }
+
+  function findActiveCueIndex(cues, tSec) {
+    let idx = -1;
+    for (let i = 0; i < cues.length; i++) {
+      if (cues[i].timeSec <= tSec) idx = i;
+      else break;
+    }
+    return idx;
+  }
+
+  function tickTextLogoListPlay(now) {
+    if (textAutoState.mode === 'list') {
+      const tSec = resolveListSyncSec(textListPlayer, textAutoState.listSync, now);
+      const clockStr = formatListClock(tSec);
+      if (clockStr !== textListPlayer.lastClockStr) {
+        textListPlayer.lastClockStr = clockStr;
+        const el = document.getElementById('textListTime');
+        if (el) el.textContent = clockStr;
+      }
+      const isSyncDeck = textAutoState.listSync === 'deckA' || textAutoState.listSync === 'deckB';
+      if ((textListPlayer.playing || isSyncDeck) && textListPlayer.cues.length > 0) {
+        const cueIdx = findActiveCueIndex(textListPlayer.cues, tSec);
+        if (cueIdx !== textListPlayer.activeCueIdx) {
+          textListPlayer.activeCueIdx = cueIdx;
+          if (cueIdx >= 0) {
+            const cue = textListPlayer.cues[cueIdx];
+            if (cue.isOff) {
+              engine.state.text.enabled = false;
+            } else {
+              engine.state.text.enabled = true;
+              engine.state.text.text = cue.text;
+            }
+            syncTextUIFromState();
+            broadcastFullSnapshot();
+          }
+        }
+      }
+    }
+
+    if (logoAutoState.mode === 'list') {
+      const tSec = resolveListSyncSec(logoListPlayer, logoAutoState.listSync, now);
+      const clockStr = formatListClock(tSec);
+      if (clockStr !== logoListPlayer.lastClockStr) {
+        logoListPlayer.lastClockStr = clockStr;
+        const el = document.getElementById('logoListTime');
+        if (el) el.textContent = clockStr;
+      }
+      const isSyncDeck = logoAutoState.listSync === 'deckA' || logoAutoState.listSync === 'deckB';
+      if ((logoListPlayer.playing || isSyncDeck) && logoListPlayer.cues.length > 0) {
+        const cueIdx = findActiveCueIndex(logoListPlayer.cues, tSec);
+        if (cueIdx !== logoListPlayer.activeCueIdx) {
+          logoListPlayer.activeCueIdx = cueIdx;
+          if (cueIdx >= 0) {
+            const cue = logoListPlayer.cues[cueIdx];
+            if (cue.isOff) {
+              engine.state.logo.enabled = false;
+              const chk = document.getElementById('logoEnabled');
+              if (chk) chk.checked = false;
+              broadcastFullSnapshot();
+            } else {
+              const allItems = [...BUILTIN_LOGOS, ...userLogos];
+              const q = cue.text.toLowerCase();
+              let hit = null;
+              if (/^\d+$/.test(q)) {
+                const n = parseInt(q, 10) - 1;
+                if (n >= 0 && n < allItems.length) hit = allItems[n];
+              }
+              if (!hit) {
+                hit = allItems.find((it) => (it.name || it.id || '').toLowerCase().includes(q));
+              }
+              if (hit) {
+                activateLogoItem(hit, { enable: true });
+              } else {
+                engine.state.logo.enabled = true;
+                const chk = document.getElementById('logoEnabled');
+                if (chk) chk.checked = true;
+                broadcastFullSnapshot();
+              }
+            }
+          }
+        }
       }
     }
   }
@@ -12244,7 +12817,7 @@ YUGEN</textarea>
           if (!VALID_AUTO_MODES.includes(nextMode)) return;
           textAutoState.mode = nextMode;
           saveLayerAutoState(STORAGE_TEXT_AUTO, textAutoState);
-          if (nextMode !== 'hold' && !engine.state.text.enabled) {
+          if (nextMode !== 'hold' && nextMode !== 'list' && !engine.state.text.enabled) {
             engine.state.text.enabled = true;
             syncTextUIFromState();
             broadcastFullSnapshot();
@@ -12261,12 +12834,58 @@ YUGEN</textarea>
         syncTextAutoUI();
       };
     }
+    const textBlankSel = document.getElementById('textAutoBlankSel');
+    if (textBlankSel) {
+      textBlankSel.onchange = () => {
+        textAutoState.blankBeats = VALID_AUTO_BLANKS.includes(Number(textBlankSel.value)) ? Number(textBlankSel.value) : 0;
+        saveLayerAutoState(STORAGE_TEXT_AUTO, textAutoState);
+        syncTextAutoUI();
+      };
+    }
     const textTargetSel = document.getElementById('textAutoTargetSel');
     if (textTargetSel) {
       textTargetSel.onchange = () => {
         textAutoState.target = VALID_TEXT_TARGETS.includes(textTargetSel.value) ? textTargetSel.value : 'both';
         saveLayerAutoState(STORAGE_TEXT_AUTO, textAutoState);
         syncTextAutoUI();
+      };
+    }
+    const btnTextPlay = document.getElementById('btnTextListPlay');
+    if (btnTextPlay) {
+      btnTextPlay.onclick = () => {
+        textListPlayer.playing = !textListPlayer.playing;
+        textListPlayer.lastNow = textListPlayer.playing ? performance.now() : 0;
+        syncTextAutoUI();
+      };
+    }
+    const btnTextReset = document.getElementById('btnTextListReset');
+    if (btnTextReset) {
+      btnTextReset.onclick = () => {
+        textListPlayer.elapsedSec = 0;
+        textListPlayer.activeCueIdx = -1;
+        textListPlayer.lastNow = textListPlayer.playing ? performance.now() : 0;
+        textListPlayer.lastClockStr = '';
+        const el = document.getElementById('textListTime');
+        if (el) el.textContent = '00:00.0';
+      };
+    }
+    const textSyncSel = document.getElementById('textListSyncSel');
+    if (textSyncSel) {
+      textSyncSel.onchange = () => {
+        textAutoState.listSync = VALID_LIST_SYNCS.includes(textSyncSel.value) ? textSyncSel.value : 'manual';
+        textListPlayer.activeCueIdx = -1;
+        saveLayerAutoState(STORAGE_TEXT_AUTO, textAutoState);
+      };
+    }
+    const textListInput = document.getElementById('textListInput');
+    if (textListInput) {
+      textListInput.oninput = () => {
+        textAutoState.listText = textListInput.value;
+        textListPlayer.cues = parseTimestampCueList(textAutoState.listText);
+        textListPlayer.activeCueIdx = -1;
+        saveLayerAutoState(STORAGE_TEXT_AUTO, textAutoState);
+        const cueCountEl = document.getElementById('textListCueCount');
+        if (cueCountEl) cueCountEl.textContent = `${textListPlayer.cues.length} cues`;
       };
     }
 
@@ -12278,7 +12897,7 @@ YUGEN</textarea>
           if (!VALID_AUTO_MODES.includes(nextMode)) return;
           logoAutoState.mode = nextMode;
           saveLayerAutoState(STORAGE_LOGO_AUTO, logoAutoState);
-          if (nextMode !== 'hold' && !engine.state.logo.enabled) {
+          if (nextMode !== 'hold' && nextMode !== 'list' && !engine.state.logo.enabled) {
             engine.state.logo.enabled = true;
             const chk = document.getElementById('logoEnabled');
             if (chk) chk.checked = true;
@@ -12294,6 +12913,52 @@ YUGEN</textarea>
         logoAutoState.beats = VALID_AUTO_BEATS.includes(Number(logoBeatsSel.value)) ? Number(logoBeatsSel.value) : 16;
         saveLayerAutoState(STORAGE_LOGO_AUTO, logoAutoState);
         syncLogoAutoUI();
+      };
+    }
+    const logoBlankSel = document.getElementById('logoAutoBlankSel');
+    if (logoBlankSel) {
+      logoBlankSel.onchange = () => {
+        logoAutoState.blankBeats = VALID_AUTO_BLANKS.includes(Number(logoBlankSel.value)) ? Number(logoBlankSel.value) : 0;
+        saveLayerAutoState(STORAGE_LOGO_AUTO, logoAutoState);
+        syncLogoAutoUI();
+      };
+    }
+    const btnLogoPlay = document.getElementById('btnLogoListPlay');
+    if (btnLogoPlay) {
+      btnLogoPlay.onclick = () => {
+        logoListPlayer.playing = !logoListPlayer.playing;
+        logoListPlayer.lastNow = logoListPlayer.playing ? performance.now() : 0;
+        syncLogoAutoUI();
+      };
+    }
+    const btnLogoReset = document.getElementById('btnLogoListReset');
+    if (btnLogoReset) {
+      btnLogoReset.onclick = () => {
+        logoListPlayer.elapsedSec = 0;
+        logoListPlayer.activeCueIdx = -1;
+        logoListPlayer.lastNow = logoListPlayer.playing ? performance.now() : 0;
+        logoListPlayer.lastClockStr = '';
+        const el = document.getElementById('logoListTime');
+        if (el) el.textContent = '00:00.0';
+      };
+    }
+    const logoSyncSel = document.getElementById('logoListSyncSel');
+    if (logoSyncSel) {
+      logoSyncSel.onchange = () => {
+        logoAutoState.listSync = VALID_LIST_SYNCS.includes(logoSyncSel.value) ? logoSyncSel.value : 'manual';
+        logoListPlayer.activeCueIdx = -1;
+        saveLayerAutoState(STORAGE_LOGO_AUTO, logoAutoState);
+      };
+    }
+    const logoListInput = document.getElementById('logoListInput');
+    if (logoListInput) {
+      logoListInput.oninput = () => {
+        logoAutoState.listText = logoListInput.value;
+        logoListPlayer.cues = parseTimestampCueList(logoAutoState.listText);
+        logoListPlayer.activeCueIdx = -1;
+        saveLayerAutoState(STORAGE_LOGO_AUTO, logoAutoState);
+        const cueCountEl = document.getElementById('logoListCueCount');
+        if (cueCountEl) cueCountEl.textContent = `${logoListPlayer.cues.length} cues`;
       };
     }
 
@@ -12389,6 +13054,421 @@ YUGEN</textarea>
     }
   });
 
+  // ---------------- Lightweight PV (Preview) Monitor ----------------
+  const STORAGE_PV_SETTINGS = 'kiwami_vj_deck_pv_settings_v1';
+  const PV_BASE_W = 320;
+  const PV_BASE_H = 180;
+  const VALID_PV_SIZES = ['S', 'M', 'OFF'];
+  const VALID_PV_FPS = [0, 5, 10, 15, 24, 30, 60];
+  const VALID_PV_SCALES = [0.25, 0.5, 0.75, 1];
+
+  function loadPvSettings() {
+    const def = { size: 'S', fps: 15, scale: 0.5 };
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_PV_SETTINGS) || 'null');
+      if (!raw || typeof raw !== 'object') return def;
+      return {
+        size: VALID_PV_SIZES.includes(raw.size) ? raw.size : def.size,
+        fps: VALID_PV_FPS.includes(Number(raw.fps)) ? Number(raw.fps) : def.fps,
+        scale: VALID_PV_SCALES.includes(Number(raw.scale)) ? Number(raw.scale) : def.scale,
+      };
+    } catch (_) {
+      return def;
+    }
+  }
+
+  function savePvSettings() {
+    try { localStorage.setItem(STORAGE_PV_SETTINGS, JSON.stringify(pvSettings)); } catch (_) {}
+  }
+
+  const pvSettings = loadPvSettings();
+  const pvMonitorBox = document.getElementById('pvMonitorBox');
+  const pvGlCanvas = document.getElementById('pvGlCanvas');
+  const pv2dCanvas = document.getElementById('pv2dCanvas');
+  const pvEmptyLabel = document.getElementById('pvEmptyLabel');
+  const pvTitleBadge = document.getElementById('pvTitleBadge');
+  const pvFpsSel = document.getElementById('pvFpsSel');
+  const pvScaleSel = document.getElementById('pvScaleSel');
+
+  let pvSource = null; // { kind: 'shader'|'media'|'cam'|'screen'|'playlist', label, item?, entry?, pl?, ... }
+  let pvLastDrawTs = 0;
+  let pvGl = null;
+  let pvGlVs = null;
+  let pvGlVao = null;
+  let pvGlProg = null;
+  let pvGlParams = [];
+  let pvGlItemId = null;
+  let pvGlLoadingId = null;
+  let pv2dCtx = null;
+  let pvMediaEl = null;
+  let pvMediaStream = null;
+  let pvLoadSeq = 0;
+
+  function stopPvMediaElement() {
+    if (pvMediaEl) {
+      if (pvMediaEl.tagName === 'VIDEO') {
+        try { pvMediaEl.pause(); } catch (_) {}
+        try { pvMediaEl.srcObject = null; } catch (_) {}
+        try { pvMediaEl.removeAttribute('src'); pvMediaEl.load(); } catch (_) {}
+      }
+      pvMediaEl = null;
+    }
+    if (pvMediaStream) {
+      try { pvMediaStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+      pvMediaStream = null;
+    }
+  }
+
+  function ensurePvGl() {
+    if (pvGl) return pvGl;
+    if (!pvGlCanvas) return null;
+    const gl = pvGlCanvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false })
+      || pvGlCanvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false });
+    if (!gl) return null;
+    const vsSrc = `attribute vec2 position; varying vec2 isf_FragNormCoord; void main(){ isf_FragNormCoord = position*0.5+0.5; gl_Position = vec4(position,0.0,1.0); }`;
+    const vs = gl.createShader(gl.VERTEX_SHADER);
+    gl.shaderSource(vs, vsSrc);
+    gl.compileShader(vs);
+    if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS)) {
+      gl.deleteShader(vs);
+      return null;
+    }
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    pvGl = gl;
+    pvGlVs = vs;
+    pvGlVao = buf;
+    return gl;
+  }
+
+  async function compilePvShader(item) {
+    if (!item || !item.file) return;
+    const gl = ensurePvGl();
+    if (!gl) return;
+    const seq = ++pvLoadSeq;
+    pvGlLoadingId = item.id;
+    try {
+      const resp = await fetch(item.file);
+      if (!resp.ok || seq !== pvLoadSeq) return;
+      const src = await resp.text();
+      if (seq !== pvLoadSeq) return;
+      const transpiler = window.VJShaderEngine && window.VJShaderEngine.transpileISF;
+      if (!transpiler) return;
+      const parsed = transpiler(src, Boolean(item.fx));
+      const fs = gl.createShader(gl.FRAGMENT_SHADER);
+      gl.shaderSource(fs, parsed.glsl);
+      gl.compileShader(fs);
+      if (!gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
+        gl.deleteShader(fs);
+        return;
+      }
+      const prog = gl.createProgram();
+      gl.attachShader(prog, pvGlVs);
+      gl.attachShader(prog, fs);
+      gl.bindAttribLocation(prog, 0, 'position');
+      gl.linkProgram(prog);
+      gl.deleteShader(fs);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        gl.deleteProgram(prog);
+        return;
+      }
+      if (seq !== pvLoadSeq) {
+        gl.deleteProgram(prog);
+        return;
+      }
+      if (pvGlProg) gl.deleteProgram(pvGlProg);
+      pvGlProg = prog;
+      pvGlParams = parsed.params || [];
+      pvGlItemId = item.id;
+      pvLastDrawTs = 0;
+    } catch (_) {
+    } finally {
+      if (pvGlLoadingId === item.id) pvGlLoadingId = null;
+    }
+  }
+
+  function syncPvUI() {
+    if (pvMonitorBox) {
+      pvMonitorBox.classList.remove('size-s', 'size-m', 'size-off');
+      pvMonitorBox.classList.add(`size-${pvSettings.size.toLowerCase()}`);
+      pvMonitorBox.querySelectorAll('[data-pv-size]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.pvSize === pvSettings.size);
+      });
+    }
+    if (pvFpsSel) pvFpsSel.value = String(pvSettings.fps);
+    if (pvScaleSel) pvScaleSel.value = String(pvSettings.scale);
+
+    const hasSrc = Boolean(pvSource);
+    const isGl = hasSrc && pvSource.mode === 'shader';
+    const is2d = hasSrc && pvSource.mode === '2d';
+    if (pvGlCanvas) pvGlCanvas.classList.toggle('is-active', isGl);
+    if (pv2dCanvas) pv2dCanvas.classList.toggle('is-active', is2d);
+    if (pvEmptyLabel) pvEmptyLabel.style.display = hasSrc ? 'none' : 'flex';
+    if (pvTitleBadge) pvTitleBadge.textContent = hasSrc ? pvSource.label : 'PV: -';
+  }
+
+  function clearPvMonitor() {
+    pvLoadSeq++;
+    stopPvMediaElement();
+    pvSource = null;
+    pvGlItemId = null;
+    if (pvGlProg && pvGl) {
+      pvGl.deleteProgram(pvGlProg);
+      pvGlProg = null;
+      pvGlParams = [];
+    }
+    if (pv2dCtx && pv2dCanvas) {
+      pv2dCtx.clearRect(0, 0, pv2dCanvas.width, pv2dCanvas.height);
+    }
+    syncPvUI();
+  }
+
+  function sendShaderToPv(item, extraMeta = null) {
+    if (!item) return;
+    stopPvMediaElement();
+    pvLoadSeq++;
+    pvSource = {
+      kind: extraMeta ? extraMeta.kind : 'shader',
+      mode: 'shader',
+      item,
+      plId: extraMeta ? extraMeta.plId : null,
+      label: extraMeta ? `${extraMeta.plName}: ${item.id}` : item.id,
+    };
+    if (pvSettings.size === 'OFF') {
+      pvSettings.size = 'S';
+      savePvSettings();
+    }
+    syncPvUI();
+    compilePvShader(item);
+  }
+
+  async function sendMediaToPv(entry, item, extraMeta = null) {
+    if (!entry) return;
+    stopPvMediaElement();
+    const seq = ++pvLoadSeq;
+    const label = extraMeta ? `${extraMeta.plName}: ${entry.name || entry.id}` : (entry.name || (item && item.name) || entry.id);
+
+    if (pvSettings.size === 'OFF') {
+      pvSettings.size = 'S';
+      savePvSettings();
+    }
+
+    if (entry.kind === 'cam') {
+      pvSource = { kind: extraMeta ? extraMeta.kind : 'cam', mode: '2d', entry, plId: extraMeta ? extraMeta.plId : null, label };
+      syncPvUI();
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: entry.dev.deviceId ? { exact: entry.dev.deviceId } : undefined } });
+        if (seq !== pvLoadSeq) { stream.getTracks().forEach((t) => t.stop()); return; }
+        pvMediaStream = stream;
+        const v = document.createElement('video');
+        v.muted = true;
+        v.playsInline = true;
+        v.srcObject = stream;
+        await v.play().catch(() => {});
+        if (seq !== pvLoadSeq) return;
+        pvMediaEl = v;
+        pvLastDrawTs = 0;
+      } catch (_) {}
+      return;
+    }
+
+    if (entry.kind === 'screen') {
+      pvSource = { kind: extraMeta ? extraMeta.kind : 'screen', mode: '2d', entry, plId: extraMeta ? extraMeta.plId : null, label };
+      syncPvUI();
+      if (entry.src && entry.src.stream) {
+        const v = document.createElement('video');
+        v.muted = true;
+        v.playsInline = true;
+        v.srcObject = entry.src.stream;
+        await v.play().catch(() => {});
+        if (seq !== pvLoadSeq) return;
+        pvMediaEl = v;
+        pvLastDrawTs = 0;
+      }
+      return;
+    }
+
+    if (!item || !item.url) return;
+    if (item.unsupported) {
+      showSetToast(`「${item.name}」は非対応コーデックのため PV 再生できません`);
+      return;
+    }
+    pvSource = { kind: extraMeta ? extraMeta.kind : 'media', mode: '2d', entry, item, plId: extraMeta ? extraMeta.plId : null, label };
+    syncPvUI();
+
+    if (item.kind === 'image') {
+      const img = new Image();
+      img.onload = () => {
+        if (seq !== pvLoadSeq) return;
+        pvMediaEl = img;
+        pvLastDrawTs = 0;
+      };
+      img.src = item.url;
+    } else {
+      const v = document.createElement('video');
+      v.muted = true;
+      v.loop = true;
+      v.playsInline = true;
+      v.preload = 'auto';
+      v.onloadeddata = () => {
+        if (seq !== pvLoadSeq) return;
+        pvMediaEl = v;
+        pvLastDrawTs = 0;
+        v.play().catch(() => {});
+      };
+      v.src = item.url;
+    }
+  }
+
+  function sendPlaylistToPv(pl) {
+    if (!pl || !pl.items || !pl.items.length) {
+      showSetToast('プレイリストが空です');
+      return;
+    }
+    const first = pl.items[0];
+    if (first.kind === 'shader') {
+      const found = (catalog && Array.isArray(catalog.items))
+        ? (catalog.items.find((x) => x.id === first.id) || (first.file ? catalog.items.find((x) => x.file === first.file) : null))
+        : null;
+      if (!found) { showSetToast(`シェーダー「${first.name}」が見つかりません`); return; }
+      sendShaderToPv(found, { kind: 'playlist', plId: pl.id, plName: pl.name });
+    } else {
+      const entries = typeof getAllMediaEntries === 'function' ? getAllMediaEntries() : [];
+      const hitEntry = entries.find((e) => e.id === first.id) || { id: first.id, name: first.name, kind: first.mediaKind || 'media' };
+      const mediaObj = mediaItems.find((m) => m.id === first.id) || null;
+      sendMediaToPv(hitEntry, mediaObj, { kind: 'playlist', plId: pl.id, plName: pl.name });
+    }
+  }
+
+  function promotePvToSlot(slotName) {
+    if (!pvSource) {
+      showSetToast('PVモニターに素材がありません');
+      return;
+    }
+    if (pvSource.kind === 'playlist' && pvSource.plId) {
+      startPlaylistPlayback(pvSource.plId, slotName, 0);
+      return;
+    }
+    if (pvSource.mode === 'shader' && pvSource.item) {
+      assignSlot(slotName, pvSource.item);
+      return;
+    }
+    const targetMediaSlot = slotName === 'FX' ? 'OVERLAY' : slotName;
+    if (pvSource.entry && pvSource.entry.kind === 'cam') {
+      routeWebcamToSlot(pvSource.entry.dev, targetMediaSlot);
+    } else if (pvSource.entry && pvSource.entry.kind === 'screen') {
+      routeScreenToSlot(pvSource.entry.src, targetMediaSlot);
+    } else if (pvSource.item) {
+      routeMediaItemToSlot(pvSource.item, targetMediaSlot);
+    }
+  }
+
+  function tickPvMonitor(now, beatsTotal) {
+    if (!pvSource || pvSettings.size === 'OFF' || pvSettings.fps <= 0) return;
+    const minMs = 1000 / pvSettings.fps;
+    if (pvLastDrawTs > 0 && (now - pvLastDrawTs) < minMs) return;
+    pvLastDrawTs = now;
+
+    if (pvSource.mode === 'shader') {
+      if (!pvGl || !pvGlProg || !pvGlCanvas) return;
+      const w = Math.max(64, Math.round(PV_BASE_W * pvSettings.scale));
+      const h = Math.max(36, Math.round(PV_BASE_H * pvSettings.scale));
+      if (pvGlCanvas.width !== w || pvGlCanvas.height !== h) {
+        pvGlCanvas.width = w;
+        pvGlCanvas.height = h;
+      }
+      const gl = pvGl;
+      gl.viewport(0, 0, w, h);
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(pvGlProg);
+      const u = (n) => gl.getUniformLocation(pvGlProg, n);
+      gl.uniform2f(u('u_resolution'), w, h);
+      gl.uniform1f(u('u_time'), now * 0.001);
+      gl.uniform1f(u('u_deltaTime'), minMs * 0.001);
+      gl.uniform1i(u('u_frame'), engine._frame || 0);
+      gl.uniform1f(u('bpm'), engine.state.bpm || 138);
+      gl.uniform1f(u('phase'), beatsTotal % 1.0);
+      const au = engine.state.audio;
+      gl.uniform1f(u('audioVolume'), au.volume || 0);
+      gl.uniform1f(u('audioBass'), au.bass || 0);
+      gl.uniform1f(u('audioMed'), au.mid || 0);
+      gl.uniform1f(u('audioHigh'), au.high || 0);
+      gl.uniform1f(u('u_blackCut'), 0.01);
+      gl.uniform1f(u('u_gain'), 1.0);
+      gl.uniform1f(u('u_hueShift'), 0.0);
+      for (const p of pvGlParams) {
+        const loc = u(p.name);
+        if (!loc) continue;
+        if (p.type === 'bool') gl.uniform1i(loc, p.value ? 1 : 0);
+        else if (p.type === 'color') { const c = p.value || [0, 0.9, 1, 1]; gl.uniform4f(loc, c[0], c[1], c[2], 1); }
+        else gl.uniform1f(loc, Number(p.value));
+      }
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    } else if (pvSource.mode === '2d' && pv2dCanvas && pvMediaEl) {
+      if (pv2dCanvas.width !== PV_BASE_W || pv2dCanvas.height !== PV_BASE_H) {
+        pv2dCanvas.width = PV_BASE_W;
+        pv2dCanvas.height = PV_BASE_H;
+      }
+      if (!pv2dCtx) pv2dCtx = pv2dCanvas.getContext('2d', { alpha: false });
+      if (!pv2dCtx) return;
+      const isVid = pvMediaEl.tagName === 'VIDEO';
+      if (isVid && pvMediaEl.readyState < 2) return;
+      if (!isVid && !pvMediaEl.complete) return;
+      pv2dCtx.fillStyle = '#000';
+      pv2dCtx.fillRect(0, 0, PV_BASE_W, PV_BASE_H);
+      const sw = isVid ? pvMediaEl.videoWidth : pvMediaEl.naturalWidth;
+      const sh = isVid ? pvMediaEl.videoHeight : pvMediaEl.naturalHeight;
+      if (sw > 0 && sh > 0) {
+        const scale = Math.min(PV_BASE_W / sw, PV_BASE_H / sh);
+        const dw = sw * scale;
+        const dh = sh * scale;
+        pv2dCtx.drawImage(pvMediaEl, (PV_BASE_W - dw) * 0.5, (PV_BASE_H - dh) * 0.5, dw, dh);
+      }
+    }
+  }
+
+  if (pvMonitorBox) {
+    pvMonitorBox.querySelectorAll('[data-pv-size]').forEach((btn) => {
+      btn.onclick = () => {
+        const sz = btn.dataset.pvSize;
+        if (!VALID_PV_SIZES.includes(sz)) return;
+        pvSettings.size = sz;
+        savePvSettings();
+        syncPvUI();
+        if (sz !== 'OFF') pvLastDrawTs = 0;
+      };
+    });
+  }
+  if (pvFpsSel) {
+    pvFpsSel.onchange = () => {
+      const f = Number(pvFpsSel.value);
+      pvSettings.fps = VALID_PV_FPS.includes(f) ? f : 15;
+      pvLastDrawTs = 0;
+      savePvSettings();
+    };
+  }
+  if (pvScaleSel) {
+    pvScaleSel.onchange = () => {
+      const sc = Number(pvScaleSel.value);
+      pvSettings.scale = VALID_PV_SCALES.includes(sc) ? sc : 0.5;
+      pvLastDrawTs = 0;
+      savePvSettings();
+    };
+  }
+  const btnPvA = document.getElementById('btnPvPromoteA');
+  const btnPvB = document.getElementById('btnPvPromoteB');
+  const btnPvFL = document.getElementById('btnPvPromoteFL');
+  const btnPvClr = document.getElementById('btnPvClear');
+  if (btnPvA) btnPvA.onclick = () => promotePvToSlot('A');
+  if (btnPvB) btnPvB.onclick = () => promotePvToSlot('B');
+  if (btnPvFL) btnPvFL.onclick = () => promotePvToSlot('FX');
+  if (btnPvClr) btnPvClr.onclick = clearPvMonitor;
+  syncPvUI();
+
   // ---------------- 60fps Main Render Loop ----------------
   const leds = [0, 1, 2, 3].map((i) => document.getElementById('led' + i));
   const mBass = document.getElementById('mBass'), mMid = document.getElementById('mMid'), mHigh = document.getElementById('mHigh');
@@ -12445,6 +13525,7 @@ YUGEN</textarea>
     if (typeof tickPlaylistPlayback === 'function') {
       tickPlaylistPlayback(now, beatsTotal);
     }
+    tickTextLogoListPlay(now);
 
     const au = engine.state.audio;
     if (audioMode === 'live' && analyser && freqData) {
@@ -12522,6 +13603,7 @@ YUGEN</textarea>
     }
 
     engine.render(now);
+    tickPvMonitor(now, beatsTotal);
 
     if ((engine._frame & 3) === 0) {
       audioSyncPayload.bpm = engine.state.bpm;
