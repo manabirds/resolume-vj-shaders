@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ManabirdsHeroStage - Cosmic Trance VJ Visual</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Shippori+Mincho:wght@800&family=Syncopate:wght@700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100vw; height: 100vh; overflow: hidden; background: #03020a; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="stage-canvas"></canvas>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.169.0/build/three.module.js"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const urlParams = new URLSearchParams(window.location.search);
+const bpm = parseFloat(urlParams.get('bpm')) || 138;
+const mainText = (urlParams.get('text') || '極楽鳥').replace(/^VJ/, '').trim() || '極楽鳥';
+const subText = (urlParams.get('sub') || 'MANABIRDS').replace(/^VJ\.?/i, '').trim().toUpperCase() || 'MANABIRDS';
+
+const canvas = document.getElementById('stage-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x03020a, 0.02);
+
+const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 160);
+camera.position.set(0, 0.2, 11.2);
+camera.lookAt(0, 0, -10);
+
+// 1. Cosmic Trance Nebula Shader (same as vj.manabird.com Hero)
+const nebulaUniforms = { uTime: { value: 0 }, uKick: { value: 0 } };
+const nebulaMat = new THREE.ShaderMaterial({
+  uniforms: nebulaUniforms,
+  depthWrite: false,
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    uniform float uKick;
+    varying vec2 vUv;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+                 mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+    }
+    float fbm3(vec2 p) {
+      float v = 0.0, a = 0.5;
+      mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+      for (int i = 0; i < 3; i++) { v += a * noise(p); p = rot * p * 2.05; a *= 0.5; }
+      return v;
+    }
+    void main() {
+      vec2 uv = vUv * 2.0 - 1.0;
+      uv.x *= 1.55;
+      float r = length(uv);
+      float n1 = fbm3(uv * 1.7 + vec2(uTime * 0.05, -uTime * 0.035));
+      float n2 = fbm3(uv * 2.8 - vec2(uTime * 0.06, uTime * 0.04) + n1);
+      float shock = exp(-abs(r - (0.32 + (1.0 - uKick) * 0.92)) * 6.5) * uKick * 0.42;
+      vec3 color = vec3(0.01, 0.008, 0.028);
+      color += vec3(0.28, 0.09, 0.66) * smoothstep(0.28, 0.86, n1) * 0.48;
+      color += vec3(0.04, 0.62, 0.86) * smoothstep(0.42, 0.9, n2) * (0.36 + uKick * 0.18);
+      color += vec3(0.74, 0.14, 0.56) * smoothstep(0.54, 0.94, n1 * n2 * 1.75) * 0.34;
+      color += vec3(0.25, 0.82, 1.0) * shock;
+      color *= smoothstep(1.95, 0.2, r);
+      gl_FragColor = vec4(color, 1.0);
+    }
+  `,
+});
+const nebulaMesh = new THREE.Mesh(new THREE.PlaneGeometry(150, 95), nebulaMat);
+nebulaMesh.position.z = -52;
+scene.add(nebulaMesh);
+
+// 2. Warp Starfield
+const STAR_COUNT = 650;
+const starGeo = new THREE.BufferGeometry();
+const starPos = new Float32Array(STAR_COUNT * 3);
+const starCol = new Float32Array(STAR_COUNT * 3);
+const palette = [new THREE.Color(0xe0f2fe), new THREE.Color(0x38bdf8), new THREE.Color(0xc084fc), new THREE.Color(0xf472b6)];
+for (let i = 0; i < STAR_COUNT; i++) {
+  starPos[i * 3] = (Math.random() - 0.5) * 44;
+  starPos[i * 3 + 1] = (Math.random() - 0.5) * 26;
+  starPos[i * 3 + 2] = -Math.random() * 68 + 8;
+  const c = palette[i % palette.length];
+  starCol[i * 3] = c.r; starCol[i * 3 + 1] = c.g; starCol[i * 3 + 2] = c.b;
+}
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3));
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({
+  size: 0.13, vertexColors: true, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false,
+}));
+scene.add(stars);
+
+// 3. GLSL Fresnel Neon Gradient Material (same as vj.manabird.com Hero)
+function createNeonGradientMaterial(glowHex, coreHex) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: {
+      uGlowColor: { value: new THREE.Color(glowHex) },
+      uCoreColor: { value: new THREE.Color(coreHex) },
+      uIntensity: { value: 1.0 },
+    },
+    vertexShader: `
+      varying vec3 vNormalView;
+      varying vec3 vViewDir;
+      void main() {
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        vNormalView = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPosition.xyz);
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uGlowColor;
+      uniform vec3 uCoreColor;
+      uniform float uIntensity;
+      varying vec3 vNormalView;
+      varying vec3 vViewDir;
+      void main() {
+        float facing = clamp(abs(dot(normalize(vNormalView), normalize(vViewDir))), 0.0, 1.0);
+        float halo = pow(facing, 1.85);
+        float core = pow(facing, 12.0);
+        vec3 col = mix(uGlowColor, uCoreColor, core * 0.88);
+        float alpha = clamp((halo * 0.62 + core * 0.50) * uIntensity, 0.0, 0.96);
+        alpha *= smoothstep(0.0, 0.28, facing);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  });
+}
+
+// 4. 3D Neon Rings (▽ / □ / ○)
+const ringPalette = [
+  { glow: 0x06b6d4, core: 0xffffff },
+  { glow: 0xa855f7, core: 0xffffff },
+  { glow: 0x3b82f6, core: 0xe0f2fe },
+  { glow: 0xec4899, core: 0xffffff },
+];
+const RING_COUNT = 10, RING_SPACING = 4.6;
+const rings = [];
+for (let i = 0; i < RING_COUNT; i++) {
+  const isTri = i % 5 === 0 || i % 5 === 2;
+  const isCircle = i % 5 === 4;
+  const radialSegs = isTri ? 3 : isCircle ? 40 : 4;
+  const radius = 4.5 + (i % 3) * 0.65;
+  const colors = ringPalette[i % ringPalette.length];
+  const geo = new THREE.TorusGeometry(radius, 0.34, 16, radialSegs);
+  const mat = createNeonGradientMaterial(colors.glow, colors.core);
+  const mesh = new THREE.Mesh(geo, mat);
+  const baseZ = -i * RING_SPACING + 2;
+  const baseRot = isTri ? -Math.PI / 2 : isCircle ? 0 : Math.PI / 4;
+  mesh.position.z = baseZ;
+  mesh.rotation.z = baseRot;
+  scene.add(mesh);
+  rings.push({ mesh, mat, baseZ, baseScale: 1 + (i % 3) * 0.12, dir: i % 2 === 0 ? 1 : -1, baseRot });
+}
+
+// 5. 3D Neon Beams
+const beams = [];
+const beamGeo = new THREE.CylinderGeometry(0.26, 0.26, 14, 16, 1, true);
+beamGeo.rotateX(Math.PI / 2);
+for (let i = 0; i < 6; i++) {
+  const side = i % 2 === 0 ? 1 : -1;
+  const row = Math.floor(i / 2);
+  const mat = createNeonGradientMaterial(row % 2 === 0 ? 0x06b6d4 : 0xa855f7, 0xffffff);
+  const mesh = new THREE.Mesh(beamGeo, mat);
+  const angle = (row / 3) * Math.PI * 0.65 - 0.5;
+  mesh.position.set(side * (6.2 + Math.cos(angle) * 2.0), Math.sin(angle) * 4.2, -12 - row * 5);
+  scene.add(mesh);
+  beams.push({ mesh, mat, idx: i });
+}
+
+// 6. 3D Center Title (極楽鳥 / VJ / MANABIRDS)
+function getOpticalCenterX(ctx, text, cx) {
+  const m = ctx.measureText(text);
+  if (typeof m.actualBoundingBoxLeft === 'number' && typeof m.actualBoundingBoxRight === 'number') {
+    return cx + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2;
+  }
+  return cx;
+}
+
+function createBackVjTexture() {
+  const c = document.createElement('canvas'); c.width = 1600; c.height = 900;
+  const ctx = c.getContext('2d');
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 540px "Orbitron", "Syncopate", sans-serif';
+  const centerX = c.width / 2, cy = c.height / 2 + 12, halfGap = 14;
+  const drawPair = (fn) => { ctx.textAlign = 'right'; fn('V', centerX - halfGap); ctx.textAlign = 'left'; fn('J', centerX + halfGap); };
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineWidth = 22; ctx.strokeStyle = 'rgba(4, 3, 18, 0.92)';
+  drawPair((ch, x) => ctx.strokeText(ch, x, cy)); ctx.restore();
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(34, 211, 238, 0.82)';
+  ctx.shadowColor = 'rgba(34, 211, 238, 0.95)'; ctx.shadowBlur = 42;
+  drawPair((ch, x) => ctx.strokeText(ch, x, cy)); ctx.restore();
+  const grad = ctx.createLinearGradient(0, 140, 0, 760);
+  grad.addColorStop(0, 'rgba(34, 211, 238, 0.54)');
+  grad.addColorStop(0.5, 'rgba(168, 85, 247, 0.46)');
+  grad.addColorStop(1, 'rgba(236, 72, 153, 0.5)');
+  ctx.fillStyle = grad;
+  drawPair((ch, x) => ctx.fillText(ch, x, cy));
+  const tex = new THREE.CanvasTexture(c); tex.needsUpdate = true; return tex;
+}
+
+function createFrontTitleTexture() {
+  const c = document.createElement('canvas'); c.width = 1800; c.height = 760;
+  const ctx = c.getContext('2d');
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  const drawTitle = (text, y, font, outerW, glowCol, grads) => {
+    ctx.font = font;
+    const cx = getOpticalCenterX(ctx, text, c.width / 2);
+    ctx.save(); ctx.lineWidth = outerW; ctx.strokeStyle = '#040312'; ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 14; ctx.strokeText(text, cx, y); ctx.restore();
+    ctx.save(); ctx.lineWidth = 8; ctx.strokeStyle = glowCol; ctx.shadowColor = glowCol; ctx.shadowBlur = 44; ctx.strokeText(text, cx, y); ctx.restore();
+    ctx.save(); ctx.lineWidth = 4; ctx.strokeStyle = '#ffffff'; ctx.shadowColor = glowCol; ctx.shadowBlur = 20; ctx.strokeText(text, cx, y); ctx.restore();
+    const g = ctx.createLinearGradient(c.width * 0.2, y - 55, c.width * 0.8, y + 55);
+    g.addColorStop(0, grads[0]); g.addColorStop(0.5, grads[1]); g.addColorStop(1, grads[2]);
+    ctx.save(); ctx.shadowColor = glowCol; ctx.shadowBlur = 18; ctx.fillStyle = g; ctx.fillText(text, cx, y); ctx.restore();
+  };
+  drawTitle(mainText, 282, '800 176px "Shippori Mincho", serif', 22, 'rgba(192, 132, 252, 0.92)', ['#ffffff', '#e0f2fe', '#f5d0fe']);
+  drawTitle(subText, 472, '700 132px "Syncopate", "Orbitron", sans-serif', 20, 'rgba(34, 211, 238, 0.92)', ['#e0f2fe', '#ffffff', '#bae6fd']);
+  const tex = new THREE.CanvasTexture(c); tex.needsUpdate = true; return tex;
+}
+
+const titleGroup = new THREE.Group();
+const backVjMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.95, depthWrite: false });
+const backVjMesh = new THREE.Mesh(new THREE.PlaneGeometry(10.8, 6.08), backVjMat);
+backVjMesh.position.set(0, 0.05, -0.85);
+titleGroup.add(backVjMesh);
+
+const frontMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 1, depthWrite: false });
+const frontMesh = new THREE.Mesh(new THREE.PlaneGeometry(10.6, 4.48), frontMat);
+frontMesh.position.set(0, 0.05, 0.35);
+titleGroup.add(frontMesh);
+titleGroup.position.set(1.3, 0.2, 1.8);
+scene.add(titleGroup);
+
+const refreshTextures = () => {
+  backVjMat.map = createBackVjTexture(); backVjMat.needsUpdate = true;
+  frontMat.map = createFrontTitleTexture(); frontMat.needsUpdate = true;
+};
+
+const resize = () => {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(h, 1);
+  camera.updateProjectionMatrix();
+  const s = w < 640 ? 0.48 : w < 960 ? 0.64 : 0.78;
+  titleGroup.scale.set(s, s, 1);
+  // Shift scene slightly right when inside Stage iframe with 380px left HUD
+  const shiftX = window.self !== window.top && w >= 1000 ? 1.55 : 0;
+  titleGroup.position.x = shiftX;
+};
+resize();
+window.addEventListener('resize', resize);
+refreshTextures();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(refreshTextures);
+
+const clock = new THREE.Clock();
+let elapsed = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  elapsed += dt;
+  const beatCount = elapsed * (bpm / 60);
+  const beatIndex = Math.floor(beatCount);
+  const beatFrac = beatCount - beatIndex;
+  const kick = Math.exp(-beatFrac * 6.5);
+  const stepPhase = beatIndex + (1 - Math.exp(-beatFrac * 7.5));
+
+  nebulaUniforms.uTime.value = elapsed;
+  nebulaUniforms.uKick.value = kick;
+
+  const sPos = stars.geometry.getAttribute('position');
+  const warpSpeed = 0.14 + kick * 0.48;
+  for (let i = 0; i < STAR_COUNT; i++) {
+    let z = sPos.getZ(i) + warpSpeed;
+    if (z > 10) z = -60;
+    sPos.setZ(i, z);
+  }
+  sPos.needsUpdate = true;
+  stars.rotation.z = stepPhase * 0.035;
+
+  const totalDepth = RING_COUNT * RING_SPACING;
+  const ringShiftX = window.self !== window.top && window.innerWidth >= 1000 ? 1.85 : 0;
+  for (const r of rings) {
+    let z = r.baseZ + ((stepPhase * 1.65) % totalDepth);
+    if (z > 8) z -= totalDepth;
+    r.mesh.position.set(ringShiftX, 0, z);
+    r.mesh.rotation.z = r.baseRot + r.dir * stepPhase * 0.16;
+    const pulse = r.baseScale * (1 + kick * 0.16);
+    r.mesh.scale.set(pulse, pulse, 1);
+    r.mat.uniforms.uIntensity.value = 0.78 + kick * 0.36;
+  }
+
+  for (const b of beams) {
+    b.mesh.position.z = -18 + ((stepPhase * 4.5 + b.idx * 6) % 28);
+    const thick = 1 + kick * 0.55;
+    b.mesh.scale.set(thick, thick, 1 + kick * 0.18);
+    b.mat.uniforms.uIntensity.value = 0.74 + kick * 0.34;
+  }
+
+  const backPulse = 1 + kick * 0.055;
+  backVjMesh.scale.set(backPulse, backPulse, 1);
+  const frontPulse = 1 + kick * 0.02;
+  frontMesh.scale.set(frontPulse, frontPulse, 1);
+
+  camera.position.z = 11.2 - kick * 0.3;
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
