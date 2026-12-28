@@ -4827,14 +4827,14 @@ YUGEN</textarea>
 
   // 8 Default Curated Festival Scene Columns (Keys 1..8 & Mobile Remote!)
   const DEFAULT_COLUMNS = [
-    { label: 'Ambient',  catA: 'AURORA',       catB: 'SAKURAFLOW', blend: 1, mix: 0.85, kaleido: 0, text: { enabled: false } },
-    { label: 'Trance',   catA: 'HYPERTUNNEL',  catB: 'PULSAR',     blend: 1, mix: 0.90, kaleido: 0, text: { enabled: false } },
-    { label: 'Cyber',    catA: 'CYBERJAPAN',   catB: 'KINETICBAR', blend: 1, mix: 0.95, kaleido: 0, text: { enabled: true, text: '電脳\nTOKYO', style: 10, motion: 4 } },
-    { label: 'DROP!',    catA: 'COMPOSITE',    catB: 'LASERFAN',   blend: 1, mix: 1.00, kaleido: 0, text: { enabled: true, text: '轟音\nBASS DROP', style: 50, motion: 10 } },
-    { label: 'Mystic',   catA: 'LIQUIDCHROME', catB: 'SAKURAFLOW', blend: 2, mix: 0.90, kaleido: 0, text: { enabled: true, text: '幽玄\nYUGEN', style: 3, motion: 1 } },
-    { label: 'Acid',     catA: 'THERMAL',      catB: 'SHOCKRING',  blend: 8, mix: 0.80, kaleido: 6, text: { enabled: false } },
-    { label: 'Warp',     catA: 'CAUSTICS',     catB: 'CHLADNI',    blend: 8, mix: 0.85, kaleido: 4, text: { enabled: false } },
-    { label: 'Finale',   catA: 'AURORA',       catB: 'LASERFAN',   blend: 1, mix: 0.95, kaleido: 8, text: { enabled: true, text: '無限\nINFINITY', style: 51, motion: 5 } },
+    { label: 'HERO',   idA: 'CosmicTrance_ManabirdsHeroNeon', catA: 'CosmicTrance', catB: 'SAKURAFLOW', blend: 1, mix: 0.85, kaleido: 0, text: { enabled: false } },
+    { label: 'DRIVE',  catA: 'HYPERTUNNEL',  catB: 'PULSAR',     blend: 1, mix: 0.90, kaleido: 0, text: { enabled: false } },
+    { label: 'PULSE',  catA: 'CYBERJAPAN',   catB: 'KINETICBAR', blend: 1, mix: 0.95, kaleido: 0, text: { enabled: true, text: '電脳\nTOKYO', style: 10, motion: 4 } },
+    { label: 'PEAK',   catA: 'COMPOSITE',    catB: 'LASERFAN',   blend: 1, mix: 1.00, kaleido: 0, text: { enabled: true, text: '轟音\nBASS DROP', style: 50, motion: 10 } },
+    { label: 'BREAK',  catA: 'LIQUIDCHROME', catB: 'SAKURAFLOW', blend: 2, mix: 0.90, kaleido: 0, text: { enabled: true, text: '幽玄\nYUGEN', style: 3, motion: 1 } },
+    { label: 'BUILD',  catA: 'THERMAL',      catB: 'SHOCKRING',  blend: 8, mix: 0.80, kaleido: 6, text: { enabled: false } },
+    { label: 'RUSH',   catA: 'CAUSTICS',     catB: 'CHLADNI',    blend: 8, mix: 0.85, kaleido: 4, text: { enabled: false } },
+    { label: 'FINALE', catA: 'AURORA',       catB: 'LASERFAN',   blend: 1, mix: 0.95, kaleido: 8, text: { enabled: true, text: '無限\nINFINITY', style: 51, motion: 5 } },
   ];
 
   // ---------------- Sync Channels (BroadcastChannel + WebSocket) ----------------
@@ -5125,7 +5125,7 @@ YUGEN</textarea>
         master: { aOpacity: 1, bOpacity: 0.9, aSpeed: 1, bSpeed: 1, fxDryWet: 0.65, feedback: 0 },
         masterFx: { kaleido: col.kaleido || 0, mirrorX: false, mirrorY: false },
         text: col.text ? { ...col.text } : { enabled: false },
-        preset: { catA: col.catA, catB: col.catB, blend: col.blend, mix: col.mix, kaleido: col.kaleido || 0, text: col.text || { enabled: false } },
+        preset: { idA: col.idA || null, catA: col.catA, catB: col.catB, blend: col.blend, mix: col.mix, kaleido: col.kaleido || 0, text: col.text || { enabled: false } },
       };
     });
   }
@@ -5167,9 +5167,25 @@ YUGEN</textarea>
           const valid = parsed.map((item, i) => normalizeDeckSet(item, i)).filter(Boolean);
           if (valid.length > 0) {
             valid.sort((a, b) => a.order - b.order);
-            const slot5 = valid.find((s) => s.id === 'default_4') || valid[4];
-            if (slot5 && slot5.name === '和・幽玄') {
-              slot5.name = 'Mystic';
+            const legacyMigrations = [
+              { id: 'default_0', oldNames: ['Ambient'], newName: 'HERO' },
+              { id: 'default_1', oldNames: ['Trance'],  newName: 'DRIVE' },
+              { id: 'default_2', oldNames: ['Cyber'],   newName: 'PULSE' },
+              { id: 'default_3', oldNames: ['DROP!'],   newName: 'PEAK' },
+              { id: 'default_4', oldNames: ['Mystic', '和・幽玄'], newName: 'BREAK' },
+              { id: 'default_5', oldNames: ['Acid'],    newName: 'BUILD' },
+              { id: 'default_6', oldNames: ['Warp'],    newName: 'RUSH' },
+              { id: 'default_7', oldNames: ['Finale'],  newName: 'FINALE' },
+            ];
+            let migrated = false;
+            legacyMigrations.forEach((m, i) => {
+              const slot = valid.find((s) => s.id === m.id) || valid[i];
+              if (slot && m.oldNames.includes(slot.name)) {
+                slot.name = m.newName;
+                migrated = true;
+              }
+            });
+            if (migrated) {
               try { localStorage.setItem(STORAGE_DECK_SETS, JSON.stringify(valid)); } catch (_) {}
             }
             return valid;
@@ -5596,7 +5612,7 @@ YUGEN</textarea>
   async function loadSetEngineState(setItem, { applyNumericImmediately = true } = {}) {
     if (!setItem) return;
     const p = setItem.preset;
-    const itemA = resolveCatalogItemForDeck(setItem.deckA, p ? p.catA : null, 4);
+    const itemA = resolveCatalogItemForDeck(setItem.deckA || (p && p.idA ? { id: p.idA } : null), p ? p.catA : null, 4);
     const itemB = resolveCatalogItemForDeck(setItem.deckB, p ? p.catB : null, 3);
     const itemFX = setItem.deckFX && (setItem.deckFX.id || setItem.deckFX.file)
       ? resolveCatalogItemForDeck(setItem.deckFX, null, undefined)
@@ -10502,8 +10518,12 @@ YUGEN</textarea>
       renderCatalogList({ resetScroll: true });
       renderPresets();
       if (!engine.slots.A.id && !engine.slots.A.mediaType) {
-        const a = catalog.items.find((i) => i.cat.toUpperCase() === 'CYBERJAPAN') || catalog.items.find((i) => i.cat.toUpperCase() === 'AURORA') || catalog.items[0];
-        const b = catalog.items.find((i) => i.cat.toUpperCase() === 'PULSAR') || catalog.items.find((i) => i.layer === 3);
+        const a = catalog.items.find((i) => i.id === 'CosmicTrance_ManabirdsHeroNeon')
+          || catalog.items.find((i) => i.cat && i.cat.toUpperCase() === 'COSMICTRANCE')
+          || catalog.items.find((i) => i.cat && i.cat.toUpperCase() === 'HERONEON')
+          || catalog.items.find((i) => i.cat && i.cat.toUpperCase() === 'AURORA')
+          || catalog.items[0];
+        const b = catalog.items.find((i) => i.cat && i.cat.toUpperCase() === 'PULSAR') || catalog.items.find((i) => i.layer === 3);
         if (a) await assignSlot('A', a, { transition: false });
         if (b) await assignSlot('B', b, { transition: false });
       }
