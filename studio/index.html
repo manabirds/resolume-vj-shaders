@@ -313,7 +313,7 @@
 
   .media-bar { padding: 6px 7px; border-bottom: 1px solid var(--border); background: #0d1322; display: flex; flex-direction: column; gap: 5px; }
   .left-cat-tabs {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
     border-bottom: 1px solid var(--border); background: #0a0e17; flex-shrink: 0;
   }
   .left-cat-tabs .tab-btn {
@@ -330,6 +330,148 @@
   }
   .left-tab-pane { display: none; flex: 1; min-height: 0; flex-direction: column; overflow: hidden; }
   .left-tab-pane.active { display: flex; }
+
+  /* Playlist Tab & Picker Popover */
+  .pl-top-section {
+    display: flex; flex-direction: column; gap: 4px; padding: 6px 7px;
+    border-bottom: 1px solid var(--border); background: #0d1322; flex-shrink: 0;
+    max-height: 44%;
+  }
+  .pl-sec-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    font-size: 10px; font-weight: 800; letter-spacing: .05em; color: var(--muted); text-transform: uppercase;
+  }
+  .pl-list {
+    display: flex; flex-direction: column; gap: 4px; overflow-y: auto; max-height: 170px; padding-right: 2px;
+  }
+  .pl-row {
+    display: flex; flex-direction: column; gap: 4px; padding: 5px 7px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--panel2); cursor: pointer;
+    transition: border-color .12s, background-color .12s, box-shadow .12s;
+  }
+  .pl-row:hover { border-color: #3b4f7a; }
+  .pl-row.selected { background: rgba(56, 189, 248, 0.08); border-color: rgba(56, 189, 248, 0.5); }
+  .pl-row.playing-A { border-color: var(--cyan); box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.35), inset 3px 0 0 var(--cyan); }
+  .pl-row.playing-B { border-color: var(--magenta); box-shadow: 0 0 0 1px rgba(255, 0, 170, 0.35), inset 3px 0 0 var(--magenta); }
+  .pl-row.playing-FX { border-color: var(--amber); box-shadow: 0 0 0 1px rgba(255, 183, 3, 0.35), inset 3px 0 0 var(--amber); }
+  .pl-row-main {
+    display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0;
+  }
+  .pl-row-title {
+    font-size: 11.5px; font-weight: 700; color: #f1f5f9;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1;
+  }
+  .pl-row-cnt {
+    font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; flex-shrink: 0;
+  }
+  .pl-row-btns {
+    display: flex; align-items: center; gap: 3px; flex-wrap: wrap; justify-content: space-between;
+  }
+  .pl-deck-btns, .pl-crud-btns { display: flex; align-items: center; gap: 3px; }
+  .pl-row-btns button.sm { height: 20px; min-height: 20px; padding: 0 5px; font-size: 10px; line-height: 18px; }
+  .pl-transport {
+    display: flex; align-items: center; gap: 3px; padding-top: 3px; border-top: 1px dashed rgba(148, 163, 184, 0.2);
+    flex-wrap: wrap;
+  }
+  .pl-transport button.sm { height: 20px; min-height: 20px; padding: 0 5px; font-size: 10px; line-height: 18px; }
+  .pl-transport .pl-countdown {
+    margin-left: auto; font-size: 10px; font-family: monospace; color: #7dd3fc; font-variant-numeric: tabular-nums;
+  }
+  .pl-editor-section {
+    flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
+  }
+  .pl-editor-bar {
+    padding: 6px 7px; border-bottom: 1px solid var(--border); background: #0b101d;
+    display: flex; flex-direction: column; gap: 5px; flex-shrink: 0;
+  }
+  .pl-timing-row {
+    display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 10.5px; color: var(--muted);
+  }
+  .pl-timing-row select, .pl-timing-row input {
+    height: 22px; font-size: 10.5px; padding: 1px 5px;
+  }
+  .pl-items-list {
+    flex: 1; overflow-y: auto; padding: 5px 6px; display: flex; flex-direction: column; gap: 3px;
+  }
+  .pl-item {
+    display: flex; align-items: center; gap: 5px; padding: 4px 6px; border-radius: 5px;
+    border: 1px solid var(--border); background: var(--panel2); cursor: grab;
+    min-width: 0; position: relative; transition: border-color .1s, background-color .1s;
+  }
+  .pl-item:active { cursor: grabbing; }
+  .pl-item:hover { border-color: #3b4f7a; }
+  .pl-item.is-playing {
+    border-color: var(--cyan); background: rgba(0, 229, 255, 0.10);
+  }
+  .pl-item.is-dragging { opacity: 0.45; }
+  .pl-item.drag-over-top { box-shadow: inset 0 2px 0 var(--cyan); border-top-color: var(--cyan); }
+  .pl-item.drag-over-bottom { box-shadow: inset 0 -2px 0 var(--cyan); border-bottom-color: var(--cyan); }
+  .pl-drag-handle { color: var(--muted); font-size: 11px; flex-shrink: 0; user-select: none; }
+  .pl-play-ind {
+    width: 12px; font-size: 10px; color: var(--cyan); text-align: center; flex-shrink: 0;
+  }
+  .pl-item-badge {
+    font-size: 9px; font-weight: 800; padding: 1px 4px; border-radius: 3px; flex-shrink: 0;
+    background: rgba(148, 163, 184, 0.16); color: #cbd5e1; text-transform: uppercase;
+  }
+  .pl-item-badge.shd { background: rgba(0, 229, 255, 0.15); color: #67e8f9; }
+  .pl-item-badge.med { background: rgba(255, 0, 170, 0.15); color: #f9a8d4; }
+  .pl-item-name {
+    flex: 1; min-width: 0; font-size: 11px; font-weight: 600; color: #e2e8f0;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .pl-timing-pill {
+    font-size: 9.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.28); background: rgba(15, 23, 42, 0.8);
+    color: #94a3b8; cursor: pointer; flex-shrink: 0; white-space: nowrap;
+  }
+  .pl-timing-pill.is-custom {
+    border-color: rgba(250, 204, 21, 0.6); background: rgba(250, 204, 21, 0.14); color: #fde047;
+  }
+  .pl-timing-pill:hover { border-color: var(--cyan); color: #fff; }
+  .pl-item-del {
+    width: 18px; height: 18px; padding: 0; border-radius: 4px; border: 1px solid transparent;
+    background: transparent; color: var(--muted); font-size: 11px; line-height: 1; flex-shrink: 0;
+  }
+  .pl-item-del:hover { background: rgba(239, 68, 68, 0.22); border-color: rgba(239, 68, 68, 0.6); color: #fecaca; }
+  .pl-inline-timing-edit {
+    display: flex; align-items: center; gap: 4px; padding: 4px 6px; margin-top: 2px;
+    border-radius: 5px; background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.45);
+    font-size: 10px;
+  }
+  .pl-inline-timing-edit select, .pl-inline-timing-edit input {
+    height: 20px; font-size: 10px; padding: 0 4px;
+  }
+  .pl-empty {
+    padding: 16px 8px; text-align: center; font-size: 11px; color: var(--muted); line-height: 1.5;
+  }
+  .pl-picker-popover {
+    position: fixed; z-index: 440; min-width: 210px; max-width: 260px; padding: 6px;
+    border-radius: 8px; background: rgba(11, 16, 28, 0.98);
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.7);
+    display: none; flex-direction: column; gap: 4px;
+  }
+  .pl-picker-popover.is-open { display: flex; }
+  .pl-picker-title {
+    font-size: 10px; font-weight: 800; color: #7dd3fc; padding: 2px 4px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .pl-picker-list { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow-y: auto; }
+  .pl-picker-list button {
+    width: 100%; text-align: left; justify-content: space-between; display: flex; align-items: center; gap: 6px;
+    padding: 5px 8px; font-size: 11px; font-weight: 600; background: transparent;
+    border: 1px solid transparent; border-radius: 5px; color: #e2e8f0;
+  }
+  .pl-picker-list button:hover {
+    background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.4); color: #fff;
+  }
+  .pl-picker-new {
+    display: flex; gap: 4px; padding-top: 4px; border-top: 1px solid rgba(148, 163, 184, 0.2);
+  }
+  .pl-picker-new input { height: 24px; font-size: 11px; flex: 1; min-width: 0; }
+  .pl-picker-new button { height: 24px; font-size: 10.5px; padding: 0 7px; flex-shrink: 0; }
   #catalogList, #mediaFileList {
     flex: 1; overflow-y: auto; padding: 4px 6px;
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1207,6 +1349,18 @@
     50% { box-shadow: 0 0 14px rgba(239, 68, 68, 0.75); }
   }
   #btnRec:disabled, #btnRecCfg:disabled { opacity: 0.45; cursor: not-allowed; }
+  #btnRec,
+  #btnRecCfg,
+  #btnSnap {
+    height: 27px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    box-sizing: border-box;
+    vertical-align: middle;
+  }
   .rec-pop {
     position: absolute; top: calc(100% + 6px); right: 0; z-index: 220;
     width: 220px; background: #0f1623; border: 1px solid var(--cyan); border-radius: 8px;
@@ -2696,7 +2850,7 @@
     <div class="top-group" role="group" aria-label="記録・道具">
       <div class="rec-wrap">
         <button id="btnRec" class="mag sm" title="プレビューを動画録画 (MP4/WebM自動選択・もう一度押すと停止して保存)" aria-pressed="false">● REC</button>
-        <button id="btnRecCfg" class="sm" type="button" title="動画録画設定 (FPS / 画質 / 自動停止)" aria-haspopup="true" aria-expanded="false" aria-controls="recPopover">⚙</button>
+        <button id="btnRecCfg" class="sm" type="button" title="動画録画設定 (FPS / 画質 / 自動停止)" aria-haspopup="true" aria-expanded="false" aria-controls="recPopover">Export ▾</button>
         <div id="recPopover" class="rec-pop" role="dialog" aria-label="動画録画設定">
           <div class="rec-pop-title"><span>🎬 Video Export</span><span id="recMimeBadge" style="font-size:10px;color:#86efac;">AUTO</span></div>
           <label class="rec-pop-row">
@@ -2836,6 +2990,7 @@
     <div class="left-cat-tabs" role="tablist" aria-label="Material Catalog Source">
       <button type="button" class="tab-btn active" data-left-tab="shaders" role="tab" aria-selected="true">SHADERS</button>
       <button type="button" class="tab-btn" data-left-tab="media" role="tab" aria-selected="false">MEDIA <span class="left-tab-cnt" id="mediaLibTabCount">0</span></button>
+      <button type="button" class="tab-btn" data-left-tab="playlist" role="tab" aria-selected="false">PLAYLIST <span class="left-tab-cnt" id="playlistTabCount">0</span></button>
     </div>
 
     <div class="left-tab-pane active" id="leftTabShaders" role="tabpanel">
@@ -2916,6 +3071,37 @@
         <div class="media-empty-hint">MP4 (H.264) / WebM (VP9) / PNG / JPG / WebP / GIF をドラッグ＆ドロップ、または上のボタンから追加</div>
       </div>
     </div>
+
+    <div class="left-tab-pane" id="leftTabPlaylist" role="tabpanel">
+      <div class="pl-top-section">
+        <div class="pl-sec-head">
+          <span>PLAYLISTS</span>
+          <button type="button" id="btnNewPlaylist" class="sm ok" title="新規プレイリスト作成">+ 新規</button>
+        </div>
+        <div class="pl-list" id="playlistListEl"></div>
+      </div>
+      <div class="pl-editor-section">
+        <div class="pl-editor-bar" id="playlistEditorBar">
+          <div class="pl-sec-head">
+            <span id="playlistEditorTitle">プレイリストを選択</span>
+            <span id="playlistEditorCount" style="font-variant-numeric:tabular-nums;">0 items</span>
+          </div>
+          <div class="pl-timing-row" id="playlistDefaultTimingRow">
+            <span>切替:</span>
+            <select id="plDefaultModeSel" style="width:62px;" title="デフォルト切替単位">
+              <option value="beat">Beat</option>
+              <option value="sec">秒</option>
+            </select>
+            <select id="plDefaultPresetSel" style="width:70px;" title="プリセット値"></select>
+            <input type="number" id="plDefaultCustomInput" min="1" max="3600" step="1" style="width:54px;" title="任意数値" />
+            <span id="plDefaultUnitLabel">Beat</span>
+          </div>
+        </div>
+        <div class="pl-items-list" id="playlistItemsEl">
+          <div class="pl-empty">SHADERS / MEDIA の ⋮ メニュー「Playlistに追加...」から登録できます</div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- CENTER COLUMN: BPM Bar + Live Stage + 8-Column Scene Launcher + Composite Mixer -->
@@ -2980,11 +3166,16 @@
       <div class="set-transition-bar">
         <div class="set-trans-group">
           <span class="set-trans-label">TRANSITION</span>
-          <select id="setTransType" class="set-trans-sel" title="セット切替トランジション種別">
+          <select id="setTransType" class="set-trans-sel" title="セット切替 / デッキ切替トランジション種別">
             <option value="fade" selected>Fade</option>
             <option value="cut">Cut</option>
             <option value="dip">Dip to Black</option>
-            <option value="zoom">Zoom Crossfade</option>
+            <option value="zoom">Zoom / Warp</option>
+            <option value="luma">Luma Wipe</option>
+            <option value="wipe">Soft Iris Wipe</option>
+            <option value="flash">Flash / Strobe</option>
+            <option value="glitch">RGB Glitch</option>
+            <option value="twist">Radial Twist</option>
           </select>
           <select id="setTransDur" class="set-trans-sel" title="セット切替時間 (BPM同期可)">
             <option value="instant">Instant</option>
@@ -3888,7 +4079,7 @@ YUGEN</textarea>
     { label: 'Trance',   catA: 'HYPERTUNNEL',  catB: 'PULSAR',     blend: 1, mix: 0.90, kaleido: 0, text: { enabled: false } },
     { label: 'Cyber',    catA: 'CYBERJAPAN',   catB: 'KINETICBAR', blend: 1, mix: 0.95, kaleido: 0, text: { enabled: true, text: '電脳\nTOKYO', style: 10, motion: 4 } },
     { label: 'DROP!',    catA: 'COMPOSITE',    catB: 'LASERFAN',   blend: 1, mix: 1.00, kaleido: 0, text: { enabled: true, text: '轟音\nBASS DROP', style: 50, motion: 10 } },
-    { label: '和・幽玄',  catA: 'LIQUIDCHROME', catB: 'SAKURAFLOW', blend: 2, mix: 0.90, kaleido: 0, text: { enabled: true, text: '幽玄\nYUGEN', style: 3, motion: 1 } },
+    { label: 'Mystic',   catA: 'LIQUIDCHROME', catB: 'SAKURAFLOW', blend: 2, mix: 0.90, kaleido: 0, text: { enabled: true, text: '幽玄\nYUGEN', style: 3, motion: 1 } },
     { label: 'Acid',     catA: 'THERMAL',      catB: 'SHOCKRING',  blend: 8, mix: 0.80, kaleido: 6, text: { enabled: false } },
     { label: 'Warp',     catA: 'CAUSTICS',     catB: 'CHLADNI',    blend: 8, mix: 0.85, kaleido: 4, text: { enabled: false } },
     { label: 'Finale',   catA: 'AURORA',       catB: 'LASERFAN',   blend: 1, mix: 0.95, kaleido: 8, text: { enabled: true, text: '無限\nINFINITY', style: 51, motion: 5 } },
@@ -4120,9 +4311,10 @@ YUGEN</textarea>
         const s = snap.state || {};
         const slots = snap.slots || {};
         const mfx = s.masterFx || {};
+        const rawName = String(legacy.label || col.label).slice(0, 24);
         return {
           id: 'default_' + idx,
-          name: String(legacy.label || col.label).slice(0, 24),
+          name: rawName === '和・幽玄' ? 'Mystic' : rawName,
           order: idx,
           deckA: sanitizeDeckSlotData(slots.A),
           deckB: sanitizeDeckSlotData(slots.B),
@@ -4198,6 +4390,11 @@ YUGEN</textarea>
           const valid = parsed.map((item, i) => normalizeDeckSet(item, i)).filter(Boolean);
           if (valid.length > 0) {
             valid.sort((a, b) => a.order - b.order);
+            const slot5 = valid.find((s) => s.id === 'default_4') || valid[4];
+            if (slot5 && slot5.name === '和・幽玄') {
+              slot5.name = 'Mystic';
+              try { localStorage.setItem(STORAGE_DECK_SETS, JSON.stringify(valid)); } catch (_) {}
+            }
             return valid;
           }
         }
@@ -4421,12 +4618,13 @@ YUGEN</textarea>
   };
 
   // Load & save transition preferences
+  const VALID_TRANS_TYPES = ['fade', 'cut', 'dip', 'zoom', 'luma', 'wipe', 'flash', 'glitch', 'twist'];
   (() => {
     try {
       const raw = localStorage.getItem(STORAGE_SET_TRANS_PREFS);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && ['fade', 'cut', 'dip', 'zoom'].includes(parsed.type)) setTransType = parsed.type;
+        if (parsed && VALID_TRANS_TYPES.includes(parsed.type)) setTransType = parsed.type;
         if (parsed && ['instant', '0.4', '1.0', '1b', '2b', '4b'].includes(parsed.dur)) setTransDur = parsed.dur;
       }
     } catch (_) {}
@@ -4592,6 +4790,9 @@ YUGEN</textarea>
 
   function resetTransitionOverlays() {
     if (transitionRafId) { cancelAnimationFrame(transitionRafId); transitionRafId = 0; }
+    if (typeof engine !== 'undefined' && engine && typeof engine.endTransition === 'function') {
+      engine.endTransition();
+    }
     if (setTransCanvas) {
       setTransCanvas.style.opacity = '0';
       setTransCanvas.style.transform = 'none';
@@ -4633,8 +4834,8 @@ YUGEN</textarea>
     if (setMixNum && document.activeElement !== setMixNum) {
       setMixNum.value = v.toFixed(2);
     }
-    if (setMixMode && standbySetId && setTransCanvas) {
-      setTransCanvas.style.opacity = String(1 - v);
+    if (setMixMode && standbySetId) {
+      engine.setTransitionProgress(v);
       if (setMixStartParams && setMixTargetParams) {
         isApplyingSet = true;
         try {
@@ -4706,7 +4907,7 @@ YUGEN</textarea>
       setMixStartParams = readLiveMasterParams();
       setMixTargetParams = getTargetMasterParamsForSet(targetSet);
       if (setMixStandbyLabel) setMixStandbyLabel.textContent = `待機: ${targetSet.name}`;
-      captureStageSnapshotToCanvas(setTransCanvas);
+      engine.startManualTransition(setTransType);
       updateSetMixFaderUI(0);
       renderColumnDeck();
       isApplyingSet = true;
@@ -4727,7 +4928,7 @@ YUGEN</textarea>
     const durMs = getTransitionDurationMs();
     const startParams = readLiveMasterParams();
     const targetParams = getTargetMasterParamsForSet(targetSet);
-    const hasSnapshot = durMs > 0 ? captureStageSnapshotToCanvas(setTransCanvas) : false;
+    const hasGlTransition = durMs > 0 ? engine.startTransition(setTransType, durMs) : false;
 
     isApplyingSet = true;
     try {
@@ -4741,13 +4942,7 @@ YUGEN</textarea>
       return;
     }
 
-    if (hasSnapshot && setTransCanvas) {
-      setTransCanvas.style.opacity = '1';
-      setTransCanvas.style.transform = 'scale(1)';
-    }
-
     const startTime = performance.now();
-    const transMode = setTransType;
     const stepTransition = (now) => {
       const rawT = Math.min(1, (now - startTime) / durMs);
       const eased = 0.5 - 0.5 * Math.cos(Math.PI * rawT);
@@ -4757,19 +4952,6 @@ YUGEN</textarea>
         applyInterpolatedMasterParams(startParams, targetParams, eased);
       } finally {
         isApplyingSet = false;
-      }
-
-      if (transMode === 'dip' && setDipOverlay) {
-        const dipAlpha = rawT < 0.5 ? (rawT * 2) : ((1 - rawT) * 2);
-        setDipOverlay.style.opacity = String(Math.min(1, Math.max(0, dipAlpha)));
-        if (hasSnapshot && setTransCanvas) {
-          setTransCanvas.style.opacity = rawT < 0.5 ? '1' : '0';
-        }
-      } else if (transMode === 'zoom' && hasSnapshot && setTransCanvas) {
-        setTransCanvas.style.opacity = String(1 - eased);
-        setTransCanvas.style.transform = `scale(${(1 + 0.08 * eased).toFixed(4)})`;
-      } else if (hasSnapshot && setTransCanvas) {
-        setTransCanvas.style.opacity = String(1 - eased);
       }
 
       if (rawT < 1) {
@@ -5371,7 +5553,10 @@ YUGEN</textarea>
     const devId = dev.deviceId || 'default';
     const srcId = `CAM_${devId.slice(0, 12)}`;
     if (mediaSlotActive(slotName, srcId)) {
+      const durMs = getTransitionDurationMs();
+      const hasSnap = durMs > 0 && typeof prepareDeckTransitionSnapshot === 'function' ? prepareDeckTransitionSnapshot(slotName) : false;
       engine.setMediaSource(slotName, null);
+      if (hasSnap && typeof commitDeckTransition === 'function') commitDeckTransition(durMs);
       updateActiveBadges();
       renderSlotInspector();
       broadcastFullSnapshot();
@@ -5388,7 +5573,10 @@ YUGEN</textarea>
       video.loop = true;
       await video.play();
       video._vjStop = () => releaseWebcamRef(devId, slotName);
+      const durMs = getTransitionDurationMs();
+      const hasSnap = durMs > 0 && typeof prepareDeckTransitionSnapshot === 'function' ? prepareDeckTransitionSnapshot(slotName) : false;
       engine.setMediaSource(slotName, { type: 'video', id: srcId, element: video });
+      if (hasSnap && typeof commitDeckTransition === 'function') commitDeckTransition(durMs);
       updateActiveBadges();
       renderSlotInspector();
       broadcastFullSnapshot();
@@ -5449,7 +5637,10 @@ YUGEN</textarea>
 
   async function routeScreenToSlot(src, slotName) {
     if (mediaSlotActive(slotName, src.id)) {
+      const durMs = getTransitionDurationMs();
+      const hasSnap = durMs > 0 && typeof prepareDeckTransitionSnapshot === 'function' ? prepareDeckTransitionSnapshot(slotName) : false;
       engine.setMediaSource(slotName, null);
+      if (hasSnap && typeof commitDeckTransition === 'function') commitDeckTransition(durMs);
       updateActiveBadges();
       renderSlotInspector();
       broadcastFullSnapshot();
@@ -5461,7 +5652,10 @@ YUGEN</textarea>
     video.muted = true;
     video.playsInline = true;
     await video.play();
+    const durMs = getTransitionDurationMs();
+    const hasSnap = durMs > 0 && typeof prepareDeckTransitionSnapshot === 'function' ? prepareDeckTransitionSnapshot(slotName) : false;
     engine.setMediaSource(slotName, { type: 'video', id: src.id, element: video });
+    if (hasSnap && typeof commitDeckTransition === 'function') commitDeckTransition(durMs);
     updateActiveBadges();
     renderSlotInspector();
     broadcastFullSnapshot();
@@ -5630,7 +5824,10 @@ YUGEN</textarea>
 
   function routeMediaItemToSlot(item, slotName) {
     if (mediaSlotActive(slotName, item.id)) {
+      const durMs = getTransitionDurationMs();
+      const hasSnap = durMs > 0 && typeof prepareDeckTransitionSnapshot === 'function' ? prepareDeckTransitionSnapshot(slotName) : false;
       engine.setMediaSource(slotName, null);
+      if (hasSnap && typeof commitDeckTransition === 'function') commitDeckTransition(durMs);
       updateActiveBadges();
       renderSlotInspector();
       broadcastFullSnapshot();
@@ -5673,7 +5870,10 @@ YUGEN</textarea>
           showSetToast(`「${item.name}」の再生中にデコードエラーが発生しました`);
         };
         v.play().catch(() => {});
+        const durMs = getTransitionDurationMs();
+        const hasSnap = durMs > 0 && typeof prepareDeckTransitionSnapshot === 'function' ? prepareDeckTransitionSnapshot(slotName) : false;
         engine.setMediaSource(slotName, { type: 'video', id: item.id, displayName: item.name, element: v });
+        if (hasSnap && typeof commitDeckTransition === 'function') commitDeckTransition(durMs);
         updateActiveBadges();
         renderSlotInspector();
         broadcastFullSnapshot();
@@ -5693,7 +5893,10 @@ YUGEN</textarea>
     } else {
       const img = new Image();
       img.onload = () => {
+        const durMs = getTransitionDurationMs();
+        const hasSnap = durMs > 0 && typeof prepareDeckTransitionSnapshot === 'function' ? prepareDeckTransitionSnapshot(slotName) : false;
         engine.setMediaSource(slotName, { type: 'image', id: item.id, displayName: item.name, element: img });
+        if (hasSnap && typeof commitDeckTransition === 'function') commitDeckTransition(durMs);
         updateActiveBadges();
         renderSlotInspector();
         broadcastFullSnapshot();
@@ -5918,6 +6121,16 @@ YUGEN</textarea>
         };
         actions.appendChild(b);
       });
+      const menuBtn = document.createElement('button');
+      menuBtn.type = 'button';
+      menuBtn.className = 'sm sh-menu-btn';
+      menuBtn.title = 'メニュー (Playlistに追加...)';
+      menuBtn.textContent = '⋮';
+      menuBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (typeof openMediaCardMenu === 'function') openMediaCardMenu(entry, menuBtn);
+      };
+      actions.appendChild(menuBtn);
 
       info.appendChild(top);
       info.appendChild(actions);
@@ -6031,8 +6244,10 @@ YUGEN</textarea>
   });
 
   function switchLeftCatalogTab(tabName, save = true) {
-    const normalized = tabName === 'media' ? 'media' : 'shaders';
+    const normalized = tabName === 'media' ? 'media' : (tabName === 'playlist' ? 'playlist' : 'shaders');
+    const isShaders = normalized === 'shaders';
     const isMedia = normalized === 'media';
+    const isPlaylist = normalized === 'playlist';
     document.querySelectorAll('[data-left-tab]').forEach((btn) => {
       const active = btn.dataset.leftTab === normalized;
       btn.classList.toggle('active', active);
@@ -6040,19 +6255,25 @@ YUGEN</textarea>
     });
     const shadersPane = document.getElementById('leftTabShaders');
     const mediaPane = document.getElementById('leftTabMedia');
-    if (shadersPane) shadersPane.classList.toggle('active', !isMedia);
+    const playlistPane = document.getElementById('leftTabPlaylist');
+    if (shadersPane) shadersPane.classList.toggle('active', isShaders);
     if (mediaPane) mediaPane.classList.toggle('active', isMedia);
+    if (playlistPane) playlistPane.classList.toggle('active', isPlaylist);
     for (const id of ['btnReloadCat', 'btnFavOnly', 'btnHideErr']) {
       const el = document.getElementById(id);
-      if (el) el.style.display = isMedia ? 'none' : '';
+      if (el) el.style.display = isShaders ? '' : 'none';
     }
     if (save) {
       try { localStorage.setItem(STORAGE_LEFT_TAB, normalized); } catch (_) {}
     }
-    if (isMedia) {
+    if (!isShaders) {
       closeCardActionMenu();
       hideCatalogHoverTip();
+    }
+    if (isMedia) {
       renderMediaFileList();
+    } else if (isPlaylist && typeof renderPlaylistUI === 'function') {
+      renderPlaylistUI();
     }
   }
   document.querySelectorAll('[data-left-tab]').forEach((btn) => {
@@ -6060,7 +6281,7 @@ YUGEN</textarea>
   });
   try {
     const savedLeftTab = localStorage.getItem(STORAGE_LEFT_TAB);
-    if (savedLeftTab === 'media') switchLeftCatalogTab('media', false);
+    if (savedLeftTab === 'media' || savedLeftTab === 'playlist') switchLeftCatalogTab(savedLeftTab, false);
   } catch (_) {}
 
   if (mediaFileListEl) {
@@ -6080,6 +6301,916 @@ YUGEN</textarea>
       addLocalMediaFiles(e.dataTransfer.files, 'B');
     }
   };
+
+  // ---------------- Left Column PLAYLIST (CRUD / D&D / Beat-or-Sec Auto Transition) ----------------
+  const STORAGE_PLAYLISTS = 'kiwami_vj_deck_playlists_v1';
+  const PL_BEAT_PRESETS = [4, 8, 16, 32, 64];
+  const PL_SEC_PRESETS = [5, 10, 15, 30, 60];
+  let playlistsData = null;
+  let plDragIndex = -1;
+  let plInlineTimingUid = null;
+  let plPickerPopoverEl = null;
+  let plPickerAnchor = null;
+  let plPickerPendingSource = null;
+  let mediaCardMenuEl = null;
+  let mediaCardMenuAnchor = null;
+
+  function makePlId(prefix = 'PL') {
+    return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  }
+
+  function ensurePlaylistsInitialized() {
+    if (playlistsData) return playlistsData;
+    let parsed = null;
+    try {
+      const raw = localStorage.getItem(STORAGE_PLAYLISTS);
+      if (raw) parsed = JSON.parse(raw);
+    } catch (_) {}
+    const list = Array.isArray(parsed && parsed.playlists) ? parsed.playlists : [];
+    const normalized = list.map((pl, idx) => ({
+      id: pl.id || makePlId('PL'),
+      name: String(pl.name || `Playlist ${idx + 1}`),
+      timingMode: pl.timingMode === 'sec' ? 'sec' : 'beat',
+      timingValue: Math.max(1, Number(pl.timingValue) || (pl.timingMode === 'sec' ? 10 : 16)),
+      items: Array.isArray(pl.items) ? pl.items.map((it) => ({
+        uid: it.uid || makePlId('PLI'),
+        kind: it.kind === 'media' ? 'media' : 'shader',
+        id: String(it.id || ''),
+        name: String(it.name || it.id || 'Untitled'),
+        layer: it.layer ?? null,
+        file: it.file || null,
+        mediaKind: it.mediaKind || null,
+        timingMode: it.timingMode === 'beat' || it.timingMode === 'sec' ? it.timingMode : '',
+        timingValue: (it.timingMode === 'beat' || it.timingMode === 'sec') && Number(it.timingValue) > 0 ? Number(it.timingValue) : null,
+      })) : [],
+    }));
+    const pb = (parsed && parsed.activePlayback) || {};
+    playlistsData = {
+      playlists: normalized,
+      selectedPlaylistId: (parsed && parsed.selectedPlaylistId && normalized.some((p) => p.id === parsed.selectedPlaylistId))
+        ? parsed.selectedPlaylistId
+        : (normalized[0] ? normalized[0].id : null),
+      activePlayback: {
+        playlistId: pb.playlistId && normalized.some((p) => p.id === pb.playlistId) ? pb.playlistId : null,
+        slot: ['A', 'B', 'FX'].includes(pb.slot) ? pb.slot : null,
+        itemIndex: Math.max(0, Number(pb.itemIndex) || 0),
+        playing: false,
+        loop: pb.loop !== undefined ? Boolean(pb.loop) : true,
+        shuffle: Boolean(pb.shuffle),
+        lastSwitchNow: 0,
+        lastSwitchBeat: 0,
+      },
+    };
+    updatePlaylistTabBadge();
+    return playlistsData;
+  }
+
+  function savePlaylistsToStorage() {
+    const data = ensurePlaylistsInitialized();
+    try {
+      const toSave = {
+        playlists: data.playlists,
+        selectedPlaylistId: data.selectedPlaylistId,
+        activePlayback: {
+          playlistId: data.activePlayback.playlistId,
+          slot: data.activePlayback.slot,
+          itemIndex: data.activePlayback.itemIndex,
+          playing: false,
+          loop: data.activePlayback.loop,
+          shuffle: data.activePlayback.shuffle,
+        },
+      };
+      localStorage.setItem(STORAGE_PLAYLISTS, JSON.stringify(toSave));
+    } catch (_) {}
+    updatePlaylistTabBadge();
+  }
+
+  function updatePlaylistTabBadge() {
+    const cntEl = document.getElementById('playlistTabCount');
+    if (cntEl && playlistsData) {
+      cntEl.textContent = String(playlistsData.playlists.length);
+    }
+  }
+
+  function getSelectedPlaylist() {
+    const data = ensurePlaylistsInitialized();
+    if (!data.playlists.length) return null;
+    let pl = data.playlists.find((p) => p.id === data.selectedPlaylistId);
+    if (!pl) {
+      pl = data.playlists[0];
+      data.selectedPlaylistId = pl.id;
+    }
+    return pl;
+  }
+
+  function createPlaylist(name) {
+    const data = ensurePlaylistsInitialized();
+    const plName = (name || '').trim() || `Playlist ${data.playlists.length + 1}`;
+    const pl = {
+      id: makePlId('PL'),
+      name: plName,
+      timingMode: 'beat',
+      timingValue: 16,
+      items: [],
+    };
+    data.playlists.push(pl);
+    data.selectedPlaylistId = pl.id;
+    savePlaylistsToStorage();
+    renderPlaylistUI();
+    return pl;
+  }
+
+  function buildPlaylistItemFromSource(srcSpec) {
+    if (!srcSpec) return null;
+    if (srcSpec.kind === 'shader' && srcSpec.item) {
+      const it = srcSpec.item;
+      return {
+        uid: makePlId('PLI'),
+        kind: 'shader',
+        id: it.id,
+        name: it.id,
+        layer: it.fx ? 'FX' : it.layer,
+        file: it.file || null,
+        mediaKind: null,
+        timingMode: '',
+        timingValue: null,
+      };
+    }
+    if (srcSpec.kind === 'media' && srcSpec.entry) {
+      const entry = srcSpec.entry;
+      return {
+        uid: makePlId('PLI'),
+        kind: 'media',
+        id: entry.id,
+        name: entry.name || entry.id,
+        layer: null,
+        file: null,
+        mediaKind: entry.kind || 'video',
+        timingMode: '',
+        timingValue: null,
+      };
+    }
+    return null;
+  }
+
+  function addSourceToPlaylist(plId, srcSpec) {
+    const data = ensurePlaylistsInitialized();
+    const pl = data.playlists.find((p) => p.id === plId);
+    const plItem = buildPlaylistItemFromSource(srcSpec);
+    if (!pl || !plItem) return;
+    pl.items.push(plItem);
+    data.selectedPlaylistId = pl.id;
+    savePlaylistsToStorage();
+    renderPlaylistUI();
+    showSetToast(`「${plItem.name}」を ${pl.name} に追加しました`);
+  }
+
+  function closeMediaCardMenu() {
+    if (mediaCardMenuEl) mediaCardMenuEl.classList.remove('is-open');
+    mediaCardMenuAnchor = null;
+  }
+
+  function openMediaCardMenu(entry, anchorBtn) {
+    if (!mediaCardMenuEl) {
+      mediaCardMenuEl = document.createElement('div');
+      mediaCardMenuEl.id = 'mediaCardMenuPopover';
+      mediaCardMenuEl.className = 'sh-card-menu';
+      mediaCardMenuEl.setAttribute('role', 'menu');
+      document.body.appendChild(mediaCardMenuEl);
+      document.addEventListener('click', (ev) => {
+        if (!mediaCardMenuEl.classList.contains('is-open')) return;
+        if (mediaCardMenuEl.contains(ev.target) || (mediaCardMenuAnchor && mediaCardMenuAnchor.contains(ev.target))) return;
+        closeMediaCardMenu();
+      });
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape') closeMediaCardMenu();
+      });
+    }
+    if (mediaCardMenuEl.classList.contains('is-open') && mediaCardMenuAnchor === anchorBtn) {
+      closeMediaCardMenu();
+      return;
+    }
+    mediaCardMenuAnchor = anchorBtn;
+    const delLabel = entry.kind === 'cam' ? (entry.isLive ? '⏹ カメラ停止' : '') : (entry.kind === 'screen' ? '× 共有停止' : '× ライブラリ削除');
+    mediaCardMenuEl.innerHTML = `
+      <button type="button" data-mact="playlist">📋 Playlistに追加...</button>
+      ${delLabel ? `<button type="button" data-mact="remove">${delLabel}</button>` : ''}
+    `;
+    mediaCardMenuEl.querySelectorAll('button').forEach((mb) => {
+      mb.onclick = (ev) => {
+        ev.stopPropagation();
+        const act = mb.dataset.mact;
+        closeMediaCardMenu();
+        if (act === 'playlist') {
+          openPlaylistPickerPopover({ kind: 'media', entry }, anchorBtn);
+        } else if (act === 'remove') {
+          if (entry.kind === 'cam' && entry.isLive) stopWebcamDevice(entry.devId);
+          else if (entry.kind === 'screen') removeScreenSource(entry.id);
+          else if (entry.item) deleteMediaItem(entry.id);
+        }
+      };
+    });
+    mediaCardMenuEl.classList.add('is-open');
+    const r = anchorBtn.getBoundingClientRect();
+    const mr = mediaCardMenuEl.getBoundingClientRect();
+    const pad = 8;
+    let left = Math.min(Math.max(pad, r.right - mr.width), Math.max(pad, window.innerWidth - mr.width - pad));
+    let top = r.bottom + 4;
+    if (top + mr.height > window.innerHeight - pad) top = Math.max(pad, r.top - mr.height - 4);
+    mediaCardMenuEl.style.left = `${Math.round(left)}px`;
+    mediaCardMenuEl.style.top = `${Math.round(top)}px`;
+  }
+
+  function closePlaylistPickerPopover() {
+    if (plPickerPopoverEl) plPickerPopoverEl.classList.remove('is-open');
+    plPickerAnchor = null;
+    plPickerPendingSource = null;
+  }
+
+  function openPlaylistPickerPopover(srcSpec, anchorBtn) {
+    ensurePlaylistsInitialized();
+    if (!plPickerPopoverEl) {
+      plPickerPopoverEl = document.createElement('div');
+      plPickerPopoverEl.id = 'plPickerPopover';
+      plPickerPopoverEl.className = 'pl-picker-popover';
+      document.body.appendChild(plPickerPopoverEl);
+      document.addEventListener('click', (ev) => {
+        if (!plPickerPopoverEl.classList.contains('is-open')) return;
+        if (plPickerPopoverEl.contains(ev.target) || (plPickerAnchor && plPickerAnchor.contains(ev.target))) return;
+        closePlaylistPickerPopover();
+      });
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape') closePlaylistPickerPopover();
+      });
+    }
+    plPickerAnchor = anchorBtn;
+    plPickerPendingSource = srcSpec;
+    const srcName = srcSpec.kind === 'shader' ? srcSpec.item.id : (srcSpec.entry.name || srcSpec.entry.id);
+    const data = ensurePlaylistsInitialized();
+    plPickerPopoverEl.innerHTML = `
+      <div class="pl-picker-title" title="${escapeHtml(srcName)}">追加先: ${escapeHtml(srcName)}</div>
+      <div class="pl-picker-list" id="plPickerListInner"></div>
+      <div class="pl-picker-new">
+        <input type="text" id="plPickerNewName" placeholder="新規Playlist名..." />
+        <button type="button" id="plPickerCreateAdd" class="sm ok">+作成</button>
+      </div>
+    `;
+    const listInner = plPickerPopoverEl.querySelector('#plPickerListInner');
+    if (!data.playlists.length) {
+      listInner.innerHTML = '<div style="font-size:10.5px;color:var(--muted);padding:4px 6px;">プレイリストがありません。下から新規作成できます。</div>';
+    } else {
+      data.playlists.forEach((pl) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(pl.name)}</span><span style="font-size:10px;color:var(--muted);">${pl.items.length}</span>`;
+        b.onclick = (ev) => {
+          ev.stopPropagation();
+          const pending = plPickerPendingSource;
+          closePlaylistPickerPopover();
+          addSourceToPlaylist(pl.id, pending);
+        };
+        listInner.appendChild(b);
+      });
+    }
+    const newInput = plPickerPopoverEl.querySelector('#plPickerNewName');
+    const createBtn = plPickerPopoverEl.querySelector('#plPickerCreateAdd');
+    const commitNew = () => {
+      const pending = plPickerPendingSource;
+      const newPl = createPlaylist(newInput.value);
+      closePlaylistPickerPopover();
+      addSourceToPlaylist(newPl.id, pending);
+    };
+    createBtn.onclick = (ev) => { ev.stopPropagation(); commitNew(); };
+    newInput.onkeydown = (ev) => {
+      if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); commitNew(); }
+    };
+
+    plPickerPopoverEl.classList.add('is-open');
+    const r = anchorBtn.getBoundingClientRect();
+    const pr = plPickerPopoverEl.getBoundingClientRect();
+    const pad = 8;
+    let left = Math.min(Math.max(pad, r.right - pr.width), Math.max(pad, window.innerWidth - pr.width - pad));
+    let top = r.bottom + 4;
+    if (top + pr.height > window.innerHeight - pad) top = Math.max(pad, r.top - pr.height - 4);
+    plPickerPopoverEl.style.left = `${Math.round(left)}px`;
+    plPickerPopoverEl.style.top = `${Math.round(top)}px`;
+  }
+
+  function resolvePlaylistItemAndPlay(plItem, slotName) {
+    if (!plItem) return false;
+    if (plItem.kind === 'shader') {
+      const found = (catalog && Array.isArray(catalog.items))
+        ? (catalog.items.find((x) => x.id === plItem.id) || (plItem.file ? catalog.items.find((x) => x.file === plItem.file) : null))
+        : null;
+      if (!found) {
+        showSetToast(`シェーダー「${plItem.name}」が見つかりません`);
+        return false;
+      }
+      assignSlot(slotName, found);
+      return true;
+    }
+    const targetMediaSlot = slotName === 'FX' ? 'OVERLAY' : slotName;
+    if (plItem.mediaKind === 'cam') {
+      const entries = getAllMediaEntries();
+      const hit = entries.find((e) => e.id === plItem.id && e.kind === 'cam');
+      if (!hit) { showSetToast(`カメラ「${plItem.name}」が見つかりません`); return false; }
+      routeWebcamToSlot(hit.dev, targetMediaSlot);
+      return true;
+    }
+    if (plItem.mediaKind === 'screen') {
+      const entries = getAllMediaEntries();
+      const hit = entries.find((e) => e.id === plItem.id && e.kind === 'screen');
+      if (!hit) { showSetToast(`画面ソース「${plItem.name}」は現在利用できません`); return false; }
+      routeScreenToSlot(hit.src, targetMediaSlot);
+      return true;
+    }
+    const mediaObj = mediaItems.find((m) => m.id === plItem.id);
+    if (!mediaObj) {
+      showSetToast(`メディア「${plItem.name}」が見つかりません`);
+      return false;
+    }
+    routeMediaItemToSlot(mediaObj, targetMediaSlot);
+    return true;
+  }
+
+  function resetPlaybackTimerMarkers() {
+    const data = ensurePlaylistsInitialized();
+    const now = performance.now();
+    const bpm = Number(engine && engine.state ? engine.state.bpm : 138) || 138;
+    data.activePlayback.lastSwitchNow = now;
+    data.activePlayback.lastSwitchBeat = (now * 0.001) * (bpm / 60);
+  }
+
+  function startPlaylistPlayback(plId, slotName, startIdx = 0) {
+    const data = ensurePlaylistsInitialized();
+    const pl = data.playlists.find((p) => p.id === plId);
+    if (!pl || !pl.items.length) {
+      showSetToast('プレイリストが空です');
+      return;
+    }
+    const idx = Math.max(0, Math.min(pl.items.length - 1, startIdx));
+    data.selectedPlaylistId = pl.id;
+    data.activePlayback.playlistId = pl.id;
+    data.activePlayback.slot = slotName;
+    data.activePlayback.itemIndex = idx;
+    data.activePlayback.playing = true;
+    resetPlaybackTimerMarkers();
+    resolvePlaylistItemAndPlay(pl.items[idx], slotName);
+    savePlaylistsToStorage();
+    renderPlaylistUI();
+  }
+
+  function stepPlaylistPlayback(dir) {
+    const data = ensurePlaylistsInitialized();
+    const pb = data.activePlayback;
+    const pl = data.playlists.find((p) => p.id === pb.playlistId);
+    if (!pl || !pl.items.length || !pb.slot) return;
+    const len = pl.items.length;
+    let nextIdx = pb.itemIndex;
+    if (pb.shuffle && len > 1) {
+      let tries = 0;
+      do {
+        nextIdx = Math.floor(Math.random() * len);
+        tries++;
+      } while (nextIdx === pb.itemIndex && tries < 6);
+    } else {
+      nextIdx = pb.itemIndex + dir;
+      if (nextIdx >= len) {
+        if (pb.loop) nextIdx = 0;
+        else {
+          pb.playing = false;
+          renderPlaylistUI();
+          return;
+        }
+      } else if (nextIdx < 0) {
+        nextIdx = pb.loop ? len - 1 : 0;
+      }
+    }
+    pb.itemIndex = nextIdx;
+    resetPlaybackTimerMarkers();
+    resolvePlaylistItemAndPlay(pl.items[nextIdx], pb.slot);
+    savePlaylistsToStorage();
+    renderPlaylistUI();
+  }
+
+  function togglePlaylistPause() {
+    const data = ensurePlaylistsInitialized();
+    const pb = data.activePlayback;
+    if (!pb.playlistId || !pb.slot) return;
+    pb.playing = !pb.playing;
+    if (pb.playing) resetPlaybackTimerMarkers();
+    renderPlaylistUI();
+  }
+
+  let lastCountdownStr = '';
+  function tickPlaylistPlayback(now, beatsTotal) {
+    if (!playlistsData) return;
+    const pb = playlistsData.activePlayback;
+    if (!pb.playing || !pb.playlistId || !pb.slot) return;
+    const pl = playlistsData.playlists.find((p) => p.id === pb.playlistId);
+    if (!pl || !pl.items.length) {
+      pb.playing = false;
+      return;
+    }
+    if (pb.itemIndex >= pl.items.length) pb.itemIndex = 0;
+    const item = pl.items[pb.itemIndex];
+    const mode = (item && (item.timingMode === 'beat' || item.timingMode === 'sec')) ? item.timingMode : pl.timingMode;
+    const val = (item && item.timingMode && Number(item.timingValue) > 0) ? Number(item.timingValue) : Math.max(1, Number(pl.timingValue) || 16);
+
+    let remainStr = '';
+    if (mode === 'sec') {
+      const elapsedSec = (now - pb.lastSwitchNow) * 0.001;
+      if (elapsedSec >= val) {
+        stepPlaylistPlayback(1);
+        return;
+      }
+      remainStr = `${Math.max(0, val - elapsedSec).toFixed(1)}s`;
+    } else {
+      const elapsedBeat = beatsTotal - pb.lastSwitchBeat;
+      if (elapsedBeat >= val) {
+        stepPlaylistPlayback(1);
+        return;
+      }
+      remainStr = `${Math.max(0, Math.ceil(val - elapsedBeat))}b`;
+    }
+
+    if (remainStr !== lastCountdownStr) {
+      lastCountdownStr = remainStr;
+      const cdEl = document.getElementById('plActiveCountdown');
+      if (cdEl) cdEl.textContent = remainStr;
+    }
+  }
+
+  function renderPlaylistList() {
+    const data = ensurePlaylistsInitialized();
+    const listEl = document.getElementById('playlistListEl');
+    if (!listEl) return;
+    listEl.innerHTML = '';
+    updatePlaylistTabBadge();
+
+    if (!data.playlists.length) {
+      listEl.innerHTML = '<div class="pl-empty" style="padding:10px 6px;">「+ 新規」でプレイリストを作成できます</div>';
+      return;
+    }
+
+    const pb = data.activePlayback;
+    const frag = document.createDocumentFragment();
+    data.playlists.forEach((pl) => {
+      const isSelected = pl.id === data.selectedPlaylistId;
+      const isActivePl = pb.playlistId === pl.id && pb.slot;
+      const row = document.createElement('div');
+      let cls = 'pl-row';
+      if (isSelected) cls += ' selected';
+      if (isActivePl) cls += ` playing-${pb.slot}`;
+      row.className = cls;
+      row.onclick = () => {
+        data.selectedPlaylistId = pl.id;
+        plInlineTimingUid = null;
+        savePlaylistsToStorage();
+        renderPlaylistUI();
+      };
+
+      const main = document.createElement('div');
+      main.className = 'pl-row-main';
+      const title = document.createElement('span');
+      title.className = 'pl-row-title';
+      title.textContent = isActivePl ? `${pb.playing ? '▶' : '⏸'} [${pb.slot}] ${pl.name}` : pl.name;
+      title.title = pl.name;
+      const cnt = document.createElement('span');
+      cnt.className = 'pl-row-cnt';
+      cnt.textContent = `${pl.items.length} · ${pl.timingValue}${pl.timingMode === 'sec' ? 's' : 'b'}`;
+      main.appendChild(title);
+      main.appendChild(cnt);
+      row.appendChild(main);
+
+      const btns = document.createElement('div');
+      btns.className = 'pl-row-btns';
+
+      const deckBtns = document.createElement('div');
+      deckBtns.className = 'pl-deck-btns';
+      [['A', '→ A', 'cyan'], ['B', '→ B', 'mag'], ['FX', '→ FX', 'amber']].forEach(([slot, label, cCls]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `sm ${cCls}`;
+        if (isActivePl && pb.slot === slot) b.classList.add('active');
+        b.textContent = label;
+        b.title = `${pl.name} を Deck ${slot} で再生開始`;
+        b.onclick = (e) => {
+          e.stopPropagation();
+          startPlaylistPlayback(pl.id, slot, 0);
+        };
+        deckBtns.appendChild(b);
+      });
+
+      const crudBtns = document.createElement('div');
+      crudBtns.className = 'pl-crud-btns';
+
+      const renBtn = document.createElement('button');
+      renBtn.type = 'button';
+      renBtn.className = 'sm';
+      renBtn.textContent = '✎';
+      renBtn.title = 'リネーム';
+      renBtn.onclick = (e) => {
+        e.stopPropagation();
+        const nextName = prompt('プレイリスト名を入力:', pl.name);
+        if (nextName !== null && nextName.trim()) {
+          pl.name = nextName.trim();
+          savePlaylistsToStorage();
+          renderPlaylistUI();
+        }
+      };
+
+      const dupBtn = document.createElement('button');
+      dupBtn.type = 'button';
+      dupBtn.className = 'sm';
+      dupBtn.textContent = '⧉';
+      dupBtn.title = '複製';
+      dupBtn.onclick = (e) => {
+        e.stopPropagation();
+        const copyPl = {
+          id: makePlId('PL'),
+          name: `${pl.name} (Copy)`,
+          timingMode: pl.timingMode,
+          timingValue: pl.timingValue,
+          items: pl.items.map((it) => ({ ...it, uid: makePlId('PLI') })),
+        };
+        data.playlists.push(copyPl);
+        data.selectedPlaylistId = copyPl.id;
+        savePlaylistsToStorage();
+        renderPlaylistUI();
+      };
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'sm';
+      delBtn.textContent = '×';
+      delBtn.title = '削除';
+      delBtn.onclick = (e) => {
+        e.stopPropagation();
+        const idx = data.playlists.findIndex((p) => p.id === pl.id);
+        if (idx < 0) return;
+        data.playlists.splice(idx, 1);
+        if (pb.playlistId === pl.id) {
+          pb.playlistId = null;
+          pb.slot = null;
+          pb.playing = false;
+        }
+        if (data.selectedPlaylistId === pl.id) {
+          data.selectedPlaylistId = data.playlists[0] ? data.playlists[0].id : null;
+        }
+        savePlaylistsToStorage();
+        renderPlaylistUI();
+      };
+
+      crudBtns.appendChild(renBtn);
+      crudBtns.appendChild(dupBtn);
+      crudBtns.appendChild(delBtn);
+      btns.appendChild(deckBtns);
+      btns.appendChild(crudBtns);
+      row.appendChild(btns);
+
+      if (isActivePl) {
+        const tp = document.createElement('div');
+        tp.className = 'pl-transport';
+        tp.onclick = (e) => e.stopPropagation();
+
+        const bPrev = document.createElement('button');
+        bPrev.type = 'button'; bPrev.className = 'sm'; bPrev.textContent = '◀'; bPrev.title = '前へ';
+        bPrev.onclick = () => stepPlaylistPlayback(-1);
+
+        const bPlay = document.createElement('button');
+        bPlay.type = 'button'; bPlay.className = `sm ${pb.playing ? 'ok active' : ''}`;
+        bPlay.textContent = pb.playing ? '⏸' : '▶';
+        bPlay.title = pb.playing ? '一時停止' : '再開';
+        bPlay.onclick = () => togglePlaylistPause();
+
+        const bNext = document.createElement('button');
+        bNext.type = 'button'; bNext.className = 'sm'; bNext.textContent = '▶|'; bNext.title = '次へ';
+        bNext.onclick = () => stepPlaylistPlayback(1);
+
+        const bLoop = document.createElement('button');
+        bLoop.type = 'button'; bLoop.className = `sm ${pb.loop ? 'active' : ''}`;
+        bLoop.textContent = '🔁'; bLoop.title = 'ループ';
+        bLoop.onclick = () => { pb.loop = !pb.loop; savePlaylistsToStorage(); renderPlaylistList(); };
+
+        const bShuf = document.createElement('button');
+        bShuf.type = 'button'; bShuf.className = `sm ${pb.shuffle ? 'active' : ''}`;
+        bShuf.textContent = '🔀'; bShuf.title = 'シャッフル';
+        bShuf.onclick = () => { pb.shuffle = !pb.shuffle; savePlaylistsToStorage(); renderPlaylistList(); };
+
+        const cd = document.createElement('span');
+        cd.className = 'pl-countdown';
+        cd.id = 'plActiveCountdown';
+        cd.textContent = pb.playing ? (lastCountdownStr || '...') : 'PAUSE';
+
+        tp.appendChild(bPrev);
+        tp.appendChild(bPlay);
+        tp.appendChild(bNext);
+        tp.appendChild(bLoop);
+        tp.appendChild(bShuf);
+        tp.appendChild(cd);
+        row.appendChild(tp);
+      }
+
+      frag.appendChild(row);
+    });
+    listEl.appendChild(frag);
+  }
+
+  function syncPlaylistTimingControls(pl) {
+    const titleEl = document.getElementById('playlistEditorTitle');
+    const cntEl = document.getElementById('playlistEditorCount');
+    const modeSel = document.getElementById('plDefaultModeSel');
+    const presetSel = document.getElementById('plDefaultPresetSel');
+    const customIn = document.getElementById('plDefaultCustomInput');
+    const unitLbl = document.getElementById('plDefaultUnitLabel');
+    const rowEl = document.getElementById('playlistDefaultTimingRow');
+
+    if (!pl) {
+      if (titleEl) titleEl.textContent = 'プレイリストを選択';
+      if (cntEl) cntEl.textContent = '0 items';
+      if (rowEl) rowEl.style.opacity = '0.45';
+      return;
+    }
+    if (rowEl) rowEl.style.opacity = '1';
+    if (titleEl) titleEl.textContent = pl.name;
+    if (cntEl) cntEl.textContent = `${pl.items.length} items`;
+    if (modeSel) modeSel.value = pl.timingMode;
+    if (unitLbl) unitLbl.textContent = pl.timingMode === 'sec' ? 's' : 'Beat';
+
+    const presets = pl.timingMode === 'sec' ? PL_SEC_PRESETS : PL_BEAT_PRESETS;
+    if (presetSel) {
+      presetSel.innerHTML = '';
+      presets.forEach((v) => {
+        const opt = document.createElement('option');
+        opt.value = String(v);
+        opt.textContent = `${v}${pl.timingMode === 'sec' ? 's' : ' Beat'}`;
+        presetSel.appendChild(opt);
+      });
+      const optCustom = document.createElement('option');
+      optCustom.value = 'custom';
+      optCustom.textContent = '任意';
+      presetSel.appendChild(optCustom);
+      presetSel.value = presets.includes(pl.timingValue) ? String(pl.timingValue) : 'custom';
+    }
+    if (customIn && document.activeElement !== customIn) {
+      customIn.value = String(pl.timingValue);
+    }
+  }
+
+  function renderPlaylistItems() {
+    const data = ensurePlaylistsInitialized();
+    const pl = getSelectedPlaylist();
+    syncPlaylistTimingControls(pl);
+    const listEl = document.getElementById('playlistItemsEl');
+    if (!listEl) return;
+    listEl.innerHTML = '';
+
+    if (!pl) {
+      listEl.innerHTML = '<div class="pl-empty">「+ 新規」でプレイリストを作成し、SHADERS / MEDIA の ⋮ メニューから追加してください</div>';
+      return;
+    }
+    if (!pl.items.length) {
+      listEl.innerHTML = '<div class="pl-empty">アイテムがありません。<br>SHADERS / MEDIA の ⋮ メニュー「Playlistに追加...」から登録できます。</div>';
+      return;
+    }
+
+    const pb = data.activePlayback;
+    const isPlayingThisPl = pb.playlistId === pl.id && pb.slot;
+    const frag = document.createDocumentFragment();
+
+    pl.items.forEach((it, idx) => {
+      const isCurrentItem = isPlayingThisPl && pb.itemIndex === idx;
+      const wrap = document.createElement('div');
+      wrap.style.display = 'flex';
+      wrap.style.flexDirection = 'column';
+
+      const row = document.createElement('div');
+      row.className = `pl-item${isCurrentItem ? ' is-playing' : ''}`;
+      row.draggable = true;
+      row.dataset.plIdx = String(idx);
+
+      row.ondragstart = (e) => {
+        plDragIndex = idx;
+        row.classList.add('is-dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', String(idx));
+        }
+      };
+      row.ondragend = () => {
+        plDragIndex = -1;
+        listEl.querySelectorAll('.pl-item').forEach((el) => {
+          el.classList.remove('is-dragging', 'drag-over-top', 'drag-over-bottom');
+        });
+      };
+      row.ondragover = (e) => {
+        if (plDragIndex < 0 || plDragIndex === idx) return;
+        e.preventDefault();
+        const rect = row.getBoundingClientRect();
+        const before = (e.clientY - rect.top) < rect.height * 0.5;
+        row.classList.toggle('drag-over-top', before);
+        row.classList.toggle('drag-over-bottom', !before);
+      };
+      row.ondragleave = () => {
+        row.classList.remove('drag-over-top', 'drag-over-bottom');
+      };
+      row.ondrop = (e) => {
+        e.preventDefault();
+        row.classList.remove('drag-over-top', 'drag-over-bottom');
+        if (plDragIndex < 0 || plDragIndex === idx) return;
+        const rect = row.getBoundingClientRect();
+        const before = (e.clientY - rect.top) < rect.height * 0.5;
+        let targetIdx = before ? idx : idx + 1;
+        const [moved] = pl.items.splice(plDragIndex, 1);
+        if (plDragIndex < targetIdx) targetIdx--;
+        pl.items.splice(targetIdx, 0, moved);
+        if (isPlayingThisPl) {
+          if (pb.itemIndex === plDragIndex) pb.itemIndex = targetIdx;
+          else if (plDragIndex < pb.itemIndex && targetIdx >= pb.itemIndex) pb.itemIndex--;
+          else if (plDragIndex > pb.itemIndex && targetIdx <= pb.itemIndex) pb.itemIndex++;
+        }
+        plDragIndex = -1;
+        savePlaylistsToStorage();
+        renderPlaylistUI();
+      };
+
+      row.onclick = () => {
+        if (isPlayingThisPl) {
+          pb.itemIndex = idx;
+          resetPlaybackTimerMarkers();
+          resolvePlaylistItemAndPlay(it, pb.slot);
+          savePlaylistsToStorage();
+          renderPlaylistUI();
+        } else {
+          resolvePlaylistItemAndPlay(it, 'A');
+        }
+      };
+
+      const handle = document.createElement('span');
+      handle.className = 'pl-drag-handle';
+      handle.textContent = '⋮⋮';
+      handle.title = 'ドラッグして並び替え';
+
+      const playInd = document.createElement('span');
+      playInd.className = 'pl-play-ind';
+      playInd.textContent = isCurrentItem ? '▶' : String(idx + 1);
+
+      const badge = document.createElement('span');
+      const isMed = it.kind === 'media';
+      badge.className = `pl-item-badge ${isMed ? 'med' : 'shd'}`;
+      if (isMed) {
+        badge.textContent = it.mediaKind === 'cam' ? 'CAM' : (it.mediaKind === 'screen' ? 'SCR' : (it.mediaKind === 'image' ? 'IMG' : 'VID'));
+      } else {
+        badge.textContent = it.layer === 'FX' ? 'FX' : (it.layer ? `L${it.layer}` : 'SHD');
+      }
+
+      const name = document.createElement('span');
+      name.className = 'pl-item-name';
+      name.textContent = it.name;
+      name.title = it.name;
+
+      const hasCustomTiming = (it.timingMode === 'beat' || it.timingMode === 'sec') && Number(it.timingValue) > 0;
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = `pl-timing-pill${hasCustomTiming ? ' is-custom' : ''}`;
+      pill.textContent = hasCustomTiming
+        ? `${it.timingValue}${it.timingMode === 'sec' ? 's' : 'b'}`
+        : `継承`;
+      pill.title = 'クリックで個別タイミング設定 (空欄で継承)';
+      pill.onclick = (e) => {
+        e.stopPropagation();
+        plInlineTimingUid = plInlineTimingUid === it.uid ? null : it.uid;
+        renderPlaylistItems();
+      };
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'pl-item-del';
+      delBtn.textContent = '×';
+      delBtn.title = 'プレイリストから削除';
+      delBtn.onclick = (e) => {
+        e.stopPropagation();
+        pl.items.splice(idx, 1);
+        if (isPlayingThisPl) {
+          if (pb.itemIndex >= pl.items.length) pb.itemIndex = Math.max(0, pl.items.length - 1);
+          if (!pl.items.length) pb.playing = false;
+        }
+        if (plInlineTimingUid === it.uid) plInlineTimingUid = null;
+        savePlaylistsToStorage();
+        renderPlaylistUI();
+      };
+
+      row.appendChild(handle);
+      row.appendChild(playInd);
+      row.appendChild(badge);
+      row.appendChild(name);
+      row.appendChild(pill);
+      row.appendChild(delBtn);
+      wrap.appendChild(row);
+
+      if (plInlineTimingUid === it.uid) {
+        const ed = document.createElement('div');
+        ed.className = 'pl-inline-timing-edit';
+        ed.onclick = (e) => e.stopPropagation();
+        ed.innerHTML = `
+          <span style="color:var(--muted);">個別:</span>
+          <select class="pl-it-mode" style="width:66px;">
+            <option value="">継承</option>
+            <option value="beat">Beat</option>
+            <option value="sec">秒</option>
+          </select>
+          <input type="number" class="pl-it-val" min="1" max="3600" placeholder="${pl.timingValue}" style="width:52px;" />
+          <button type="button" class="sm ok pl-it-save">適用</button>
+          <button type="button" class="sm pl-it-clear">継承に戻す</button>
+        `;
+        const mSel = ed.querySelector('.pl-it-mode');
+        const vIn = ed.querySelector('.pl-it-val');
+        mSel.value = it.timingMode || '';
+        vIn.value = hasCustomTiming ? String(it.timingValue) : '';
+        ed.querySelector('.pl-it-save').onclick = () => {
+          const m = mSel.value;
+          const v = Number(vIn.value);
+          if (!m || !(v > 0)) {
+            it.timingMode = '';
+            it.timingValue = null;
+          } else {
+            it.timingMode = m;
+            it.timingValue = v;
+          }
+          plInlineTimingUid = null;
+          savePlaylistsToStorage();
+          renderPlaylistItems();
+        };
+        ed.querySelector('.pl-it-clear').onclick = () => {
+          it.timingMode = '';
+          it.timingValue = null;
+          plInlineTimingUid = null;
+          savePlaylistsToStorage();
+          renderPlaylistItems();
+        };
+        wrap.appendChild(ed);
+      }
+
+      frag.appendChild(wrap);
+    });
+    listEl.appendChild(frag);
+  }
+
+  function renderPlaylistUI() {
+    renderPlaylistList();
+    renderPlaylistItems();
+  }
+
+  (function bindPlaylistControls() {
+    const btnNew = document.getElementById('btnNewPlaylist');
+    if (btnNew) {
+      btnNew.onclick = () => {
+        const data = ensurePlaylistsInitialized();
+        const name = prompt('新規プレイリスト名:', `Playlist ${data.playlists.length + 1}`);
+        if (name === null) return;
+        createPlaylist(name);
+      };
+    }
+    const modeSel = document.getElementById('plDefaultModeSel');
+    const presetSel = document.getElementById('plDefaultPresetSel');
+    const customIn = document.getElementById('plDefaultCustomInput');
+    if (modeSel) {
+      modeSel.onchange = () => {
+        const pl = getSelectedPlaylist();
+        if (!pl) return;
+        pl.timingMode = modeSel.value === 'sec' ? 'sec' : 'beat';
+        pl.timingValue = pl.timingMode === 'sec' ? 10 : 16;
+        savePlaylistsToStorage();
+        renderPlaylistUI();
+      };
+    }
+    if (presetSel) {
+      presetSel.onchange = () => {
+        const pl = getSelectedPlaylist();
+        if (!pl) return;
+        if (presetSel.value !== 'custom') {
+          pl.timingValue = Math.max(1, Number(presetSel.value) || 16);
+          savePlaylistsToStorage();
+          renderPlaylistUI();
+        } else if (customIn) {
+          customIn.focus();
+        }
+      };
+    }
+    if (customIn) {
+      customIn.onchange = () => {
+        const pl = getSelectedPlaylist();
+        if (!pl) return;
+        const v = Math.max(1, Number(customIn.value) || 1);
+        pl.timingValue = v;
+        savePlaylistsToStorage();
+        renderPlaylistUI();
+      };
+    }
+    ensurePlaylistsInitialized();
+    renderPlaylistUI();
+  })();
 
   // ---------------- Standalone Audio Visualizer Tab (FFT Ring / EQ Bars / Scope / Radar) ----------------
   const STORAGE_AUDIO_VIZ = 'kiwami_vj_audio_viz_v1';
@@ -7836,8 +8967,8 @@ YUGEN</textarea>
       if (!engine.slots.A.id && !engine.slots.A.mediaType) {
         const a = catalog.items.find((i) => i.cat.toUpperCase() === 'CYBERJAPAN') || catalog.items.find((i) => i.cat.toUpperCase() === 'AURORA') || catalog.items[0];
         const b = catalog.items.find((i) => i.cat.toUpperCase() === 'PULSAR') || catalog.items.find((i) => i.layer === 3);
-        if (a) await assignSlot('A', a);
-        if (b) await assignSlot('B', b);
+        if (a) await assignSlot('A', a, { transition: false });
+        if (b) await assignSlot('B', b, { transition: false });
       }
     } catch (e) {
       document.getElementById('catalogStats').textContent = 'catalog.json load failed';
@@ -8138,6 +9269,7 @@ YUGEN</textarea>
     shCardMenuAnchor = anchorBtn;
     const isFav = favorites.has(it.id);
     shCardMenuEl.innerHTML = `
+      <button type="button" data-menu-act="playlist">📋 Playlistに追加...</button>
       <button type="button" data-menu-act="fav">${isFav ? '★ お気に入り解除' : '☆ お気に入り登録'}</button>
       ${!it.fx ? '<button type="button" data-menu-act="export">🎬 単体動画書き出し (Export)</button>' : ''}
     `;
@@ -8146,7 +9278,11 @@ YUGEN</textarea>
         ev.stopPropagation();
         const act = mb.dataset.menuAct;
         closeCardActionMenu();
-        if (act === 'fav') {
+        if (act === 'playlist') {
+          if (typeof openPlaylistPickerPopover === 'function') {
+            openPlaylistPickerPopover({ kind: 'shader', item: it }, anchorBtn);
+          }
+        } else if (act === 'fav') {
           if (favorites.has(it.id)) favorites.delete(it.id); else favorites.add(it.id);
           localStorage.setItem('kiwami_vj_deck_favs', JSON.stringify([...favorites]));
           renderCatalogList();
@@ -8329,11 +9465,51 @@ YUGEN</textarea>
     if (typeof renderMediaFileList === 'function') renderMediaFileList();
   };
 
-  async function assignSlot(slotName, item) {
+  const deckSnapshotCache = { A: null, B: null, FX: null, OVERLAY: null };
+  function captureDeckSnapshot(slotName) {
+    if (!canvas) return null;
+    const key = slotName === 'OVERLAY' ? 'FX' : (Object.prototype.hasOwnProperty.call(deckSnapshotCache, slotName) ? slotName : 'A');
+    let c = deckSnapshotCache[key];
+    if (!c) {
+      c = document.createElement('canvas');
+      deckSnapshotCache[key] = c;
+    }
+    captureStageSnapshotToCanvas(c);
+    return c;
+  }
+
+  function prepareDeckTransitionSnapshot(slotName) {
+    captureDeckSnapshot(slotName);
+    return engine.captureTransitionSnapshot();
+  }
+
+  function commitDeckTransition(durMs) {
+    const d = durMs !== undefined ? durMs : getTransitionDurationMs();
+    if (d > 0) {
+      engine.startTransition(setTransType, d, { capture: false });
+    } else {
+      engine.endTransition();
+    }
+  }
+
+  async function assignSlot(slotName, item, opts = {}) {
+    const shouldTrans = opts.transition !== false && slotName !== 'OVERLAY';
+    const durMs = shouldTrans ? getTransitionDurationMs() : 0;
+    const hasSnap = durMs > 0 ? prepareDeckTransitionSnapshot(slotName) : false;
+
     const slot = await engine.loadShader(slotName, item);
+    let loadOk = true;
     if (item && !item.vizMode && !item.mediaType) {
-      if (slot && slot.error) markShaderBroken(item.id, slot.error);
-      else if (slot && slot.id === item.id) markShaderWorking(item.id);
+      if (slot && slot.error) {
+        markShaderBroken(item.id, slot.error);
+        loadOk = false;
+        showSetToast(`シェーダー「${item.id}」の読み込みに失敗しました`);
+      } else if (slot && slot.id === item.id) {
+        markShaderWorking(item.id);
+      }
+    }
+    if (loadOk && hasSnap && durMs > 0) {
+      commitDeckTransition(durMs);
     }
     if (slotName === 'FX' && item) {
       engine.slots.FX.mix = Math.max(engine.slots.FX.mix, 0.65);
@@ -8942,8 +10118,10 @@ YUGEN</textarea>
   document.getElementById('btnSwapAB').onclick = async () => {
     const aItem = catalog.items.find((i) => i.id === engine.slots.A.id) || null;
     const bItem = catalog.items.find((i) => i.id === engine.slots.B.id) || null;
-    await assignSlot('A', bItem);
-    await assignSlot('B', aItem);
+    const durMs = getTransitionDurationMs();
+    if (durMs > 0) engine.startTransition(setTransType, durMs);
+    await assignSlot('A', bItem, { transition: false });
+    await assignSlot('B', aItem, { transition: false });
   };
   document.getElementById('btnClearB').onclick = () => assignSlot('B', null);
   document.getElementById('btnClearFx').onclick = () => assignSlot('FX', null);
@@ -8983,8 +10161,10 @@ YUGEN</textarea>
     const l3 = l3Clean.length ? l3Clean : catalog.items.filter((i) => !i.fx && i.layer === 3);
     const pickedA = l4.length ? l4[Math.floor(Math.random() * l4.length)] : null;
     const pickedB = l3.length ? l3[Math.floor(Math.random() * l3.length)] : null;
-    if (pickedA) assignSlot('A', pickedA);
-    if (pickedB) assignSlot('B', pickedB);
+    const durMs = getTransitionDurationMs();
+    if (durMs > 0 && (pickedA || pickedB)) engine.startTransition(setTransType, durMs);
+    if (pickedA) assignSlot('A', pickedA, { transition: false });
+    if (pickedB) assignSlot('B', pickedB, { transition: false });
     const bm = [1, 2, 3, 8][Math.floor(Math.random() * 4)];
     engine.state.blendMode = bm; blendSel.value = bm;
     broadcastFullSnapshot();
@@ -9648,14 +10828,16 @@ YUGEN</textarea>
       el.className = 'preset-card';
       el.innerHTML = `<strong>${pr.isUser ? '⭐ ' : '⚡ '}${pr.name}</strong><span>${pr.desc || ''}</span>`;
       el.onclick = async () => {
+        const durMs = getTransitionDurationMs();
+        if (durMs > 0) engine.startTransition(setTransType, durMs);
         if (pr.isUser && pr.snapshot) {
           await engine.applyStateSnapshot(pr.snapshot);
           syncTextUIFromState(); syncMfxUI(); syncMasterSlidersUI(); syncMapButtonState(); drawMapPad(); updateActiveBadges(); renderSlotInspector(); broadcastFullSnapshot();
           return;
         }
         const findByCat = (c) => c ? catalog.items.find((i) => i.cat.toUpperCase() === c.toUpperCase()) : null;
-        await assignSlot('A', findByCat(pr.catA));
-        await assignSlot('B', findByCat(pr.catB));
+        await assignSlot('A', findByCat(pr.catA), { transition: false });
+        await assignSlot('B', findByCat(pr.catB), { transition: false });
         engine.state.blendMode = pr.blend ?? 1; engine.state.mix = pr.mix ?? 0.85; engine.state.transparent = Boolean(pr.transparent);
         blendSel.value = engine.state.blendMode; syncMasterSlidersUI();
         { const bt = document.getElementById('btnTransparent'); bt.classList.toggle('active', engine.state.transparent); bt.setAttribute('aria-pressed', String(engine.state.transparent)); }
@@ -10776,6 +11958,10 @@ YUGEN</textarea>
         if (autoCountdownCached) autoCountdownCached.textContent = `Next ${Math.ceil((bps - (beatIdx % bps)) / 4)}b`;
         if (beatIdx % bps === 0) randomizeCombo();
       }
+    }
+
+    if (typeof tickPlaylistPlayback === 'function') {
+      tickPlaylistPlayback(now, beatsTotal);
     }
 
     const au = engine.state.audio;
