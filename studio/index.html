@@ -1946,6 +1946,37 @@
     padding: 4px 0;
   }
   .crossfader-wrap .tp-num { height: 26px; font-size: 12px; padding: 1px 5px; }
+  .ab-mix-num-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    width: 56px;
+  }
+  .ab-mix-num-wrap .tp-num { width: 100%; }
+  .ab-mix-auto-badge {
+    display: none;
+    position: absolute;
+    right: 3px;
+    top: -7px;
+    padding: 0 4px;
+    border-radius: 3px;
+    background: rgba(8, 51, 68, 0.96);
+    border: 1px solid rgba(34, 211, 238, 0.65);
+    color: #67e8f9;
+    font-size: 8.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    line-height: 12px;
+    pointer-events: none;
+    user-select: none;
+  }
+  .crossfader-wrap.is-auto-locked .ab-mix-num-wrap .tp-num {
+    border-color: rgba(34, 211, 238, 0.6);
+    box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.22);
+  }
+  .crossfader-wrap.is-auto-locked .ab-mix-auto-badge {
+    display: inline-block;
+  }
   .master-sliders-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2477,6 +2508,7 @@
     border: 1px solid rgba(255, 255, 255, 0.08);
     margin-left: auto;
   }
+  .ab-curve-svg.is-hidden { display: none; }
   .logo-lib-wrap { display: flex; flex-direction: column; gap: 6px; }
   .logo-lib-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
   .logo-lib-count { font-size: 10.5px; font-variant-numeric: tabular-nums; color: var(--muted); }
@@ -3597,9 +3629,12 @@
             <input type="checkbox" id="lumaKeyB" checked> B黒透過
           </label>
         </div>
-        <div class="crossfader-wrap accent-mix">
+        <div class="crossfader-wrap accent-mix" id="crossfaderWrap">
           <span style="color:var(--cyan);font-weight:700;font-size:11px;">DECK A</span>
-          <input type="text" inputmode="decimal" class="tp-num" id="mixNum" value="0.85" aria-label="MIX">
+          <span class="ab-mix-num-wrap" id="mixNumWrap">
+            <input type="text" inputmode="decimal" class="tp-num" id="mixNum" value="0.85" aria-label="MIX">
+            <span class="ab-mix-auto-badge" id="mixAutoBadge" title="連動表示OFF中もBPM SYNCによるA⇔B自動フェードが稼働中">AUTO</span>
+          </span>
           <input type="range" class="tp-range" id="mixSlider" min="0" max="1" step="0.01" value="0.85">
           <span style="color:var(--magenta);font-weight:700;font-size:11px;text-align:right;">B / MIX</span>
         </div>
@@ -3624,6 +3659,12 @@
             <option value="sineB">Sine B</option>
             <option value="sineC">Sine C</option>
           </select>
+          <button type="button" id="btnMixFaderFollow" class="ab-sync-btn active" aria-pressed="true" title="BPM SYNC中のクロスフェーダーUI追従表示 ON/OFF（OFFで軽量固定・AUTO稼働表示）">
+            <span id="mixFaderFollowLabel">連動表示 ON</span>
+          </button>
+          <button type="button" id="btnMixCurveVis" class="ab-sync-btn active" aria-pressed="true" title="ミニ波形カーブ表示 ON/OFF">
+            <span>波形</span>
+          </button>
           <svg class="ab-curve-svg" id="mixCurveSvg" viewBox="0 0 64 20" aria-hidden="true">
             <path id="mixCurvePath" d="" fill="none" stroke="#22d3ee" stroke-width="1.4" stroke-linecap="round" opacity="0.85" />
             <circle id="mixCurveDot" cx="0" cy="18" r="2.3" fill="#f472b6" opacity="0.35" />
@@ -10705,10 +10746,17 @@ YUGEN</textarea>
 
   // ---------------- Mixer & Performance ----------------
   const STORAGE_MIX_BPM_SYNC = 'kiwami_vj_deck_mix_bpm_sync';
+  const STORAGE_MIX_FADER_FOLLOW = 'kiwami_vj_deck_mix_fader_follow_v1';
+  const STORAGE_MIX_CURVE_VIS = 'kiwami_vj_deck_mix_curve_vis_v1';
+  const crossfaderWrapEl = document.getElementById('crossfaderWrap');
   const btnMixBpmSync = document.getElementById('btnMixBpmSync');
   const mixBpmSyncDot = document.getElementById('mixBpmSyncDot');
   const mixBpmIntervalSel = document.getElementById('mixBpmInterval');
   const mixBpmCurveSel = document.getElementById('mixBpmCurve');
+  const btnMixFaderFollow = document.getElementById('btnMixFaderFollow');
+  const mixFaderFollowLabel = document.getElementById('mixFaderFollowLabel');
+  const btnMixCurveVis = document.getElementById('btnMixCurveVis');
+  const mixCurveSvg = document.getElementById('mixCurveSvg');
   const mixCurvePath = document.getElementById('mixCurvePath');
   const mixCurveDot = document.getElementById('mixCurveDot');
   const mixSliderEl = document.getElementById('mixSlider');
@@ -10716,7 +10764,11 @@ YUGEN</textarea>
   let mixBpmSync = false;
   let mixBpmInterval = 4;
   let mixBpmCurve = 'sineA';
+  let mixFaderFollow = true;
+  let mixCurveVis = true;
   let lastSyncedMix = -1;
+  let lastMixUiSyncTs = 0;
+  let lastMixCurveDotTs = 0;
 
   function computeMixBpmCurve(p, curve) {
     if (curve === 'cut') return p < 0.5 ? 0.0 : 1.0;
@@ -10755,6 +10807,46 @@ YUGEN</textarea>
     } catch (_) {}
   }
 
+  function updateMixAutoIndicator() {
+    const autoLocked = mixBpmSync && !mixFaderFollow;
+    if (crossfaderWrapEl) crossfaderWrapEl.classList.toggle('is-auto-locked', autoLocked);
+    if ((!mixBpmSync || !mixFaderFollow) && mixBpmSyncDot) {
+      mixBpmSyncDot.style.transform = '';
+    }
+  }
+
+  function setMixFaderFollow(enabled, save = true) {
+    mixFaderFollow = !!enabled;
+    if (btnMixFaderFollow) {
+      btnMixFaderFollow.classList.toggle('active', mixFaderFollow);
+      btnMixFaderFollow.setAttribute('aria-pressed', String(mixFaderFollow));
+    }
+    if (mixFaderFollowLabel) {
+      mixFaderFollowLabel.textContent = mixFaderFollow ? '連動表示 ON' : '連動表示 OFF';
+    }
+    if (mixFaderFollow) {
+      lastSyncedMix = -1;
+      lastMixUiSyncTs = 0;
+      lastMixCurveDotTs = 0;
+    }
+    updateMixAutoIndicator();
+    if (save) {
+      try { localStorage.setItem(STORAGE_MIX_FADER_FOLLOW, mixFaderFollow ? '1' : '0'); } catch (_) {}
+    }
+  }
+
+  function setMixCurveVis(visible, save = true) {
+    mixCurveVis = !!visible;
+    if (btnMixCurveVis) {
+      btnMixCurveVis.classList.toggle('active', mixCurveVis);
+      btnMixCurveVis.setAttribute('aria-pressed', String(mixCurveVis));
+    }
+    if (mixCurveSvg) mixCurveSvg.classList.toggle('is-hidden', !mixCurveVis);
+    if (save) {
+      try { localStorage.setItem(STORAGE_MIX_CURVE_VIS, mixCurveVis ? '1' : '0'); } catch (_) {}
+    }
+  }
+
   function setMixBpmSync(enabled) {
     mixBpmSync = !!enabled;
     if (btnMixBpmSync) {
@@ -10762,8 +10854,10 @@ YUGEN</textarea>
       btnMixBpmSync.setAttribute('aria-pressed', String(mixBpmSync));
     }
     if (mixCurveDot) mixCurveDot.setAttribute('opacity', mixBpmSync ? '1' : '0.35');
-    if (!mixBpmSync && mixBpmSyncDot) mixBpmSyncDot.style.transform = '';
     lastSyncedMix = -1;
+    lastMixUiSyncTs = 0;
+    lastMixCurveDotTs = 0;
+    updateMixAutoIndicator();
   }
 
   (() => {
@@ -10782,10 +10876,19 @@ YUGEN</textarea>
           }
         }
       }
+      const rawFollow = localStorage.getItem(STORAGE_MIX_FADER_FOLLOW);
+      if (rawFollow === '0' || rawFollow === 'false') mixFaderFollow = false;
+      const rawCurveVis = localStorage.getItem(STORAGE_MIX_CURVE_VIS);
+      if (rawCurveVis === '0' || rawCurveVis === 'false') mixCurveVis = false;
     } catch (_) {}
     updateMixCurveSvg();
+    setMixFaderFollow(mixFaderFollow, false);
+    setMixCurveVis(mixCurveVis, false);
     setMixBpmSync(false);
   })();
+
+  if (btnMixFaderFollow) btnMixFaderFollow.onclick = () => setMixFaderFollow(!mixFaderFollow);
+  if (btnMixCurveVis) btnMixCurveVis.onclick = () => setMixCurveVis(!mixCurveVis);
 
   btnMixBpmSync.onclick = () => setMixBpmSync(!mixBpmSync);
   mixBpmIntervalSel.onchange = (e) => {
@@ -14385,19 +14488,23 @@ YUGEN</textarea>
       const p = ((beatsTotal / mixBpmInterval) % 1.0 + 1.0) % 1.0;
       const mixVal = computeMixBpmCurve(p, mixBpmCurve);
       engine.state.mix = mixVal;
-      if (Math.abs(mixVal - lastSyncedMix) > 0.002) {
-        lastSyncedMix = mixVal;
-        mixSliderEl.value = mixVal.toFixed(2);
-        setRangeFillVar(mixSliderEl, 0, 1, mixVal);
-        if (mixNumElCached && document.activeElement !== mixNumElCached) mixNumElCached.value = mixVal.toFixed(2);
-      }
-      if (mixCurveDot) {
-        mixCurveDot.setAttribute('cx', (p * 60 + 2).toFixed(1));
-        mixCurveDot.setAttribute('cy', (18 - mixVal * 16).toFixed(1));
-      }
-      if (mixBpmSyncDot) {
-        const pulse = 0.85 + 0.55 * (1.0 - beatPhase);
-        mixBpmSyncDot.style.transform = `scale(${pulse.toFixed(2)})`;
+      if (mixFaderFollow) {
+        if ((now - lastMixUiSyncTs) >= 60 && Math.abs(mixVal - lastSyncedMix) >= 0.01) {
+          lastMixUiSyncTs = now;
+          lastSyncedMix = mixVal;
+          mixSliderEl.value = mixVal.toFixed(2);
+          setRangeFillVar(mixSliderEl, 0, 1, mixVal);
+          if (mixNumElCached && document.activeElement !== mixNumElCached) mixNumElCached.value = mixVal.toFixed(2);
+        }
+        if (mixCurveVis && mixCurveDot && (now - lastMixCurveDotTs) >= 60) {
+          lastMixCurveDotTs = now;
+          mixCurveDot.setAttribute('cx', (p * 60 + 2).toFixed(1));
+          mixCurveDot.setAttribute('cy', (18 - mixVal * 16).toFixed(1));
+        }
+        if (mixBpmSyncDot) {
+          const pulse = 0.85 + 0.55 * (1.0 - beatPhase);
+          mixBpmSyncDot.style.transform = `scale(${pulse.toFixed(2)})`;
+        }
       }
     }
 
