@@ -1290,6 +1290,42 @@
     height: 24px; padding: 1px 6px; font-size: 11px; border-radius: 5px;
     background: var(--panel2); border: 1px solid var(--border); color: var(--text);
   }
+  .set-trans-offset-wrap {
+    display: inline-flex; align-items: center; gap: 4px; margin-left: 4px;
+    font-size: 10.5px; color: var(--muted);
+  }
+  .set-trans-offset-input {
+    width: 62px; height: 24px; padding: 1px 5px; font-size: 11px; border-radius: 5px;
+    background: var(--panel2); border: 1px solid var(--border); color: var(--text);
+    text-align: right; font-variant-numeric: tabular-nums;
+  }
+  .set-trans-queued {
+    display: none; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px;
+    font-size: 10px; font-weight: 700; color: #fde68a;
+    background: rgba(255, 183, 3, 0.14); border: 1px solid rgba(255, 183, 3, 0.4);
+    font-variant-numeric: tabular-nums;
+  }
+  .set-trans-queued.active { display: inline-flex; }
+  .set-trans-queued-dot {
+    width: 6px; height: 6px; border-radius: 50%; background: #fbbf24;
+    animation: setTransQueuePulse 0.7s ease-in-out infinite alternate;
+  }
+  @keyframes setTransQueuePulse {
+    from { opacity: 0.35; transform: scale(0.85); }
+    to { opacity: 1; transform: scale(1.15); }
+  }
+  .media-start-offset-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    font-size: 10.5px; color: var(--muted); padding-top: 2px;
+  }
+  .media-start-offset-controls {
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .media-start-offset-input {
+    width: 68px; height: 22px; padding: 1px 5px; font-size: 10.5px; border-radius: 4px;
+    background: var(--panel2); border: 1px solid var(--border); color: var(--text);
+    text-align: right; font-variant-numeric: tabular-nums;
+  }
   .set-mix-btn {
     height: 24px; padding: 2px 8px; font-size: 11px; font-weight: 700; border-radius: 5px;
     display: inline-flex; align-items: center; gap: 4px;
@@ -3650,6 +3686,20 @@
           <input type="file" id="mediaFileInput" accept="video/mp4,video/webm,video/quicktime,image/png,image/jpeg,image/webp,image/gif,.mp4,.webm,.mov,.png,.jpg,.jpeg,.webp,.gif,.dxv" multiple style="display:none">
         </div>
         <div class="media-format-hint" style="margin:0;">推奨: MP4 (H.264) / WebM (VP9 Alpha)・DXV3/ProRes .mov 非対応</div>
+        <div class="media-start-offset-row">
+          <span>Start Offset (動画頭出し)</span>
+          <div class="media-start-offset-controls">
+            <input type="number" id="videoStartOffsetMs" class="media-start-offset-input" min="0" max="600000" step="10" value="0" list="videoStartOffsetPresets" title="動画切替時の開始位置オフセット (ms)" aria-label="Video Start Offset (ms)">
+            <span>ms</span>
+            <datalist id="videoStartOffsetPresets">
+              <option value="0"></option>
+              <option value="100"></option>
+              <option value="250"></option>
+              <option value="500"></option>
+              <option value="1000"></option>
+            </datalist>
+          </div>
+        </div>
       </div>
       <div class="media-drop-zone" id="mediaFileList">
         <div class="media-empty-hint">MP4 (H.264) / WebM (VP9) / PNG / JPG / WebP / GIF をドラッグ＆ドロップ、または上のボタンから追加</div>
@@ -3832,6 +3882,19 @@
             <option value="2b">2 Beat</option>
             <option value="4b">4 Beat</option>
           </select>
+          <label class="set-trans-offset-wrap" title="切替トリガー Offset (ms): 待機時間の裏で次ソースのコンパイル/デコードを先読み">
+            <span>Offset:</span>
+            <input type="number" id="setTransOffsetMs" class="set-trans-offset-input" min="0" max="2000" step="10" value="0" list="setTransOffsetPresets" aria-label="Transition Trigger Offset (ms)">
+            <span>ms</span>
+            <datalist id="setTransOffsetPresets">
+              <option value="0"></option>
+              <option value="80"></option>
+              <option value="150"></option>
+              <option value="250"></option>
+              <option value="500"></option>
+            </datalist>
+          </label>
+          <span id="setTransQueueIndicator" class="set-trans-queued" aria-live="polite"><span class="set-trans-queued-dot"></span><span id="setTransQueueLabel">Queued</span></span>
         </div>
       </div>
       <div class="set-mix-panel" id="setMixPanel" aria-hidden="true">
@@ -4882,6 +4945,10 @@ YUGEN</textarea>
   const setDipOverlay = document.getElementById('setDipOverlay');
   const setTransTypeEl = document.getElementById('setTransType');
   const setTransDurEl = document.getElementById('setTransDur');
+  const setTransOffsetMsEl = document.getElementById('setTransOffsetMs');
+  const setTransQueueIndicatorEl = document.getElementById('setTransQueueIndicator');
+  const setTransQueueLabelEl = document.getElementById('setTransQueueLabel');
+  const videoStartOffsetMsEl = document.getElementById('videoStartOffsetMs');
   const btnAddSet = document.getElementById('btnAddSet');
   const btnPinSet = document.getElementById('btnPinSet');
   const btnToggleSetMix = document.getElementById('btnToggleSetMix');
@@ -4895,6 +4962,12 @@ YUGEN</textarea>
 
   let setTransType = 'fade';
   let setTransDur = '0.4';
+  let setTransOffsetMs = 0;
+  let videoStartOffsetMs = 0;
+  const STORAGE_TRANSITION_OFFSET_MS = 'kiwami_vj_deck_transition_offset_ms_v1';
+  const STORAGE_VIDEO_START_OFFSET_MS = 'kiwami_vj_deck_video_start_offset_ms_v1';
+  const pendingSlotSwitches = new Map();
+  let pendingSwitchSeq = 0;
   let transitionRafId = 0;
   let setMixMode = false;
   let setMixValue = 0;
@@ -5343,6 +5416,104 @@ YUGEN</textarea>
   }
   if (setTransTypeEl) setTransTypeEl.onchange = (e) => { setTransType = e.target.value; saveSetTransPrefs(); };
   if (setTransDurEl) setTransDurEl.onchange = (e) => { setTransDur = e.target.value; saveSetTransPrefs(); };
+
+  function clampTransitionOffsetMs(val) {
+    const n = Math.round(Number(val) || 0);
+    return Math.max(0, Math.min(2000, n));
+  }
+  function clampVideoStartOffsetMs(val) {
+    const n = Math.round(Number(val) || 0);
+    return Math.max(0, Math.min(600000, n));
+  }
+  (() => {
+    try {
+      const rawOff = localStorage.getItem(STORAGE_TRANSITION_OFFSET_MS);
+      if (rawOff !== null) setTransOffsetMs = clampTransitionOffsetMs(rawOff);
+    } catch (_) {}
+    if (setTransOffsetMsEl) setTransOffsetMsEl.value = String(setTransOffsetMs);
+    try {
+      const rawVOff = localStorage.getItem(STORAGE_VIDEO_START_OFFSET_MS);
+      if (rawVOff !== null) videoStartOffsetMs = clampVideoStartOffsetMs(rawVOff);
+    } catch (_) {}
+    if (videoStartOffsetMsEl) videoStartOffsetMsEl.value = String(videoStartOffsetMs);
+  })();
+
+  if (setTransOffsetMsEl) {
+    const onOffsetChange = (e) => {
+      setTransOffsetMs = clampTransitionOffsetMs(e.target.value);
+      e.target.value = String(setTransOffsetMs);
+      try { localStorage.setItem(STORAGE_TRANSITION_OFFSET_MS, String(setTransOffsetMs)); } catch (_) {}
+    };
+    setTransOffsetMsEl.addEventListener('change', onOffsetChange);
+    setTransOffsetMsEl.addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      if (Number.isFinite(v) && v >= 0 && v <= 2000) {
+        setTransOffsetMs = Math.round(v);
+        try { localStorage.setItem(STORAGE_TRANSITION_OFFSET_MS, String(setTransOffsetMs)); } catch (_) {}
+      }
+    });
+  }
+  if (videoStartOffsetMsEl) {
+    const onVideoOffsetChange = (e) => {
+      videoStartOffsetMs = clampVideoStartOffsetMs(e.target.value);
+      e.target.value = String(videoStartOffsetMs);
+      try { localStorage.setItem(STORAGE_VIDEO_START_OFFSET_MS, String(videoStartOffsetMs)); } catch (_) {}
+    };
+    videoStartOffsetMsEl.addEventListener('change', onVideoOffsetChange);
+    videoStartOffsetMsEl.addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      if (Number.isFinite(v) && v >= 0 && v <= 600000) {
+        videoStartOffsetMs = Math.round(v);
+        try { localStorage.setItem(STORAGE_VIDEO_START_OFFSET_MS, String(videoStartOffsetMs)); } catch (_) {}
+      }
+    });
+  }
+
+  function getTransitionOffsetMs() {
+    return setTransOffsetMs;
+  }
+  function getVideoStartOffsetMs() {
+    return videoStartOffsetMs;
+  }
+  function updateTransitionQueueIndicator() {
+    if (!setTransQueueIndicatorEl) return;
+    if (pendingSlotSwitches.size === 0) {
+      setTransQueueIndicatorEl.classList.remove('active');
+      return;
+    }
+    const slots = Array.from(pendingSlotSwitches.keys()).join(', ');
+    if (setTransQueueLabelEl) setTransQueueLabelEl.textContent = `Queued (${slots})`;
+    setTransQueueIndicatorEl.classList.add('active');
+  }
+  function cancelPendingSlotSwitch(slotName) {
+    const prev = pendingSlotSwitches.get(slotName);
+    if (!prev) return;
+    pendingSlotSwitches.delete(slotName);
+    if (typeof prev.cleanup === 'function') {
+      try { prev.cleanup(); } catch (_) {}
+    }
+    updateTransitionQueueIndicator();
+  }
+  function schedulePendingSlotSwitch(entry) {
+    cancelPendingSlotSwitch(entry.slotName);
+    pendingSlotSwitches.set(entry.slotName, entry);
+    updateTransitionQueueIndicator();
+  }
+  function tickPendingSlotSwitches(now) {
+    if (pendingSlotSwitches.size === 0) return;
+    for (const [slotName, entry] of Array.from(pendingSlotSwitches.entries())) {
+      const elapsed = now - entry.startedAt;
+      if (elapsed < entry.offsetMs) continue;
+      if (!entry.ready && elapsed < entry.maxWaitMs) continue;
+      pendingSlotSwitches.delete(slotName);
+      updateTransitionQueueIndicator();
+      try {
+        entry.commit();
+      } catch (e) {
+        console.warn('[TransitionQueue] commit failed:', e);
+      }
+    }
+  }
 
   function getTransitionDurationMs() {
     if (setTransType === 'cut' || setTransDur === 'instant') return 0;
@@ -6551,6 +6722,7 @@ YUGEN</textarea>
   }
 
   function routeMediaItemToSlot(item, slotName) {
+    cancelPendingSlotSwitch(slotName);
     if (mediaSlotActive(slotName, item.id)) {
       const durMs = getTransitionDurationMs();
       const hasSnap = durMs > 0 && typeof prepareDeckTransitionSnapshot === 'function' ? prepareDeckTransitionSnapshot(slotName) : false;
@@ -6566,6 +6738,7 @@ YUGEN</textarea>
       showSetToast(`「${item.name}」は非対応コーデックのため読み込めません（MP4 H.264 / WebM VP9 推奨）`);
       return;
     }
+    const offsetMs = getTransitionOffsetMs();
     if (item.kind === 'video') {
       const v = document.createElement('video');
       v.muted = true;
@@ -6578,22 +6751,21 @@ YUGEN</textarea>
         try { v.pause(); } catch (_) {}
         try { v.removeAttribute('src'); v.load(); } catch (_) {}
       };
+      const applyVideoStartOffset = () => {
+        const startSec = getVideoStartOffsetMs() / 1000;
+        if (startSec > 0) {
+          const dur = Number.isFinite(v.duration) ? v.duration : 0;
+          const target = dur > 0 ? Math.min(startSec, Math.max(0, dur - 0.05)) : startSec;
+          try { v.currentTime = target; } catch (_) {}
+        }
+      };
       let settled = false;
       let loadTimer = null;
-      const failLoad = (detail) => {
-        if (settled) return;
-        settled = true;
-        if (loadTimer) clearTimeout(loadTimer);
-        v._vjStop();
-        item.unsupported = true;
-        item.errorDetail = detail || '非対応コーデック (MP4/WebM推奨)';
-        renderMediaFileList();
-        showSetToast(`「${item.name}」はブラウザ非対応コーデックのため Deck へ読み込めません（MP4 H.264 / WebM VP9 推奨）`);
-      };
-      v.onloadeddata = () => {
-        if (settled) return;
-        settled = true;
-        if (loadTimer) clearTimeout(loadTimer);
+      let committed = false;
+      const token = ++pendingSwitchSeq;
+      const commitVideoToSlot = () => {
+        if (committed) return;
+        committed = true;
         v.onerror = () => {
           showSetToast(`「${item.name}」の再生中にデコードエラーが発生しました`);
         };
@@ -6607,6 +6779,49 @@ YUGEN</textarea>
         broadcastFullSnapshot();
         syncMediaRouteButtons();
       };
+      const pendingEntry = offsetMs > 0 ? {
+        token,
+        slotName,
+        startedAt: performance.now(),
+        offsetMs,
+        maxWaitMs: Math.max(offsetMs + 3000, 4000),
+        ready: false,
+        cleanup: () => {
+          settled = true;
+          if (loadTimer) clearTimeout(loadTimer);
+          v._vjStop();
+        },
+        commit: commitVideoToSlot
+      } : null;
+      if (pendingEntry) schedulePendingSlotSwitch(pendingEntry);
+
+      const failLoad = (detail) => {
+        if (settled) return;
+        settled = true;
+        if (loadTimer) clearTimeout(loadTimer);
+        if (pendingEntry && pendingSlotSwitches.get(slotName)?.token === token) {
+          cancelPendingSlotSwitch(slotName);
+        } else {
+          v._vjStop();
+        }
+        item.unsupported = true;
+        item.errorDetail = detail || '非対応コーデック (MP4/WebM推奨)';
+        renderMediaFileList();
+        showSetToast(`「${item.name}」はブラウザ非対応コーデックのため Deck へ読み込めません（MP4 H.264 / WebM VP9 推奨）`);
+      };
+      v.onloadeddata = () => {
+        if (settled) return;
+        settled = true;
+        if (loadTimer) clearTimeout(loadTimer);
+        applyVideoStartOffset();
+        if (pendingEntry) {
+          if (pendingSlotSwitches.get(slotName)?.token === token) {
+            pendingEntry.ready = true;
+          }
+        } else {
+          commitVideoToSlot();
+        }
+      };
       v.onerror = () => {
         const code = v.error ? v.error.code : 0;
         const detail = code === 4
@@ -6616,11 +6831,14 @@ YUGEN</textarea>
       };
       loadTimer = setTimeout(() => {
         failLoad('メタデータ読込タイムアウト（非対応コーデックの可能性）');
-      }, 3000);
+      }, Math.max(3000, offsetMs + 2500));
       v.src = item.url;
     } else {
       const img = new Image();
-      img.onload = () => {
+      const token = ++pendingSwitchSeq;
+      let cancelled = false;
+      const commitImageToSlot = () => {
+        if (cancelled) return;
         const durMs = getTransitionDurationMs();
         const hasSnap = durMs > 0 && typeof prepareDeckTransitionSnapshot === 'function' ? prepareDeckTransitionSnapshot(slotName) : false;
         engine.setMediaSource(slotName, { type: 'image', id: item.id, displayName: item.name, element: img });
@@ -6630,7 +6848,34 @@ YUGEN</textarea>
         broadcastFullSnapshot();
         syncMediaRouteButtons();
       };
-      img.onerror = () => showSetToast(`画像「${item.name}」の読み込みに失敗しました`);
+      const pendingEntry = offsetMs > 0 ? {
+        token,
+        slotName,
+        startedAt: performance.now(),
+        offsetMs,
+        maxWaitMs: Math.max(offsetMs + 3000, 4000),
+        ready: false,
+        cleanup: () => { cancelled = true; },
+        commit: commitImageToSlot
+      } : null;
+      if (pendingEntry) schedulePendingSlotSwitch(pendingEntry);
+
+      img.onload = () => {
+        if (cancelled) return;
+        if (pendingEntry) {
+          if (pendingSlotSwitches.get(slotName)?.token === token) {
+            pendingEntry.ready = true;
+          }
+        } else {
+          commitImageToSlot();
+        }
+      };
+      img.onerror = () => {
+        if (pendingEntry && pendingSlotSwitches.get(slotName)?.token === token) {
+          cancelPendingSlotSwitch(slotName);
+        }
+        showSetToast(`画像「${item.name}」の読み込みに失敗しました`);
+      };
       img.src = item.url;
     }
   }
@@ -10514,7 +10759,7 @@ YUGEN</textarea>
     }
   }
 
-  async function assignSlot(slotName, item, opts = {}) {
+  async function commitAssignSlot(slotName, item, opts = {}) {
     const shouldTrans = opts.transition !== false && slotName !== 'OVERLAY';
     const durMs = shouldTrans ? getTransitionDurationMs() : 0;
     const hasSnap = durMs > 0 ? prepareDeckTransitionSnapshot(slotName) : false;
@@ -10541,6 +10786,44 @@ YUGEN</textarea>
     renderCatalogList();
     renderSlotInspector();
     broadcastFullSnapshot();
+  }
+
+  async function assignSlot(slotName, item, opts = {}) {
+    cancelPendingSlotSwitch(slotName);
+    const shouldDelay = opts.transition !== false && slotName !== 'OVERLAY' && item !== null;
+    const offsetMs = shouldDelay ? getTransitionOffsetMs() : 0;
+    if (offsetMs > 0) {
+      const token = ++pendingSwitchSeq;
+      let cancelled = false;
+      const entry = {
+        token,
+        slotName,
+        startedAt: performance.now(),
+        offsetMs,
+        maxWaitMs: Math.max(offsetMs + 2500, 3500),
+        ready: false,
+        cleanup: () => { cancelled = true; },
+        commit: () => {
+          if (!cancelled) commitAssignSlot(slotName, item, opts);
+        }
+      };
+      schedulePendingSlotSwitch(entry);
+      if (typeof engine.prepareShader === 'function') {
+        engine.prepareShader(item, slotName === 'FX').then(() => {
+          if (!cancelled && pendingSlotSwitches.get(slotName)?.token === token) {
+            entry.ready = true;
+          }
+        }).catch(() => {
+          if (!cancelled && pendingSlotSwitches.get(slotName)?.token === token) {
+            entry.ready = true;
+          }
+        });
+      } else {
+        entry.ready = true;
+      }
+      return;
+    }
+    return commitAssignSlot(slotName, item, opts);
   }
 
   function getSlotDisplayName(slot) {
@@ -11025,7 +11308,9 @@ YUGEN</textarea>
       btnCue.onclick = () => {
         const dur = Number.isFinite(v.duration) ? v.duration : 0;
         const lpIn = (s.params || []).find((p) => p.name === 'Loop In');
-        v.currentTime = dur > 0 && lpIn ? Number(lpIn.value || 0) * dur : 0;
+        const lpVal = lpIn ? Number(lpIn.value || 0) : 0;
+        const startOffSec = getVideoStartOffsetMs() / 1000;
+        v.currentTime = dur > 0 && lpVal > 0 ? lpVal * dur : (dur > 0 ? Math.min(startOffSec, Math.max(0, dur - 0.05)) : 0);
         s._videoFrameDirty = true;
       };
 
@@ -15644,6 +15929,9 @@ YUGEN</textarea>
       tickTextLogoAutoPlay(beatIdx);
     }
 
+    if (typeof tickPendingSlotSwitches === 'function') {
+      tickPendingSlotSwitches(now);
+    }
     if (typeof tickPlaylistPlayback === 'function') {
       tickPlaylistPlayback(now, beatsTotal);
     }

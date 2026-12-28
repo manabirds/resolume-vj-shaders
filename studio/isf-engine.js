@@ -1498,6 +1498,9 @@ void main() {
       };
 
       this._shaderCache = new Map();
+      this._programCache = new Map();
+      this._programCacheMax = 24;
+      this._khrParallel = this.gl.getExtension('KHR_parallel_shader_compile');
       this._frame = 0;
       this._lastNow = performance.now();
       this._masterTime = 0;
@@ -1844,6 +1847,104 @@ void main() {
       return slot;
     }
 
+    _programCacheKey(shaderItem, isFx) {
+      if (!shaderItem) return '';
+      const base = shaderItem.file || shaderItem.id || '';
+      return base ? `${base}::${isFx ? 'fx' : 'layer'}` : '';
+    }
+
+    _cloneParams(params) {
+      return (params || []).map((p) => (
+        Array.isArray(p.value) ? { ...p, value: [...p.value] } : { ...p }
+      ));
+    }
+
+    _isProgramCached(prog) {
+      if (!prog || !this._programCache) return false;
+      for (const entry of this._programCache.values()) {
+        if (entry && entry.prog === prog) return true;
+      }
+      return false;
+    }
+
+    _isProgramBoundToSlot(prog) {
+      if (!prog || !this.slots) return false;
+      for (const k of Object.keys(this.slots)) {
+        if (this.slots[k] && this.slots[k].prog === prog) return true;
+      }
+      return false;
+    }
+
+    _putProgramCache(key, entry) {
+      if (!key || !entry || !entry.prog) return;
+      if (this._programCache.has(key)) this._programCache.delete(key);
+      this._programCache.set(key, entry);
+      while (this._programCache.size > this._programCacheMax) {
+        const oldestKey = this._programCache.keys().next().value;
+        const oldest = this._programCache.get(oldestKey);
+        this._programCache.delete(oldestKey);
+        if (oldest && oldest.prog && oldest.prog !== this.progFallback && !this._isProgramBoundToSlot(oldest.prog)) {
+          try { this.gl.deleteProgram(oldest.prog); } catch (_) {}
+        }
+      }
+    }
+
+    async prepareShader(shaderItem, isFx = false) {
+      if (!shaderItem || shaderItem.vizMode || shaderItem.mediaType) return { ready: true };
+      const key = this._programCacheKey(shaderItem, isFx);
+      if (key && this._programCache.has(key)) {
+        const hit = this._programCache.get(key);
+        this._programCache.delete(key);
+        this._programCache.set(key, hit);
+        return { ready: true, cached: true };
+      }
+      try {
+        let src = shaderItem.rawSource || this._shaderCache.get(shaderItem.file);
+        if (!src && shaderItem.file) {
+          const resp = await fetch(shaderItem.file);
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          src = await resp.text();
+          this._shaderCache.set(shaderItem.file, src);
+        }
+        if (!src) return { ready: false };
+        const parsed = transpileISF(src, isFx);
+        const gl = this.gl;
+        if (this._khrParallel) {
+          const vs = gl.createShader(gl.VERTEX_SHADER);
+          gl.shaderSource(vs, FULLSCREEN_VS);
+          gl.compileShader(vs);
+          const fs = gl.createShader(gl.FRAGMENT_SHADER);
+          gl.shaderSource(fs, parsed.glsl);
+          gl.compileShader(fs);
+          const p = gl.createProgram();
+          gl.attachShader(p, vs);
+          gl.attachShader(p, fs);
+          gl.linkProgram(p);
+          const ext = this._khrParallel;
+          let tries = 0;
+          while (!gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR) && tries < 180) {
+            tries++;
+            await new Promise((r) => requestAnimationFrame(r));
+          }
+          const ok = gl.getProgramParameter(p, gl.LINK_STATUS);
+          gl.deleteShader(vs);
+          gl.deleteShader(fs);
+          if (!ok) {
+            const log = gl.getProgramInfoLog(p) || gl.getShaderInfoLog(fs) || 'Program link error';
+            gl.deleteProgram(p);
+            return { ready: false, error: log };
+          }
+          if (key) this._putProgramCache(key, { prog: p, params: parsed.params, rawSource: src });
+          return { ready: true, parallel: true };
+        }
+        const prog = this._linkProgram(FULLSCREEN_VS, parsed.glsl);
+        if (key) this._putProgramCache(key, { prog, params: parsed.params, rawSource: src });
+        return { ready: true };
+      } catch (err) {
+        return { ready: false, error: String(err && err.message ? err.message : err) };
+      }
+    }
+
     async loadShader(slotName, shaderItem, overrideParams) {
       const slot = this.slots[slotName];
       if (!slot) return null;
@@ -1868,6 +1969,30 @@ void main() {
         return slot;
       }
       try {
+        const isFx = slotName === 'FX';
+        const cacheKey = (!shaderItem.rawSource) ? this._programCacheKey(shaderItem, isFx) : '';
+        const cachedProg = cacheKey ? this._programCache.get(cacheKey) : null;
+        if (cachedProg && cachedProg.prog) {
+          this._programCache.delete(cacheKey);
+          this._programCache.set(cacheKey, cachedProg);
+          if (slot.prog && slot.prog !== this.progFallback && slot.prog !== cachedProg.prog && !this._isProgramCached(slot.prog)) {
+            this.gl.deleteProgram(slot.prog);
+          }
+          slot.prog = cachedProg.prog;
+          slot.id = shaderItem.id;
+          slot.file = shaderItem.file || null;
+          slot.rawSource = cachedProg.rawSource;
+          slot.params = this._cloneParams(cachedProg.params);
+          slot.error = null;
+          if (overrideParams) {
+            for (const p of slot.params) {
+              if (Object.prototype.hasOwnProperty.call(overrideParams, p.name)) {
+                p.value = overrideParams[p.name];
+              }
+            }
+          }
+          return slot;
+        }
         let src = shaderItem.rawSource || this._shaderCache.get(shaderItem.file);
         if (!src && shaderItem.file) {
           const resp = await fetch(shaderItem.file);
@@ -1875,14 +2000,17 @@ void main() {
           src = await resp.text();
           this._shaderCache.set(shaderItem.file, src);
         }
-        const parsed = transpileISF(src, slotName === 'FX');
+        const parsed = transpileISF(src, isFx);
         const prog = this._linkProgram(FULLSCREEN_VS, parsed.glsl);
-        if (slot.prog && slot.prog !== this.progFallback) this.gl.deleteProgram(slot.prog);
+        if (cacheKey) this._putProgramCache(cacheKey, { prog, params: parsed.params, rawSource: src });
+        if (slot.prog && slot.prog !== this.progFallback && !this._isProgramCached(slot.prog)) {
+          this.gl.deleteProgram(slot.prog);
+        }
         slot.prog = prog;
         slot.id = shaderItem.id;
         slot.file = shaderItem.file || null;
         slot.rawSource = src;
-        slot.params = parsed.params;
+        slot.params = this._cloneParams(parsed.params);
         slot.error = null;
         if (overrideParams) {
           for (const p of slot.params) {
