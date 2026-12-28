@@ -6721,6 +6721,102 @@ YUGEN</textarea>
     });
   }
 
+  // Reusable standby <video> pool for zero-stutter playlist preloading & GC avoidance
+  const _standbyVideoPool = {
+    el: null,
+    url: '',
+    ready: false,
+    loading: false,
+    error: null,
+    _onReady: null,
+    _onError: null,
+  };
+  function _createManagedVideoEl() {
+    const v = document.createElement('video');
+    v.muted = true;
+    v.loop = true;
+    v.playsInline = true;
+    v.preload = 'auto';
+    v.disablePictureInPicture = true;
+    v.disableRemotePlayback = true;
+    return v;
+  }
+  function _recycleVideoEl(v) {
+    if (!v) return;
+    try { v.pause(); } catch (_) {}
+    v.onloadeddata = null;
+    v.oncanplay = null;
+    v.onerror = null;
+    try { v.removeAttribute('src'); v.load(); } catch (_) {}
+    if (!_standbyVideoPool.el) {
+      _standbyVideoPool.el = v;
+      _standbyVideoPool.url = '';
+      _standbyVideoPool.ready = false;
+      _standbyVideoPool.loading = false;
+      _standbyVideoPool.error = null;
+    }
+  }
+  function preloadStandbyVideo(url) {
+    if (!url) return Promise.resolve(false);
+    const pool = _standbyVideoPool;
+    if (pool.el && pool.url === url) {
+      if (pool.ready && pool.el.readyState >= 2) return Promise.resolve(true);
+      if (pool.loading && pool._promise) return pool._promise;
+    }
+    if (!pool.el) pool.el = _createManagedVideoEl();
+    const v = pool.el;
+    try { v.pause(); } catch (_) {}
+    v.onloadeddata = null;
+    v.oncanplay = null;
+    v.onerror = null;
+    pool.url = url;
+    pool.ready = false;
+    pool.loading = true;
+    pool.error = null;
+    pool._promise = new Promise((resolve) => {
+      let done = false;
+      const finish = (ok, errDetail) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        v.onloadeddata = null;
+        v.oncanplay = null;
+        v.onerror = null;
+        pool.loading = false;
+        pool.ready = Boolean(ok);
+        pool.error = errDetail || null;
+        resolve(Boolean(ok));
+      };
+      const timer = setTimeout(() => finish(v.readyState >= 2, v.readyState >= 2 ? null : 'timeout'), 4000);
+      const onReady = () => {
+        if (v.readyState >= 2) finish(true, null);
+      };
+      v.onloadeddata = onReady;
+      v.oncanplay = onReady;
+      v.onerror = () => {
+        const code = v.error ? v.error.code : 0;
+        finish(false, code === 4 ? '非対応コーデック (MEDIA_ERR_SRC_NOT_SUPPORTED)' : '動画読込エラー');
+      };
+      v.src = url;
+      try { v.load(); } catch (_) {}
+    });
+    return pool._promise;
+  }
+  function takeStandbyVideoIfReady(url) {
+    const pool = _standbyVideoPool;
+    if (pool.el && pool.url === url && (pool.ready || pool.el.readyState >= 2)) {
+      const v = pool.el;
+      pool.el = null;
+      pool.url = '';
+      pool.ready = false;
+      pool.loading = false;
+      pool.error = null;
+      pool._promise = null;
+      return v;
+    }
+    return null;
+  }
+
   function routeMediaItemToSlot(item, slotName) {
     cancelPendingSlotSwitch(slotName);
     if (mediaSlotActive(slotName, item.id)) {
@@ -6740,17 +6836,13 @@ YUGEN</textarea>
     }
     const offsetMs = getTransitionOffsetMs();
     if (item.kind === 'video') {
-      const v = document.createElement('video');
+      const preloadedEl = takeStandbyVideoIfReady(item.url);
+      const v = preloadedEl || _createManagedVideoEl();
       v.muted = true;
       v.loop = true;
       v.playsInline = true;
       v.preload = 'auto';
-      v.disablePictureInPicture = true;
-      v.disableRemotePlayback = true;
-      v._vjStop = () => {
-        try { v.pause(); } catch (_) {}
-        try { v.removeAttribute('src'); v.load(); } catch (_) {}
-      };
+      v._vjStop = () => _recycleVideoEl(v);
       const applyVideoStartOffset = () => {
         const startSec = getVideoStartOffsetMs() / 1000;
         if (startSec > 0) {
@@ -6766,6 +6858,7 @@ YUGEN</textarea>
       const commitVideoToSlot = () => {
         if (committed) return;
         committed = true;
+        if (typeof markSwitchPerfWindow === 'function') markSwitchPerfWindow(`video:${item.name}`);
         v.onerror = () => {
           showSetToast(`「${item.name}」の再生中にデコードエラーが発生しました`);
         };
@@ -6779,6 +6872,12 @@ YUGEN</textarea>
         broadcastFullSnapshot();
         syncMediaRouteButtons();
       };
+      if (preloadedEl && offsetMs <= 0) {
+        settled = true;
+        applyVideoStartOffset();
+        commitVideoToSlot();
+        return;
+      }
       const pendingEntry = offsetMs > 0 ? {
         token,
         slotName,
@@ -6829,10 +6928,18 @@ YUGEN</textarea>
           : (code === 3 ? '動画デコードエラー (MEDIA_ERR_DECODE)' : '動画読込エラー');
         failLoad(detail);
       };
-      loadTimer = setTimeout(() => {
-        failLoad('メタデータ読込タイムアウト（非対応コーデックの可能性）');
-      }, Math.max(3000, offsetMs + 2500));
-      v.src = item.url;
+      if (preloadedEl) {
+        settled = true;
+        applyVideoStartOffset();
+        if (pendingEntry && pendingSlotSwitches.get(slotName)?.token === token) {
+          pendingEntry.ready = true;
+        }
+      } else {
+        loadTimer = setTimeout(() => {
+          failLoad('メタデータ読込タイムアウト（非対応コーデックの可能性）');
+        }, Math.max(3000, offsetMs + 2500));
+        v.src = item.url;
+      }
     } else {
       const img = new Image();
       const token = ++pendingSwitchSeq;
@@ -7625,6 +7732,145 @@ YUGEN</textarea>
     data.activePlayback.lastSwitchBeat = (now * 0.001) * (bpm / 60);
   }
 
+  const playlistPrefetchState = {
+    key: '',
+    nextIdx: -1,
+    ready: false,
+    loading: false,
+    startedAt: 0,
+    gateWaitingSince: 0,
+    promise: null,
+  };
+
+  function getNextPlaylistIndex(pl, pb) {
+    if (!pl || !pl.items.length) return -1;
+    const len = pl.items.length;
+    if (pb.shuffle && len > 1) {
+      if (Number.isInteger(pb._nextShuffleIdx) && pb._nextShuffleIdx >= 0 && pb._nextShuffleIdx < len && pb._nextShuffleIdx !== pb.itemIndex) {
+        return pb._nextShuffleIdx;
+      }
+      let nextIdx = pb.itemIndex;
+      let tries = 0;
+      do {
+        nextIdx = Math.floor(Math.random() * len);
+        tries++;
+      } while (nextIdx === pb.itemIndex && tries < 6);
+      pb._nextShuffleIdx = nextIdx;
+      return nextIdx;
+    }
+    const nextIdx = pb.itemIndex + 1;
+    if (nextIdx >= len) return pb.loop ? 0 : -1;
+    return nextIdx;
+  }
+
+  function prefetchNextPlaylistItem() {
+    if (!playlistsData) return;
+    const pb = playlistsData.activePlayback;
+    if (!pb.playing || !pb.playlistId || !pb.slot) return;
+    const pl = playlistsData.playlists.find((p) => p.id === pb.playlistId);
+    const nextIdx = getNextPlaylistIndex(pl, pb);
+    if (nextIdx < 0 || !pl || !pl.items[nextIdx]) return;
+    const nextItem = pl.items[nextIdx];
+    const key = `${pl.id}::${pb.slot}::${nextIdx}::${nextItem.id || nextItem.file || ''}`;
+    if (playlistPrefetchState.key === key && (playlistPrefetchState.ready || playlistPrefetchState.loading)) {
+      return;
+    }
+    playlistPrefetchState.key = key;
+    playlistPrefetchState.nextIdx = nextIdx;
+    playlistPrefetchState.ready = false;
+    playlistPrefetchState.loading = true;
+    playlistPrefetchState.startedAt = performance.now();
+    playlistPrefetchState.gateWaitingSince = 0;
+
+    let p;
+    if (nextItem.kind === 'shader') {
+      const found = (catalog && Array.isArray(catalog.items))
+        ? (catalog.items.find((x) => x.id === nextItem.id) || (nextItem.file ? catalog.items.find((x) => x.file === nextItem.file) : null))
+        : null;
+      if (!found || found.vizMode || found.mediaType) {
+        playlistPrefetchState.ready = true;
+        playlistPrefetchState.loading = false;
+        return;
+      }
+      if (typeof engine.hasCachedProgram === 'function' && engine.hasCachedProgram(found, pb.slot === 'FX')) {
+        playlistPrefetchState.ready = true;
+        playlistPrefetchState.loading = false;
+        return;
+      }
+      p = (typeof engine.prepareShader === 'function')
+        ? engine.prepareShader(found, pb.slot === 'FX').then(() => true).catch(() => true)
+        : Promise.resolve(true);
+    } else if (nextItem.kind === 'media' && nextItem.mediaKind !== 'cam' && nextItem.mediaKind !== 'screen') {
+      const mediaObj = mediaItems.find((m) => m.id === nextItem.id);
+      if (!mediaObj || mediaObj.unsupported) {
+        playlistPrefetchState.ready = true;
+        playlistPrefetchState.loading = false;
+        return;
+      }
+      if (mediaObj.kind === 'video') {
+        p = preloadStandbyVideo(mediaObj.url).then(() => true).catch(() => true);
+      } else {
+        p = new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve(true);
+          img.onerror = () => resolve(true);
+          img.src = mediaObj.url;
+        });
+      }
+    } else {
+      playlistPrefetchState.ready = true;
+      playlistPrefetchState.loading = false;
+      return;
+    }
+
+    playlistPrefetchState.promise = p.finally(() => {
+      if (playlistPrefetchState.key === key) {
+        playlistPrefetchState.loading = false;
+        playlistPrefetchState.ready = true;
+      }
+    });
+  }
+
+  function isNextPlaylistItemReady(pl, pb) {
+    const nextIdx = getNextPlaylistIndex(pl, pb);
+    if (nextIdx < 0 || !pl || !pl.items[nextIdx]) return true;
+    const nextItem = pl.items[nextIdx];
+    const key = `${pl.id}::${pb.slot}::${nextIdx}::${nextItem.id || nextItem.file || ''}`;
+    if (playlistPrefetchState.key !== key) {
+      prefetchNextPlaylistItem();
+    }
+    if (playlistPrefetchState.key === key && playlistPrefetchState.ready) return true;
+    if (nextItem.kind === 'shader' && typeof engine.hasCachedProgram === 'function') {
+      const found = (catalog && Array.isArray(catalog.items))
+        ? (catalog.items.find((x) => x.id === nextItem.id) || (nextItem.file ? catalog.items.find((x) => x.file === nextItem.file) : null))
+        : null;
+      if (found && engine.hasCachedProgram(found, pb.slot === 'FX')) return true;
+    }
+    return false;
+  }
+
+  function syncPlaylistPlaybackUI() {
+    const data = ensurePlaylistsInitialized();
+    const pb = data.activePlayback;
+    const pl = data.playlists.find((p) => p.id === pb.playlistId);
+    const itemsEl = document.getElementById('playlistItemsEl');
+    if (itemsEl && pl && data.selectedPlaylistId === pl.id) {
+      const rows = itemsEl.querySelectorAll('.pl-item[data-pl-idx]');
+      if (rows.length === pl.items.length) {
+        for (let i = 0; i < rows.length; i++) {
+          const row = rows[i];
+          const idx = Number(row.dataset.plIdx);
+          const isCur = Boolean(pb.playlistId === pl.id && pb.slot && pb.itemIndex === idx);
+          row.classList.toggle('is-playing', isCur);
+          const ind = row.querySelector('.pl-play-ind');
+          if (ind) ind.textContent = isCur ? '▶' : String(idx + 1);
+        }
+        return;
+      }
+    }
+    renderPlaylistUI();
+  }
+
   function startPlaylistPlayback(plId, slotName, startIdx = 0) {
     const data = ensurePlaylistsInitialized();
     const pl = data.playlists.find((p) => p.id === plId);
@@ -7638,10 +7884,13 @@ YUGEN</textarea>
     data.activePlayback.slot = slotName;
     data.activePlayback.itemIndex = idx;
     data.activePlayback.playing = true;
+    data.activePlayback._nextShuffleIdx = -1;
     resetPlaybackTimerMarkers();
+    if (typeof markSwitchPerfWindow === 'function') markSwitchPerfWindow(`pl:start:${pl.items[idx]?.id || idx}`);
     resolvePlaylistItemAndPlay(pl.items[idx], slotName);
     savePlaylistsToStorage();
-    renderPlaylistUI();
+    syncPlaylistPlaybackUI();
+    prefetchNextPlaylistItem();
   }
 
   function stepPlaylistPlayback(dir) {
@@ -7652,18 +7901,23 @@ YUGEN</textarea>
     const len = pl.items.length;
     let nextIdx = pb.itemIndex;
     if (pb.shuffle && len > 1) {
-      let tries = 0;
-      do {
-        nextIdx = Math.floor(Math.random() * len);
-        tries++;
-      } while (nextIdx === pb.itemIndex && tries < 6);
+      if (dir > 0 && Number.isInteger(pb._nextShuffleIdx) && pb._nextShuffleIdx >= 0 && pb._nextShuffleIdx < len && pb._nextShuffleIdx !== pb.itemIndex) {
+        nextIdx = pb._nextShuffleIdx;
+      } else {
+        let tries = 0;
+        do {
+          nextIdx = Math.floor(Math.random() * len);
+          tries++;
+        } while (nextIdx === pb.itemIndex && tries < 6);
+      }
+      pb._nextShuffleIdx = -1;
     } else {
       nextIdx = pb.itemIndex + dir;
       if (nextIdx >= len) {
         if (pb.loop) nextIdx = 0;
         else {
           pb.playing = false;
-          renderPlaylistUI();
+          syncPlaylistPlaybackUI();
           return;
         }
       } else if (nextIdx < 0) {
@@ -7671,10 +7925,13 @@ YUGEN</textarea>
       }
     }
     pb.itemIndex = nextIdx;
+    playlistPrefetchState.gateWaitingSince = 0;
     resetPlaybackTimerMarkers();
+    if (typeof markSwitchPerfWindow === 'function') markSwitchPerfWindow(`pl:step:${pl.items[nextIdx]?.id || nextIdx}`);
     resolvePlaylistItemAndPlay(pl.items[nextIdx], pb.slot);
     savePlaylistsToStorage();
-    renderPlaylistUI();
+    syncPlaylistPlaybackUI();
+    prefetchNextPlaylistItem();
   }
 
   function togglePlaylistPause() {
@@ -7682,7 +7939,10 @@ YUGEN</textarea>
     const pb = data.activePlayback;
     if (!pb.playlistId || !pb.slot) return;
     pb.playing = !pb.playing;
-    if (pb.playing) resetPlaybackTimerMarkers();
+    if (pb.playing) {
+      resetPlaybackTimerMarkers();
+      prefetchNextPlaylistItem();
+    }
     renderPlaylistUI();
   }
 
@@ -7702,20 +7962,34 @@ YUGEN</textarea>
     const val = (item && item.timingMode && Number(item.timingValue) > 0) ? Number(item.timingValue) : Math.max(1, Number(pl.timingValue) || 16);
 
     let remainStr = '';
+    let due = false;
     if (mode === 'sec') {
       const elapsedSec = (now - pb.lastSwitchNow) * 0.001;
-      if (elapsedSec >= val) {
-        stepPlaylistPlayback(1);
-        return;
-      }
+      if (elapsedSec >= val) due = true;
       remainStr = `${Math.max(0, val - elapsedSec).toFixed(1)}s`;
     } else {
       const elapsedBeat = beatsTotal - pb.lastSwitchBeat;
-      if (elapsedBeat >= val) {
-        stepPlaylistPlayback(1);
-        return;
-      }
+      if (elapsedBeat >= val) due = true;
       remainStr = `${Math.max(0, Math.ceil(val - elapsedBeat))}b`;
+    }
+
+    if (due) {
+      // Safety gate: never stutter by switching before next item is compiled/preloaded
+      if (!isNextPlaylistItemReady(pl, pb)) {
+        if (!playlistPrefetchState.gateWaitingSince) {
+          playlistPrefetchState.gateWaitingSince = now;
+        }
+        if ((now - playlistPrefetchState.gateWaitingSince) < 4000) {
+          if (lastCountdownStr !== 'WAIT') {
+            lastCountdownStr = 'WAIT';
+            const cdEl = document.getElementById('plActiveCountdown');
+            if (cdEl) cdEl.textContent = 'WAIT';
+          }
+          return;
+        }
+      }
+      stepPlaylistPlayback(1);
+      return;
     }
 
     if (remainStr !== lastCountdownStr) {
@@ -10746,8 +11020,25 @@ YUGEN</textarea>
   }
 
   function prepareDeckTransitionSnapshot(slotName) {
-    captureDeckSnapshot(slotName);
+    // GPU-internal FBO blit only (avoid GPU->2D canvas readback spikes on switch)
     return engine.captureTransitionSnapshot();
+  }
+
+  function syncCatalogActiveClasses() {
+    const list = document.getElementById('catalogList');
+    if (!list) return;
+    const cards = list.querySelectorAll('.sh-card[data-id]');
+    const idA = engine.slots.A.id;
+    const idB = engine.slots.B.id;
+    const idFx = engine.slots.FX.id;
+    for (let i = 0; i < cards.length; i++) {
+      const card = cards[i];
+      const id = card.dataset.id;
+      card.classList.toggle('in-a', id === idA);
+      card.classList.toggle('in-b', id !== idA && id === idB);
+      card.classList.toggle('in-fx', id !== idA && id !== idB && id === idFx);
+      card.classList.toggle('is-broken', brokenShadersMap.has(id));
+    }
   }
 
   function commitDeckTransition(durMs) {
@@ -10760,6 +11051,9 @@ YUGEN</textarea>
   }
 
   async function commitAssignSlot(slotName, item, opts = {}) {
+    if (typeof markSwitchPerfWindow === 'function') {
+      markSwitchPerfWindow(`${slotName}:${item ? item.id : 'NONE'}`);
+    }
     const shouldTrans = opts.transition !== false && slotName !== 'OVERLAY';
     const durMs = shouldTrans ? getTransitionDurationMs() : 0;
     const hasSnap = durMs > 0 ? prepareDeckTransitionSnapshot(slotName) : false;
@@ -10783,7 +11077,7 @@ YUGEN</textarea>
       if (typeof syncMasterSlidersUI === 'function') syncMasterSlidersUI();
     }
     updateActiveBadges();
-    renderCatalogList();
+    syncCatalogActiveClasses();
     renderSlotInspector();
     broadcastFullSnapshot();
   }
@@ -15889,12 +16183,55 @@ YUGEN</textarea>
 
   let prevFrameNow = 0;
   let lastRenderTs = 0;
+  const switchPerfState = {
+    active: false,
+    label: '',
+    startedAt: 0,
+    maxDeltaMs: 0,
+    history: [],
+  };
+  window.__vjPerfStats = {
+    khrParallel: Boolean(engine && engine._khrParallel),
+    switches: switchPerfState.history,
+    get cacheSize() { return engine && engine._programCache ? engine._programCache.size : 0; },
+    get cacheHits() { return engine ? engine._cacheHits : 0; },
+    get cacheMisses() { return engine ? engine._cacheMisses : 0; },
+  };
+  function markSwitchPerfWindow(label) {
+    switchPerfState.active = true;
+    switchPerfState.label = label || 'switch';
+    switchPerfState.startedAt = performance.now();
+    switchPerfState.maxDeltaMs = 0;
+  }
   function loop(now) {
     if (exportActive) {
       mainRafId = 0;
       return;
     }
     mainRafId = requestAnimationFrame(loop);
+    if (prevFrameNow > 0) {
+      const frameDeltaMs = now - prevFrameNow;
+      if (switchPerfState.active) {
+        if (frameDeltaMs > switchPerfState.maxDeltaMs) {
+          switchPerfState.maxDeltaMs = frameDeltaMs;
+        }
+        if ((now - switchPerfState.startedAt) >= 450) {
+          const rec = {
+            label: switchPerfState.label,
+            maxDeltaMs: Math.round(switchPerfState.maxDeltaMs * 100) / 100,
+            cacheSize: engine._programCache ? engine._programCache.size : 0,
+            cacheHits: engine._cacheHits || 0,
+            cacheMisses: engine._cacheMisses || 0,
+            khrParallel: Boolean(engine._khrParallel),
+            ts: Math.round(now),
+          };
+          switchPerfState.history.push(rec);
+          if (switchPerfState.history.length > 50) switchPerfState.history.shift();
+          console.info(`[Perf] Switch(${rec.label}) maxDeltaMs=${rec.maxDeltaMs}ms cache=${rec.cacheSize}/${engine._programCacheMax} hits=${rec.cacheHits} misses=${rec.cacheMisses} khr=${rec.khrParallel}`);
+          switchPerfState.active = false;
+        }
+      }
+    }
     if (targetFps > 0) {
       const minFrameMs = 1000 / targetFps;
       if (lastRenderTs > 0 && (now - lastRenderTs) < minFrameMs * 0.96) {

@@ -1499,7 +1499,10 @@ void main() {
 
       this._shaderCache = new Map();
       this._programCache = new Map();
-      this._programCacheMax = 24;
+      this._programCacheMax = 32;
+      this._prepareInFlight = new Map();
+      this._cacheHits = 0;
+      this._cacheMisses = 0;
       this._khrParallel = this.gl.getExtension('KHR_parallel_shader_compile');
       this._frame = 0;
       this._lastNow = performance.now();
@@ -1877,16 +1880,26 @@ void main() {
 
     _putProgramCache(key, entry) {
       if (!key || !entry || !entry.prog) return;
+      entry.lastUsed = performance.now();
       if (this._programCache.has(key)) this._programCache.delete(key);
       this._programCache.set(key, entry);
-      while (this._programCache.size > this._programCacheMax) {
-        const oldestKey = this._programCache.keys().next().value;
+      if (this._programCache.size <= this._programCacheMax) return;
+      for (const oldestKey of Array.from(this._programCache.keys())) {
+        if (this._programCache.size <= this._programCacheMax) break;
         const oldest = this._programCache.get(oldestKey);
+        if (oldest && oldest.prog && this._isProgramBoundToSlot(oldest.prog)) {
+          continue;
+        }
         this._programCache.delete(oldestKey);
-        if (oldest && oldest.prog && oldest.prog !== this.progFallback && !this._isProgramBoundToSlot(oldest.prog)) {
+        if (oldest && oldest.prog && oldest.prog !== this.progFallback) {
           try { this.gl.deleteProgram(oldest.prog); } catch (_) {}
         }
       }
+    }
+
+    hasCachedProgram(shaderItem, isFx = false) {
+      const key = this._programCacheKey(shaderItem, isFx);
+      return Boolean(key && this._programCache && this._programCache.has(key));
     }
 
     async prepareShader(shaderItem, isFx = false) {
@@ -1894,22 +1907,27 @@ void main() {
       const key = this._programCacheKey(shaderItem, isFx);
       if (key && this._programCache.has(key)) {
         const hit = this._programCache.get(key);
+        hit.lastUsed = performance.now();
         this._programCache.delete(key);
         this._programCache.set(key, hit);
         return { ready: true, cached: true };
       }
-      try {
-        let src = shaderItem.rawSource || this._shaderCache.get(shaderItem.file);
-        if (!src && shaderItem.file) {
-          const resp = await fetch(shaderItem.file);
-          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-          src = await resp.text();
-          this._shaderCache.set(shaderItem.file, src);
-        }
-        if (!src) return { ready: false };
-        const parsed = transpileISF(src, isFx);
-        const gl = this.gl;
-        if (this._khrParallel) {
+      if (key && this._prepareInFlight.has(key)) {
+        return this._prepareInFlight.get(key);
+      }
+      const run = (async () => {
+        try {
+          let src = shaderItem.rawSource || this._shaderCache.get(shaderItem.file);
+          if (!src && shaderItem.file) {
+            const resp = await fetch(shaderItem.file);
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            src = await resp.text();
+            this._shaderCache.set(shaderItem.file, src);
+          }
+          if (!src) return { ready: false };
+          const parsed = transpileISF(src, isFx);
+          const gl = this.gl;
+          const nextRaf = () => new Promise((r) => requestAnimationFrame(r));
           const vs = gl.createShader(gl.VERTEX_SHADER);
           gl.shaderSource(vs, FULLSCREEN_VS);
           gl.compileShader(vs);
@@ -1919,13 +1937,23 @@ void main() {
           const p = gl.createProgram();
           gl.attachShader(p, vs);
           gl.attachShader(p, fs);
-          gl.linkProgram(p);
-          const ext = this._khrParallel;
-          let tries = 0;
-          while (!gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR) && tries < 180) {
-            tries++;
-            await new Promise((r) => requestAnimationFrame(r));
+
+          if (this._khrParallel) {
+            gl.linkProgram(p);
+            const ext = this._khrParallel;
+            let tries = 0;
+            // Do not query LINK_STATUS in the same frame; poll once per rAF
+            do {
+              await nextRaf();
+              tries++;
+            } while (!gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR) && tries < 180);
+          } else {
+            // Spread compile -> link -> status check across frames to avoid main-thread spikes
+            await nextRaf();
+            gl.linkProgram(p);
+            await nextRaf();
           }
+
           const ok = gl.getProgramParameter(p, gl.LINK_STATUS);
           gl.deleteShader(vs);
           gl.deleteShader(fs);
@@ -1935,14 +1963,15 @@ void main() {
             return { ready: false, error: log };
           }
           if (key) this._putProgramCache(key, { prog: p, params: parsed.params, rawSource: src });
-          return { ready: true, parallel: true };
+          return { ready: true, parallel: Boolean(this._khrParallel) };
+        } catch (err) {
+          return { ready: false, error: String(err && err.message ? err.message : err) };
+        } finally {
+          if (key) this._prepareInFlight.delete(key);
         }
-        const prog = this._linkProgram(FULLSCREEN_VS, parsed.glsl);
-        if (key) this._putProgramCache(key, { prog, params: parsed.params, rawSource: src });
-        return { ready: true };
-      } catch (err) {
-        return { ready: false, error: String(err && err.message ? err.message : err) };
-      }
+      })();
+      if (key) this._prepareInFlight.set(key, run);
+      return run;
     }
 
     async loadShader(slotName, shaderItem, overrideParams) {
@@ -1971,8 +2000,13 @@ void main() {
       try {
         const isFx = slotName === 'FX';
         const cacheKey = (!shaderItem.rawSource) ? this._programCacheKey(shaderItem, isFx) : '';
+        if (cacheKey && !this._programCache.has(cacheKey) && this._prepareInFlight.has(cacheKey)) {
+          await this._prepareInFlight.get(cacheKey);
+        }
         const cachedProg = cacheKey ? this._programCache.get(cacheKey) : null;
         if (cachedProg && cachedProg.prog) {
+          this._cacheHits++;
+          cachedProg.lastUsed = performance.now();
           this._programCache.delete(cacheKey);
           this._programCache.set(cacheKey, cachedProg);
           if (slot.prog && slot.prog !== this.progFallback && slot.prog !== cachedProg.prog && !this._isProgramCached(slot.prog)) {
@@ -2001,6 +2035,7 @@ void main() {
           this._shaderCache.set(shaderItem.file, src);
         }
         const parsed = transpileISF(src, isFx);
+        this._cacheMisses++;
         const prog = this._linkProgram(FULLSCREEN_VS, parsed.glsl);
         if (cacheKey) this._putProgramCache(cacheKey, { prog, params: parsed.params, rawSource: src });
         if (slot.prog && slot.prog !== this.progFallback && !this._isProgramCached(slot.prog)) {
