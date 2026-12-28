@@ -132,6 +132,14 @@ window.VJShaderEngine = (function () {
     uniform float u_hueShift;
     uniform float u_audioBass;
     uniform float u_mediaFlipY;
+    uniform float u_vizIsViz;
+    uniform float u_vizHidden;
+    uniform float u_vizFxAlpha;
+    uniform float u_vizFxScale;
+    uniform vec2  u_vizFxOffset;
+    uniform float u_vizFxFlash;
+    uniform float u_vizFxGlitch;
+    uniform float u_vizFxBlur;
 
     vec3 _vjHueRot(vec3 col, float shift) {
       if (abs(shift) < 0.001) return col;
@@ -142,13 +150,37 @@ window.VJShaderEngine = (function () {
     }
 
     void main() {
+      if (u_vizIsViz > 0.5 && (u_vizHidden > 0.5 || u_vizFxAlpha <= 0.005)) {
+        fragColor = vec4(0.0);
+        return;
+      }
       vec2 p = v_uv - 0.5;
       p *= (1.0 - u_audioBass * 0.06);
+      if (u_vizIsViz > 0.5) {
+        p = (p - u_vizFxOffset) / max(0.05, u_vizFxScale);
+      }
       vec2 uv = p + 0.5;
       if (u_mediaFlipY > 0.5) uv.y = 1.0 - uv.y;
+      if (u_vizIsViz > 0.5 && u_vizFxGlitch > 0.01) {
+        float sl = floor(uv.y * 28.0);
+        float gt = step(0.62, fract(sin(sl * 127.1 + u_vizFxGlitch * 43.0) * 43758.5453));
+        uv.x += (fract(sin(sl * 269.5 + u_vizFxGlitch * 91.0) * 19384.21) - 0.5) * 0.16 * u_vizFxGlitch * gt;
+      }
       vec4 tex = texture(u_mediaTex, clamp(uv, 0.0, 1.0));
+      if (u_vizIsViz > 0.5 && u_vizFxBlur > 0.005) {
+        vec2 bo = vec2(0.012 * u_vizFxBlur);
+        tex = (tex + texture(u_mediaTex, clamp(uv + vec2(bo.x, 0.0), 0.0, 1.0))
+                   + texture(u_mediaTex, clamp(uv - vec2(bo.x, 0.0), 0.0, 1.0))
+                   + texture(u_mediaTex, clamp(uv + vec2(0.0, bo.y), 0.0, 1.0))
+                   + texture(u_mediaTex, clamp(uv - vec2(0.0, bo.y), 0.0, 1.0))) * 0.2;
+      }
       vec3 c = max(tex.rgb - vec3(u_blackCut), vec3(0.0)) / max(1.0 - u_blackCut, 0.001);
       c = _vjHueRot(c, u_hueShift) * u_gain;
+      if (u_vizIsViz > 0.5) {
+        if (u_vizFxFlash > 0.005) c = c * (1.0 + u_vizFxFlash * 1.35) + vec3(u_vizFxFlash * 0.5);
+        tex.a *= u_vizFxAlpha;
+        c *= u_vizFxAlpha;
+      }
       fragColor = vec4(clamp(c, 0.0, 1.0), tex.a);
     }
   `;
@@ -192,6 +224,13 @@ window.VJShaderEngine = (function () {
     uniform sampler2D u_overlayTex; // Topmost External Source / Audio Viz Overlay
     uniform float u_overlayEnabled;
     uniform float u_overlayOpacity;
+    uniform float u_overlayIsViz;
+    uniform float u_vizFxAlpha;
+    uniform float u_vizFxScale;
+    uniform vec2  u_vizFxOffset;
+    uniform float u_vizFxFlash;
+    uniform float u_vizFxGlitch;
+    uniform float u_vizFxBlur;
     uniform float u_tonemap;
     uniform vec2  u_resolution;
     uniform float u_time;
@@ -228,6 +267,12 @@ window.VJShaderEngine = (function () {
     uniform vec3  u_logoKeyColor;     // Target chroma key color (RGB 0..1)
     uniform float u_logoKeyThreshold; // 0.0..1.0
     uniform float u_logoKeySoftness;  // 0.01..0.50
+    uniform float u_logoFxAlpha;
+    uniform float u_logoFxScale;
+    uniform vec2  u_logoFxOffset;
+    uniform float u_logoFxFlash;
+    uniform float u_logoFxGlitch;
+    uniform float u_logoFxBlur;
 
     // Performance Triggers
     uniform float u_blackout;
@@ -255,6 +300,12 @@ window.VJShaderEngine = (function () {
     uniform float u_textAmp;
     uniform float u_textOutline;
     uniform float u_textAudio;
+    uniform float u_textFxAlpha;
+    uniform float u_textFxScale;
+    uniform vec2  u_textFxOffset;
+    uniform float u_textFxFlash;
+    uniform float u_textFxGlitch;
+    uniform float u_textFxBlur;
 
     mat2 rot2(float a) {
       float c = cos(a), s = sin(a);
@@ -326,7 +377,7 @@ window.VJShaderEngine = (function () {
     }
 
     vec2 warpTextUV(vec2 uv, float t, float bass, float high) {
-      vec2 p = uv - 0.5;
+      vec2 p = (uv - u_textFxOffset) - 0.5;
       float amp = u_textAmp;
       float tx = u_textTiltX, ty = u_textTiltY;
       if (u_textMotion == 1) { tx += sin(t * 1.4) * 0.45 * amp; ty += cos(t * 1.1) * 0.30 * amp; }
@@ -358,12 +409,13 @@ window.VJShaderEngine = (function () {
         p = rot2(sin(t * 1.8) * 0.55 * amp * (1.0 - smoothstep(0.0, 0.65, length(p)))) * p;
       }
 
-      if (u_textGlitch > 0.01) {
+      if (u_textGlitch > 0.01 || u_textFxGlitch > 0.01) {
+        float gAmt = clamp(u_textGlitch + u_textFxGlitch, 0.0, 1.5);
         float sl = floor((p.y + 0.5) * 36.0);
-        float gT = step(1.0 - u_textGlitch * 0.55, hash21(vec2(sl, floor(t * 16.0))));
-        p.x += (hash21(vec2(sl, floor(t * 24.0) + 11.7)) - 0.5) * 0.14 * u_textGlitch * gT;
+        float gT = step(1.0 - min(0.95, gAmt * 0.55), hash21(vec2(sl, floor(t * 16.0))));
+        p.x += (hash21(vec2(sl, floor(t * 24.0) + 11.7)) - 0.5) * 0.14 * gAmt * gT;
       }
-      return p * zoom + 0.5;
+      return (p / max(0.05, u_textFxScale)) * zoom + 0.5;
     }
 
     vec3 computeStyleColor(int st, vec2 uv, vec2 aspectUV, vec2 centerUV, float t, float aa, float edge, vec2 grad, float bass) {
@@ -535,9 +587,9 @@ window.VJShaderEngine = (function () {
       float alpha = (u_transparent > 0.5) ? bg.a : 1.0;
 
       // Render DJ Logo Overlay Layer (Layer L)
-      if (u_logoEnabled > 0.5 && u_logoOpacity > 0.005) {
+      if (u_logoEnabled > 0.5 && u_logoOpacity * u_logoFxAlpha > 0.005) {
         float asp = u_resolution.x / max(1.0, u_resolution.y);
-        vec2 lp = (uv - vec2(0.5 + u_logoX * 0.45, 0.5 + u_logoY * 0.45));
+        vec2 lp = (uv - u_logoFxOffset - vec2(0.5 + u_logoX * 0.45, 0.5 + u_logoY * 0.45));
         lp.x *= asp;
         if (u_logoMotion == 3) {
           lp.y += sin(u_time * 2.1) * 0.028;
@@ -558,7 +610,7 @@ window.VJShaderEngine = (function () {
         } else {
           boxH = logoH / max(1.0, u_resolution.y);
         }
-        float sc = max(0.05, u_logoScale);
+        float sc = max(0.05, u_logoScale * u_logoFxScale);
         if (u_logoMotion == 1 || u_logoMotion == 4) sc *= (1.0 + u_audioBass * 0.24);
         float boxW = boxH * logoAsp * sc;
         boxH *= sc;
@@ -567,8 +619,27 @@ window.VJShaderEngine = (function () {
           lp.x /= max(0.06, abs(spin)) * sign(spin == 0.0 ? 1.0 : spin);
         }
         vec2 luv = vec2(lp.x / max(0.001, boxW) + 0.5, 0.5 - lp.y / max(0.001, boxH));
+        if (u_logoFxGlitch > 0.01) {
+          float sl = floor(uv.y * 28.0);
+          float gT = step(1.0 - min(0.95, u_logoFxGlitch * 0.65), hash21(vec2(sl, floor(u_time * 18.0))));
+          luv.x += (hash21(vec2(sl, floor(u_time * 26.0) + 7.3)) - 0.5) * 0.16 * u_logoFxGlitch * gT;
+        }
         if (luv.x >= 0.0 && luv.x <= 1.0 && luv.y >= 0.0 && luv.y <= 1.0) {
           vec4 lg = texture(u_logoTex, luv);
+          if (u_logoFxBlur > 0.005) {
+            vec2 bpx = (min(10.0, u_logoFxBlur * 10.0) / max(u_resolution, vec2(1.0))) * vec2(asp / max(0.001, boxW), 1.0 / max(0.001, boxH));
+            vec4 bSum = lg;
+            bSum += texture(u_logoTex, clamp(luv + vec2( bpx.x,  bpx.y), 0.0, 1.0));
+            bSum += texture(u_logoTex, clamp(luv + vec2(-bpx.x,  bpx.y), 0.0, 1.0));
+            bSum += texture(u_logoTex, clamp(luv + vec2( bpx.x, -bpx.y), 0.0, 1.0));
+            bSum += texture(u_logoTex, clamp(luv + vec2(-bpx.x, -bpx.y), 0.0, 1.0));
+            lg = bSum * 0.2;
+          }
+          float rgbSplit = u_logoFxGlitch * 0.024 + u_logoFxBlur * 0.008;
+          if (rgbSplit > 0.001) {
+            lg.r = texture(u_logoTex, clamp(luv + vec2(rgbSplit, 0.0), 0.0, 1.0)).r;
+            lg.b = texture(u_logoTex, clamp(luv - vec2(rgbSplit, 0.0), 0.0, 1.0)).b;
+          }
           vec3 lCol = lg.rgb;
           float keyMask = 1.0;
           if (u_logoKeyMode == 1) {
@@ -587,10 +658,13 @@ window.VJShaderEngine = (function () {
             float dist = distance(lCol, u_logoKeyColor);
             keyMask = smoothstep(u_logoKeyThreshold, u_logoKeyThreshold + max(0.001, u_logoKeySoftness), dist);
           }
-          float lA = lg.a * keyMask * u_logoOpacity;
+          float lA = lg.a * keyMask * u_logoOpacity * u_logoFxAlpha;
           if (u_logoGlow > 0.01 || u_logoMotion == 4) {
             float gBoost = 1.0 + (u_logoGlow * 0.65) + (u_logoMotion == 4 ? u_audioBass * 0.9 : 0.0);
             lCol *= gBoost;
+          }
+          if (u_logoFxFlash > 0.005) {
+            lCol = lCol * (1.0 + u_logoFxFlash * 1.35) + vec3(u_logoFxFlash * 0.55);
           }
           if (u_logoAdd > 0.5) {
             col += lCol * lA;
@@ -608,7 +682,7 @@ window.VJShaderEngine = (function () {
       }
 
       // Render Hyper Typography Layer on top!
-      if (u_textEnabled > 0.5 && u_textOpacity > 0.005) {
+      if (u_textEnabled > 0.5 && u_textOpacity * u_textFxAlpha > 0.005) {
         float t = u_time * u_textSpeed;
         float bass = pow(clamp(u_audioBass, 0.0, 1.0), 2.0);
         float high = pow(clamp(u_audioHigh, 0.0, 1.0), 2.0);
@@ -619,6 +693,16 @@ window.VJShaderEngine = (function () {
         float aa, glow, edge;
         vec2 grad;
         sampleTextMetrics(tUV, aa, glow, edge, grad);
+        if (u_textFxBlur > 0.005) {
+          vec2 bpx = min(8.0, u_textFxBlur * 8.0) / max(u_resolution, vec2(1.0));
+          float bAa = (aa
+            + sampleText(tUV + vec2( bpx.x,  bpx.y))
+            + sampleText(tUV + vec2(-bpx.x,  bpx.y))
+            + sampleText(tUV + vec2( bpx.x, -bpx.y))
+            + sampleText(tUV + vec2(-bpx.x, -bpx.y))) * 0.2;
+          aa = mix(aa, bAa, clamp(u_textFxBlur * 1.2, 0.0, 1.0));
+          glow = max(glow, bAa * 0.75 * u_textFxBlur);
+        }
 
         // 1. 3D Extruded Sidewalls (12-layer GPU march)
         vec3 extCol = vec3(0.0);
@@ -676,7 +760,8 @@ window.VJShaderEngine = (function () {
         // 4. Chromatic RGB Shockwave Blast
         vec3 chrC = vec3(0.0);
         float chrA = 0.0;
-        float chrAmt = u_textChroma * 0.028 + bass * 0.016 * u_textAudio + high * 0.012 * u_textAudio;
+        float fxChr = u_textChroma + u_textFxGlitch * 0.85 + u_textFxBlur * 0.35;
+        float chrAmt = fxChr * 0.028 + bass * 0.016 * u_textAudio + high * 0.012 * u_textAudio;
         if (chrAmt > 0.0005 || u_textStyle == 10 || u_textStyle == 46) {
           float ca = max(chrAmt, (u_textStyle == 10 || u_textStyle == 46) ? 0.012 : 0.0);
           vec2 d = normalize(centerUV + vec2(1e-4)) * ca;
@@ -692,8 +777,8 @@ window.VJShaderEngine = (function () {
 
         vec3 tCol = echoC + rayC + bloomC;
         float tA = clamp(max(echoA, max(rayA, glow * u_textBloom * 0.9)), 0.0, 1.0);
-        if (chrA > 0.01 && (u_textChroma > 0.01 || u_textStyle == 10 || u_textStyle == 46)) {
-          tCol += chrC * (0.55 + u_textChroma * 0.9) * (1.0 - aa * 0.45);
+        if (chrA > 0.01 && (fxChr > 0.01 || u_textStyle == 10 || u_textStyle == 46)) {
+          tCol += chrC * (0.55 + fxChr * 0.9) * (1.0 - aa * 0.45);
           tA = max(tA, chrA * 0.85);
         }
         tCol = mix(tCol, extCol, extA * (1.0 - aa));
@@ -701,8 +786,11 @@ window.VJShaderEngine = (function () {
         tCol = mix(tCol, face, aa) + outC;
         tA = clamp(max(tA, max(aa, edge * u_textOutline)), 0.0, 1.0);
 
+        if (u_textFxFlash > 0.005) {
+          tCol = tCol * (1.0 + u_textFxFlash * 1.35) + vec3(u_textFxFlash * 0.55 * max(aa, glow * 0.5));
+        }
         tCol = acesTone(tCol);
-        float taEff = tA * u_textOpacity;
+        float taEff = tA * u_textOpacity * u_textFxAlpha;
         if (u_transparent > 0.5) {
           float outA = clamp(alpha + taEff * (1.0 - alpha), 0.0, 1.0);
           col = (outA > 0.001) ? (col * alpha * (1.0 - taEff) + tCol * taEff) / outA : vec3(0.0);
@@ -729,14 +817,38 @@ window.VJShaderEngine = (function () {
 
       // Topmost External Source / Audio Viz Overlay
       if (u_overlayEnabled > 0.5 && u_overlayOpacity > 0.005) {
-        vec4 ov = texture(u_overlayTex, vec2(uv.x, 1.0 - uv.y));
-        float ovA = clamp(max(ov.a, max(ov.r, max(ov.g, ov.b))) * u_overlayOpacity, 0.0, 1.0);
-        if (u_transparent > 0.5) {
-          float outA = clamp(alpha + ovA * (1.0 - alpha), 0.0, 1.0);
-          col = (outA > 0.001) ? (col * alpha * (1.0 - ovA) + ov.rgb * ovA) / outA : vec3(0.0);
-          alpha = outA;
-        } else {
-          col = mix(col, col + ov.rgb, ovA);
+        vec2 ovUv = vec2(uv.x, 1.0 - uv.y);
+        float ovFxA = 1.0;
+        if (u_overlayIsViz > 0.5) {
+          ovUv = ((uv - u_vizFxOffset - 0.5) / max(0.05, u_vizFxScale)) + 0.5;
+          ovUv.y = 1.0 - ovUv.y;
+          if (u_vizFxGlitch > 0.01) {
+            float sl = floor(ovUv.y * 28.0);
+            float gT = step(1.0 - min(0.95, u_vizFxGlitch * 0.65), hash21(vec2(sl, floor(u_time * 18.0))));
+            ovUv.x += (hash21(vec2(sl, floor(u_time * 26.0) + 7.3)) - 0.5) * 0.16 * u_vizFxGlitch * gT;
+          }
+          ovFxA = u_vizFxAlpha;
+        }
+        if (ovFxA > 0.005 && ovUv.x >= 0.0 && ovUv.x <= 1.0 && ovUv.y >= 0.0 && ovUv.y <= 1.0) {
+          vec4 ov = texture(u_overlayTex, ovUv);
+          if (u_overlayIsViz > 0.5 && u_vizFxBlur > 0.005) {
+            vec2 bpx = (min(10.0, u_vizFxBlur * 10.0) / max(u_resolution, vec2(1.0)));
+            ov = (ov + texture(u_overlayTex, clamp(ovUv + vec2(bpx.x, 0.0), 0.0, 1.0))
+                     + texture(u_overlayTex, clamp(ovUv - vec2(bpx.x, 0.0), 0.0, 1.0))
+                     + texture(u_overlayTex, clamp(ovUv + vec2(0.0, bpx.y), 0.0, 1.0))
+                     + texture(u_overlayTex, clamp(ovUv - vec2(0.0, bpx.y), 0.0, 1.0))) * 0.2;
+          }
+          if (u_overlayIsViz > 0.5 && u_vizFxFlash > 0.005) {
+            ov.rgb = ov.rgb * (1.0 + u_vizFxFlash * 1.35) + vec3(u_vizFxFlash * 0.5);
+          }
+          float ovA = clamp(max(ov.a, max(ov.r, max(ov.g, ov.b))) * u_overlayOpacity * ovFxA, 0.0, 1.0);
+          if (u_transparent > 0.5) {
+            float outA = clamp(alpha + ovA * (1.0 - alpha), 0.0, 1.0);
+            col = (outA > 0.001) ? (col * alpha * (1.0 - ovA) + ov.rgb * ovA) / outA : vec3(0.0);
+            alpha = outA;
+          } else {
+            col = mix(col, col + ov.rgb * ovFxA, ovA);
+          }
         }
       }
 
@@ -754,6 +866,109 @@ window.VJShaderEngine = (function () {
       if (u_blackout > 0.5) { col = vec3(0.0); if (u_transparent > 0.5) alpha = 0.0; }
 
       fragColor = vec4(clamp(col, 0.0, 1.0), alpha);
+    }
+  `;
+
+  // Single-pass GLSL Transition Compositor (u_texOld + u_texNew -> screen)
+  // Modes: 0=Fade, 1=Dip, 2=Zoom, 3=LumaWipe, 4=Wipe(Iris), 5=Flash, 6=Glitch, 7=Twist
+  const TRANSITION_FS = `#version 300 es
+    precision highp float;
+    in vec2 v_uv;
+    out vec4 fragColor;
+
+    uniform sampler2D u_texOld;
+    uniform sampler2D u_texNew;
+    uniform float u_progress;
+    uniform int   u_mode;
+    uniform vec2  u_resolution;
+    uniform float u_time;
+
+    mat2 transRot2(float a) {
+      float c = cos(a), s = sin(a);
+      return mat2(c, -s, s, c);
+    }
+
+    void main() {
+      vec2 uv = clamp(v_uv, 0.0, 1.0);
+      float p = clamp(u_progress, 0.0, 1.0);
+      vec4 outCol = vec4(0.0);
+
+      if (u_mode == 1) {
+        // Dip to Black
+        vec4 oldC = texture(u_texOld, uv);
+        vec4 newC = texture(u_texNew, uv);
+        float dip = (p < 0.5) ? (1.0 - p * 2.0) : ((p - 0.5) * 2.0);
+        vec4 src = (p < 0.5) ? oldC : newC;
+        outCol = vec4(src.rgb * clamp(dip, 0.0, 1.0), src.a);
+      } else if (u_mode == 2) {
+        // Zoom / Warp
+        float oldScale = 1.0 + p * 0.6;
+        float newScale = mix(0.625, 1.0, p);
+        vec2 uvOld = clamp((uv - 0.5) / max(0.001, oldScale) + 0.5, 0.0, 1.0);
+        vec2 uvNew = clamp((uv - 0.5) / max(0.001, newScale) + 0.5, 0.0, 1.0);
+        outCol = mix(texture(u_texOld, uvOld), texture(u_texNew, uvNew), smoothstep(0.0, 1.0, p));
+      } else if (u_mode == 3) {
+        // LumaWipe
+        vec4 oldC = texture(u_texOld, uv);
+        vec4 newC = texture(u_texNew, uv);
+        float luma = dot(newC.rgb, vec3(0.299, 0.587, 0.114));
+        float edge = mix(-0.16, 1.16, p);
+        float invEdge = 1.0 - edge;
+        float m = smoothstep(invEdge - 0.15, invEdge + 0.15, luma);
+        outCol = mix(oldC, newC, m);
+      } else if (u_mode == 4) {
+        // Wipe / Soft Iris
+        float aspect = u_resolution.x / max(1.0, u_resolution.y);
+        vec2 aspectUv = (uv - 0.5) * vec2(aspect, 1.0);
+        float maxR = length(vec2(0.5 * aspect, 0.5)) + 0.08;
+        float dist = length(aspectUv);
+        float rad = mix(-0.08, maxR + 0.08, p);
+        float m = 1.0 - smoothstep(rad - 0.08, rad + 0.08, dist);
+        outCol = mix(texture(u_texOld, uv), texture(u_texNew, uv), m);
+      } else if (u_mode == 5) {
+        // Flash / Strobe (capped gain to prevent whiteout)
+        float flashPeak = exp(-pow((p - 0.5) * 6.0, 2.0));
+        vec4 base = mix(texture(u_texOld, uv), texture(u_texNew, uv), step(0.5, p));
+        vec3 flashCol = vec3(0.78, 0.96, 1.0) * min(0.75, flashPeak * 0.75);
+        outCol = vec4(clamp(base.rgb + flashCol, 0.0, 1.0), base.a);
+      } else if (u_mode == 6) {
+        // Glitch / RGB Slice
+        float env = sin(p * 3.14159265);
+        float sliceId = floor(uv.y * 24.0 + floor(p * 12.0));
+        float rnd = fract(sin(sliceId * 127.1 + floor(u_time * 30.0) * 31.7) * 43758.5453) - 0.5;
+        float sliceGate = step(0.65, fract(sin(sliceId * 73.1) * 19341.7));
+        vec2 gUv = clamp(uv + vec2(rnd * 0.08 * env * sliceGate, 0.0), 0.0, 1.0);
+        float sep = 0.015 * env;
+        vec2 uvR = clamp(gUv + vec2(sep, 0.0), 0.0, 1.0);
+        vec2 uvB = clamp(gUv - vec2(sep, 0.0), 0.0, 1.0);
+        vec4 oldC = vec4(
+          texture(u_texOld, uvR).r,
+          texture(u_texOld, gUv).g,
+          texture(u_texOld, uvB).b,
+          texture(u_texOld, gUv).a
+        );
+        vec4 newC = vec4(
+          texture(u_texNew, uvR).r,
+          texture(u_texNew, gUv).g,
+          texture(u_texNew, uvB).b,
+          texture(u_texNew, gUv).a
+        );
+        outCol = mix(oldC, newC, smoothstep(0.35, 0.65, p));
+      } else if (u_mode == 7) {
+        // Twist / Radial Spin
+        float env = sin(p * 3.14159265);
+        vec2 d = uv - 0.5;
+        float r = clamp(length(d) * 1.41421356, 0.0, 1.0);
+        float angle = (1.0 - r) * env * 2.2;
+        vec2 uvOld = clamp(transRot2(angle) * d + 0.5, 0.0, 1.0);
+        vec2 uvNew = clamp(transRot2(-angle) * d + 0.5, 0.0, 1.0);
+        outCol = mix(texture(u_texOld, uvOld), texture(u_texNew, uvNew), p);
+      } else {
+        // Default: Fade
+        outCol = mix(texture(u_texOld, uv), texture(u_texNew, uv), p);
+      }
+
+      fragColor = vec4(clamp(outCol.rgb, 0.0, 1.0), clamp(outCol.a, 0.0, 1.0));
     }
   `;
 
@@ -971,13 +1186,21 @@ void main() {
       this.progFeedback = this._linkProgram(FULLSCREEN_VS, FEEDBACK_FS);
       this.progComposite = this._linkProgram(FULLSCREEN_VS, COMPOSITE_FS);
       this.progMaster = this._linkProgram(FULLSCREEN_VS, MASTER_TEXT_FS);
+      this.progTransition = this._linkProgram(FULLSCREEN_VS, TRANSITION_FS);
 
       this.fboA = null;
       this.fboB = null;
       this.fboMix = null;
       this.fboFx = null;
       this.fboFb = [null, null];
+      this.fboTransOld = null;
+      this.fboTransNew = null;
       this._fbIdx = 0;
+      this.transition = { active: false, manual: false, mode: 0, startTime: 0, durationMs: 0, progress: 0 };
+      this._textFx = { active: false, dir: 'in', preset: 'NONE', startMs: 0, durMs: 550, forceVisible: false };
+      this._logoFx = { active: false, dir: 'in', preset: 'NONE', startMs: 0, durMs: 550, forceVisible: false };
+      this._vizFx = { active: false, dir: 'in', preset: 'NONE', startMs: 0, durMs: 550, forceVisible: false };
+      this._vizHidden = false;
       this.width = 0;
       this.height = 0;
 
@@ -1021,7 +1244,7 @@ void main() {
       };
 
       this.state = {
-        blendMode: 1,
+        blendMode: 0,
         mix: 0.85,
         lumaKeyB: true,
         transparent: false,
@@ -1173,11 +1396,188 @@ void main() {
       this._freeFbo(this.fboFx);
       this._freeFbo(this.fboFb[0]);
       this._freeFbo(this.fboFb[1]);
+      this._freeFbo(this.fboTransOld);
+      this._freeFbo(this.fboTransNew);
       this.fboA = this._makeFbo(w, h);
       this.fboB = this._makeFbo(w, h);
       this.fboMix = this._makeFbo(w, h);
       this.fboFx = this._makeFbo(w, h);
       this.fboFb = [this._makeFbo(w, h), this._makeFbo(w, h)];
+      this.fboTransOld = this._makeFbo(w, h);
+      this.fboTransNew = this._makeFbo(w, h);
+    }
+
+    _resolveTransitionMode(typeStr) {
+      const map = { fade: 0, dip: 1, zoom: 2, luma: 3, wipe: 4, flash: 5, glitch: 6, twist: 7 };
+      return map[String(typeStr || 'fade').toLowerCase()] ?? 0;
+    }
+
+    captureTransitionSnapshot() {
+      const gl = this.gl;
+      if (!this.fboTransOld || !this.width || !this.height) return false;
+      try {
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.fboTransOld.fbo);
+        gl.blitFramebuffer(0, 0, this.width, this.height, 0, 0, this.width, this.height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+        return true;
+      } catch (_) {
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+        return false;
+      }
+    }
+
+    startTransition(typeStr, durationMs, { capture = true } = {}) {
+      const t = String(typeStr || 'fade').toLowerCase();
+      if (t === 'cut' || !(durationMs > 0) || this._frame < 2) {
+        this.endTransition();
+        return false;
+      }
+      if (capture || !this.transition.active) {
+        if (!this.captureTransitionSnapshot()) return false;
+      }
+      this.transition.active = true;
+      this.transition.manual = false;
+      this.transition.mode = this._resolveTransitionMode(t);
+      this.transition.startTime = performance.now();
+      this.transition.durationMs = durationMs;
+      this.transition.progress = 0;
+      return true;
+    }
+
+    startManualTransition(typeStr) {
+      const t = String(typeStr || 'fade').toLowerCase();
+      if (!this.captureTransitionSnapshot()) return false;
+      this.transition.active = true;
+      this.transition.manual = true;
+      this.transition.mode = this._resolveTransitionMode(t === 'cut' ? 'fade' : t);
+      this.transition.progress = 0;
+      return true;
+    }
+
+    setTransitionProgress(p) {
+      if (!this.transition.active) return;
+      this.transition.progress = Math.max(0, Math.min(1, Number(p) || 0));
+    }
+
+    endTransition() {
+      this.transition.active = false;
+      this.transition.manual = false;
+      this.transition.progress = 0;
+    }
+
+    triggerLayerFx(which, dir, preset, durSec) {
+      const fx = which === 'logo' ? this._logoFx : (which === 'viz' ? this._vizFx : this._textFx);
+      if (!fx) return;
+      const pName = String(preset || 'NONE').toUpperCase();
+      const dMs = Math.max(0, Number(durSec) || 0) * 1000;
+      if (pName === 'NONE' || dMs < 10) {
+        fx.active = false;
+        fx.forceVisible = false;
+        return;
+      }
+      fx.active = true;
+      fx.dir = dir === 'out' ? 'out' : 'in';
+      fx.preset = pName;
+      fx.startMs = performance.now();
+      fx.durMs = Math.max(40, dMs);
+      fx.forceVisible = (fx.dir === 'out');
+    }
+
+    clearLayerFx(which) {
+      const fx = which === 'logo' ? this._logoFx : (which === 'viz' ? this._vizFx : this._textFx);
+      if (!fx) return;
+      fx.active = false;
+      fx.forceVisible = false;
+    }
+
+    setVizHidden(hidden) {
+      this._vizHidden = Boolean(hidden);
+    }
+
+    _evalLayerFx(fx, now) {
+      const ident = { active: false, forceVisible: false, alpha: 1, scale: 1, offsetPxX: 0, offsetPxY: 0, flash: 0, glitch: 0, blur: 0 };
+      if (!fx || !fx.active) return ident;
+      const p = Math.max(0, Math.min(1, (now - fx.startMs) / Math.max(1, fx.durMs)));
+      if (p >= 1) {
+        const wasOut = fx.dir === 'out';
+        fx.active = false;
+        fx.forceVisible = false;
+        if (wasOut) return { ...ident, alpha: 0 };
+        return ident;
+      }
+      const isOut = fx.dir === 'out';
+      const easeOutExpo = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
+      const easeOutBack = (x, s = 1.15) => { const t = x - 1; return 1 + (s + 1) * t * t * t + s * t * t; };
+      const easeInCubic = (x) => x * x * x;
+
+      let alpha = 1, scale = 1, offsetPxX = 0, offsetPxY = 0, flash = 0, glitch = 0, blur = 0;
+      const preset = fx.preset;
+
+      if (!isOut) {
+        const e = easeOutExpo(p);
+        if (preset === 'FADE') {
+          alpha = e;
+        } else if (preset === 'ZOOM') {
+          alpha = Math.min(1, e * 1.2);
+          scale = 0.78 + 0.22 * easeOutBack(p, 1.15);
+        } else if (preset === 'SLIDE') {
+          alpha = Math.min(1, e * 1.25);
+          offsetPxY = -36 * (1 - e);
+        } else if (preset === 'FLASH') {
+          alpha = Math.min(1, e * 1.35);
+          scale = 1.0 + 0.14 * (1 - e);
+          flash = Math.pow(1 - p, 1.8) * 1.25;
+        } else if (preset === 'GLITCH') {
+          const stepP = Math.floor(p * 6) / 6;
+          const flick = (Math.floor(p * 18) % 2 === 0) ? 1.0 : 0.45;
+          alpha = p > 0.88 ? 1.0 : Math.min(1, (stepP + 0.18) * flick);
+          glitch = (1 - p) * (1 - 0.25 * p);
+          offsetPxX = (1 - p) * Math.sin(p * 57.0) * 14.0;
+        } else if (preset === 'BLUR') {
+          alpha = e;
+          scale = 1.14 - 0.14 * e;
+          blur = 1 - e;
+        }
+      } else {
+        const eOut = easeInCubic(p);
+        if (preset === 'FADE') {
+          alpha = 1 - eOut;
+        } else if (preset === 'ZOOM') {
+          alpha = 1 - eOut;
+          scale = 1.0 + 0.28 * eOut;
+        } else if (preset === 'SLIDE') {
+          alpha = 1 - eOut;
+          offsetPxY = 28 * eOut;
+        } else if (preset === 'FLASH') {
+          alpha = 1 - eOut;
+          scale = 1.0 + 0.10 * eOut;
+          flash = Math.sin(Math.min(1, p * 1.6) * Math.PI) * 1.35;
+        } else if (preset === 'GLITCH') {
+          const flick = (Math.floor(p * 16) % 2 === 0) ? 1.0 : 0.52;
+          alpha = p > 0.92 ? 0 : (1 - eOut) * flick;
+          glitch = Math.sin(p * Math.PI * 0.85);
+          offsetPxX = p * Math.sin(p * 63.0) * 14.0;
+        } else if (preset === 'BLUR') {
+          alpha = 1 - eOut;
+          scale = 1.0 + 0.14 * eOut;
+          blur = eOut;
+        }
+      }
+
+      return {
+        active: true,
+        forceVisible: fx.forceVisible,
+        alpha: Math.max(0, Math.min(1, alpha)),
+        scale,
+        offsetPxX,
+        offsetPxY,
+        flash,
+        glitch,
+        blur,
+      };
     }
 
     setMediaSource(slotName, opts) {
@@ -1325,7 +1725,7 @@ void main() {
 
     _updateTextTextureIfNeeded() {
       const tc = this.state.text;
-      if (!tc.enabled) return;
+      if (!tc.enabled && !(this._textFx && this._textFx.forceVisible)) return;
       const key = `${tc.text}|${tc.font}|${tc.weight}|${tc.size}|${tc.lineHeight}|${tc.letterSpacing}|${tc.vertical}|${tc.posX}|${tc.posY}`;
       if (key === this._lastTextKey) return;
       this._lastTextKey = key;
@@ -1408,6 +1808,16 @@ void main() {
         gl.uniform1f(u('u_hueShift'), slot.hueShift ?? 0.0);
         gl.uniform1f(u('u_audioBass'), this.state.audio.bass);
         gl.uniform1f(u('u_mediaFlipY'), 1.0);
+        const isVizSlot = slot.mediaType === 'viz';
+        const vizFxVal = isVizSlot ? this._evalLayerFx(this._vizFx, performance.now()) : { forceVisible: false, alpha: 1, scale: 1, offsetPxX: 0, offsetPxY: 0, flash: 0, glitch: 0, blur: 0 };
+        gl.uniform1f(u('u_vizIsViz'), isVizSlot ? 1.0 : 0.0);
+        gl.uniform1f(u('u_vizHidden'), (isVizSlot && this._vizHidden && !vizFxVal.forceVisible) ? 1.0 : 0.0);
+        gl.uniform1f(u('u_vizFxAlpha'), vizFxVal.alpha);
+        gl.uniform1f(u('u_vizFxScale'), vizFxVal.scale);
+        gl.uniform2f(u('u_vizFxOffset'), vizFxVal.offsetPxX / Math.max(1, this.width), vizFxVal.offsetPxY / Math.max(1, this.height));
+        gl.uniform1f(u('u_vizFxFlash'), vizFxVal.flash);
+        gl.uniform1f(u('u_vizFxGlitch'), vizFxVal.glitch);
+        gl.uniform1f(u('u_vizFxBlur'), vizFxVal.blur);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         return;
       }
@@ -1552,7 +1962,24 @@ void main() {
         }
       }
 
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      let transActive = false;
+      let transProgress = 0;
+      if (this.transition.active && this.fboTransOld && this.fboTransNew) {
+        if (this.transition.manual) {
+          transActive = true;
+          transProgress = Math.max(0, Math.min(1, this.transition.progress));
+        } else {
+          const rawT = Math.max(0, Math.min(1, (now - this.transition.startTime) / Math.max(1, this.transition.durationMs)));
+          if (rawT >= 1) {
+            this.transition.active = false;
+          } else {
+            transActive = true;
+            transProgress = 0.5 - 0.5 * Math.cos(Math.PI * rawT);
+          }
+        }
+      }
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, transActive ? this.fboTransNew.fbo : null);
       gl.viewport(0, 0, this.width, this.height);
       gl.clearColor(0, 0, 0, this.state.transparent ? 0 : 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -1563,9 +1990,19 @@ void main() {
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.fboFx.tex); gl.uniform1i(um('u_fxTex'), 1);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.textTex); gl.uniform1i(um('u_textTex'), 2);
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.logoTex); gl.uniform1i(um('u_logoTex'), 3);
+      const ovIsViz = Boolean(ovSlot && ovSlot.mediaType === 'viz');
+      const vizFxVal = this._evalLayerFx(this._vizFx, now);
+      const ovVisible = ovActive && (!ovIsViz || !this._vizHidden || vizFxVal.forceVisible);
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.mediaTex.OVERLAY); gl.uniform1i(um('u_overlayTex'), 4);
-      gl.uniform1f(um('u_overlayEnabled'), ovActive ? 1.0 : 0.0);
+      gl.uniform1f(um('u_overlayEnabled'), ovVisible ? 1.0 : 0.0);
       gl.uniform1f(um('u_overlayOpacity'), ovSlot ? ovSlot.opacity : 0.85);
+      gl.uniform1f(um('u_overlayIsViz'), ovIsViz ? 1.0 : 0.0);
+      gl.uniform1f(um('u_vizFxAlpha'), vizFxVal.alpha);
+      gl.uniform1f(um('u_vizFxScale'), vizFxVal.scale);
+      gl.uniform2f(um('u_vizFxOffset'), vizFxVal.offsetPxX / Math.max(1, this.width), vizFxVal.offsetPxY / Math.max(1, this.height));
+      gl.uniform1f(um('u_vizFxFlash'), vizFxVal.flash);
+      gl.uniform1f(um('u_vizFxGlitch'), vizFxVal.glitch);
+      gl.uniform1f(um('u_vizFxBlur'), vizFxVal.blur);
       gl.uniform1f(um('u_tonemap'), this.state.tonemap ? 1.0 : 0.0);
       gl.uniform2f(um('u_resolution'), this.width, this.height);
       gl.uniform1f(um('u_time'), this._masterTime);
@@ -1588,8 +2025,9 @@ void main() {
       gl.uniform1f(um('u_masterHue'), mfx.masterHue);
 
       // DJ Logo Layer
+      const logoFxVal = this._evalLayerFx(this._logoFx, now);
       const lg = this.state.logo;
-      gl.uniform1f(um('u_logoEnabled'), lg.enabled ? 1.0 : 0.0);
+      gl.uniform1f(um('u_logoEnabled'), (lg.enabled || logoFxVal.forceVisible) ? 1.0 : 0.0);
       gl.uniform1f(um('u_logoOpacity'), lg.opacity);
       gl.uniform1f(um('u_logoScale'), lg.scale);
       gl.uniform1f(um('u_logoX'), lg.x);
@@ -1604,6 +2042,12 @@ void main() {
       gl.uniform3f(um('u_logoKeyColor'), lkc[0], lkc[1], lkc[2]);
       gl.uniform1f(um('u_logoKeyThreshold'), lg.keyThreshold ?? 0.12);
       gl.uniform1f(um('u_logoKeySoftness'), lg.keySoftness ?? 0.10);
+      gl.uniform1f(um('u_logoFxAlpha'), logoFxVal.alpha);
+      gl.uniform1f(um('u_logoFxScale'), logoFxVal.scale);
+      gl.uniform2f(um('u_logoFxOffset'), logoFxVal.offsetPxX / Math.max(1, this.width), logoFxVal.offsetPxY / Math.max(1, this.height));
+      gl.uniform1f(um('u_logoFxFlash'), logoFxVal.flash);
+      gl.uniform1f(um('u_logoFxGlitch'), logoFxVal.glitch);
+      gl.uniform1f(um('u_logoFxBlur'), logoFxVal.blur);
 
       const pf = this.state.perf;
       gl.uniform1f(um('u_blackout'), pf.blackout ? 1.0 : 0.0);
@@ -1614,10 +2058,11 @@ void main() {
       gl.uniform1f(um('u_masterChroma'), pf.chroma);
       if (pf.flash > 0.001) pf.flash = Math.max(0, pf.flash - dt * 3.5);
 
+      const textFxVal = this._evalLayerFx(this._textFx, now);
       const tc = this.state.text;
       const mc = hexToRgb01(tc.mainColor);
       const ac = hexToRgb01(tc.accentColor);
-      gl.uniform1f(um('u_textEnabled'), tc.enabled ? 1.0 : 0.0);
+      gl.uniform1f(um('u_textEnabled'), (tc.enabled || textFxVal.forceVisible) ? 1.0 : 0.0);
       gl.uniform1f(um('u_textOpacity'), tc.opacity);
       gl.uniform1i(um('u_textStyle'), tc.style | 0);
       gl.uniform1i(um('u_textMotion'), tc.motion | 0);
@@ -1634,8 +2079,32 @@ void main() {
       gl.uniform1f(um('u_textAmp'), tc.amp);
       gl.uniform1f(um('u_textOutline'), tc.outline);
       gl.uniform1f(um('u_textAudio'), tc.audioReact);
+      gl.uniform1f(um('u_textFxAlpha'), textFxVal.alpha);
+      gl.uniform1f(um('u_textFxScale'), textFxVal.scale);
+      gl.uniform2f(um('u_textFxOffset'), textFxVal.offsetPxX / Math.max(1, this.width), textFxVal.offsetPxY / Math.max(1, this.height));
+      gl.uniform1f(um('u_textFxFlash'), textFxVal.flash);
+      gl.uniform1f(um('u_textFxGlitch'), textFxVal.glitch);
+      gl.uniform1f(um('u_textFxBlur'), textFxVal.blur);
 
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      if (transActive) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, this.width, this.height);
+        if (this.state.transparent) {
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+        }
+        const progTr = this.progTransition;
+        gl.useProgram(progTr);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.fboTransOld.tex); gl.uniform1i(this._getLoc(progTr, 'u_texOld'), 0);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.fboTransNew.tex); gl.uniform1i(this._getLoc(progTr, 'u_texNew'), 1);
+        gl.uniform1f(this._getLoc(progTr, 'u_progress'), transProgress);
+        gl.uniform1i(this._getLoc(progTr, 'u_mode'), this.transition.mode | 0);
+        gl.uniform2f(this._getLoc(progTr, 'u_resolution'), this.width, this.height);
+        gl.uniform1f(this._getLoc(progTr, 'u_time'), this._masterTime);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
     }
 
     exportStateSnapshot() {

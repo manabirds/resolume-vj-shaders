@@ -385,11 +385,18 @@
   button.sm.pl-del-confirm {
     background: rgba(239, 68, 68, 0.25); border-color: #ef4444; color: #fecaca; font-weight: 700;
   }
-  .layer-auto-bar {
-    display: flex; align-items: center; gap: 4px; padding: 4px 6px;
-    border-radius: 6px; border: 1px solid rgba(148, 163, 184, 0.2);
-    background: rgba(15, 23, 42, 0.65); flex-wrap: wrap; min-width: 0;
+  .layer-auto-dock {
+    display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px;
   }
+  .layer-auto-bar {
+    display: flex; flex-direction: column; gap: 4px; padding: 5px 6px;
+    border-radius: 6px; border: 1px solid rgba(148, 163, 184, 0.2);
+    background: rgba(15, 23, 42, 0.65); min-width: 0;
+  }
+  .layer-auto-row {
+    display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0;
+  }
+  .layer-auto-row.is-hidden { display: none; }
   .layer-auto-seg { display: inline-flex; gap: 2px; flex-shrink: 0; }
   .layer-auto-seg button.sm {
     height: 21px; min-height: 21px; padding: 0 5px; font-size: 10px; font-weight: 700;
@@ -405,6 +412,9 @@
     background: rgba(255, 0, 170, 0.2); border-color: var(--magenta); color: #ff77d4;
   }
   .layer-auto-seg button.sm.active[data-mode="list"] {
+    background: rgba(16, 185, 129, 0.22); border-color: #34d399; color: #6ee7b7;
+  }
+  .layer-auto-seg button.sm.active[data-mode="cue"] {
     background: rgba(251, 191, 36, 0.22); border-color: var(--amber); color: #fde68a;
   }
   .layer-auto-bar select {
@@ -432,37 +442,84 @@
     padding: 4px 6px; border-radius: 6px;
     border: 1px solid rgba(148, 163, 184, 0.22);
     background: rgba(10, 15, 28, 0.72);
-    margin-bottom: 6px;
   }
   .layer-fx-bar select {
     height: 21px; font-size: 10px; padding: 0 4px; min-width: 0;
   }
-  .layer-list-panel {
+  .layer-pickup-panel {
+    display: none; flex-direction: column; gap: 4px; padding: 5px 6px;
+    border-radius: 6px; border: 1px solid rgba(52, 211, 153, 0.38);
+    background: rgba(10, 18, 28, 0.9);
+  }
+  .layer-pickup-panel.is-open { display: flex; }
+  .layer-pickup-head {
+    display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+  }
+  .layer-pickup-head button.sm {
+    height: 20px; min-height: 20px; padding: 0 6px; font-size: 9.5px; font-weight: 700;
+  }
+  .layer-pickup-head select {
+    height: 20px; font-size: 9.5px; padding: 0 4px; min-width: 0;
+  }
+  .layer-pickup-count {
+    font-size: 10px; font-weight: 700; color: #6ee7b7; white-space: nowrap;
+  }
+  .layer-pickup-list {
+    display: flex; flex-wrap: wrap; gap: 4px; max-height: 112px; overflow-y: auto; padding: 2px 0;
+  }
+  .layer-pickup-chip {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px;
+    border-radius: 4px; border: 1px solid rgba(148, 163, 184, 0.25);
+    background: rgba(15, 23, 42, 0.85); color: #cbd5e1; font-size: 10px;
+    cursor: pointer; user-select: none; max-width: 100%;
+  }
+  .layer-pickup-chip:hover { border-color: rgba(52, 211, 153, 0.55); }
+  .layer-pickup-chip.is-checked {
+    background: rgba(16, 185, 129, 0.18); border-color: #34d399; color: #ecfdf5;
+  }
+  .layer-pickup-chip input { margin: 0; accent-color: #34d399; cursor: pointer; }
+  .layer-pickup-chip span {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px;
+  }
+  .layer-pickup-guide {
+    font-size: 10px; color: #fbbf24; padding: 2px 0;
+  }
+  .layer-cue-panel {
     display: none; flex-direction: column; gap: 4px; padding: 5px 6px;
     border-radius: 6px; border: 1px solid rgba(251, 191, 36, 0.35);
     background: rgba(10, 15, 28, 0.9);
   }
-  .layer-list-panel.is-open { display: flex; }
-  .layer-list-ctrl {
+  .layer-cue-panel.is-open { display: flex; }
+  .layer-cue-ctrl {
     display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
   }
-  .layer-list-ctrl button.sm {
+  .layer-cue-ctrl button.sm {
     height: 21px; min-height: 21px; padding: 0 6px; font-size: 10px; font-weight: 700;
   }
-  .layer-list-ctrl select {
+  .layer-cue-ctrl select {
     height: 21px; font-size: 10px; padding: 0 4px; min-width: 0; flex: 1 1 84px;
   }
-  .layer-list-time {
+  .layer-cue-time {
     font-size: 10.5px; font-family: monospace; font-weight: 700; color: #fde68a;
     font-variant-numeric: tabular-nums; white-space: nowrap;
   }
-  .layer-list-cues {
+  .layer-cue-meta {
+    display: flex; align-items: center; gap: 6px; font-size: 9.5px; color: var(--muted);
+  }
+  .layer-cue-filename {
+    color: #93c5fd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px;
+  }
+  .layer-cue-cues {
     font-size: 9.5px; color: var(--muted); white-space: nowrap; margin-left: auto;
   }
-  .layer-list-textarea {
+  .layer-cue-textarea {
     width: 100%; min-height: 62px; resize: vertical; font-family: monospace; font-size: 10.5px;
     line-height: 1.35; padding: 4px 6px; border-radius: 4px;
     border: 1px solid #334155; background: #070b14; color: #e2e8f0;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+  .layer-cue-textarea.is-dragover {
+    border-color: var(--amber); background: rgba(251, 191, 36, 0.08);
   }
   .preset-save-inline, .spout-cmd-inline {
     display: flex; align-items: center; gap: 4px; margin-bottom: 6px;
@@ -3801,114 +3858,7 @@
           <input type="checkbox" id="txtVertical"> 縦書き
         </label>
       </div>
-      <div class="layer-auto-bar" id="textAutoBar" aria-label="TEXT BPM自動再生">
-        <div class="layer-auto-seg" role="group" aria-label="TEXT自動再生モード">
-          <button type="button" class="sm active" data-mode="hold" title="固定 (自動切替なし)">HOLD</button>
-          <button type="button" class="sm" data-mode="seq" title="登録順に自動切替">SEQ</button>
-          <button type="button" class="sm" data-mode="rnd" title="ランダムに自動切替">RND</button>
-          <button type="button" class="sm" data-mode="list" title="LRC / YouTubeチャプター形式でタイムスタンプ再生">LIST</button>
-        </div>
-        <label class="layer-auto-group" id="textAutoBeatsWrap">
-          <span>表示:</span>
-          <select id="textAutoBeatsSel" aria-label="TEXT表示Beat数" title="表示するBeat数">
-            <option value="4">4 Beat</option>
-            <option value="8">8 Beat</option>
-            <option value="16" selected>16 Beat</option>
-            <option value="32">32 Beat</option>
-            <option value="64">64 Beat</option>
-          </select>
-        </label>
-        <label class="layer-auto-group" id="textAutoRestWrap">
-          <span>休符:</span>
-          <select id="textAutoRestSel" aria-label="TEXT休符Beat数" title="表示後に非表示にする基準Beat数 (0=常時表示)">
-            <option value="0" selected>0 Beat</option>
-            <option value="4">4 Beat</option>
-            <option value="8">8 Beat</option>
-            <option value="16">16 Beat</option>
-            <option value="32">32 Beat</option>
-            <option value="64">64 Beat</option>
-          </select>
-          <span class="layer-auto-rest-mult" id="textAutoRestMultWrap">
-            <span>×</span>
-            <select id="textAutoRestMinSel" aria-label="TEXT休符ランダム最小回数" title="休符回数の最小値">
-              <option value="1" selected>1</option>
-              <option value="2">2</option>
-              <option value="3">3</option>
-              <option value="4">4</option>
-              <option value="5">5</option>
-              <option value="6">6</option>
-              <option value="7">7</option>
-              <option value="8">8</option>
-            </select>
-            <span>〜</span>
-            <select id="textAutoRestMaxSel" aria-label="TEXT休符ランダム最大回数" title="休符回数の最大値">
-              <option value="1" selected>1</option>
-              <option value="2">2</option>
-              <option value="3">3</option>
-              <option value="4">4</option>
-              <option value="5">5</option>
-              <option value="6">6</option>
-              <option value="7">7</option>
-              <option value="8">8</option>
-            </select>
-            <span>回</span>
-          </span>
-        </label>
-        <select id="textAutoTargetSel" aria-label="TEXT切替対象">
-          <option value="style">Style</option>
-          <option value="tag">Tag</option>
-          <option value="both" selected>Both</option>
-        </select>
-        <span class="layer-auto-badge" id="textAutoBadge">HOLD</span>
-      </div>
-      <div class="layer-fx-bar" id="textFxBar" aria-label="TEXT トランジション">
-        <label class="layer-auto-group">
-          <span>IN:</span>
-          <select id="textInFxSel" aria-label="TEXT登場トランジション">
-            <option value="NONE">NONE</option>
-            <option value="FADE" selected>FADE</option>
-            <option value="ZOOM">ZOOM</option>
-            <option value="SLIDE">SLIDE</option>
-            <option value="FLASH">FLASH</option>
-            <option value="GLITCH">GLITCH</option>
-            <option value="BLUR">BLUR</option>
-          </select>
-        </label>
-        <label class="layer-auto-group">
-          <span>OUT:</span>
-          <select id="textOutFxSel" aria-label="TEXT退場トランジション">
-            <option value="NONE">NONE</option>
-            <option value="FADE" selected>FADE</option>
-            <option value="ZOOM">ZOOM</option>
-            <option value="SLIDE">SLIDE</option>
-            <option value="FLASH">FLASH</option>
-            <option value="GLITCH">GLITCH</option>
-            <option value="BLUR">BLUR</option>
-          </select>
-        </label>
-        <label class="layer-auto-group">
-          <span>速度:</span>
-          <select id="textFxSpeedSel" aria-label="TEXTトランジション速度">
-            <option value="fast">Fast (0.28s)</option>
-            <option value="mid" selected>Mid (0.55s)</option>
-            <option value="slow">Slow (1.0s)</option>
-          </select>
-        </label>
-      </div>
-      <div class="layer-list-panel" id="textListPanel" aria-label="TEXT タイムスタンプリスト">
-        <div class="layer-list-ctrl">
-          <button type="button" class="sm ok" id="btnTextListPlay">▶ Start</button>
-          <button type="button" class="sm" id="btnTextListReset" title="先頭へリセット">↺</button>
-          <span class="layer-list-time" id="textListTime">00:00.0</span>
-          <select id="textListSyncSel" aria-label="TEXTリスト同期元" title="タイムスタンプ同期元">
-            <option value="manual">手動タイマー</option>
-            <option value="deckA">Deck A 動画</option>
-            <option value="deckB">Deck B 動画</option>
-          </select>
-          <span class="layer-list-cues" id="textListCueCount">0 cues</span>
-        </div>
-        <textarea class="layer-list-textarea" id="textListInput" rows="4" placeholder="[00:00.00] 幽玄 / YUGEN&#10;[00:12.50] AWAKEN&#10;[00:20.00] OFF&#10;または 0:00 Intro / 1:15 DROP!"></textarea>
-      </div>
+      <div id="textAutoMount"></div>
       <textarea id="txtInput" rows="2" placeholder="日本語・英語テキスト入力">幽玄
 YUGEN</textarea>
       <div class="preset-bank-wrap">
@@ -3986,109 +3936,7 @@ YUGEN</textarea>
             <input type="checkbox" id="logoEnabled"> 有効
           </label>
         </h3>
-        <div class="layer-auto-bar" id="logoAutoBar" aria-label="LOGO BPM自動再生" style="margin-bottom:6px;">
-          <div class="layer-auto-seg" role="group" aria-label="LOGO自動再生モード">
-            <button type="button" class="sm active" data-mode="hold" title="固定 (自動切替なし)">HOLD</button>
-            <button type="button" class="sm" data-mode="seq" title="登録順に自動切替">SEQ</button>
-            <button type="button" class="sm" data-mode="rnd" title="ランダムに自動切替">RND</button>
-            <button type="button" class="sm" data-mode="list" title="LRC / YouTubeチャプター形式でタイムスタンプ再生">LIST</button>
-          </div>
-          <label class="layer-auto-group" id="logoAutoBeatsWrap">
-            <span>表示:</span>
-            <select id="logoAutoBeatsSel" aria-label="LOGO表示Beat数" title="表示するBeat数">
-              <option value="4">4 Beat</option>
-              <option value="8">8 Beat</option>
-              <option value="16" selected>16 Beat</option>
-              <option value="32">32 Beat</option>
-              <option value="64">64 Beat</option>
-            </select>
-          </label>
-          <label class="layer-auto-group" id="logoAutoRestWrap">
-            <span>休符:</span>
-            <select id="logoAutoRestSel" aria-label="LOGO休符Beat数" title="表示後に非表示にする基準Beat数 (0=常時表示)">
-              <option value="0" selected>0 Beat</option>
-              <option value="4">4 Beat</option>
-              <option value="8">8 Beat</option>
-              <option value="16">16 Beat</option>
-              <option value="32">32 Beat</option>
-              <option value="64">64 Beat</option>
-            </select>
-            <span class="layer-auto-rest-mult" id="logoAutoRestMultWrap">
-              <span>×</span>
-              <select id="logoAutoRestMinSel" aria-label="LOGO休符ランダム最小回数" title="休符回数の最小値">
-                <option value="1" selected>1</option>
-                <option value="2">2</option>
-                <option value="3">3</option>
-                <option value="4">4</option>
-                <option value="5">5</option>
-                <option value="6">6</option>
-                <option value="7">7</option>
-                <option value="8">8</option>
-              </select>
-              <span>〜</span>
-              <select id="logoAutoRestMaxSel" aria-label="LOGO休符ランダム最大回数" title="休符回数の最大値">
-                <option value="1" selected>1</option>
-                <option value="2">2</option>
-                <option value="3">3</option>
-                <option value="4">4</option>
-                <option value="5">5</option>
-                <option value="6">6</option>
-                <option value="7">7</option>
-                <option value="8">8</option>
-              </select>
-              <span>回</span>
-            </span>
-          </label>
-          <span class="layer-auto-badge" id="logoAutoBadge">HOLD</span>
-        </div>
-        <div class="layer-fx-bar" id="logoFxBar" aria-label="LOGO トランジション">
-          <label class="layer-auto-group">
-            <span>IN:</span>
-            <select id="logoInFxSel" aria-label="LOGO登場トランジション">
-              <option value="NONE">NONE</option>
-              <option value="FADE" selected>FADE</option>
-              <option value="ZOOM">ZOOM</option>
-              <option value="SLIDE">SLIDE</option>
-              <option value="FLASH">FLASH</option>
-              <option value="GLITCH">GLITCH</option>
-              <option value="BLUR">BLUR</option>
-            </select>
-          </label>
-          <label class="layer-auto-group">
-            <span>OUT:</span>
-            <select id="logoOutFxSel" aria-label="LOGO退場トランジション">
-              <option value="NONE">NONE</option>
-              <option value="FADE" selected>FADE</option>
-              <option value="ZOOM">ZOOM</option>
-              <option value="SLIDE">SLIDE</option>
-              <option value="FLASH">FLASH</option>
-              <option value="GLITCH">GLITCH</option>
-              <option value="BLUR">BLUR</option>
-            </select>
-          </label>
-          <label class="layer-auto-group">
-            <span>速度:</span>
-            <select id="logoFxSpeedSel" aria-label="LOGOトランジション速度">
-              <option value="fast">Fast (0.28s)</option>
-              <option value="mid" selected>Mid (0.55s)</option>
-              <option value="slow">Slow (1.0s)</option>
-            </select>
-          </label>
-        </div>
-        <div class="layer-list-panel" id="logoListPanel" aria-label="LOGO タイムスタンプリスト" style="margin-bottom:6px;">
-          <div class="layer-list-ctrl">
-            <button type="button" class="sm ok" id="btnLogoListPlay">▶ Start</button>
-            <button type="button" class="sm" id="btnLogoListReset" title="先頭へリセット">↺</button>
-            <span class="layer-list-time" id="logoListTime">00:00.0</span>
-            <select id="logoListSyncSel" aria-label="LOGOリスト同期元" title="タイムスタンプ同期元">
-              <option value="manual">手動タイマー</option>
-              <option value="deckA">Deck A 動画</option>
-              <option value="deckB">Deck B 動画</option>
-            </select>
-            <span class="layer-list-cues" id="logoListCueCount">0 cues</span>
-          </div>
-          <textarea class="layer-list-textarea" id="logoListInput" rows="4" placeholder="[00:00.00] 1&#10;[00:15.00] OFF&#10;[00:25.00] 2&#10;番号(1..n)・ロゴ名・OFF/- に対応"></textarea>
-        </div>
+        <div id="logoAutoMount"></div>
         <div class="logo-lib-wrap">
           <div class="logo-lib-bar">
             <button id="btnUploadLogo" type="button" class="sm ok">📂 PNG/SVG読込</button>
@@ -4166,6 +4014,7 @@ YUGEN</textarea>
             <button id="btnResetVizParams" type="button" class="text-default-btn" title="パラメータをデフォルト値にリセット">DEFAULT</button>
           </div>
         </div>
+        <div id="vizAutoMount"></div>
         <div class="viz-mode-grid" id="vizModeGrid">
           <div class="viz-card is-selected" data-viz-card="viz-radial">
             <div class="viz-card-head">
@@ -4925,7 +4774,7 @@ YUGEN</textarea>
       deckB: sanitizeDeckSlotData(engine.slots.B),
       deckFX: sanitizeDeckSlotData(engine.slots.FX),
       mix: Number.isFinite(engine.state.mix) ? engine.state.mix : 0.85,
-      blendMode: Number.isFinite(engine.state.blendMode) ? engine.state.blendMode : 1,
+      blendMode: Number.isFinite(engine.state.blendMode) ? engine.state.blendMode : 0,
       lumaKeyB: Boolean(engine.state.lumaKeyB),
       master: {
         aOpacity: Number.isFinite(engine.slots.A.opacity) ? engine.slots.A.opacity : 1,
@@ -5021,7 +4870,7 @@ YUGEN</textarea>
       deckB: sanitizeDeckSlotData(raw.deckB),
       deckFX: sanitizeDeckSlotData(raw.deckFX),
       mix: Number.isFinite(Number(raw.mix)) ? Math.max(0, Math.min(1, Number(raw.mix))) : 0.85,
-      blendMode: Number.isFinite(Number(raw.blendMode)) ? Number(raw.blendMode) : 1,
+      blendMode: Number.isFinite(Number(raw.blendMode)) ? Number(raw.blendMode) : 0,
       lumaKeyB: raw.lumaKeyB !== undefined ? Boolean(raw.lumaKeyB) : true,
       master: {
         aOpacity: Number.isFinite(Number(raw.master?.aOpacity)) ? Math.max(0, Math.min(1, Number(raw.master.aOpacity))) : 1,
@@ -5388,7 +5237,7 @@ YUGEN</textarea>
     await engine.loadShader('B', itemB, setItem.deckB ? setItem.deckB.params : null);
     await engine.loadShader('FX', itemFX, setItem.deckFX ? setItem.deckFX.params : null);
 
-    engine.state.blendMode = setItem.blendMode ?? (p ? p.blend : 1);
+    engine.state.blendMode = setItem.blendMode ?? (p ? p.blend : 0);
     engine.state.lumaKeyB = setItem.lumaKeyB !== undefined ? Boolean(setItem.lumaKeyB) : true;
     blendSel.value = engine.state.blendMode;
     const lumaEl = document.getElementById('lumaKeyB');
@@ -5767,6 +5616,7 @@ YUGEN</textarea>
       phrasePrevBtn.disabled = phrasePage <= 1;
       phraseNextBtn.disabled = phrasePage >= totalPages;
     }
+    if (typeof window.__syncLayerPickupList === 'function') window.__syncLayerPickupList('text');
   }
 
   function addTextPresetFromInput() {
@@ -8085,6 +7935,8 @@ YUGEN</textarea>
           cleared = true;
         }
       });
+      if (typeof engine.setVizHidden === 'function') engine.setVizHidden(false);
+      if (typeof engine.clearLayerFx === 'function') engine.clearLayerFx('viz');
       if (cleared) {
         updateActiveBadges();
         renderSlotInspector();
@@ -8762,6 +8614,7 @@ YUGEN</textarea>
       logoPrevBtn.disabled = logoPage <= 1;
       logoNextBtn.disabled = logoPage >= totalPages;
     }
+    if (typeof window.__syncLayerPickupList === 'function') window.__syncLayerPickupList('logo');
   }
 
   logoPrevBtn.onclick = () => { if (logoPage > 1) { logoPage--; renderLogoLibrary(); } };
@@ -10117,6 +9970,7 @@ YUGEN</textarea>
 
     const rangeText = totalItems > 0 ? `${startIdx + 1}–${endIdx} / ${totalItems}` : `0 / ${catalog.total}`;
     document.getElementById('filterCount').textContent = rangeText;
+    if (typeof updateDiceTooltips === 'function') updateDiceTooltips();
 
     const isSinglePage = totalPages <= 1;
     const prevDisabled = catalogPage <= 1;
@@ -10979,21 +10833,83 @@ YUGEN</textarea>
   };
   document.getElementById('btnClearB').onclick = () => assignSlot('B', null);
   document.getElementById('btnClearFx').onclick = () => assignSlot('FX', null);
-  document.getElementById('btnRandA').onclick = () => {
+  function getDiceRandomPool(slot) {
+    const qRaw = (document.getElementById('searchInput')?.value || '').trim();
+    const lyr = document.getElementById('layerFilter')?.value || 'ALL';
+    const scopeParts = [];
+    if (activeCategory !== 'ALL') scopeParts.push(activeCategory);
+    if (lyr !== 'ALL') scopeParts.push(`L${lyr}`);
+    if (favOnly) scopeParts.push('お気に入り');
+    if (qRaw) scopeParts.push(`検索:"${qRaw}"`);
+    const scopeLabel = scopeParts.length ? scopeParts.join(' / ') : '全カテゴリ';
+
     const filtered = getFilteredItems();
-    const cleanFiltered = filtered.filter((i) => !i.fx && i.layer !== 3 && !brokenShadersMap.has(i.id));
-    const cleanAll = catalog.items.filter((i) => !i.fx && i.layer !== 3 && !brokenShadersMap.has(i.id));
-    const p = cleanFiltered.length ? cleanFiltered : (cleanAll.length ? cleanAll : catalog.items.filter((i) => !i.fx && i.layer !== 3));
-    if (p.length) assignSlot('A', p[Math.floor(Math.random() * p.length)]);
+    if (slot === 'A') {
+      const cleanFiltered = filtered.filter((i) => !i.fx && i.layer !== 3 && !brokenShadersMap.has(i.id));
+      if (cleanFiltered.length) {
+        return {
+          pool: cleanFiltered,
+          tip: `現在の表示範囲（${scopeLabel} / L4ベース ${cleanFiltered.length}件）からランダムで DECK A に投入`,
+        };
+      }
+      const cleanAll = catalog.items.filter((i) => !i.fx && i.layer !== 3 && !brokenShadersMap.has(i.id));
+      if (cleanAll.length) {
+        return {
+          pool: cleanAll,
+          tip: `現在の表示範囲（${scopeLabel}）に対象(L4ベース)がないため、全シェーダー（L4ベース ${cleanAll.length}件）からランダムで DECK A に投入`,
+        };
+      }
+      const fallback = catalog.items.filter((i) => !i.fx && i.layer !== 3);
+      return {
+        pool: fallback,
+        tip: `全シェーダー（L4ベース ${fallback.length}件）からランダムで DECK A に投入`,
+      };
+    }
+
+    const cleanFiltered = filtered.filter((i) => !i.fx && i.layer === 3 && !brokenShadersMap.has(i.id));
+    if (cleanFiltered.length) {
+      return {
+        pool: cleanFiltered,
+        tip: `現在の表示範囲（${scopeLabel} / L3オーバーレイ ${cleanFiltered.length}件）からランダムで DECK B に投入`,
+      };
+    }
+    const cleanAny = filtered.filter((i) => !i.fx && !brokenShadersMap.has(i.id));
+    if (cleanAny.length) {
+      return {
+        pool: cleanAny,
+        tip: `現在の表示範囲（${scopeLabel}）にL3がないため、表示中の非FX（${cleanAny.length}件）からランダムで DECK B に投入`,
+      };
+    }
+    const cleanAll = catalog.items.filter((i) => !i.fx && i.layer === 3 && !brokenShadersMap.has(i.id));
+    if (cleanAll.length) {
+      return {
+        pool: cleanAll,
+        tip: `現在の表示範囲（${scopeLabel}）に対象がないため、全シェーダー（L3オーバーレイ ${cleanAll.length}件）からランダムで DECK B に投入`,
+      };
+    }
+    const fallback = catalog.items.filter((i) => !i.fx && i.layer === 3);
+    return {
+      pool: fallback,
+      tip: `全シェーダー（L3オーバーレイ ${fallback.length}件）からランダムで DECK B に投入`,
+    };
+  }
+
+  function updateDiceTooltips() {
+    const btnA = document.getElementById('btnRandA');
+    const btnB = document.getElementById('btnRandB');
+    if (btnA) btnA.title = getDiceRandomPool('A').tip;
+    if (btnB) btnB.title = getDiceRandomPool('B').tip;
+  }
+
+  document.getElementById('btnRandA').onclick = () => {
+    const { pool } = getDiceRandomPool('A');
+    if (pool.length) assignSlot('A', pool[Math.floor(Math.random() * pool.length)]);
   };
   document.getElementById('btnRandB').onclick = () => {
-    const filtered = getFilteredItems();
-    const cleanFiltered = filtered.filter((i) => !i.fx && i.layer === 3 && !brokenShadersMap.has(i.id));
-    const cleanAny = filtered.filter((i) => !i.fx && !brokenShadersMap.has(i.id));
-    const cleanAll = catalog.items.filter((i) => !i.fx && i.layer === 3 && !brokenShadersMap.has(i.id));
-    const p = cleanFiltered.length ? cleanFiltered : (cleanAny.length ? cleanAny : (cleanAll.length ? cleanAll : catalog.items.filter((i) => !i.fx && i.layer === 3)));
-    if (p.length) assignSlot('B', p[Math.floor(Math.random() * p.length)]);
+    const { pool } = getDiceRandomPool('B');
+    if (pool.length) assignSlot('B', pool[Math.floor(Math.random() * pool.length)]);
   };
+  updateDiceTooltips();
 
   let comboFlashTimer = null;
   function clearComboFlash() {
@@ -11692,7 +11608,7 @@ YUGEN</textarea>
         const findByCat = (c) => c ? catalog.items.find((i) => i.cat.toUpperCase() === c.toUpperCase()) : null;
         await assignSlot('A', findByCat(pr.catA), { transition: false });
         await assignSlot('B', findByCat(pr.catB), { transition: false });
-        engine.state.blendMode = pr.blend ?? 1; engine.state.mix = pr.mix ?? 0.85; engine.state.transparent = Boolean(pr.transparent);
+        engine.state.blendMode = pr.blend ?? 0; engine.state.mix = pr.mix ?? 0.85; engine.state.transparent = Boolean(pr.transparent);
         blendSel.value = engine.state.blendMode; syncMasterSlidersUI();
         { const bt = document.getElementById('btnTransparent'); bt.classList.toggle('active', engine.state.transparent); bt.setAttribute('aria-pressed', String(engine.state.transparent)); }
         if (pr.text) {
@@ -12722,14 +12638,22 @@ YUGEN</textarea>
 
   const STORAGE_TEXT_AUTO = 'kiwami_vj_deck_text_auto_v1';
   const STORAGE_LOGO_AUTO = 'kiwami_vj_deck_logo_auto_v1';
-  const VALID_AUTO_MODES = ['hold', 'seq', 'rnd', 'list'];
+  const STORAGE_VIZ_AUTO = 'kiwami_vj_deck_viz_auto_v1';
+  const VALID_AUTO_MODES = ['hold', 'seq', 'rnd', 'list', 'cue'];
   const VALID_AUTO_BEATS = [4, 8, 16, 32, 64];
   const VALID_AUTO_RESTS = [0, 4, 8, 16, 32, 64];
-  const VALID_TEXT_TARGETS = ['style', 'tag', 'both'];
-  const VALID_LIST_SYNCS = ['manual', 'deckA', 'deckB'];
+  const VALID_TEXT_TARGETS = ['tag', 'style', 'both'];
+  const VALID_LIST_ORDERS = ['seq', 'rnd'];
+  const VALID_CUE_SYNCS = ['manual', 'deckA', 'deckB'];
   const VALID_FX_PRESETS = ['NONE', 'FADE', 'ZOOM', 'SLIDE', 'FLASH', 'GLITCH', 'BLUR'];
   const VALID_FX_SPEEDS = ['fast', 'mid', 'slow'];
   const FX_SPEED_SEC = { fast: 0.28, mid: 0.55, slow: 1.0 };
+  const VIZ_PICKUP_ITEMS = [
+    { id: 'viz-radial', label: '⭕ FFT Ring' },
+    { id: 'viz-bars', label: '📊 EQ Bars' },
+    { id: 'viz-scope', label: '〰 Scope' },
+    { id: 'viz-radar', label: '📡 Radar' },
+  ];
 
   function clampRestMult(val, fallback = 1) {
     const n = Math.floor(Number(val));
@@ -12740,20 +12664,39 @@ YUGEN</textarea>
     try {
       const raw = JSON.parse(localStorage.getItem(storageKey) || 'null');
       if (!raw || typeof raw !== 'object') return { ...defaults };
-      const mode = VALID_AUTO_MODES.includes(raw.mode) ? raw.mode : defaults.mode;
+
+      // 後方互換マイグレーション: 旧 mode === 'list' (タイムスタンプ文字列) -> cue へ移行
+      const isLegacyListCue =
+        raw.mode === 'list' &&
+        raw.cueText === undefined &&
+        !Array.isArray(raw.listItems) &&
+        (typeof raw.listText === 'string' || typeof raw.listSync === 'string');
+
+      const mode = isLegacyListCue
+        ? 'cue'
+        : (VALID_AUTO_MODES.includes(raw.mode) ? raw.mode : defaults.mode);
       const beats = VALID_AUTO_BEATS.includes(Number(raw.beats)) ? Number(raw.beats) : defaults.beats;
       const restBeats = VALID_AUTO_RESTS.includes(Number(raw.restBeats)) ? Number(raw.restBeats) : defaults.restBeats;
       const restMin = clampRestMult(raw.restMin, defaults.restMin);
       let restMax = clampRestMult(raw.restMax, defaults.restMax);
       if (restMin > restMax) restMax = restMin;
-      const listSync = VALID_LIST_SYNCS.includes(raw.listSync) ? raw.listSync : defaults.listSync;
-      const listText = typeof raw.listText === 'string' ? raw.listText : defaults.listText;
+      const listOrder = VALID_LIST_ORDERS.includes(raw.listOrder) ? raw.listOrder : defaults.listOrder;
+      const listItems = Array.isArray(raw.listItems) ? raw.listItems.map((v) => String(v)) : [...defaults.listItems];
+      const rawCueSync = isLegacyListCue ? raw.listSync : (raw.cueSync !== undefined ? raw.cueSync : raw.listSync);
+      const cueSync = VALID_CUE_SYNCS.includes(rawCueSync) ? rawCueSync : defaults.cueSync;
+      const rawCueText = isLegacyListCue ? raw.listText : (typeof raw.cueText === 'string' ? raw.cueText : raw.listText);
+      const cueText = typeof rawCueText === 'string' ? rawCueText : defaults.cueText;
+      const cueFileName = typeof raw.cueFileName === 'string' ? raw.cueFileName : '';
       const inFx = VALID_FX_PRESETS.includes(raw.inFx) ? raw.inFx : defaults.inFx;
       const outFx = VALID_FX_PRESETS.includes(raw.outFx) ? raw.outFx : defaults.outFx;
       const fxSpeed = VALID_FX_SPEEDS.includes(raw.fxSpeed) ? raw.fxSpeed : defaults.fxSpeed;
-      const out = { mode, beats, restBeats, restMin, restMax, listSync, listText, inFx, outFx, fxSpeed };
+
+      const out = { mode, beats, restBeats, restMin, restMax, listOrder, listItems, cueSync, cueText, cueFileName, inFx, outFx, fxSpeed };
       if (hasTarget) {
         out.target = VALID_TEXT_TARGETS.includes(raw.target) ? raw.target : defaults.target;
+      }
+      if (isLegacyListCue) {
+        try { localStorage.setItem(storageKey, JSON.stringify(out)); } catch (_) {}
       }
       return out;
     } catch (e) {
@@ -12765,14 +12708,23 @@ YUGEN</textarea>
     try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch (e) {}
   }
 
-  const textAutoState = loadLayerAutoState(STORAGE_TEXT_AUTO, { mode: 'hold', beats: 16, restBeats: 0, restMin: 1, restMax: 1, target: 'both', listSync: 'manual', listText: '', inFx: 'FADE', outFx: 'FADE', fxSpeed: 'mid' }, true);
-  const logoAutoState = loadLayerAutoState(STORAGE_LOGO_AUTO, { mode: 'hold', beats: 16, restBeats: 0, restMin: 1, restMax: 1, listSync: 'manual', listText: '', inFx: 'FADE', outFx: 'FADE', fxSpeed: 'mid' }, false);
+  const DEFAULT_LAYER_AUTO = {
+    mode: 'hold', beats: 16, restBeats: 0, restMin: 1, restMax: 1,
+    listOrder: 'seq', listItems: [],
+    cueSync: 'manual', cueText: '', cueFileName: '',
+    inFx: 'FADE', outFx: 'FADE', fxSpeed: 'mid',
+  };
+  const textAutoState = loadLayerAutoState(STORAGE_TEXT_AUTO, { ...DEFAULT_LAYER_AUTO, target: 'both' }, true);
+  const logoAutoState = loadLayerAutoState(STORAGE_LOGO_AUTO, { ...DEFAULT_LAYER_AUTO }, false);
+  const vizAutoState = loadLayerAutoState(STORAGE_VIZ_AUTO, { ...DEFAULT_LAYER_AUTO }, false);
+
   const textAutoPhase = { phase: 'on', remBeats: textAutoState.beats, lastBeatIdx: -1, preRestOutFired: false };
   const logoAutoPhase = { phase: 'on', remBeats: logoAutoState.beats, lastBeatIdx: -1, preRestOutFired: false };
+  const vizAutoPhase = { phase: 'on', remBeats: vizAutoState.beats, lastBeatIdx: -1, preRestOutFired: false };
 
   function getClampedFxDurationSec(autoState) {
     const baseSec = FX_SPEED_SEC[autoState.fxSpeed] || 0.55;
-    if (autoState.mode !== 'list' && (autoState.restBeats > 0 || autoState.mode !== 'hold')) {
+    if (autoState.mode !== 'cue' && (autoState.restBeats > 0 || autoState.mode !== 'hold')) {
       const bpm = Math.max(20, Number(engine.state.bpm) || 120);
       const onPhaseSec = Math.max(1, Number(autoState.beats) || 16) * (60 / bpm);
       return Math.min(baseSec, onPhaseSec * 0.45);
@@ -12780,38 +12732,74 @@ YUGEN</textarea>
     return baseSec;
   }
 
-  function triggerTextInFx() {
+  function triggerLayerInFx(kind, autoState) {
     if (typeof engine.triggerLayerFx === 'function') {
-      engine.triggerLayerFx('text', 'in', textAutoState.inFx, getClampedFxDurationSec(textAutoState));
+      engine.triggerLayerFx(kind, 'in', autoState.inFx, getClampedFxDurationSec(autoState));
     }
   }
-  function triggerTextOutFx() {
+  function triggerLayerOutFx(kind, autoState) {
     if (typeof engine.triggerLayerFx === 'function') {
-      engine.triggerLayerFx('text', 'out', textAutoState.outFx, getClampedFxDurationSec(textAutoState));
+      engine.triggerLayerFx(kind, 'out', autoState.outFx, getClampedFxDurationSec(autoState));
     }
   }
-  function triggerLogoInFx() {
-    if (typeof engine.triggerLayerFx === 'function') {
-      engine.triggerLayerFx('logo', 'in', logoAutoState.inFx, getClampedFxDurationSec(logoAutoState));
+  const triggerTextInFx = () => triggerLayerInFx('text', textAutoState);
+  const triggerTextOutFx = () => triggerLayerOutFx('text', textAutoState);
+  const triggerLogoInFx = () => triggerLayerInFx('logo', logoAutoState);
+  const triggerLogoOutFx = () => triggerLayerOutFx('logo', logoAutoState);
+  const triggerVizInFx = () => triggerLayerInFx('viz', vizAutoState);
+  const triggerVizOutFx = () => triggerLayerOutFx('viz', vizAutoState);
+
+  function parseCueTimestampToSec(tsStr) {
+    const clean = String(tsStr || '').trim().replace(',', '.');
+    const parts = clean.split(':');
+    if (parts.length === 2) {
+      const mm = parseInt(parts[0], 10);
+      const ss = parseFloat(parts[1]);
+      return (Number.isFinite(mm) && Number.isFinite(ss)) ? mm * 60 + ss : NaN;
     }
-  }
-  function triggerLogoOutFx() {
-    if (typeof engine.triggerLayerFx === 'function') {
-      engine.triggerLayerFx('logo', 'out', logoAutoState.outFx, getClampedFxDurationSec(logoAutoState));
+    if (parts.length === 3) {
+      const hh = parseInt(parts[0], 10);
+      const mm = parseInt(parts[1], 10);
+      const ss = parseFloat(parts[2]);
+      return (Number.isFinite(hh) && Number.isFinite(mm) && Number.isFinite(ss)) ? hh * 3600 + mm * 60 + ss : NaN;
     }
+    return NaN;
   }
-  let textAutoBadgeLast = '';
-  let logoAutoBadgeLast = '';
 
   function parseTimestampCueList(rawText) {
     const lines = String(rawText || '').split(/\r?\n/);
     const cues = [];
     const lrcRe = /\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
     const ytRe = /^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?(?:\s+[-–—|]?\s*|\s*$)(.*)$/;
+    const srtRangeRe = /^(\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d{1,3})?)\s*-->\s*(\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d{1,3})?)(?:\s+.*)?$/;
 
-    for (const rawLine of lines) {
-      const line = rawLine.trim();
-      if (!line) continue;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line || /^WEBVTT\b/i.test(line) || /^NOTE\b/i.test(line)) continue;
+
+      const srtM = line.match(srtRangeRe);
+      if (srtM) {
+        const startSec = parseCueTimestampToSec(srtM[1]);
+        const endSec = parseCueTimestampToSec(srtM[2]);
+        const bodyLines = [];
+        while (i + 1 < lines.length && lines[i + 1].trim() !== '') {
+          i += 1;
+          bodyLines.push(lines[i].trim().replace(/<[^>]+>/g, ''));
+        }
+        const text = bodyLines.join('\n').trim();
+        const isOff = !text || /^(off|-)$/i.test(text);
+        if (Number.isFinite(startSec)) {
+          cues.push({ timeSec: startSec, text, isOff, isAutoEnd: false });
+          if (Number.isFinite(endSec) && endSec > startSec && !isOff) {
+            cues.push({ timeSec: endSec, text: 'OFF', isOff: true, isAutoEnd: true });
+          }
+        }
+        continue;
+      }
+
+      if (/^\d+$/.test(line) && i + 1 < lines.length && srtRangeRe.test(lines[i + 1].trim())) {
+        continue;
+      }
 
       lrcRe.lastIndex = 0;
       const lrcMatches = [...line.matchAll(lrcRe)];
@@ -12823,7 +12811,7 @@ YUGEN</textarea>
           const ss = parseInt(m[2], 10);
           const msStr = (m[3] || '0').padEnd(3, '0').slice(0, 3);
           const tSec = mm * 60 + ss + parseInt(msStr, 10) / 1000;
-          cues.push({ timeSec: tSec, text, isOff });
+          cues.push({ timeSec: tSec, text, isOff, isAutoEnd: false });
         }
         continue;
       }
@@ -12837,14 +12825,23 @@ YUGEN</textarea>
         const tSec = hh * 3600 + mm * 60 + ss + parseInt(msStr, 10) / 1000;
         const text = (ym[5] || '').trim();
         const isOff = !text || /^(off|-)$/i.test(text);
-        cues.push({ timeSec: tSec, text, isOff });
+        cues.push({ timeSec: tSec, text, isOff, isAutoEnd: false });
       }
     }
-    cues.sort((a, b) => a.timeSec - b.timeSec);
-    return cues;
+
+    cues.sort((a, b) => (a.timeSec - b.timeSec) || (a.isAutoEnd === b.isAutoEnd ? 0 : (a.isAutoEnd ? -1 : 1)));
+    const deduped = [];
+    for (let i = 0; i < cues.length; i++) {
+      const c = cues[i];
+      if (c.isAutoEnd && i + 1 < cues.length && Math.abs(cues[i + 1].timeSec - c.timeSec) < 0.02 && !cues[i + 1].isAutoEnd) {
+        continue;
+      }
+      deduped.push(c);
+    }
+    return deduped;
   }
 
-  function formatListClock(sec) {
+  function formatCueClock(sec) {
     const s = Math.max(0, Number(sec) || 0);
     const mm = Math.floor(s / 60);
     const rem = s - mm * 60;
@@ -12853,164 +12850,349 @@ YUGEN</textarea>
     return `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}.${tenths}`;
   }
 
-  const textListPlayer = {
-    cues: parseTimestampCueList(textAutoState.listText),
-    playing: false,
-    elapsedSec: 0,
-    lastNow: 0,
-    activeCueIdx: -1,
-    lastClockStr: '',
-  };
-  const logoListPlayer = {
-    cues: parseTimestampCueList(logoAutoState.listText),
-    playing: false,
-    elapsedSec: 0,
-    lastNow: 0,
-    activeCueIdx: -1,
-    lastClockStr: '',
+  function buildCuePlayer(autoState) {
+    return {
+      cues: parseTimestampCueList(autoState.cueText),
+      playing: false,
+      elapsedSec: 0,
+      lastNow: 0,
+      activeCueIdx: -1,
+      lastClockStr: '',
+    };
+  }
+
+  const textCuePlayer = buildCuePlayer(textAutoState);
+  const logoCuePlayer = buildCuePlayer(logoAutoState);
+  const vizCuePlayer = buildCuePlayer(vizAutoState);
+
+  const LAYER_CONFIGS = {
+    text: {
+      kind: 'text',
+      label: 'TEXT',
+      mountId: 'textAutoMount',
+      storageKey: STORAGE_TEXT_AUTO,
+      state: textAutoState,
+      phase: textAutoPhase,
+      cuePlayer: textCuePlayer,
+      hasTarget: true,
+      cuePlaceholder: '[00:00.00] 幽玄 / YUGEN\n[00:12.50] AWAKEN\n[00:20.00] OFF\nまたは 0:00 Intro / SRT・VTT に対応',
+      badgeLast: '',
+    },
+    logo: {
+      kind: 'logo',
+      label: 'LOGO',
+      mountId: 'logoAutoMount',
+      storageKey: STORAGE_LOGO_AUTO,
+      state: logoAutoState,
+      phase: logoAutoPhase,
+      cuePlayer: logoCuePlayer,
+      hasTarget: false,
+      cuePlaceholder: '[00:00.00] 1\n[00:15.00] OFF\n[00:25.00] 2\n番号(1..n)・ロゴ名・OFF/- に対応',
+      badgeLast: '',
+    },
+    viz: {
+      kind: 'viz',
+      label: 'VIZ',
+      mountId: 'vizAutoMount',
+      storageKey: STORAGE_VIZ_AUTO,
+      state: vizAutoState,
+      phase: vizAutoPhase,
+      cuePlayer: vizCuePlayer,
+      hasTarget: false,
+      cuePlaceholder: '[00:00.00] FFT Ring\n[00:15.00] EQ Bars\n[00:30.00] OFF\nScope / Radar / OFF に対応',
+      badgeLast: '',
+    },
   };
 
-  function syncTextAutoUI() {
-    const bar = document.getElementById('textAutoBar');
+  function getLayerElementIds(kind) {
+    const p = kind;
+    return {
+      bar: `${p}AutoBar`,
+      row2: `${p}AutoRow2`,
+      beatsSel: `${p}AutoBeatsSel`,
+      restSel: `${p}AutoRestSel`,
+      restMultWrap: `${p}AutoRestMultWrap`,
+      restMinSel: `${p}AutoRestMinSel`,
+      restMaxSel: `${p}AutoRestMaxSel`,
+      targetSel: `${p}AutoTargetSel`,
+      badge: `${p}AutoBadge`,
+      inFxSel: `${p}InFxSel`,
+      outFxSel: `${p}OutFxSel`,
+      fxSpeedSel: `${p}FxSpeedSel`,
+      pickupPanel: `${p}PickupPanel`,
+      pickupCount: `${p}PickupCount`,
+      pickupOrderSel: `${p}PickupOrderSel`,
+      pickupAllBtn: `${p}PickupAllBtn`,
+      pickupClearBtn: `${p}PickupClearBtn`,
+      pickupList: `${p}PickupList`,
+      pickupGuide: `${p}PickupGuide`,
+      cuePanel: `${p}CuePanel`,
+      cuePlayBtn: `${p}CuePlayBtn`,
+      cueResetBtn: `${p}CueResetBtn`,
+      cueTime: `${p}CueTime`,
+      cueSyncSel: `${p}CueSyncSel`,
+      cueFileBtn: `${p}CueFileBtn`,
+      cueFileInput: `${p}CueFileInput`,
+      cueFileName: `${p}CueFileName`,
+      cueCount: `${p}CueCount`,
+      cueInput: `${p}CueInput`,
+    };
+  }
+
+  function renderLayerAutoDock(cfg) {
+    const mount = document.getElementById(cfg.mountId);
+    if (!mount) return;
+    const ids = getLayerElementIds(cfg.kind);
+    const beatOptions = VALID_AUTO_BEATS.map((b) => `<option value="${b}">${b} Beat</option>`).join('');
+    const restOptions = VALID_AUTO_RESTS.map((b) => `<option value="${b}">${b} Beat</option>`).join('');
+    const multOptions = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<option value="${n}">${n}</option>`).join('');
+    const fxOptions = VALID_FX_PRESETS.map((f) => `<option value="${f}">${f}</option>`).join('');
+    const targetHtml = cfg.hasTarget ? `
+      <label class="layer-auto-group" id="${cfg.kind}AutoTargetWrap">
+        <span>切替対象:</span>
+        <select id="${ids.targetSel}" aria-label="${cfg.label}切替対象">
+          <option value="tag">Tag（テキスト）</option>
+          <option value="style">Style（スタイル）</option>
+          <option value="both" selected>Both（両方）</option>
+        </select>
+      </label>` : '';
+
+    mount.innerHTML = `
+      <div class="layer-auto-dock">
+        <div class="layer-auto-bar" id="${ids.bar}" aria-label="${cfg.label} オートプレイ設定">
+          <div class="layer-auto-row">
+            <div class="layer-auto-seg" role="group" aria-label="${cfg.label}自動再生モード">
+              <button type="button" class="sm active" data-mode="hold" title="固定 (自動切替なし)">HOLD</button>
+              <button type="button" class="sm" data-mode="seq" title="登録順に自動切替">SEQ</button>
+              <button type="button" class="sm" data-mode="rnd" title="ランダムに自動切替">RND</button>
+              <button type="button" class="sm" data-mode="list" title="選択した項目だけを再生">LIST</button>
+              <button type="button" class="sm" data-mode="cue" title="LRC / YouTube / SRT / VTT タイムスタンプ再生">CUE</button>
+            </div>
+            ${targetHtml}
+            <span class="layer-auto-badge" id="${ids.badge}">HOLD</span>
+          </div>
+          <div class="layer-auto-row" id="${ids.row2}">
+            <label class="layer-auto-group">
+              <span>表示:</span>
+              <select id="${ids.beatsSel}" aria-label="${cfg.label}表示Beat数" title="表示するBeat数">${beatOptions}</select>
+            </label>
+            <label class="layer-auto-group">
+              <span>休符:</span>
+              <select id="${ids.restSel}" aria-label="${cfg.label}休符Beat数" title="表示後に非表示にする基準Beat数 (0=常時表示)">${restOptions}</select>
+              <span class="layer-auto-rest-mult" id="${ids.restMultWrap}">
+                <span>×</span>
+                <select id="${ids.restMinSel}" aria-label="${cfg.label}休符ランダム最小回数">${multOptions}</select>
+                <span>〜</span>
+                <select id="${ids.restMaxSel}" aria-label="${cfg.label}休符ランダム最大回数">${multOptions}</select>
+                <span>回</span>
+              </span>
+            </label>
+          </div>
+        </div>
+        <div class="layer-fx-bar" aria-label="${cfg.label} トランジション">
+          <label class="layer-auto-group">
+            <span>IN:</span>
+            <select id="${ids.inFxSel}" aria-label="${cfg.label}登場トランジション">${fxOptions}</select>
+          </label>
+          <label class="layer-auto-group">
+            <span>OUT:</span>
+            <select id="${ids.outFxSel}" aria-label="${cfg.label}退場トランジション">${fxOptions}</select>
+          </label>
+          <label class="layer-auto-group">
+            <span>速度:</span>
+            <select id="${ids.fxSpeedSel}" aria-label="${cfg.label}トランジション速度">
+              <option value="fast">Fast (0.28s)</option>
+              <option value="mid" selected>Mid (0.55s)</option>
+              <option value="slow">Slow (1.0s)</option>
+            </select>
+          </label>
+        </div>
+        <div class="layer-pickup-panel" id="${ids.pickupPanel}" aria-label="${cfg.label} ピックアップ・プレイリスト">
+          <div class="layer-pickup-head">
+            <span class="layer-pickup-count" id="${ids.pickupCount}">選択: 0件</span>
+            <select id="${ids.pickupOrderSel}" aria-label="${cfg.label} LIST再生順">
+              <option value="seq">順再生</option>
+              <option value="rnd">ランダム</option>
+            </select>
+            <button type="button" class="sm" id="${ids.pickupAllBtn}">全選択</button>
+            <button type="button" class="sm" id="${ids.pickupClearBtn}">クリア</button>
+          </div>
+          <div class="layer-pickup-list" id="${ids.pickupList}"></div>
+          <div class="layer-pickup-guide" id="${ids.pickupGuide}" style="display:none;">再生する項目を選択してください</div>
+        </div>
+        <div class="layer-cue-panel" id="${ids.cuePanel}" aria-label="${cfg.label} CUE タイムスタンプ再生">
+          <div class="layer-cue-ctrl">
+            <button type="button" class="sm ok" id="${ids.cuePlayBtn}">▶ Start</button>
+            <button type="button" class="sm" id="${ids.cueResetBtn}" title="先頭へリセット">↺</button>
+            <span class="layer-cue-time" id="${ids.cueTime}">00:00.0</span>
+            <select id="${ids.cueSyncSel}" aria-label="${cfg.label} CUE同期元" title="タイムスタンプ同期元">
+              <option value="manual">手動タイマー</option>
+              <option value="deckA">Deck A 動画</option>
+              <option value="deckB">Deck B 動画</option>
+            </select>
+            <button type="button" class="sm" id="${ids.cueFileBtn}" title="ローカルファイル (.lrc / .txt / .srt / .vtt / .cue) を読み込み">📂 ファイル読込</button>
+            <input type="file" id="${ids.cueFileInput}" accept=".lrc,.txt,.srt,.vtt,.cue" style="display:none;" />
+          </div>
+          <div class="layer-cue-meta">
+            <span class="layer-cue-filename" id="${ids.cueFileName}"></span>
+            <span class="layer-cue-cues" id="${ids.cueCount}">0 cues</span>
+          </div>
+          <textarea class="layer-cue-textarea" id="${ids.cueInput}" rows="4" placeholder="${cfg.cuePlaceholder}"></textarea>
+        </div>
+      </div>
+    `;
+  }
+
+  function getLayerPickupCandidates(kind) {
+    if (kind === 'text') {
+      if (textAutoState.target === 'style' && Array.isArray(TC.STYLES)) {
+        return TC.STYLES.map((st) => ({ id: String(st.id), label: `${String(st.id).padStart(2, '0')}: ${st.name}` }));
+      }
+      return (Array.isArray(textPresets) ? textPresets : []).map((ph) => ({
+        id: String(ph.text),
+        label: String(ph.label || ph.text.replace(/\r?\n/g, ' / ').trim()),
+      }));
+    }
+    if (kind === 'logo') {
+      return [...BUILTIN_LOGOS, ...userLogos].map((it) => ({
+        id: String(it.id),
+        label: String(it.name || it.id),
+      }));
+    }
+    return VIZ_PICKUP_ITEMS;
+  }
+
+  function renderLayerPickupList(kind) {
+    const cfg = LAYER_CONFIGS[kind];
+    if (!cfg) return;
+    const ids = getLayerElementIds(kind);
+    const listEl = document.getElementById(ids.pickupList);
+    const countEl = document.getElementById(ids.pickupCount);
+    const guideEl = document.getElementById(ids.pickupGuide);
+    if (!listEl) return;
+
+    const candidates = getLayerPickupCandidates(kind);
+    const selectedSet = new Set(cfg.state.listItems);
+    const validCount = candidates.filter((c) => selectedSet.has(c.id)).length;
+
+    if (countEl) countEl.textContent = `選択: ${validCount}件`;
+    if (guideEl) guideEl.style.display = validCount === 0 ? '' : 'none';
+
+    listEl.innerHTML = '';
+    const frag = document.createDocumentFragment();
+    for (const item of candidates) {
+      const checked = selectedSet.has(item.id);
+      const lbl = document.createElement('label');
+      lbl.className = 'layer-pickup-chip' + (checked ? ' is-checked' : '');
+      lbl.title = item.label;
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = checked;
+      cb.onchange = () => {
+        const nextSet = new Set(cfg.state.listItems);
+        if (cb.checked) nextSet.add(item.id);
+        else nextSet.delete(item.id);
+        cfg.state.listItems = [...nextSet];
+        saveLayerAutoState(cfg.storageKey, cfg.state);
+        renderLayerPickupList(kind);
+      };
+      const sp = document.createElement('span');
+      sp.textContent = item.label;
+      lbl.appendChild(cb);
+      lbl.appendChild(sp);
+      frag.appendChild(lbl);
+    }
+    listEl.appendChild(frag);
+  }
+  window.__syncLayerPickupList = renderLayerPickupList;
+
+  function syncLayerAutoUI(kind) {
+    const cfg = LAYER_CONFIGS[kind];
+    if (!cfg) return;
+    const ids = getLayerElementIds(kind);
+    const state = cfg.state;
+    const phase = cfg.phase;
+    const cuePlayer = cfg.cuePlayer;
+
+    const bar = document.getElementById(ids.bar);
     if (bar) {
       bar.querySelectorAll('.layer-auto-seg button[data-mode]').forEach((b) => {
-        const active = b.dataset.mode === textAutoState.mode;
+        const active = b.dataset.mode === state.mode;
         b.classList.toggle('active', active);
         b.setAttribute('aria-pressed', String(active));
       });
     }
-    const isList = textAutoState.mode === 'list';
-    const beatsWrap = document.getElementById('textAutoBeatsWrap');
-    if (beatsWrap) beatsWrap.style.display = isList ? 'none' : '';
-    const beatsSel = document.getElementById('textAutoBeatsSel');
-    if (beatsSel) beatsSel.value = String(textAutoState.beats);
 
-    const restWrap = document.getElementById('textAutoRestWrap');
-    if (restWrap) restWrap.style.display = isList ? 'none' : '';
-    const restSel = document.getElementById('textAutoRestSel');
-    if (restSel) restSel.value = String(textAutoState.restBeats);
-    const restDisabled = textAutoState.restBeats === 0;
-    const restMultWrap = document.getElementById('textAutoRestMultWrap');
+    const isCue = state.mode === 'cue';
+    const isList = state.mode === 'list';
+
+    const row2 = document.getElementById(ids.row2);
+    if (row2) row2.classList.toggle('is-hidden', isCue);
+
+    const beatsSel = document.getElementById(ids.beatsSel);
+    if (beatsSel) beatsSel.value = String(state.beats);
+    const restSel = document.getElementById(ids.restSel);
+    if (restSel) restSel.value = String(state.restBeats);
+    const restDisabled = state.restBeats === 0;
+    const restMultWrap = document.getElementById(ids.restMultWrap);
     if (restMultWrap) restMultWrap.classList.toggle('is-disabled', restDisabled);
-    const restMinSel = document.getElementById('textAutoRestMinSel');
-    if (restMinSel) {
-      restMinSel.value = String(textAutoState.restMin);
-      restMinSel.disabled = restDisabled;
-    }
-    const restMaxSel = document.getElementById('textAutoRestMaxSel');
-    if (restMaxSel) {
-      restMaxSel.value = String(textAutoState.restMax);
-      restMaxSel.disabled = restDisabled;
+    const restMinSel = document.getElementById(ids.restMinSel);
+    if (restMinSel) { restMinSel.value = String(state.restMin); restMinSel.disabled = restDisabled; }
+    const restMaxSel = document.getElementById(ids.restMaxSel);
+    if (restMaxSel) { restMaxSel.value = String(state.restMax); restMaxSel.disabled = restDisabled; }
+
+    if (cfg.hasTarget) {
+      const targetWrap = document.getElementById(`${kind}AutoTargetWrap`);
+      if (targetWrap) targetWrap.style.display = isCue ? 'none' : '';
+      const targetSel = document.getElementById(ids.targetSel);
+      if (targetSel) targetSel.value = state.target;
     }
 
-    const targetSel = document.getElementById('textAutoTargetSel');
-    if (targetSel) {
-      targetSel.value = textAutoState.target;
-      targetSel.style.display = isList ? 'none' : '';
-    }
-    const listPanel = document.getElementById('textListPanel');
-    if (listPanel) listPanel.classList.toggle('is-open', isList);
-    const listSyncSel = document.getElementById('textListSyncSel');
-    if (listSyncSel) listSyncSel.value = textAutoState.listSync;
-    const listInput = document.getElementById('textListInput');
-    if (listInput && listInput.value !== textAutoState.listText) listInput.value = textAutoState.listText;
-    const cueCountEl = document.getElementById('textListCueCount');
-    if (cueCountEl) cueCountEl.textContent = `${textListPlayer.cues.length} cues`;
-    const playBtn = document.getElementById('btnTextListPlay');
-    if (playBtn) playBtn.textContent = textListPlayer.playing ? '⏸ Pause' : '▶ Start';
+    const pickupPanel = document.getElementById(ids.pickupPanel);
+    if (pickupPanel) pickupPanel.classList.toggle('is-open', isList);
+    const pickupOrderSel = document.getElementById(ids.pickupOrderSel);
+    if (pickupOrderSel) pickupOrderSel.value = state.listOrder;
+    if (isList) renderLayerPickupList(kind);
 
-    const inFxSel = document.getElementById('textInFxSel');
-    if (inFxSel) inFxSel.value = textAutoState.inFx;
-    const outFxSel = document.getElementById('textOutFxSel');
-    if (outFxSel) outFxSel.value = textAutoState.outFx;
-    const speedFxSel = document.getElementById('textFxSpeedSel');
-    if (speedFxSel) speedFxSel.value = textAutoState.fxSpeed;
+    const cuePanel = document.getElementById(ids.cuePanel);
+    if (cuePanel) cuePanel.classList.toggle('is-open', isCue);
+    const cueSyncSel = document.getElementById(ids.cueSyncSel);
+    if (cueSyncSel) cueSyncSel.value = state.cueSync;
+    const cueInput = document.getElementById(ids.cueInput);
+    if (cueInput && cueInput.value !== state.cueText) cueInput.value = state.cueText;
+    const cueFileName = document.getElementById(ids.cueFileName);
+    if (cueFileName) cueFileName.textContent = state.cueFileName ? `📄 ${state.cueFileName}` : '';
+    const cueCount = document.getElementById(ids.cueCount);
+    if (cueCount) cueCount.textContent = `${cuePlayer.cues.length} cues`;
+    const cuePlayBtn = document.getElementById(ids.cuePlayBtn);
+    if (cuePlayBtn) cuePlayBtn.textContent = cuePlayer.playing ? '⏸ Pause' : '▶ Start';
 
-    const badge = document.getElementById('textAutoBadge');
+    const inFxSel = document.getElementById(ids.inFxSel);
+    if (inFxSel) inFxSel.value = state.inFx;
+    const outFxSel = document.getElementById(ids.outFxSel);
+    if (outFxSel) outFxSel.value = state.outFx;
+    const fxSpeedSel = document.getElementById(ids.fxSpeedSel);
+    if (fxSpeedSel) fxSpeedSel.value = state.fxSpeed;
+
+    const badge = document.getElementById(ids.badge);
     if (badge) {
-      const isActive = !isList && (textAutoState.mode !== 'hold' || textAutoState.restBeats > 0);
-      const isRest = isActive && textAutoPhase.phase === 'rest';
-      const txt = isList
-        ? (textListPlayer.playing ? 'LIST ▶' : 'LIST')
-        : (!isActive ? 'HOLD' : (isRest ? `REST ${textAutoPhase.remBeats}b` : `ON ${textAutoPhase.remBeats}b`));
+      const isActive = !isCue && (state.mode !== 'hold' || state.restBeats > 0);
+      const isRest = isActive && phase.phase === 'rest';
+      const txt = isCue
+        ? (cuePlayer.playing ? 'CUE ▶' : 'CUE')
+        : (!isActive ? 'HOLD' : (isRest ? `REST ${phase.remBeats}b` : `ON ${phase.remBeats}b`));
       badge.textContent = txt;
       badge.classList.toggle('is-live', isActive && !isRest);
       badge.classList.toggle('is-rest', isRest);
       badge.classList.remove('is-blank');
-      textAutoBadgeLast = txt;
+      cfg.badgeLast = txt;
     }
   }
 
-  function syncLogoAutoUI() {
-    const bar = document.getElementById('logoAutoBar');
-    if (bar) {
-      bar.querySelectorAll('.layer-auto-seg button[data-mode]').forEach((b) => {
-        const active = b.dataset.mode === logoAutoState.mode;
-        b.classList.toggle('active', active);
-        b.setAttribute('aria-pressed', String(active));
-      });
-    }
-    const isList = logoAutoState.mode === 'list';
-    const beatsWrap = document.getElementById('logoAutoBeatsWrap');
-    if (beatsWrap) beatsWrap.style.display = isList ? 'none' : '';
-    const beatsSel = document.getElementById('logoAutoBeatsSel');
-    if (beatsSel) beatsSel.value = String(logoAutoState.beats);
-
-    const restWrap = document.getElementById('logoAutoRestWrap');
-    if (restWrap) restWrap.style.display = isList ? 'none' : '';
-    const restSel = document.getElementById('logoAutoRestSel');
-    if (restSel) restSel.value = String(logoAutoState.restBeats);
-    const restDisabled = logoAutoState.restBeats === 0;
-    const restMultWrap = document.getElementById('logoAutoRestMultWrap');
-    if (restMultWrap) restMultWrap.classList.toggle('is-disabled', restDisabled);
-    const restMinSel = document.getElementById('logoAutoRestMinSel');
-    if (restMinSel) {
-      restMinSel.value = String(logoAutoState.restMin);
-      restMinSel.disabled = restDisabled;
-    }
-    const restMaxSel = document.getElementById('logoAutoRestMaxSel');
-    if (restMaxSel) {
-      restMaxSel.value = String(logoAutoState.restMax);
-      restMaxSel.disabled = restDisabled;
-    }
-
-    const listPanel = document.getElementById('logoListPanel');
-    if (listPanel) listPanel.classList.toggle('is-open', isList);
-    const listSyncSel = document.getElementById('logoListSyncSel');
-    if (listSyncSel) listSyncSel.value = logoAutoState.listSync;
-    const listInput = document.getElementById('logoListInput');
-    if (listInput && listInput.value !== logoAutoState.listText) listInput.value = logoAutoState.listText;
-    const cueCountEl = document.getElementById('logoListCueCount');
-    if (cueCountEl) cueCountEl.textContent = `${logoListPlayer.cues.length} cues`;
-    const playBtn = document.getElementById('btnLogoListPlay');
-    if (playBtn) playBtn.textContent = logoListPlayer.playing ? '⏸ Pause' : '▶ Start';
-
-    const inFxSel = document.getElementById('logoInFxSel');
-    if (inFxSel) inFxSel.value = logoAutoState.inFx;
-    const outFxSel = document.getElementById('logoOutFxSel');
-    if (outFxSel) outFxSel.value = logoAutoState.outFx;
-    const speedFxSel = document.getElementById('logoFxSpeedSel');
-    if (speedFxSel) speedFxSel.value = logoAutoState.fxSpeed;
-
-    const badge = document.getElementById('logoAutoBadge');
-    if (badge) {
-      const isActive = !isList && (logoAutoState.mode !== 'hold' || logoAutoState.restBeats > 0);
-      const isRest = isActive && logoAutoPhase.phase === 'rest';
-      const txt = isList
-        ? (logoListPlayer.playing ? 'LIST ▶' : 'LIST')
-        : (!isActive ? 'HOLD' : (isRest ? `REST ${logoAutoPhase.remBeats}b` : `ON ${logoAutoPhase.remBeats}b`));
-      badge.textContent = txt;
-      badge.classList.toggle('is-live', isActive && !isRest);
-      badge.classList.toggle('is-rest', isRest);
-      badge.classList.remove('is-blank');
-      logoAutoBadgeLast = txt;
-    }
-  }
-
-  function pickNextAutoIndex(len, curIdx, mode) {
+  function pickNextAutoIndex(len, curIdx, order) {
     if (len <= 0) return -1;
     if (len === 1) return 0;
-    if (mode === 'rnd') {
+    if (order === 'rnd') {
       let next = Math.floor(Math.random() * len);
       if (next === curIdx) next = (curIdx + 1 + Math.floor(Math.random() * (len - 1))) % len;
       return next;
@@ -13020,41 +13202,86 @@ YUGEN</textarea>
 
   function advanceTextAutoStep() {
     const mode = textAutoState.mode;
-    if (mode === 'hold') return;
+    if (mode === 'hold' || mode === 'cue') return;
+    const order = mode === 'list' ? textAutoState.listOrder : mode;
     const target = textAutoState.target;
     let changed = false;
 
-    if ((target === 'tag' || target === 'both') && Array.isArray(textPresets) && textPresets.length > 0) {
-      const curTagIdx = textPresets.findIndex((ph) => ph.text === engine.state.text.text);
-      const nextTagIdx = pickNextAutoIndex(textPresets.length, curTagIdx, mode);
-      const ph = textPresets[nextTagIdx];
-      if (ph) {
-        engine.state.text.text = ph.text;
-        if (target === 'tag') {
-          if (ph.style !== undefined) {
-            engine.state.text.style = ph.style;
-            const st = TC.STYLES[ph.style];
-            if (st) { engine.state.text.mainColor = st.main; engine.state.text.accentColor = st.accent; }
-          }
-          if (ph.motion !== undefined) engine.state.text.motion = ph.motion;
-          if (ph.vertical !== undefined) engine.state.text.vertical = ph.vertical;
+    if (mode === 'list') {
+      const pickedSet = new Set(textAutoState.listItems);
+      if (target === 'style') {
+        const pool = (Array.isArray(TC.STYLES) ? TC.STYLES : []).filter((s) => pickedSet.has(String(s.id)));
+        if (!pool.length) return;
+        const curIdx = pool.findIndex((s) => s.id === engine.state.text.style);
+        const st = pool[pickNextAutoIndex(pool.length, curIdx, order)];
+        if (st) {
+          engine.state.text.style = st.id;
+          engine.state.text.mainColor = st.main;
+          engine.state.text.accentColor = st.accent;
+          changed = true;
         }
-        changed = true;
+      } else {
+        const pool = (Array.isArray(textPresets) ? textPresets : []).filter((ph) => pickedSet.has(String(ph.text)));
+        if (!pool.length) return;
+        const curIdx = pool.findIndex((ph) => ph.text === engine.state.text.text);
+        const ph = pool[pickNextAutoIndex(pool.length, curIdx, order)];
+        if (ph) {
+          engine.state.text.text = ph.text;
+          if (target === 'tag') {
+            if (ph.style !== undefined) {
+              engine.state.text.style = ph.style;
+              const st = TC.STYLES[ph.style];
+              if (st) { engine.state.text.mainColor = st.main; engine.state.text.accentColor = st.accent; }
+            }
+            if (ph.motion !== undefined) engine.state.text.motion = ph.motion;
+            if (ph.vertical !== undefined) engine.state.text.vertical = ph.vertical;
+          }
+          changed = true;
+        }
+        if (target === 'both' && Array.isArray(TC.STYLES) && TC.STYLES.length > 0) {
+          const grp = document.getElementById('styleGroupSel')?.value || 'ALL';
+          const sPool = grp !== 'ALL' ? TC.STYLES.filter((s) => s.group === grp) : TC.STYLES;
+          const styles = sPool.length ? sPool : TC.STYLES;
+          const curSIdx = styles.findIndex((s) => s.id === engine.state.text.style);
+          const st = styles[pickNextAutoIndex(styles.length, curSIdx, order)];
+          if (st) {
+            engine.state.text.style = st.id;
+            engine.state.text.mainColor = st.main;
+            engine.state.text.accentColor = st.accent;
+          }
+        }
       }
-    }
+    } else {
+      if ((target === 'tag' || target === 'both') && Array.isArray(textPresets) && textPresets.length > 0) {
+        const curTagIdx = textPresets.findIndex((ph) => ph.text === engine.state.text.text);
+        const ph = textPresets[pickNextAutoIndex(textPresets.length, curTagIdx, order)];
+        if (ph) {
+          engine.state.text.text = ph.text;
+          if (target === 'tag') {
+            if (ph.style !== undefined) {
+              engine.state.text.style = ph.style;
+              const st = TC.STYLES[ph.style];
+              if (st) { engine.state.text.mainColor = st.main; engine.state.text.accentColor = st.accent; }
+            }
+            if (ph.motion !== undefined) engine.state.text.motion = ph.motion;
+            if (ph.vertical !== undefined) engine.state.text.vertical = ph.vertical;
+          }
+          changed = true;
+        }
+      }
 
-    if ((target === 'style' || target === 'both') && Array.isArray(TC.STYLES) && TC.STYLES.length > 0) {
-      const grp = document.getElementById('styleGroupSel')?.value || 'ALL';
-      const pool = grp !== 'ALL' ? TC.STYLES.filter((s) => s.group === grp) : TC.STYLES;
-      const styles = pool.length ? pool : TC.STYLES;
-      const curStyleIdx = styles.findIndex((s) => s.id === engine.state.text.style);
-      const nextStyleIdx = pickNextAutoIndex(styles.length, curStyleIdx, mode);
-      const st = styles[nextStyleIdx];
-      if (st) {
-        engine.state.text.style = st.id;
-        engine.state.text.mainColor = st.main;
-        engine.state.text.accentColor = st.accent;
-        changed = true;
+      if ((target === 'style' || target === 'both') && Array.isArray(TC.STYLES) && TC.STYLES.length > 0) {
+        const grp = document.getElementById('styleGroupSel')?.value || 'ALL';
+        const pool = grp !== 'ALL' ? TC.STYLES.filter((s) => s.group === grp) : TC.STYLES;
+        const styles = pool.length ? pool : TC.STYLES;
+        const curStyleIdx = styles.findIndex((s) => s.id === engine.state.text.style);
+        const st = styles[pickNextAutoIndex(styles.length, curStyleIdx, order)];
+        if (st) {
+          engine.state.text.style = st.id;
+          engine.state.text.mainColor = st.main;
+          engine.state.text.accentColor = st.accent;
+          changed = true;
+        }
       }
     }
 
@@ -13067,19 +13294,75 @@ YUGEN</textarea>
 
   function advanceLogoAutoStep() {
     const mode = logoAutoState.mode;
-    if (mode === 'hold') return;
+    if (mode === 'hold' || mode === 'cue') return;
     const allItems = [...BUILTIN_LOGOS, ...userLogos];
-    if (allItems.length <= 1) return;
-    const curIdx = allItems.findIndex((it) => it.id === activeLogoId);
-    const nextIdx = pickNextAutoIndex(allItems.length, curIdx, mode);
-    const nextItem = allItems[nextIdx];
+    let pool = allItems;
+    if (mode === 'list') {
+      const pickedSet = new Set(logoAutoState.listItems);
+      pool = allItems.filter((it) => pickedSet.has(String(it.id)));
+      if (!pool.length) return;
+    } else if (pool.length <= 1) {
+      return;
+    }
+    const order = mode === 'list' ? logoAutoState.listOrder : mode;
+    const curIdx = pool.findIndex((it) => it.id === activeLogoId);
+    const nextItem = pool[pickNextAutoIndex(pool.length, curIdx, order)];
     if (nextItem) {
       activateLogoItem(nextItem, { enable: Boolean(engine.state.logo.enabled), triggerFx: Boolean(engine.state.logo.enabled) });
     }
   }
 
-  function stepLayerAutoPhase(beatIdx, state, phaseState, badgeId, getBadgeLast, setBadgeLast, onShowStep, onHide) {
-    if (state.mode === 'list' || (state.mode === 'hold' && state.restBeats === 0)) return;
+  function getActiveVizSlots() {
+    return ['A', 'B', 'OVERLAY'].filter((sn) => {
+      const s = engine.slots[sn];
+      return Boolean(s && s.mediaType === 'viz');
+    });
+  }
+
+  function applyVizModeToActiveOrOverlay(vizMode, { triggerFx = true } = {}) {
+    let targetSlots = getActiveVizSlots();
+    if (!targetSlots.length) targetSlots = ['OVERLAY'];
+    if (typeof engine.setVizHidden === 'function') engine.setVizHidden(false);
+    for (const sn of targetSlots) {
+      const cur = engine.slots[sn];
+      if (!cur || cur.mediaType !== 'viz' || cur.vizMode !== vizMode) {
+        engine.setMediaSource(sn, {
+          type: 'viz',
+          id: 'AUDIO_' + vizMode.toUpperCase(),
+          vizMode,
+          opacity: MK && MK.getVizParams ? MK.getVizParams().opacity : 0.95,
+        });
+      }
+    }
+    selectVizMode(vizMode);
+    if (triggerFx) triggerVizInFx();
+    updateActiveBadges();
+    renderSlotInspector();
+    syncVizRouteButtons();
+    broadcastFullSnapshot();
+  }
+
+  function advanceVizAutoStep() {
+    const mode = vizAutoState.mode;
+    if (mode === 'hold' || mode === 'cue') return;
+    let pool = VIZ_PICKUP_ITEMS;
+    if (mode === 'list') {
+      const pickedSet = new Set(vizAutoState.listItems);
+      pool = VIZ_PICKUP_ITEMS.filter((it) => pickedSet.has(it.id));
+      if (!pool.length) return;
+    }
+    const order = mode === 'list' ? vizAutoState.listOrder : mode;
+    const curIdx = pool.findIndex((it) => it.id === selectedVizMode);
+    const nextItem = pool[pickNextAutoIndex(pool.length, curIdx, order)];
+    if (nextItem) {
+      applyVizModeToActiveOrOverlay(nextItem.id, { triggerFx: true });
+    }
+  }
+
+  function stepLayerAutoPhase(beatIdx, cfg, onShowStep, onHide) {
+    const state = cfg.state;
+    const phaseState = cfg.phase;
+    if (state.mode === 'cue' || (state.mode === 'hold' && state.restBeats === 0)) return;
 
     if (phaseState.lastBeatIdx === -1) {
       phaseState.lastBeatIdx = beatIdx;
@@ -13112,9 +13395,9 @@ YUGEN</textarea>
 
     const isRest = phaseState.phase === 'rest';
     const badgeTxt = isRest ? `REST ${phaseState.remBeats}b` : `ON ${phaseState.remBeats}b`;
-    if (badgeTxt !== getBadgeLast()) {
-      setBadgeLast(badgeTxt);
-      const badge = document.getElementById(badgeId);
+    if (badgeTxt !== cfg.badgeLast) {
+      cfg.badgeLast = badgeTxt;
+      const badge = document.getElementById(getLayerElementIds(cfg.kind).badge);
       if (badge) {
         badge.textContent = badgeTxt;
         badge.classList.toggle('is-rest', isRest);
@@ -13127,18 +13410,12 @@ YUGEN</textarea>
   function tickTextLogoAutoPlay(beatIdx) {
     stepLayerAutoPhase(
       beatIdx,
-      textAutoState,
-      textAutoPhase,
-      'textAutoBadge',
-      () => textAutoBadgeLast,
-      (v) => { textAutoBadgeLast = v; },
+      LAYER_CONFIGS.text,
       () => {
         textAutoPhase.preRestOutFired = false;
         const wasHidden = !engine.state.text.enabled;
         if (wasHidden) engine.state.text.enabled = true;
-        if (textAutoState.mode !== 'hold') {
-          advanceTextAutoStep();
-        }
+        if (textAutoState.mode !== 'hold') advanceTextAutoStep();
         if (wasHidden) {
           triggerTextInFx();
           syncTextUIFromState();
@@ -13158,11 +13435,7 @@ YUGEN</textarea>
 
     stepLayerAutoPhase(
       beatIdx,
-      logoAutoState,
-      logoAutoPhase,
-      'logoAutoBadge',
-      () => logoAutoBadgeLast,
-      (v) => { logoAutoBadgeLast = v; },
+      LAYER_CONFIGS.logo,
       () => {
         logoAutoPhase.preRestOutFired = false;
         const wasHidden = !engine.state.logo.enabled;
@@ -13171,9 +13444,7 @@ YUGEN</textarea>
           const chk = document.getElementById('logoEnabled');
           if (chk) chk.checked = true;
         }
-        if (logoAutoState.mode !== 'hold') {
-          advanceLogoAutoStep();
-        }
+        if (logoAutoState.mode !== 'hold') advanceLogoAutoStep();
         if (wasHidden) {
           triggerLogoInFx();
           broadcastFullSnapshot();
@@ -13190,52 +13461,64 @@ YUGEN</textarea>
         }
       }
     );
+
+    stepLayerAutoPhase(
+      beatIdx,
+      LAYER_CONFIGS.viz,
+      () => {
+        vizAutoPhase.preRestOutFired = false;
+        const wasHidden = Boolean(engine._vizHidden);
+        if (typeof engine.setVizHidden === 'function') engine.setVizHidden(false);
+        if (vizAutoState.mode !== 'hold') {
+          advanceVizAutoStep();
+        } else if (!getActiveVizSlots().length) {
+          applyVizModeToActiveOrOverlay(selectedVizMode || 'viz-radial', { triggerFx: wasHidden });
+        } else if (wasHidden) {
+          triggerVizInFx();
+          broadcastFullSnapshot();
+        }
+      },
+      () => {
+        vizAutoPhase.preRestOutFired = false;
+        if (typeof engine.clearLayerFx === 'function') engine.clearLayerFx('viz');
+        if (typeof engine.setVizHidden === 'function') engine.setVizHidden(true);
+        broadcastFullSnapshot();
+      }
+    );
   }
 
   function tickLayerPreRestOut(beatsTotal) {
     const bpm = Math.max(20, Number(engine.state.bpm) || 120);
     const beatFrac = beatsTotal % 1.0;
 
-    if (
-      textAutoState.mode !== 'list' &&
-      textAutoState.restBeats > 0 &&
-      textAutoState.restMax > 0 &&
-      textAutoPhase.phase === 'on' &&
-      !textAutoPhase.preRestOutFired &&
-      engine.state.text.enabled &&
-      textAutoState.outFx !== 'NONE'
-    ) {
-      const remSec = Math.max(0, textAutoPhase.remBeats - beatFrac) * (60 / bpm);
-      const durSec = getClampedFxDurationSec(textAutoState);
-      if (remSec > 0 && remSec <= durSec) {
-        textAutoPhase.preRestOutFired = true;
-        if (typeof engine.triggerLayerFx === 'function') {
-          engine.triggerLayerFx('text', 'out', textAutoState.outFx, Math.max(0.05, remSec));
-        }
-      }
-    }
-
-    if (
-      logoAutoState.mode !== 'list' &&
-      logoAutoState.restBeats > 0 &&
-      logoAutoState.restMax > 0 &&
-      logoAutoPhase.phase === 'on' &&
-      !logoAutoPhase.preRestOutFired &&
-      engine.state.logo.enabled &&
-      logoAutoState.outFx !== 'NONE'
-    ) {
-      const remSec = Math.max(0, logoAutoPhase.remBeats - beatFrac) * (60 / bpm);
-      const durSec = getClampedFxDurationSec(logoAutoState);
-      if (remSec > 0 && remSec <= durSec) {
-        logoAutoPhase.preRestOutFired = true;
-        if (typeof engine.triggerLayerFx === 'function') {
-          engine.triggerLayerFx('logo', 'out', logoAutoState.outFx, Math.max(0.05, remSec));
+    const checks = [
+      { kind: 'text', state: textAutoState, phase: textAutoPhase, visible: () => Boolean(engine.state.text.enabled) },
+      { kind: 'logo', state: logoAutoState, phase: logoAutoPhase, visible: () => Boolean(engine.state.logo.enabled) },
+      { kind: 'viz', state: vizAutoState, phase: vizAutoPhase, visible: () => !engine._vizHidden && getActiveVizSlots().length > 0 },
+    ];
+    for (const item of checks) {
+      if (
+        item.state.mode !== 'cue' &&
+        item.state.restBeats > 0 &&
+        item.state.restMax > 0 &&
+        item.phase.phase === 'on' &&
+        !item.phase.preRestOutFired &&
+        item.visible() &&
+        item.state.outFx !== 'NONE'
+      ) {
+        const remSec = Math.max(0, item.phase.remBeats - beatFrac) * (60 / bpm);
+        const durSec = getClampedFxDurationSec(item.state);
+        if (remSec > 0 && remSec <= durSec) {
+          item.phase.preRestOutFired = true;
+          if (typeof engine.triggerLayerFx === 'function') {
+            engine.triggerLayerFx(item.kind, 'out', item.state.outFx, Math.max(0.05, remSec));
+          }
         }
       }
     }
   }
 
-  function resolveListSyncSec(player, syncMode, now) {
+  function resolveCueSyncSec(player, syncMode, now) {
     if (syncMode === 'deckA' || syncMode === 'deckB') {
       const slot = syncMode === 'deckA' ? engine.slots.A : engine.slots.B;
       if (slot && slot.mediaEl && slot.mediaEl.tagName === 'VIDEO' && Number.isFinite(slot.mediaEl.currentTime)) {
@@ -13263,22 +13546,32 @@ YUGEN</textarea>
     return idx;
   }
 
+  function resolveVizModeFromCueText(rawText) {
+    const q = String(rawText || '').trim().toLowerCase();
+    if (!q) return null;
+    if (q.includes('viz-radial') || q.includes('fft') || q.includes('ring') || q.includes('radial')) return 'viz-radial';
+    if (q.includes('viz-bars') || q.includes('eq') || q.includes('bar') || q.includes('spectrum')) return 'viz-bars';
+    if (q.includes('viz-scope') || q.includes('scope') || q.includes('wave')) return 'viz-scope';
+    if (q.includes('viz-radar') || q.includes('radar') || q.includes('sweep')) return 'viz-radar';
+    return null;
+  }
+
   function tickTextLogoListPlay(now) {
-    if (textAutoState.mode === 'list') {
-      const tSec = resolveListSyncSec(textListPlayer, textAutoState.listSync, now);
-      const clockStr = formatListClock(tSec);
-      if (clockStr !== textListPlayer.lastClockStr) {
-        textListPlayer.lastClockStr = clockStr;
-        const el = document.getElementById('textListTime');
+    if (textAutoState.mode === 'cue') {
+      const tSec = resolveCueSyncSec(textCuePlayer, textAutoState.cueSync, now);
+      const clockStr = formatCueClock(tSec);
+      if (clockStr !== textCuePlayer.lastClockStr) {
+        textCuePlayer.lastClockStr = clockStr;
+        const el = document.getElementById(getLayerElementIds('text').cueTime);
         if (el) el.textContent = clockStr;
       }
-      const isSyncDeck = textAutoState.listSync === 'deckA' || textAutoState.listSync === 'deckB';
-      if ((textListPlayer.playing || isSyncDeck) && textListPlayer.cues.length > 0) {
-        const cueIdx = findActiveCueIndex(textListPlayer.cues, tSec);
-        if (cueIdx !== textListPlayer.activeCueIdx) {
-          textListPlayer.activeCueIdx = cueIdx;
+      const isSyncDeck = textAutoState.cueSync === 'deckA' || textAutoState.cueSync === 'deckB';
+      if ((textCuePlayer.playing || isSyncDeck) && textCuePlayer.cues.length > 0) {
+        const cueIdx = findActiveCueIndex(textCuePlayer.cues, tSec);
+        if (cueIdx !== textCuePlayer.activeCueIdx) {
+          textCuePlayer.activeCueIdx = cueIdx;
           if (cueIdx >= 0) {
-            const cue = textListPlayer.cues[cueIdx];
+            const cue = textCuePlayer.cues[cueIdx];
             if (cue.isOff) {
               if (engine.state.text.enabled) triggerTextOutFx();
               engine.state.text.enabled = false;
@@ -13294,21 +13587,21 @@ YUGEN</textarea>
       }
     }
 
-    if (logoAutoState.mode === 'list') {
-      const tSec = resolveListSyncSec(logoListPlayer, logoAutoState.listSync, now);
-      const clockStr = formatListClock(tSec);
-      if (clockStr !== logoListPlayer.lastClockStr) {
-        logoListPlayer.lastClockStr = clockStr;
-        const el = document.getElementById('logoListTime');
+    if (logoAutoState.mode === 'cue') {
+      const tSec = resolveCueSyncSec(logoCuePlayer, logoAutoState.cueSync, now);
+      const clockStr = formatCueClock(tSec);
+      if (clockStr !== logoCuePlayer.lastClockStr) {
+        logoCuePlayer.lastClockStr = clockStr;
+        const el = document.getElementById(getLayerElementIds('logo').cueTime);
         if (el) el.textContent = clockStr;
       }
-      const isSyncDeck = logoAutoState.listSync === 'deckA' || logoAutoState.listSync === 'deckB';
-      if ((logoListPlayer.playing || isSyncDeck) && logoListPlayer.cues.length > 0) {
-        const cueIdx = findActiveCueIndex(logoListPlayer.cues, tSec);
-        if (cueIdx !== logoListPlayer.activeCueIdx) {
-          logoListPlayer.activeCueIdx = cueIdx;
+      const isSyncDeck = logoAutoState.cueSync === 'deckA' || logoAutoState.cueSync === 'deckB';
+      if ((logoCuePlayer.playing || isSyncDeck) && logoCuePlayer.cues.length > 0) {
+        const cueIdx = findActiveCueIndex(logoCuePlayer.cues, tSec);
+        if (cueIdx !== logoCuePlayer.activeCueIdx) {
+          logoCuePlayer.activeCueIdx = cueIdx;
           if (cueIdx >= 0) {
-            const cue = logoListPlayer.cues[cueIdx];
+            const cue = logoCuePlayer.cues[cueIdx];
             if (cue.isOff) {
               if (engine.state.logo.enabled) triggerLogoOutFx();
               engine.state.logo.enabled = false;
@@ -13340,286 +13633,275 @@ YUGEN</textarea>
         }
       }
     }
+
+    if (vizAutoState.mode === 'cue') {
+      const tSec = resolveCueSyncSec(vizCuePlayer, vizAutoState.cueSync, now);
+      const clockStr = formatCueClock(tSec);
+      if (clockStr !== vizCuePlayer.lastClockStr) {
+        vizCuePlayer.lastClockStr = clockStr;
+        const el = document.getElementById(getLayerElementIds('viz').cueTime);
+        if (el) el.textContent = clockStr;
+      }
+      const isSyncDeck = vizAutoState.cueSync === 'deckA' || vizAutoState.cueSync === 'deckB';
+      if ((vizCuePlayer.playing || isSyncDeck) && vizCuePlayer.cues.length > 0) {
+        const cueIdx = findActiveCueIndex(vizCuePlayer.cues, tSec);
+        if (cueIdx !== vizCuePlayer.activeCueIdx) {
+          vizCuePlayer.activeCueIdx = cueIdx;
+          if (cueIdx >= 0) {
+            const cue = vizCuePlayer.cues[cueIdx];
+            if (cue.isOff) {
+              if (!engine._vizHidden && getActiveVizSlots().length > 0) triggerVizOutFx();
+              if (typeof engine.setVizHidden === 'function') engine.setVizHidden(true);
+              broadcastFullSnapshot();
+            } else {
+              const matchedMode = resolveVizModeFromCueText(cue.text);
+              if (matchedMode) {
+                applyVizModeToActiveOrOverlay(matchedMode, { triggerFx: true });
+              } else {
+                console.debug('[VIZ CUE] Unmatched cue text (kept current state):', cue.text);
+              }
+            }
+          }
+        }
+      }
+    }
   }
 
-  (function bindTextLogoAutoControls() {
-    function resetPhaseOnConfigChange(state, phaseState, ensureShow) {
-      phaseState.preRestOutFired = false;
-      if (state.restBeats === 0 && phaseState.phase === 'rest') {
-        phaseState.phase = 'on';
-        phaseState.remBeats = state.beats;
-        ensureShow();
-      } else if (phaseState.phase === 'on') {
-        phaseState.remBeats = state.beats;
+  (function bindUnifiedLayerAutoControls() {
+    function ensureLayerVisible(kind) {
+      if (kind === 'text' && !engine.state.text.enabled) {
+        engine.state.text.enabled = true;
+        syncTextUIFromState();
+        broadcastFullSnapshot();
+      } else if (kind === 'logo' && !engine.state.logo.enabled) {
+        engine.state.logo.enabled = true;
+        const chk = document.getElementById('logoEnabled');
+        if (chk) chk.checked = true;
+        broadcastFullSnapshot();
+      } else if (kind === 'viz') {
+        if (typeof engine.setVizHidden === 'function') engine.setVizHidden(false);
+        if (!getActiveVizSlots().length) {
+          applyVizModeToActiveOrOverlay(selectedVizMode || 'viz-radial', { triggerFx: true });
+        } else {
+          broadcastFullSnapshot();
+        }
       }
     }
 
-    const textBar = document.getElementById('textAutoBar');
-    if (textBar) {
-      textBar.querySelectorAll('.layer-auto-seg button[data-mode]').forEach((btn) => {
-        btn.onclick = () => {
-          const nextMode = btn.dataset.mode;
-          if (!VALID_AUTO_MODES.includes(nextMode)) return;
-          textAutoState.mode = nextMode;
-          textAutoPhase.phase = 'on';
-          textAutoPhase.remBeats = textAutoState.beats;
-          textAutoPhase.lastBeatIdx = -1;
-          saveLayerAutoState(STORAGE_TEXT_AUTO, textAutoState);
-          if (nextMode !== 'list' && !engine.state.text.enabled) {
-            engine.state.text.enabled = true;
-            syncTextUIFromState();
-            broadcastFullSnapshot();
-          }
-          syncTextAutoUI();
-        };
-      });
+    function resetPhaseOnConfigChange(cfg) {
+      cfg.phase.preRestOutFired = false;
+      if (cfg.state.restBeats === 0 && cfg.phase.phase === 'rest') {
+        cfg.phase.phase = 'on';
+        cfg.phase.remBeats = cfg.state.beats;
+        ensureLayerVisible(cfg.kind);
+      } else if (cfg.phase.phase === 'on') {
+        cfg.phase.remBeats = cfg.state.beats;
+      }
     }
-    const textBeatsSel = document.getElementById('textAutoBeatsSel');
-    if (textBeatsSel) {
-      textBeatsSel.onchange = () => {
-        textAutoState.beats = VALID_AUTO_BEATS.includes(Number(textBeatsSel.value)) ? Number(textBeatsSel.value) : 16;
-        resetPhaseOnConfigChange(textAutoState, textAutoPhase, () => {});
-        saveLayerAutoState(STORAGE_TEXT_AUTO, textAutoState);
-        syncTextAutoUI();
+
+    function loadCueFileForLayer(cfg, file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = typeof reader.result === 'string' ? reader.result : '';
+        cfg.state.cueText = text;
+        cfg.state.cueFileName = file.name || '';
+        cfg.cuePlayer.cues = parseTimestampCueList(text);
+        cfg.cuePlayer.activeCueIdx = -1;
+        saveLayerAutoState(cfg.storageKey, cfg.state);
+        syncLayerAutoUI(cfg.kind);
+        if (typeof showSetToast === 'function') {
+          showSetToast(`${cfg.label} CUE読込: ${cfg.state.cueFileName} (${cfg.cuePlayer.cues.length} cues)`);
+        }
       };
+      reader.readAsText(file);
     }
-    const textRestSel = document.getElementById('textAutoRestSel');
-    if (textRestSel) {
-      textRestSel.onchange = () => {
-        textAutoState.restBeats = VALID_AUTO_RESTS.includes(Number(textRestSel.value)) ? Number(textRestSel.value) : 0;
-        resetPhaseOnConfigChange(textAutoState, textAutoPhase, () => {
-          if (!engine.state.text.enabled) {
-            engine.state.text.enabled = true;
-            syncTextUIFromState();
-            broadcastFullSnapshot();
-          }
+
+    for (const kind of ['text', 'logo', 'viz']) {
+      const cfg = LAYER_CONFIGS[kind];
+      renderLayerAutoDock(cfg);
+      const ids = getLayerElementIds(kind);
+
+      const bar = document.getElementById(ids.bar);
+      if (bar) {
+        bar.querySelectorAll('.layer-auto-seg button[data-mode]').forEach((btn) => {
+          btn.onclick = () => {
+            const nextMode = btn.dataset.mode;
+            if (!VALID_AUTO_MODES.includes(nextMode)) return;
+            cfg.state.mode = nextMode;
+            cfg.phase.phase = 'on';
+            cfg.phase.remBeats = cfg.state.beats;
+            cfg.phase.lastBeatIdx = -1;
+            cfg.phase.preRestOutFired = false;
+            saveLayerAutoState(cfg.storageKey, cfg.state);
+            if (nextMode !== 'cue') ensureLayerVisible(kind);
+            syncLayerAutoUI(kind);
+          };
         });
-        saveLayerAutoState(STORAGE_TEXT_AUTO, textAutoState);
-        syncTextAutoUI();
-      };
-    }
-    const textRestMinSel = document.getElementById('textAutoRestMinSel');
-    if (textRestMinSel) {
-      textRestMinSel.onchange = () => {
-        textAutoState.restMin = clampRestMult(textRestMinSel.value, 1);
-        if (textAutoState.restMin > textAutoState.restMax) {
-          textAutoState.restMax = textAutoState.restMin;
-        }
-        saveLayerAutoState(STORAGE_TEXT_AUTO, textAutoState);
-        syncTextAutoUI();
-      };
-    }
-    const textRestMaxSel = document.getElementById('textAutoRestMaxSel');
-    if (textRestMaxSel) {
-      textRestMaxSel.onchange = () => {
-        textAutoState.restMax = clampRestMult(textRestMaxSel.value, 1);
-        if (textAutoState.restMin > textAutoState.restMax) {
-          textAutoState.restMax = textAutoState.restMin;
-        }
-        saveLayerAutoState(STORAGE_TEXT_AUTO, textAutoState);
-        syncTextAutoUI();
-      };
-    }
-    const textTargetSel = document.getElementById('textAutoTargetSel');
-    if (textTargetSel) {
-      textTargetSel.onchange = () => {
-        textAutoState.target = VALID_TEXT_TARGETS.includes(textTargetSel.value) ? textTargetSel.value : 'both';
-        saveLayerAutoState(STORAGE_TEXT_AUTO, textAutoState);
-        syncTextAutoUI();
-      };
-    }
-    const btnTextPlay = document.getElementById('btnTextListPlay');
-    if (btnTextPlay) {
-      btnTextPlay.onclick = () => {
-        textListPlayer.playing = !textListPlayer.playing;
-        textListPlayer.lastNow = textListPlayer.playing ? performance.now() : 0;
-        syncTextAutoUI();
-      };
-    }
-    const btnTextReset = document.getElementById('btnTextListReset');
-    if (btnTextReset) {
-      btnTextReset.onclick = () => {
-        textListPlayer.elapsedSec = 0;
-        textListPlayer.activeCueIdx = -1;
-        textListPlayer.lastNow = textListPlayer.playing ? performance.now() : 0;
-        textListPlayer.lastClockStr = '';
-        const el = document.getElementById('textListTime');
-        if (el) el.textContent = '00:00.0';
-      };
-    }
-    const textSyncSel = document.getElementById('textListSyncSel');
-    if (textSyncSel) {
-      textSyncSel.onchange = () => {
-        textAutoState.listSync = VALID_LIST_SYNCS.includes(textSyncSel.value) ? textSyncSel.value : 'manual';
-        textListPlayer.activeCueIdx = -1;
-        saveLayerAutoState(STORAGE_TEXT_AUTO, textAutoState);
-      };
-    }
-    const textListInput = document.getElementById('textListInput');
-    if (textListInput) {
-      textListInput.oninput = () => {
-        textAutoState.listText = textListInput.value;
-        textListPlayer.cues = parseTimestampCueList(textAutoState.listText);
-        textListPlayer.activeCueIdx = -1;
-        saveLayerAutoState(STORAGE_TEXT_AUTO, textAutoState);
-        const cueCountEl = document.getElementById('textListCueCount');
-        if (cueCountEl) cueCountEl.textContent = `${textListPlayer.cues.length} cues`;
-      };
-    }
+      }
 
-    const logoBar = document.getElementById('logoAutoBar');
-    if (logoBar) {
-      logoBar.querySelectorAll('.layer-auto-seg button[data-mode]').forEach((btn) => {
-        btn.onclick = () => {
-          const nextMode = btn.dataset.mode;
-          if (!VALID_AUTO_MODES.includes(nextMode)) return;
-          logoAutoState.mode = nextMode;
-          logoAutoPhase.phase = 'on';
-          logoAutoPhase.remBeats = logoAutoState.beats;
-          logoAutoPhase.lastBeatIdx = -1;
-          saveLayerAutoState(STORAGE_LOGO_AUTO, logoAutoState);
-          if (nextMode !== 'list' && !engine.state.logo.enabled) {
-            engine.state.logo.enabled = true;
-            const chk = document.getElementById('logoEnabled');
-            if (chk) chk.checked = true;
-            broadcastFullSnapshot();
-          }
-          syncLogoAutoUI();
+      const beatsSel = document.getElementById(ids.beatsSel);
+      if (beatsSel) {
+        beatsSel.onchange = () => {
+          cfg.state.beats = VALID_AUTO_BEATS.includes(Number(beatsSel.value)) ? Number(beatsSel.value) : 16;
+          resetPhaseOnConfigChange(cfg);
+          saveLayerAutoState(cfg.storageKey, cfg.state);
+          syncLayerAutoUI(kind);
         };
-      });
-    }
-    const logoBeatsSel = document.getElementById('logoAutoBeatsSel');
-    if (logoBeatsSel) {
-      logoBeatsSel.onchange = () => {
-        logoAutoState.beats = VALID_AUTO_BEATS.includes(Number(logoBeatsSel.value)) ? Number(logoBeatsSel.value) : 16;
-        resetPhaseOnConfigChange(logoAutoState, logoAutoPhase, () => {});
-        saveLayerAutoState(STORAGE_LOGO_AUTO, logoAutoState);
-        syncLogoAutoUI();
-      };
-    }
-    const logoRestSel = document.getElementById('logoAutoRestSel');
-    if (logoRestSel) {
-      logoRestSel.onchange = () => {
-        logoAutoState.restBeats = VALID_AUTO_RESTS.includes(Number(logoRestSel.value)) ? Number(logoRestSel.value) : 0;
-        resetPhaseOnConfigChange(logoAutoState, logoAutoPhase, () => {
-          if (!engine.state.logo.enabled) {
-            engine.state.logo.enabled = true;
-            const chk = document.getElementById('logoEnabled');
-            if (chk) chk.checked = true;
-            broadcastFullSnapshot();
+      }
+
+      const restSel = document.getElementById(ids.restSel);
+      if (restSel) {
+        restSel.onchange = () => {
+          cfg.state.restBeats = VALID_AUTO_RESTS.includes(Number(restSel.value)) ? Number(restSel.value) : 0;
+          resetPhaseOnConfigChange(cfg);
+          saveLayerAutoState(cfg.storageKey, cfg.state);
+          syncLayerAutoUI(kind);
+        };
+      }
+
+      const restMinSel = document.getElementById(ids.restMinSel);
+      if (restMinSel) {
+        restMinSel.onchange = () => {
+          cfg.state.restMin = clampRestMult(restMinSel.value, 1);
+          if (cfg.state.restMin > cfg.state.restMax) cfg.state.restMax = cfg.state.restMin;
+          saveLayerAutoState(cfg.storageKey, cfg.state);
+          syncLayerAutoUI(kind);
+        };
+      }
+
+      const restMaxSel = document.getElementById(ids.restMaxSel);
+      if (restMaxSel) {
+        restMaxSel.onchange = () => {
+          cfg.state.restMax = clampRestMult(restMaxSel.value, 1);
+          if (cfg.state.restMin > cfg.state.restMax) cfg.state.restMax = cfg.state.restMin;
+          saveLayerAutoState(cfg.storageKey, cfg.state);
+          syncLayerAutoUI(kind);
+        };
+      }
+
+      if (cfg.hasTarget) {
+        const targetSel = document.getElementById(ids.targetSel);
+        if (targetSel) {
+          targetSel.onchange = () => {
+            cfg.state.target = VALID_TEXT_TARGETS.includes(targetSel.value) ? targetSel.value : 'both';
+            saveLayerAutoState(cfg.storageKey, cfg.state);
+            syncLayerAutoUI(kind);
+          };
+        }
+      }
+
+      const inFxSel = document.getElementById(ids.inFxSel);
+      if (inFxSel) {
+        inFxSel.onchange = () => {
+          cfg.state.inFx = VALID_FX_PRESETS.includes(inFxSel.value) ? inFxSel.value : 'FADE';
+          saveLayerAutoState(cfg.storageKey, cfg.state);
+        };
+      }
+      const outFxSel = document.getElementById(ids.outFxSel);
+      if (outFxSel) {
+        outFxSel.onchange = () => {
+          cfg.state.outFx = VALID_FX_PRESETS.includes(outFxSel.value) ? outFxSel.value : 'FADE';
+          saveLayerAutoState(cfg.storageKey, cfg.state);
+        };
+      }
+      const fxSpeedSel = document.getElementById(ids.fxSpeedSel);
+      if (fxSpeedSel) {
+        fxSpeedSel.onchange = () => {
+          cfg.state.fxSpeed = VALID_FX_SPEEDS.includes(fxSpeedSel.value) ? fxSpeedSel.value : 'mid';
+          saveLayerAutoState(cfg.storageKey, cfg.state);
+        };
+      }
+
+      const pickupOrderSel = document.getElementById(ids.pickupOrderSel);
+      if (pickupOrderSel) {
+        pickupOrderSel.onchange = () => {
+          cfg.state.listOrder = VALID_LIST_ORDERS.includes(pickupOrderSel.value) ? pickupOrderSel.value : 'seq';
+          saveLayerAutoState(cfg.storageKey, cfg.state);
+        };
+      }
+      const pickupAllBtn = document.getElementById(ids.pickupAllBtn);
+      if (pickupAllBtn) {
+        pickupAllBtn.onclick = () => {
+          cfg.state.listItems = getLayerPickupCandidates(kind).map((c) => c.id);
+          saveLayerAutoState(cfg.storageKey, cfg.state);
+          renderLayerPickupList(kind);
+        };
+      }
+      const pickupClearBtn = document.getElementById(ids.pickupClearBtn);
+      if (pickupClearBtn) {
+        pickupClearBtn.onclick = () => {
+          cfg.state.listItems = [];
+          saveLayerAutoState(cfg.storageKey, cfg.state);
+          renderLayerPickupList(kind);
+        };
+      }
+
+      const cuePlayBtn = document.getElementById(ids.cuePlayBtn);
+      if (cuePlayBtn) {
+        cuePlayBtn.onclick = () => {
+          cfg.cuePlayer.playing = !cfg.cuePlayer.playing;
+          cfg.cuePlayer.lastNow = cfg.cuePlayer.playing ? performance.now() : 0;
+          syncLayerAutoUI(kind);
+        };
+      }
+      const cueResetBtn = document.getElementById(ids.cueResetBtn);
+      if (cueResetBtn) {
+        cueResetBtn.onclick = () => {
+          cfg.cuePlayer.elapsedSec = 0;
+          cfg.cuePlayer.activeCueIdx = -1;
+          cfg.cuePlayer.lastNow = cfg.cuePlayer.playing ? performance.now() : 0;
+          cfg.cuePlayer.lastClockStr = '';
+          const el = document.getElementById(ids.cueTime);
+          if (el) el.textContent = '00:00.0';
+        };
+      }
+      const cueSyncSel = document.getElementById(ids.cueSyncSel);
+      if (cueSyncSel) {
+        cueSyncSel.onchange = () => {
+          cfg.state.cueSync = VALID_CUE_SYNCS.includes(cueSyncSel.value) ? cueSyncSel.value : 'manual';
+          cfg.cuePlayer.activeCueIdx = -1;
+          saveLayerAutoState(cfg.storageKey, cfg.state);
+        };
+      }
+      const cueFileBtn = document.getElementById(ids.cueFileBtn);
+      const cueFileInput = document.getElementById(ids.cueFileInput);
+      if (cueFileBtn && cueFileInput) {
+        cueFileBtn.onclick = () => cueFileInput.click();
+        cueFileInput.onchange = () => {
+          if (cueFileInput.files && cueFileInput.files[0]) {
+            loadCueFileForLayer(cfg, cueFileInput.files[0]);
+            cueFileInput.value = '';
           }
+        };
+      }
+      const cueInput = document.getElementById(ids.cueInput);
+      if (cueInput) {
+        cueInput.oninput = () => {
+          cfg.state.cueText = cueInput.value;
+          cfg.cuePlayer.cues = parseTimestampCueList(cfg.state.cueText);
+          cfg.cuePlayer.activeCueIdx = -1;
+          saveLayerAutoState(cfg.storageKey, cfg.state);
+          const cntEl = document.getElementById(ids.cueCount);
+          if (cntEl) cntEl.textContent = `${cfg.cuePlayer.cues.length} cues`;
+        };
+        cueInput.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          cueInput.classList.add('is-dragover');
         });
-        saveLayerAutoState(STORAGE_LOGO_AUTO, logoAutoState);
-        syncLogoAutoUI();
-      };
-    }
-    const logoRestMinSel = document.getElementById('logoAutoRestMinSel');
-    if (logoRestMinSel) {
-      logoRestMinSel.onchange = () => {
-        logoAutoState.restMin = clampRestMult(logoRestMinSel.value, 1);
-        if (logoAutoState.restMin > logoAutoState.restMax) {
-          logoAutoState.restMax = logoAutoState.restMin;
-        }
-        saveLayerAutoState(STORAGE_LOGO_AUTO, logoAutoState);
-        syncLogoAutoUI();
-      };
-    }
-    const logoRestMaxSel = document.getElementById('logoAutoRestMaxSel');
-    if (logoRestMaxSel) {
-      logoRestMaxSel.onchange = () => {
-        logoAutoState.restMax = clampRestMult(logoRestMaxSel.value, 1);
-        if (logoAutoState.restMin > logoAutoState.restMax) {
-          logoAutoState.restMax = logoAutoState.restMin;
-        }
-        saveLayerAutoState(STORAGE_LOGO_AUTO, logoAutoState);
-        syncLogoAutoUI();
-      };
-    }
-    const btnLogoPlay = document.getElementById('btnLogoListPlay');
-    if (btnLogoPlay) {
-      btnLogoPlay.onclick = () => {
-        logoListPlayer.playing = !logoListPlayer.playing;
-        logoListPlayer.lastNow = logoListPlayer.playing ? performance.now() : 0;
-        syncLogoAutoUI();
-      };
-    }
-    const btnLogoReset = document.getElementById('btnLogoListReset');
-    if (btnLogoReset) {
-      btnLogoReset.onclick = () => {
-        logoListPlayer.elapsedSec = 0;
-        logoListPlayer.activeCueIdx = -1;
-        logoListPlayer.lastNow = logoListPlayer.playing ? performance.now() : 0;
-        logoListPlayer.lastClockStr = '';
-        const el = document.getElementById('logoListTime');
-        if (el) el.textContent = '00:00.0';
-      };
-    }
-    const logoSyncSel = document.getElementById('logoListSyncSel');
-    if (logoSyncSel) {
-      logoSyncSel.onchange = () => {
-        logoAutoState.listSync = VALID_LIST_SYNCS.includes(logoSyncSel.value) ? logoSyncSel.value : 'manual';
-        logoListPlayer.activeCueIdx = -1;
-        saveLayerAutoState(STORAGE_LOGO_AUTO, logoAutoState);
-      };
-    }
-    const logoListInput = document.getElementById('logoListInput');
-    if (logoListInput) {
-      logoListInput.oninput = () => {
-        logoAutoState.listText = logoListInput.value;
-        logoListPlayer.cues = parseTimestampCueList(logoAutoState.listText);
-        logoListPlayer.activeCueIdx = -1;
-        saveLayerAutoState(STORAGE_LOGO_AUTO, logoAutoState);
-        const cueCountEl = document.getElementById('logoListCueCount');
-        if (cueCountEl) cueCountEl.textContent = `${logoListPlayer.cues.length} cues`;
-      };
-    }
+        cueInput.addEventListener('dragleave', () => {
+          cueInput.classList.remove('is-dragover');
+        });
+        cueInput.addEventListener('drop', (e) => {
+          e.preventDefault();
+          cueInput.classList.remove('is-dragover');
+          const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (file) loadCueFileForLayer(cfg, file);
+        });
+      }
 
-    const logoInFxSel = document.getElementById('logoInFxSel');
-    if (logoInFxSel) {
-      logoInFxSel.onchange = () => {
-        logoAutoState.inFx = VALID_FX_PRESETS.includes(logoInFxSel.value) ? logoInFxSel.value : 'FADE';
-        saveLayerAutoState(STORAGE_LOGO_AUTO, logoAutoState);
-      };
+      syncLayerAutoUI(kind);
     }
-    const logoOutFxSel = document.getElementById('logoOutFxSel');
-    if (logoOutFxSel) {
-      logoOutFxSel.onchange = () => {
-        logoAutoState.outFx = VALID_FX_PRESETS.includes(logoOutFxSel.value) ? logoOutFxSel.value : 'FADE';
-        saveLayerAutoState(STORAGE_LOGO_AUTO, logoAutoState);
-      };
-    }
-    const logoFxSpeedSel = document.getElementById('logoFxSpeedSel');
-    if (logoFxSpeedSel) {
-      logoFxSpeedSel.onchange = () => {
-        logoAutoState.fxSpeed = VALID_FX_SPEEDS.includes(logoFxSpeedSel.value) ? logoFxSpeedSel.value : 'mid';
-        saveLayerAutoState(STORAGE_LOGO_AUTO, logoAutoState);
-      };
-    }
-
-    const textInFxSel = document.getElementById('textInFxSel');
-    if (textInFxSel) {
-      textInFxSel.onchange = () => {
-        textAutoState.inFx = VALID_FX_PRESETS.includes(textInFxSel.value) ? textInFxSel.value : 'FADE';
-        saveLayerAutoState(STORAGE_TEXT_AUTO, textAutoState);
-      };
-    }
-    const textOutFxSel = document.getElementById('textOutFxSel');
-    if (textOutFxSel) {
-      textOutFxSel.onchange = () => {
-        textAutoState.outFx = VALID_FX_PRESETS.includes(textOutFxSel.value) ? textOutFxSel.value : 'FADE';
-        saveLayerAutoState(STORAGE_TEXT_AUTO, textAutoState);
-      };
-    }
-    const textFxSpeedSel = document.getElementById('textFxSpeedSel');
-    if (textFxSpeedSel) {
-      textFxSpeedSel.onchange = () => {
-        textAutoState.fxSpeed = VALID_FX_SPEEDS.includes(textFxSpeedSel.value) ? textFxSpeedSel.value : 'mid';
-        saveLayerAutoState(STORAGE_TEXT_AUTO, textAutoState);
-      };
-    }
-
-    syncTextAutoUI();
-    syncLogoAutoUI();
   })();
 
   let autoVj = false, lastBeatIdx = -1;
