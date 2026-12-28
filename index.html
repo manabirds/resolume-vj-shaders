@@ -38,7 +38,7 @@
     #stageText2dSub { font-size: 2.4vmin; letter-spacing: 0.22em; opacity: 0.88; }
     #hud {
       position: fixed; top: 0; left: 0; width: 380px; max-width: 92vw; height: 100vh;
-      background: rgba(6, 10, 20, 0.92); backdrop-filter: blur(14px);
+      background: rgba(6, 10, 20, 0.95);
       border-right: 1px solid rgba(0, 240, 255, 0.28);
       z-index: 100; display: flex; flex-direction: column;
       transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s;
@@ -118,7 +118,7 @@
     .status-msg { padding: 18px 10px; font-size: 12px; color: #94a3b8; text-align: center; line-height: 1.6; }
     #authBanner {
       position: fixed; top: 14px; right: 14px; z-index: 9999; max-width: 420px;
-      background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(12px);
+      background: rgba(15, 23, 42, 0.97);
       border: 1px solid rgba(244, 63, 94, 0.65); border-radius: 10px;
       padding: 12px 14px; color: #f8fafc; box-shadow: 0 12px 32px rgba(0,0,0,0.65);
       display: none; font-size: 12px; line-height: 1.5;
@@ -126,9 +126,19 @@
     #authBanner.show { display: block; }
     #authBanner h3 { font-size: 13px; color: #fda4af; margin-bottom: 4px; }
     #authBanner .auth-actions { margin-top: 8px; display: flex; gap: 8px; justify-content: flex-end; }
+    #liveToast {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%) translateY(10px);
+      z-index: 9998; max-width: 90vw; padding: 8px 14px; border-radius: 8px;
+      background: rgba(15, 23, 42, 0.96); border: 1px solid rgba(0, 240, 255, 0.55);
+      color: #f8fafc; font-size: 12px; line-height: 1.45; white-space: pre-wrap;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6); opacity: 0; pointer-events: none;
+      transition: opacity 0.18s, transform 0.18s;
+    }
+    #liveToast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   </style>
 </head>
 <body>
+  <div id="liveToast" role="status" aria-live="polite"></div>
   <div id="authBanner" role="alert" aria-live="assertive">
     <h3 id="authBannerTitle"></h3>
     <p id="authBannerMsg"></p>
@@ -356,22 +366,33 @@
     let activeFilter = 'ALL';
     let forceLayer3 = urlParams.get('layer') === '3' || urlParams.get('alpha') === '1';
     let autoTimer = null;
-    let blackoutActive = false, strobeActive = false, lastStrobeAt = 0;
+    let blackoutActive = false, strobeActive = false, lastStrobeAt = 0, strobeRafId = 0;
     const fxStrobeStage = document.getElementById('fxStrobeStage');
     const fxBlackoutStage = document.getElementById('fxBlackoutStage');
-    (function stageStrobeTick(now) {
-      requestAnimationFrame(stageStrobeTick);
-      if (strobeActive) {
-        if (now - lastStrobeAt >= 334) {
-          lastStrobeAt = now;
-          fxStrobeStage.style.opacity = '0.35';
-        } else if (now - lastStrobeAt > 90) {
-          fxStrobeStage.style.opacity = '0';
-        }
-      } else {
+    function stageStrobeTick(now) {
+      if (!strobeActive) {
+        strobeRafId = 0;
+        fxStrobeStage.style.opacity = '0';
+        return;
+      }
+      strobeRafId = requestAnimationFrame(stageStrobeTick);
+      if (now - lastStrobeAt >= 334) {
+        lastStrobeAt = now;
+        fxStrobeStage.style.opacity = '0.35';
+      } else if (now - lastStrobeAt > 90) {
         fxStrobeStage.style.opacity = '0';
       }
-    })(0);
+    }
+    function setStrobeActive(next) {
+      strobeActive = Boolean(next);
+      if (strobeActive && !strobeRafId) {
+        lastStrobeAt = 0;
+        strobeRafId = requestAnimationFrame(stageStrobeTick);
+      } else if (!strobeActive) {
+        if (strobeRafId) { cancelAnimationFrame(strobeRafId); strobeRafId = 0; }
+        fxStrobeStage.style.opacity = '0';
+      }
+    }
 
     if (urlParams.get('clean') === '1') hudEl.classList.add('hidden');
     (function initAuthNotice() {
@@ -541,24 +562,44 @@
         sendSync({ type: 'threejs-control', payload });
       };
 
-      document.querySelectorAll('.asset-item').forEach((el, idx) => {
-        el.classList.toggle('selected', idx === currentIndex);
-      });
+      if (selectedAssetEl) selectedAssetEl.classList.remove('selected');
+      const nextEl = listEl.children[currentIndex];
+      if (nextEl && nextEl.classList.contains('asset-item')) {
+        nextEl.classList.add('selected');
+        selectedAssetEl = nextEl;
+      } else {
+        selectedAssetEl = null;
+      }
       broadcastSnapshot();
     }
 
+    let selectedAssetEl = null;
+    listEl.addEventListener('click', (ev) => {
+      const itemEl = ev.target.closest('.asset-item');
+      if (!itemEl) return;
+      const idx = Number(itemEl.dataset.idx);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= filteredAssets.length) return;
+      if (ev.target.closest('.cue-btn')) {
+        ev.stopPropagation();
+        setCueAsset(filteredAssets[idx]);
+        return;
+      }
+      loadAsset(idx);
+    });
+
     function applyFilter() {
       const qStr = (searchInput.value || '').trim().toLowerCase();
-      filteredAssets = allAssets.filter(a => {
-        if (activeFilter === 'RICHTEXT' && !a.isRichText) return false;
-        if (activeFilter === 'JAPAN' && !a.isJapan) return false;
-        if (activeFilter === 'L3' && a.layer !== 'L3') return false;
-        if (activeFilter === 'L4' && a.layer !== 'L4') return false;
-        if (qStr && !(a.name.toLowerCase().includes(qStr) || a.theme.toLowerCase().includes(qStr) || a.title.toLowerCase().includes(qStr))) {
-          return false;
-        }
-        return true;
-      });
+      const out = [];
+      for (let i = 0; i < allAssets.length; i++) {
+        const a = allAssets[i];
+        if (activeFilter === 'RICHTEXT' && !a.isRichText) continue;
+        if (activeFilter === 'JAPAN' && !a.isJapan) continue;
+        if (activeFilter === 'L3' && a.layer !== 'L3') continue;
+        if (activeFilter === 'L4' && a.layer !== 'L4') continue;
+        if (qStr && !(a._search || '').includes(qStr)) continue;
+        out.push(a);
+      }
+      filteredAssets = out;
       countBadge.textContent = `(${filteredAssets.length}/${allAssets.length})`;
       currentIndex = 0;
       renderList();
@@ -567,31 +608,22 @@
 
     function renderList() {
       listEl.innerHTML = '';
+      selectedAssetEl = null;
       if (!filteredAssets.length) {
         listEl.innerHTML = '<div class="status-msg">該当する Three.js 映像がありません。</div>';
         return;
       }
       const frag = document.createDocumentFragment();
-      filteredAssets.forEach((meta, idx) => {
+      for (let idx = 0; idx < filteredAssets.length; idx++) {
+        const meta = filteredAssets[idx];
         const div = document.createElement('div');
-        div.className = `asset-item ${idx === currentIndex ? 'selected' : ''}`;
+        div.className = idx === currentIndex ? 'asset-item selected' : 'asset-item';
+        div.dataset.idx = String(idx);
+        if (idx === currentIndex) selectedAssetEl = div;
         const badgeClass = meta.layer === 'L3' ? 'badge-l3' : 'badge-l4';
-        div.innerHTML = `
-          <div class="asset-meta">
-            <span class="badge ${badgeClass}">${meta.layer}</span>
-            <span class="badge badge-theme">${meta.theme}</span>
-            ${meta.isRichText ? '<span class="badge badge-jp">3D TEXT</span>' : (meta.isJapan ? '<span class="badge badge-jp">和風</span>' : '')}
-            <button type="button" class="cue-btn" title="送出中と別に事前確認キューへセット">CUE</button>
-          </div>
-          <div class="asset-name">${meta.title}</div>
-        `;
-        div.querySelector('.cue-btn').addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          setCueAsset(meta);
-        });
-        div.addEventListener('click', () => loadAsset(idx));
+        div.innerHTML = `<div class="asset-meta"><span class="badge ${badgeClass}">${meta.layer}</span><span class="badge badge-theme">${meta.theme}</span>${meta.isRichText ? '<span class="badge badge-jp">3D TEXT</span>' : (meta.isJapan ? '<span class="badge badge-jp">和風</span>' : '')}<button type="button" class="cue-btn" title="送出中と別に事前確認キューへセット">CUE</button></div><div class="asset-name">${meta.title}</div>`;
         frag.appendChild(div);
-      });
+      }
       listEl.appendChild(frag);
     }
 
@@ -622,7 +654,11 @@
         } catch (e) {}
       }
       allAssets = rawList
-        .map(parseAssetMeta)
+        .map((item) => {
+          const m = parseAssetMeta(item);
+          m._search = `${m.name}\n${m.theme}\n${m.title}`.toLowerCase();
+          return m;
+        })
         .sort((a, b) => b.name.localeCompare(a.name));
       applyFilter();
     }
@@ -648,11 +684,25 @@
         btnMic.textContent = 'Audio Mic: ON';
         btnMic.classList.add('active');
       } catch (e) {
-        alert('マイク取得に失敗しました（自動BPMパルスで動作します）');
+        showLiveToast('マイク取得に失敗しました（自動BPMパルスで動作します）');
       }
     }
 
+    let liveToastTimer = 0;
+    function showLiveToast(msg, durationMs = 3600) {
+      const el = document.getElementById('liveToast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(liveToastTimer);
+      liveToastTimer = setTimeout(() => el.classList.remove('show'), durationMs);
+    }
+
     const smoothAudio = { bass: 0, mid: 0, high: 0 };
+    const audioSyncMsg = { type: 'threejs-audio', audio: smoothAudio, bpm: 138 };
+    let cachedBpm = Number(bpmInput.value) || 138;
+    bpmInput.addEventListener('input', () => { cachedBpm = Number(bpmInput.value) || 138; });
+    bpmInput.addEventListener('change', () => { cachedBpm = Number(bpmInput.value) || 138; });
     let lastAudioSend = 0;
     function audioLoop(now) {
       requestAnimationFrame(audioLoop);
@@ -666,8 +716,7 @@
         for (let i = 36; i < 96; i++) rh += freqData[i];
         rb /= (8 * 255); rm /= (28 * 255); rh /= (60 * 255);
       } else {
-        const bpm = Number(bpmInput.value) || 138;
-        const beat = (now * 0.001) * (bpm / 60);
+        const beat = (now * 0.001) * (cachedBpm / 60);
         const phase = beat - Math.floor(beat);
         rb = Math.pow(1.0 - phase, 2.8);
         rm = 0.45 + 0.45 * Math.sin(beat * Math.PI * 0.5);
@@ -676,7 +725,8 @@
       smoothAudio.bass = smoothAudio.bass * 0.85 + rb * 0.15;
       smoothAudio.mid  = smoothAudio.mid  * 0.85 + rm * 0.15;
       smoothAudio.high = smoothAudio.high * 0.85 + rh * 0.15;
-      sendSync({ type: 'threejs-audio', audio: { ...smoothAudio }, bpm: Number(bpmInput.value) || 138 });
+      audioSyncMsg.bpm = cachedBpm;
+      sendSync(audioSyncMsg);
     }
     requestAnimationFrame(audioLoop);
 
@@ -713,7 +763,7 @@
         sendSync({ type: 'threejs-hotkey', action: 'blackout', active: blackoutActive });
       }
       else if ((e.key === 's' || e.key === 'S') && !e.repeat) {
-        strobeActive = !strobeActive;
+        setStrobeActive(!strobeActive);
         sendSync({ type: 'threejs-hotkey', action: 'strobe', active: strobeActive });
       }
       else if (e.key === 'r' || e.key === 'R') fetchAssets();
@@ -744,14 +794,18 @@
     document.getElementById('btn-obs-url').addEventListener('click', () => {
       const obsUrl = `${location.origin}/threejs-output.html?clean=1${forceLayer3 ? '&alpha=1' : ''}`;
       navigator.clipboard?.writeText(obsUrl).catch(() => {});
-      alert(`OBS / Resolume ブラウザソースURLをコピーしました:\n${obsUrl}`);
+      showLiveToast(`OBS / Resolume ブラウザソースURLをコピーしました:\n${obsUrl}`);
     });
     document.getElementById('btn-mjpeg-url').addEventListener('click', () => {
       const mjpegUrl = `${location.origin}/mjpeg/threejs`;
       navigator.clipboard?.writeText(mjpegUrl).catch(() => {});
-      alert(`Spout不要 HTTP Live MJPEG ストリームURLをコピーしました:\n${mjpegUrl}\n\n※Popout出力画面で「MJPEG Stream: ON」(または ?stream=1) にすると映像が流れます！`);
+      showLiveToast(`Spout不要 HTTP Live MJPEG ストリームURLをコピーしました:\n${mjpegUrl}\n\n※Popout出力画面で「MJPEG Stream: ON」(または ?stream=1) にすると映像が流れます！`);
     });
-    searchInput.addEventListener('input', applyFilter);
+    let searchDebounceTimer = 0;
+    searchInput.addEventListener('input', () => {
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(applyFilter, 180);
+    });
     qualitySelect.addEventListener('change', () => {
       const qVal = QLogic ? QLogic.normalizeQuality(qualitySelect.value) : qualitySelect.value;
       try { localStorage.setItem('kiwami_vj_stage_quality', qVal); } catch (e) {}

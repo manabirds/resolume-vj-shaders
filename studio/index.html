@@ -369,6 +369,59 @@
   }
   .pl-deck-btns, .pl-crud-btns { display: flex; align-items: center; gap: 3px; }
   .pl-row-btns button.sm { height: 20px; min-height: 20px; padding: 0 5px; font-size: 10px; line-height: 18px; }
+  .pl-inline-form {
+    display: flex; align-items: center; gap: 4px; padding: 4px 5px;
+    border-radius: 6px; border: 1px solid rgba(56, 189, 248, 0.45);
+    background: rgba(15, 23, 42, 0.92);
+  }
+  .pl-inline-form.is-hidden { display: none; }
+  .pl-inline-form input[type="text"], .pl-inline-rename-input {
+    flex: 1; min-width: 0; height: 24px; padding: 2px 6px; font-size: 11px;
+    border-radius: 4px; border: 1px solid #334155; background: #090d16; color: #f8fafc;
+  }
+  .pl-inline-form button.sm { height: 24px; min-height: 24px; padding: 0 7px; font-size: 10.5px; }
+  .pl-inline-rename-row { display: flex; align-items: center; gap: 3px; flex: 1; min-width: 0; }
+  .pl-inline-rename-row button.sm { height: 22px; min-height: 22px; padding: 0 5px; font-size: 10px; }
+  button.sm.pl-del-confirm {
+    background: rgba(239, 68, 68, 0.25); border-color: #ef4444; color: #fecaca; font-weight: 700;
+  }
+  .layer-auto-bar {
+    display: flex; align-items: center; gap: 4px; padding: 4px 6px;
+    border-radius: 6px; border: 1px solid rgba(148, 163, 184, 0.2);
+    background: rgba(15, 23, 42, 0.65); flex-wrap: nowrap; min-width: 0;
+  }
+  .layer-auto-seg { display: inline-flex; gap: 2px; flex-shrink: 0; }
+  .layer-auto-seg button.sm {
+    height: 21px; min-height: 21px; padding: 0 6px; font-size: 10px; font-weight: 700;
+    letter-spacing: .02em;
+  }
+  .layer-auto-seg button.sm.active[data-mode="hold"] {
+    background: rgba(148, 163, 184, 0.25); border-color: #94a3b8; color: #f8fafc;
+  }
+  .layer-auto-seg button.sm.active[data-mode="seq"] {
+    background: rgba(0, 229, 255, 0.2); border-color: var(--cyan); color: var(--cyan);
+  }
+  .layer-auto-seg button.sm.active[data-mode="rnd"] {
+    background: rgba(255, 0, 170, 0.2); border-color: var(--magenta); color: #ff77d4;
+  }
+  .layer-auto-bar select {
+    height: 21px; font-size: 10px; padding: 0 4px; min-width: 0;
+  }
+  .layer-auto-badge {
+    margin-left: auto; font-size: 10px; font-family: monospace; color: var(--muted);
+    font-variant-numeric: tabular-nums; white-space: nowrap; flex-shrink: 0;
+  }
+  .layer-auto-badge.is-live { color: var(--cyan); }
+  .preset-save-inline, .spout-cmd-inline {
+    display: flex; align-items: center; gap: 4px; margin-bottom: 6px;
+    padding: 4px 6px; border-radius: 6px; border: 1px solid rgba(56, 189, 248, 0.4);
+    background: rgba(15, 23, 42, 0.9);
+  }
+  .preset-save-inline.is-hidden, .spout-cmd-inline.is-hidden { display: none; }
+  .preset-save-inline input, .spout-cmd-inline input {
+    flex: 1; min-width: 0; height: 24px; padding: 2px 6px; font-size: 11px;
+    border-radius: 4px; border: 1px solid #334155; background: #090d16; color: #f8fafc;
+  }
   .pl-transport {
     display: flex; align-items: center; gap: 3px; padding-top: 3px; border-top: 1px dashed rgba(148, 163, 184, 0.2);
     flex-wrap: wrap;
@@ -3078,6 +3131,11 @@
           <span>PLAYLISTS</span>
           <button type="button" id="btnNewPlaylist" class="sm ok" title="新規プレイリスト作成">+ 新規</button>
         </div>
+        <div class="pl-inline-form is-hidden" id="playlistNewForm">
+          <input type="text" id="playlistNewInput" placeholder="新規プレイリスト名" aria-label="新規プレイリスト名" />
+          <button type="button" id="btnPlaylistNewConfirm" class="sm ok">作成</button>
+          <button type="button" id="btnPlaylistNewCancel" class="sm">取消</button>
+        </div>
         <div class="pl-list" id="playlistListEl"></div>
       </div>
       <div class="pl-editor-section">
@@ -3380,6 +3438,26 @@
           <input type="checkbox" id="txtVertical"> 縦書き
         </label>
       </div>
+      <div class="layer-auto-bar" id="textAutoBar" aria-label="TEXT BPM自動再生">
+        <div class="layer-auto-seg" role="group" aria-label="TEXT自動再生モード">
+          <button type="button" class="sm active" data-mode="hold" title="固定 (自動切替なし)">HOLD</button>
+          <button type="button" class="sm" data-mode="seq" title="登録順に自動切替">SEQ</button>
+          <button type="button" class="sm" data-mode="rnd" title="ランダムに自動切替">RND</button>
+        </div>
+        <select id="textAutoBeatsSel" aria-label="TEXT切替間隔">
+          <option value="4">4 Beat</option>
+          <option value="8">8 Beat</option>
+          <option value="16" selected>16 Beat</option>
+          <option value="32">32 Beat</option>
+          <option value="64">64 Beat</option>
+        </select>
+        <select id="textAutoTargetSel" aria-label="TEXT切替対象">
+          <option value="style">Style</option>
+          <option value="tag">Tag</option>
+          <option value="both" selected>Both</option>
+        </select>
+        <span class="layer-auto-badge" id="textAutoBadge">HOLD</span>
+      </div>
       <textarea id="txtInput" rows="2" placeholder="日本語・英語テキスト入力">幽玄
 YUGEN</textarea>
       <div class="preset-bank-wrap">
@@ -3457,6 +3535,21 @@ YUGEN</textarea>
             <input type="checkbox" id="logoEnabled"> 有効
           </label>
         </h3>
+        <div class="layer-auto-bar" id="logoAutoBar" aria-label="LOGO BPM自動再生" style="margin-bottom:6px;">
+          <div class="layer-auto-seg" role="group" aria-label="LOGO自動再生モード">
+            <button type="button" class="sm active" data-mode="hold" title="固定 (自動切替なし)">HOLD</button>
+            <button type="button" class="sm" data-mode="seq" title="登録順に自動切替">SEQ</button>
+            <button type="button" class="sm" data-mode="rnd" title="ランダムに自動切替">RND</button>
+          </div>
+          <select id="logoAutoBeatsSel" aria-label="LOGO切替間隔">
+            <option value="4">4 Beat</option>
+            <option value="8">8 Beat</option>
+            <option value="16" selected>16 Beat</option>
+            <option value="32">32 Beat</option>
+            <option value="64">64 Beat</option>
+          </select>
+          <span class="layer-auto-badge" id="logoAutoBadge">HOLD</span>
+        </div>
         <div class="logo-lib-wrap">
           <div class="logo-lib-bar">
             <button id="btnUploadLogo" type="button" class="sm ok">📂 PNG/SVG読込</button>
@@ -3647,6 +3740,11 @@ YUGEN</textarea>
     <div class="tab-pane" id="tabPresets">
       <div class="card-box">
         <h3><span>🎛 複合シェーダー・プリセット</span><button id="btnSaveUserPreset" class="sm ok">+ 保存</button></h3>
+        <div class="preset-save-inline is-hidden" id="presetSaveInline">
+          <input type="text" id="presetSaveNameInput" placeholder="複合プリセット名" aria-label="複合プリセット名" />
+          <button type="button" id="btnPresetSaveConfirm" class="sm ok">保存</button>
+          <button type="button" id="btnPresetSaveCancel" class="sm">取消</button>
+        </div>
         <div id="presetList" style="display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto;"></div>
       </div>
 
@@ -3682,6 +3780,11 @@ YUGEN</textarea>
           <button id="btnCopyUrl" class="sm grow">📋 Outputコピー</button>
           <button id="btnCopyRemote" class="sm grow ok">📋 Remoteコピー</button>
           <button id="btnCopySpoutCmd" class="sm grow amber">📋 Spoutコマンド</button>
+        </div>
+        <div class="spout-cmd-inline is-hidden" id="spoutCmdInline">
+          <input type="text" id="spoutCmdInlineInput" readonly aria-label="Spoutコマンド" />
+          <button type="button" id="btnSpoutCmdInlineCopy" class="sm ok">コピー</button>
+          <button type="button" id="btnSpoutCmdInlineClose" class="sm">×</button>
         </div>
         <div id="midiStatus" style="font-size:10px;color:var(--muted);">🎹 WebMIDI: 待機中</div>
       </div>
@@ -6741,6 +6844,23 @@ YUGEN</textarea>
     }
   }
 
+  let plRenamingId = null;
+  let plDeleteConfirmId = null;
+  let plDeleteConfirmTimer = 0;
+
+  function setPlaylistDeleteConfirm(plId) {
+    plDeleteConfirmId = plId || null;
+    clearTimeout(plDeleteConfirmTimer);
+    if (plDeleteConfirmId) {
+      plDeleteConfirmTimer = setTimeout(() => {
+        if (plDeleteConfirmId === plId) {
+          plDeleteConfirmId = null;
+          renderPlaylistList();
+        }
+      }, 4500);
+    }
+  }
+
   function renderPlaylistList() {
     const data = ensurePlaylistsInitialized();
     const listEl = document.getElementById('playlistListEl');
@@ -6772,15 +6892,55 @@ YUGEN</textarea>
 
       const main = document.createElement('div');
       main.className = 'pl-row-main';
-      const title = document.createElement('span');
-      title.className = 'pl-row-title';
-      title.textContent = isActivePl ? `${pb.playing ? '▶' : '⏸'} [${pb.slot}] ${pl.name}` : pl.name;
-      title.title = pl.name;
-      const cnt = document.createElement('span');
-      cnt.className = 'pl-row-cnt';
-      cnt.textContent = `${pl.items.length} · ${pl.timingValue}${pl.timingMode === 'sec' ? 's' : 'b'}`;
-      main.appendChild(title);
-      main.appendChild(cnt);
+      if (plRenamingId === pl.id) {
+        const renRow = document.createElement('div');
+        renRow.className = 'pl-inline-rename-row';
+        renRow.onclick = (e) => e.stopPropagation();
+        const renIn = document.createElement('input');
+        renIn.type = 'text';
+        renIn.className = 'pl-inline-rename-input';
+        renIn.value = pl.name;
+        renIn.setAttribute('aria-label', 'プレイリスト名');
+        const commitRename = () => {
+          const nextName = renIn.value.trim();
+          plRenamingId = null;
+          if (nextName && nextName !== pl.name) {
+            pl.name = nextName;
+            savePlaylistsToStorage();
+            showSetToast(`プレイリスト名を「${pl.name}」に変更しました`);
+          }
+          renderPlaylistUI();
+        };
+        const cancelRename = () => {
+          plRenamingId = null;
+          renderPlaylistList();
+        };
+        renIn.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') { ev.preventDefault(); commitRename(); }
+          else if (ev.key === 'Escape') { ev.preventDefault(); cancelRename(); }
+        });
+        const okBtn = document.createElement('button');
+        okBtn.type = 'button'; okBtn.className = 'sm ok'; okBtn.textContent = '✓'; okBtn.title = '保存';
+        okBtn.onclick = commitRename;
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button'; cancelBtn.className = 'sm'; cancelBtn.textContent = '✕'; cancelBtn.title = 'キャンセル';
+        cancelBtn.onclick = cancelRename;
+        renRow.appendChild(renIn);
+        renRow.appendChild(okBtn);
+        renRow.appendChild(cancelBtn);
+        main.appendChild(renRow);
+        requestAnimationFrame(() => { renIn.focus(); renIn.select(); });
+      } else {
+        const title = document.createElement('span');
+        title.className = 'pl-row-title';
+        title.textContent = isActivePl ? `${pb.playing ? '▶' : '⏸'} [${pb.slot}] ${pl.name}` : pl.name;
+        title.title = pl.name;
+        const cnt = document.createElement('span');
+        cnt.className = 'pl-row-cnt';
+        cnt.textContent = `${pl.items.length} · ${pl.timingValue}${pl.timingMode === 'sec' ? 's' : 'b'}`;
+        main.appendChild(title);
+        main.appendChild(cnt);
+      }
       row.appendChild(main);
 
       const btns = document.createElement('div');
@@ -6812,12 +6972,9 @@ YUGEN</textarea>
       renBtn.title = 'リネーム';
       renBtn.onclick = (e) => {
         e.stopPropagation();
-        const nextName = prompt('プレイリスト名を入力:', pl.name);
-        if (nextName !== null && nextName.trim()) {
-          pl.name = nextName.trim();
-          savePlaylistsToStorage();
-          renderPlaylistUI();
-        }
+        setPlaylistDeleteConfirm(null);
+        plRenamingId = plRenamingId === pl.id ? null : pl.id;
+        renderPlaylistList();
       };
 
       const dupBtn = document.createElement('button');
@@ -6840,15 +6997,24 @@ YUGEN</textarea>
         renderPlaylistUI();
       };
 
+      const isConfirmingDel = plDeleteConfirmId === pl.id;
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
-      delBtn.className = 'sm';
-      delBtn.textContent = '×';
-      delBtn.title = '削除';
+      delBtn.className = isConfirmingDel ? 'sm pl-del-confirm' : 'sm';
+      delBtn.textContent = isConfirmingDel ? '削除?' : '×';
+      delBtn.title = isConfirmingDel ? 'もう一度押すと削除します' : '削除';
       delBtn.onclick = (e) => {
         e.stopPropagation();
+        if (plDeleteConfirmId !== pl.id) {
+          plRenamingId = null;
+          setPlaylistDeleteConfirm(pl.id);
+          renderPlaylistList();
+          return;
+        }
+        setPlaylistDeleteConfirm(null);
         const idx = data.playlists.findIndex((p) => p.id === pl.id);
         if (idx < 0) return;
+        const removedName = pl.name;
         data.playlists.splice(idx, 1);
         if (pb.playlistId === pl.id) {
           pb.playlistId = null;
@@ -6860,6 +7026,7 @@ YUGEN</textarea>
         }
         savePlaylistsToStorage();
         renderPlaylistUI();
+        showSetToast(`プレイリスト「${removedName}」を削除しました`);
       };
 
       crudBtns.appendChild(renBtn);
@@ -7164,14 +7331,42 @@ YUGEN</textarea>
 
   (function bindPlaylistControls() {
     const btnNew = document.getElementById('btnNewPlaylist');
-    if (btnNew) {
+    const newForm = document.getElementById('playlistNewForm');
+    const newIn = document.getElementById('playlistNewInput');
+    const btnNewConfirm = document.getElementById('btnPlaylistNewConfirm');
+    const btnNewCancel = document.getElementById('btnPlaylistNewCancel');
+    const closeNewForm = () => {
+      if (newForm) newForm.classList.add('is-hidden');
+    };
+    const submitNewForm = () => {
+      if (!newIn) return;
+      const data = ensurePlaylistsInitialized();
+      const raw = newIn.value.trim();
+      const name = raw || `Playlist ${data.playlists.length + 1}`;
+      closeNewForm();
+      createPlaylist(name);
+      showSetToast(`プレイリスト「${name}」を作成しました`);
+    };
+    if (btnNew && newForm && newIn) {
       btnNew.onclick = () => {
+        const isOpen = !newForm.classList.contains('is-hidden');
+        if (isOpen) {
+          closeNewForm();
+          return;
+        }
         const data = ensurePlaylistsInitialized();
-        const name = prompt('新規プレイリスト名:', `Playlist ${data.playlists.length + 1}`);
-        if (name === null) return;
-        createPlaylist(name);
+        newIn.value = `Playlist ${data.playlists.length + 1}`;
+        newForm.classList.remove('is-hidden');
+        newIn.focus();
+        newIn.select();
       };
+      newIn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); submitNewForm(); }
+        else if (e.key === 'Escape') { e.preventDefault(); closeNewForm(); }
+      });
     }
+    if (btnNewConfirm) btnNewConfirm.onclick = submitNewForm;
+    if (btnNewCancel) btnNewCancel.onclick = closeNewForm;
     const modeSel = document.getElementById('plDefaultModeSel');
     const presetSel = document.getElementById('plDefaultPresetSel');
     const customIn = document.getElementById('plDefaultCustomInput');
@@ -10853,13 +11048,39 @@ YUGEN</textarea>
       list.appendChild(el);
     }
   }
-  document.getElementById('btnSaveUserPreset').onclick = () => {
-    const name = prompt('複合プリセット名:', `${engine.slots.A.id || 'Empty'} + ${engine.slots.B.id || 'Text'}`);
-    if (!name) return;
-    userPresets.unshift({ name, desc: `Blend ${engine.state.blendMode}`, snapshot: engine.exportStateSnapshot() });
-    localStorage.setItem('kiwami_vj_deck_presets', JSON.stringify(userPresets.slice(0, 30)));
-    renderPresets();
-  };
+  (function bindUserPresetInlineSave() {
+    const btnSave = document.getElementById('btnSaveUserPreset');
+    const form = document.getElementById('presetSaveInline');
+    const input = document.getElementById('presetSaveNameInput');
+    const btnOk = document.getElementById('btnPresetSaveConfirm');
+    const btnCancel = document.getElementById('btnPresetSaveCancel');
+    const closeForm = () => { if (form) form.classList.add('is-hidden'); };
+    const commitSave = () => {
+      const name = (input ? input.value : '').trim();
+      if (!name) return;
+      userPresets.unshift({ name, desc: `Blend ${engine.state.blendMode}`, snapshot: engine.exportStateSnapshot() });
+      localStorage.setItem('kiwami_vj_deck_presets', JSON.stringify(userPresets.slice(0, 30)));
+      renderPresets();
+      closeForm();
+      showSetToast(`複合プリセット「${name}」を保存しました`);
+    };
+    if (btnSave && form && input) {
+      btnSave.onclick = () => {
+        const isOpen = !form.classList.contains('is-hidden');
+        if (isOpen) { closeForm(); return; }
+        input.value = `${engine.slots.A.id || 'Empty'} + ${engine.slots.B.id || 'Text'}`;
+        form.classList.remove('is-hidden');
+        input.focus();
+        input.select();
+      };
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); commitSave(); }
+        else if (e.key === 'Escape') { e.preventDefault(); closeForm(); }
+      });
+    }
+    if (btnOk) btnOk.onclick = commitSave;
+    if (btnCancel) btnCancel.onclick = closeForm;
+  })();
   document.getElementById('btnLocalGen').onclick = async () => {
     const cats = document.getElementById('genCatSel').value;
     const log = document.getElementById('genLog');
@@ -10983,12 +11204,32 @@ YUGEN</textarea>
     window.open('output.html?clean=1' + (engine.state.transparent ? '&transparent=1' : ''), 'VJShaderOutput', 'width=1280,height=720');
     setTimeout(broadcastFullSnapshot, 600);
   };
+  const spoutCmdInline = document.getElementById('spoutCmdInline');
+  const spoutCmdInlineInput = document.getElementById('spoutCmdInlineInput');
+  const btnSpoutCmdInlineCopy = document.getElementById('btnSpoutCmdInlineCopy');
+  const btnSpoutCmdInlineClose = document.getElementById('btnSpoutCmdInlineClose');
+  if (btnSpoutCmdInlineCopy && spoutCmdInlineInput) {
+    btnSpoutCmdInlineCopy.onclick = () => {
+      navigator.clipboard?.writeText(spoutCmdInlineInput.value).catch(() => {});
+      showSetToast('Spout起動コマンドをコピーしました');
+    };
+  }
+  if (btnSpoutCmdInlineClose && spoutCmdInline) {
+    btnSpoutCmdInlineClose.onclick = () => spoutCmdInline.classList.add('is-hidden');
+  }
   document.getElementById('btnSpout').onclick = async () => {
     try {
       const resp = await fetch('/api/launch-spout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ transparent: engine.state.transparent }) });
       const d = await resp.json();
-      alert(d.ok ? `Spout Web Deck 起動完了 (${d.sender})\nResolume Arena -> Spout Servers から選択してください` : `エラー: ${d.error}`);
-    } catch (e) { prompt('Spoutコマンド:', spoutCmd); }
+      showSetToast(d.ok ? `Spout Web Deck 起動完了 (${d.sender}) — Resolume Arena -> Spout Servers から選択` : `Spout起動エラー: ${d.error}`);
+    } catch (e) {
+      navigator.clipboard?.writeText(spoutCmd).catch(() => {});
+      if (spoutCmdInline && spoutCmdInlineInput) {
+        spoutCmdInlineInput.value = spoutCmd;
+        spoutCmdInline.classList.remove('is-hidden');
+      }
+      showSetToast('ローカルブリッジ未接続: Spoutコマンドをコピーしました（SYNCタブに表示）');
+    }
   };
 
   // ---------------- Video Export (MediaRecorder & Offline WebCodecs) ----------------
@@ -11641,7 +11882,7 @@ YUGEN</textarea>
   } = {}) {
     if (exportActive) return;
     if (!window.VJVideoExporter || !window.VJVideoExporter.isWebCodecsSupported()) {
-      alert('WebCodecs / Muxer 非対応環境のため 60fps または PNG 連番 ZIP 出力を使用してください。');
+      showSetToast('WebCodecs / Muxer 非対応環境のため 60fps または PNG 連番 ZIP 出力を使用してください。');
       return;
     }
 
@@ -11714,7 +11955,7 @@ YUGEN</textarea>
       }
     } catch (err) {
       console.error('Offline video export failed:', err);
-      alert(`動画書き出しに失敗しました: ${err.message || err}`);
+      showSetToast(`動画書き出しに失敗しました: ${err.message || err}`);
     } finally {
       try {
         await restoreLiveStateAfterExport(saved);
@@ -11807,7 +12048,7 @@ YUGEN</textarea>
       document.getElementById('btnPulseSim').setAttribute('aria-pressed', 'false');
       document.getElementById(useDisplay ? 'btnSysAudio' : 'btnMicAudio').classList.add('active');
       document.getElementById(useDisplay ? 'btnSysAudio' : 'btnMicAudio').setAttribute('aria-pressed', 'true');
-    } catch (e) { alert('Audio error: ' + e.message); }
+    } catch (e) { showSetToast('Audio error: ' + e.message); }
   }
   document.getElementById('btnMicAudio').onclick = () => startLiveAudio(false);
   document.getElementById('btnSysAudio').onclick = () => startLiveAudio(true);
@@ -11819,6 +12060,246 @@ YUGEN</textarea>
     e.currentTarget.setAttribute('aria-pressed', String(audioMode === 'sim'));
   };
   updateVizAudioSourceBadge();
+
+  const STORAGE_TEXT_AUTO = 'kiwami_vj_deck_text_auto_v1';
+  const STORAGE_LOGO_AUTO = 'kiwami_vj_deck_logo_auto_v1';
+  const VALID_AUTO_MODES = ['hold', 'seq', 'rnd'];
+  const VALID_AUTO_BEATS = [4, 8, 16, 32, 64];
+  const VALID_TEXT_TARGETS = ['style', 'tag', 'both'];
+
+  function loadLayerAutoState(storageKey, defaults, hasTarget = false) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(storageKey) || 'null');
+      if (!raw || typeof raw !== 'object') return { ...defaults };
+      const mode = VALID_AUTO_MODES.includes(raw.mode) ? raw.mode : defaults.mode;
+      const beats = VALID_AUTO_BEATS.includes(Number(raw.beats)) ? Number(raw.beats) : defaults.beats;
+      const out = { mode, beats };
+      if (hasTarget) {
+        out.target = VALID_TEXT_TARGETS.includes(raw.target) ? raw.target : defaults.target;
+      }
+      return out;
+    } catch (e) {
+      return { ...defaults };
+    }
+  }
+
+  function saveLayerAutoState(storageKey, state) {
+    try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch (e) {}
+  }
+
+  const textAutoState = loadLayerAutoState(STORAGE_TEXT_AUTO, { mode: 'hold', beats: 16, target: 'both' }, true);
+  const logoAutoState = loadLayerAutoState(STORAGE_LOGO_AUTO, { mode: 'hold', beats: 16 }, false);
+  let textAutoLastBeat = -1;
+  let logoAutoLastBeat = -1;
+  let textAutoBadgeLast = '';
+  let logoAutoBadgeLast = '';
+
+  function syncTextAutoUI() {
+    const bar = document.getElementById('textAutoBar');
+    if (bar) {
+      bar.querySelectorAll('.layer-auto-seg button[data-mode]').forEach((b) => {
+        const active = b.dataset.mode === textAutoState.mode;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+    }
+    const beatsSel = document.getElementById('textAutoBeatsSel');
+    if (beatsSel) beatsSel.value = String(textAutoState.beats);
+    const targetSel = document.getElementById('textAutoTargetSel');
+    if (targetSel) targetSel.value = textAutoState.target;
+    const badge = document.getElementById('textAutoBadge');
+    if (badge) {
+      const txt = textAutoState.mode === 'hold' ? 'HOLD' : `${textAutoState.beats}b`;
+      badge.textContent = txt;
+      badge.classList.toggle('is-live', textAutoState.mode !== 'hold');
+      textAutoBadgeLast = txt;
+    }
+  }
+
+  function syncLogoAutoUI() {
+    const bar = document.getElementById('logoAutoBar');
+    if (bar) {
+      bar.querySelectorAll('.layer-auto-seg button[data-mode]').forEach((b) => {
+        const active = b.dataset.mode === logoAutoState.mode;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+    }
+    const beatsSel = document.getElementById('logoAutoBeatsSel');
+    if (beatsSel) beatsSel.value = String(logoAutoState.beats);
+    const badge = document.getElementById('logoAutoBadge');
+    if (badge) {
+      const txt = logoAutoState.mode === 'hold' ? 'HOLD' : `${logoAutoState.beats}b`;
+      badge.textContent = txt;
+      badge.classList.toggle('is-live', logoAutoState.mode !== 'hold');
+      logoAutoBadgeLast = txt;
+    }
+  }
+
+  function pickNextAutoIndex(len, curIdx, mode) {
+    if (len <= 0) return -1;
+    if (len === 1) return 0;
+    if (mode === 'rnd') {
+      let next = Math.floor(Math.random() * len);
+      if (next === curIdx) next = (curIdx + 1 + Math.floor(Math.random() * (len - 1))) % len;
+      return next;
+    }
+    return curIdx >= 0 ? (curIdx + 1) % len : 0;
+  }
+
+  function advanceTextAutoStep() {
+    const mode = textAutoState.mode;
+    if (mode === 'hold') return;
+    const target = textAutoState.target;
+    let changed = false;
+
+    if ((target === 'tag' || target === 'both') && Array.isArray(textPresets) && textPresets.length > 0) {
+      const curTagIdx = textPresets.findIndex((ph) => ph.text === engine.state.text.text);
+      const nextTagIdx = pickNextAutoIndex(textPresets.length, curTagIdx, mode);
+      const ph = textPresets[nextTagIdx];
+      if (ph) {
+        engine.state.text.text = ph.text;
+        if (target === 'tag') {
+          if (ph.style !== undefined) {
+            engine.state.text.style = ph.style;
+            const st = TC.STYLES[ph.style];
+            if (st) { engine.state.text.mainColor = st.main; engine.state.text.accentColor = st.accent; }
+          }
+          if (ph.motion !== undefined) engine.state.text.motion = ph.motion;
+          if (ph.vertical !== undefined) engine.state.text.vertical = ph.vertical;
+        }
+        changed = true;
+      }
+    }
+
+    if ((target === 'style' || target === 'both') && Array.isArray(TC.STYLES) && TC.STYLES.length > 0) {
+      const grp = document.getElementById('styleGroupSel')?.value || 'ALL';
+      const pool = grp !== 'ALL' ? TC.STYLES.filter((s) => s.group === grp) : TC.STYLES;
+      const styles = pool.length ? pool : TC.STYLES;
+      const curStyleIdx = styles.findIndex((s) => s.id === engine.state.text.style);
+      const nextStyleIdx = pickNextAutoIndex(styles.length, curStyleIdx, mode);
+      const st = styles[nextStyleIdx];
+      if (st) {
+        engine.state.text.style = st.id;
+        engine.state.text.mainColor = st.main;
+        engine.state.text.accentColor = st.accent;
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      syncTextUIFromState();
+      broadcastFullSnapshot();
+    }
+  }
+
+  function advanceLogoAutoStep() {
+    const mode = logoAutoState.mode;
+    if (mode === 'hold') return;
+    const allItems = [...BUILTIN_LOGOS, ...userLogos];
+    if (allItems.length <= 1) return;
+    const curIdx = allItems.findIndex((it) => it.id === activeLogoId);
+    const nextIdx = pickNextAutoIndex(allItems.length, curIdx, mode);
+    const nextItem = allItems[nextIdx];
+    if (nextItem) {
+      activateLogoItem(nextItem, { enable: Boolean(engine.state.logo.enabled) });
+    }
+  }
+
+  function tickTextLogoAutoPlay(beatIdx) {
+    if (textAutoState.mode !== 'hold') {
+      const rem = textAutoState.beats - (beatIdx % textAutoState.beats);
+      const badgeTxt = `${rem}b`;
+      if (badgeTxt !== textAutoBadgeLast) {
+        textAutoBadgeLast = badgeTxt;
+        const badge = document.getElementById('textAutoBadge');
+        if (badge) badge.textContent = badgeTxt;
+      }
+      if (beatIdx % textAutoState.beats === 0 && beatIdx !== textAutoLastBeat) {
+        textAutoLastBeat = beatIdx;
+        advanceTextAutoStep();
+      }
+    }
+    if (logoAutoState.mode !== 'hold') {
+      const rem = logoAutoState.beats - (beatIdx % logoAutoState.beats);
+      const badgeTxt = `${rem}b`;
+      if (badgeTxt !== logoAutoBadgeLast) {
+        logoAutoBadgeLast = badgeTxt;
+        const badge = document.getElementById('logoAutoBadge');
+        if (badge) badge.textContent = badgeTxt;
+      }
+      if (beatIdx % logoAutoState.beats === 0 && beatIdx !== logoAutoLastBeat) {
+        logoAutoLastBeat = beatIdx;
+        advanceLogoAutoStep();
+      }
+    }
+  }
+
+  (function bindTextLogoAutoControls() {
+    const textBar = document.getElementById('textAutoBar');
+    if (textBar) {
+      textBar.querySelectorAll('.layer-auto-seg button[data-mode]').forEach((btn) => {
+        btn.onclick = () => {
+          const nextMode = btn.dataset.mode;
+          if (!VALID_AUTO_MODES.includes(nextMode)) return;
+          textAutoState.mode = nextMode;
+          saveLayerAutoState(STORAGE_TEXT_AUTO, textAutoState);
+          if (nextMode !== 'hold' && !engine.state.text.enabled) {
+            engine.state.text.enabled = true;
+            syncTextUIFromState();
+            broadcastFullSnapshot();
+          }
+          syncTextAutoUI();
+        };
+      });
+    }
+    const textBeatsSel = document.getElementById('textAutoBeatsSel');
+    if (textBeatsSel) {
+      textBeatsSel.onchange = () => {
+        textAutoState.beats = VALID_AUTO_BEATS.includes(Number(textBeatsSel.value)) ? Number(textBeatsSel.value) : 16;
+        saveLayerAutoState(STORAGE_TEXT_AUTO, textAutoState);
+        syncTextAutoUI();
+      };
+    }
+    const textTargetSel = document.getElementById('textAutoTargetSel');
+    if (textTargetSel) {
+      textTargetSel.onchange = () => {
+        textAutoState.target = VALID_TEXT_TARGETS.includes(textTargetSel.value) ? textTargetSel.value : 'both';
+        saveLayerAutoState(STORAGE_TEXT_AUTO, textAutoState);
+        syncTextAutoUI();
+      };
+    }
+
+    const logoBar = document.getElementById('logoAutoBar');
+    if (logoBar) {
+      logoBar.querySelectorAll('.layer-auto-seg button[data-mode]').forEach((btn) => {
+        btn.onclick = () => {
+          const nextMode = btn.dataset.mode;
+          if (!VALID_AUTO_MODES.includes(nextMode)) return;
+          logoAutoState.mode = nextMode;
+          saveLayerAutoState(STORAGE_LOGO_AUTO, logoAutoState);
+          if (nextMode !== 'hold' && !engine.state.logo.enabled) {
+            engine.state.logo.enabled = true;
+            const chk = document.getElementById('logoEnabled');
+            if (chk) chk.checked = true;
+            broadcastFullSnapshot();
+          }
+          syncLogoAutoUI();
+        };
+      });
+    }
+    const logoBeatsSel = document.getElementById('logoAutoBeatsSel');
+    if (logoBeatsSel) {
+      logoBeatsSel.onchange = () => {
+        logoAutoState.beats = VALID_AUTO_BEATS.includes(Number(logoBeatsSel.value)) ? Number(logoBeatsSel.value) : 16;
+        saveLayerAutoState(STORAGE_LOGO_AUTO, logoAutoState);
+        syncLogoAutoUI();
+      };
+    }
+
+    syncTextAutoUI();
+    syncLogoAutoUI();
+  })();
 
   let autoVj = false, lastBeatIdx = -1;
   document.getElementById('btnAutoVj').onclick = (e) => { autoVj = !autoVj; e.currentTarget.textContent = autoVj ? '⏸ Auto ON' : '▶ Auto OFF'; e.currentTarget.classList.toggle('ok', autoVj); e.currentTarget.setAttribute('aria-pressed', String(autoVj)); };
@@ -11958,6 +12439,7 @@ YUGEN</textarea>
         if (autoCountdownCached) autoCountdownCached.textContent = `Next ${Math.ceil((bps - (beatIdx % bps)) / 4)}b`;
         if (beatIdx % bps === 0) randomizeCombo();
       }
+      tickTextLogoAutoPlay(beatIdx);
     }
 
     if (typeof tickPlaylistPlayback === 'function') {
