@@ -768,11 +768,17 @@
   .sh-thumb-box.is-error {
     background: repeating-linear-gradient(135deg, #0f172a 0 6px, #162033 6px 12px);
     border-color: rgba(148, 163, 184, 0.25);
+    cursor: pointer;
   }
   .sh-thumb-box.is-error::after {
-    content: 'GLSL'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-    font-size: 9px; font-weight: 700; letter-spacing: 0.06em; color: rgba(148, 163, 184, 0.65);
+    content: '↻ GLSL'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 9px; font-weight: 700; letter-spacing: 0.04em; color: rgba(148, 163, 184, 0.78);
     pointer-events: none;
+  }
+  #btnThumbPriority.active {
+    background: rgba(245, 158, 11, 0.18);
+    border-color: rgba(245, 158, 11, 0.65);
+    color: #fde68a;
   }
   @keyframes thumbShimmer {
     0% { background-position: 200% 0; }
@@ -1262,10 +1268,37 @@
   }
   .pv-fx-drawer[hidden] { display: none; }
   .pv-fx-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
+  .pv-fx-grid.is-knob-mode {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px 4px;
+  }
   .pv-fx-row { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--muted); }
   .pv-fx-row span:first-child { width: 52px; flex-shrink: 0; }
   .pv-fx-row input[type="range"] { flex: 1; min-width: 0; }
   .pv-fx-val { width: 32px; text-align: right; font-variant-numeric: tabular-nums; color: #e2e8f0; }
+  .pv-knob-cell {
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+    padding: 3px 2px; border-radius: 5px;
+    background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.16);
+    user-select: none; touch-action: none; cursor: ns-resize;
+    transition: border-color 120ms ease, background-color 120ms ease;
+  }
+  .pv-knob-cell:hover { border-color: rgba(34, 211, 238, 0.45); }
+  .pv-knob-cell.is-dragging { border-color: var(--amber); background: rgba(245, 158, 11, 0.12); }
+  .pv-knob-cell.is-active { border-color: rgba(245, 158, 11, 0.5); }
+  .pv-knob-lbl {
+    font-size: 9px; font-weight: 700; color: var(--muted); line-height: 1.1;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+  }
+  .pv-knob-svg { width: 32px; height: 32px; display: block; overflow: visible; }
+  .pv-knob-track { fill: none; stroke: rgba(148, 163, 184, 0.22); stroke-width: 3.5; stroke-linecap: round; }
+  .pv-knob-arc { fill: none; stroke: var(--cyan); stroke-width: 3.5; stroke-linecap: round; }
+  .pv-knob-cell.is-active .pv-knob-arc { stroke: var(--amber); }
+  .pv-knob-dot { fill: #e2e8f0; }
+  .pv-knob-val {
+    font-size: 9px; font-weight: 700; font-variant-numeric: tabular-nums;
+    color: #e2e8f0; line-height: 1.1;
+  }
   .stage-wrap.is-pv-swapped #stagePvCanvas { display: block; }
   .stage-overlay { position: absolute; top: 7px; left: 7px; right: 7px; display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; pointer-events: none; z-index: 10; }
   .stage-overlay-left { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
@@ -3733,6 +3766,7 @@
         <div class="row" style="justify-content:space-between; font-size:10px; color:var(--muted);">
           <span id="filterCount">0 items</span>
           <div class="row">
+            <button id="btnThumbPriority" type="button" class="sm" aria-pressed="false" title="サムネイル優先モード（準備・仕込み向け：PV更新を抑えて表示中ページのサムネ読込を高速化）">⚡ サムネ優先</button>
             <button id="btnShaderMultiSelect" type="button" class="sm" aria-pressed="false" title="複数選択モード（Playlist・★一括登録）">☑ 複数選択</button>
             <button id="btnRandA" class="sm cyan">🎲 A</button>
             <button id="btnRandB" class="sm mag">🎲 B</button>
@@ -3973,9 +4007,13 @@
           <button type="button" class="sm pv-act" id="btnPvClear" title="PVをクリア">✕</button>
         </div>
         <div class="pv-fx-drawer" id="pvFxDrawer" hidden>
-          <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;font-weight:700;color:var(--amber);">
-            <span>PV確認FX (本番に影響しません)</span>
-            <button type="button" class="sm" id="btnPvFxReset" style="height:18px;min-height:18px;padding:0 5px;font-size:9.5px;">↺ Reset</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:10px;font-weight:700;color:var(--amber);">
+            <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">PV確認FX (非本番)</span>
+            <div style="display:flex;align-items:center;gap:3px;flex-shrink:0;">
+              <button type="button" class="sm" id="btnPvFxUiMode" style="height:18px;min-height:18px;padding:0 5px;font-size:9.5px;" title="Knob / Slider 表示切替（S/Mは自動Knob）">◎</button>
+              <button type="button" class="sm" id="btnPvFxPopout" style="height:18px;min-height:18px;padding:0 5px;font-size:9.5px;" title="Remote コントロールを別ウィンドウで開く">↗</button>
+              <button type="button" class="sm" id="btnPvFxReset" style="height:18px;min-height:18px;padding:0 5px;font-size:9.5px;">↺</button>
+            </div>
           </div>
           <div class="pv-fx-grid" id="pvFxControls"></div>
         </div>
@@ -9390,7 +9428,7 @@ YUGEN</textarea>
       decimals: dec,
       defaultVal: LOGO_PARAM_DEFAULTS[key],
       getValue: () => engine.state.logo[key],
-      setValue: (v) => { engine.state.logo[key] = v; },
+      setValue: (v) => { engine.state.logo[key] = v; if (typeof pvSource !== 'undefined' && pvSource && pvSource.kind === 'logo') pvLastDrawTs = 0; },
     });
   });
 
@@ -9430,6 +9468,7 @@ YUGEN</textarea>
     btn.onclick = () => {
       const fit = parseInt(btn.dataset.fit, 10) || 0;
       syncLogoFitUI(fit);
+      if (typeof pvSource !== 'undefined' && pvSource && pvSource.kind === 'logo') pvLastDrawTs = 0;
       try { localStorage.setItem(STORAGE_LOGO_FIT, String(fit)); } catch (_) {}
       broadcastFullSnapshot();
     };
@@ -9485,7 +9524,7 @@ YUGEN</textarea>
       decimals: dec,
       defaultVal: LOGO_KEY_DEFAULTS[key],
       getValue: () => engine.state.logo[key],
-      setValue: (v) => { engine.state.logo[key] = v; saveLogoKeySettings(); },
+      setValue: (v) => { engine.state.logo[key] = v; saveLogoKeySettings(); if (typeof pvSource !== 'undefined' && pvSource && pvSource.kind === 'logo') pvLastDrawTs = 0; },
     });
   });
 
@@ -9509,6 +9548,7 @@ YUGEN</textarea>
     btn.onclick = () => {
       const mode = parseInt(btn.dataset.key, 10) || 0;
       syncLogoKeyUI(mode, engine.state.logo.keyColor);
+      if (typeof pvSource !== 'undefined' && pvSource && pvSource.kind === 'logo') pvLastDrawTs = 0;
       saveLogoKeySettings();
       broadcastFullSnapshot();
     };
@@ -9516,6 +9556,7 @@ YUGEN</textarea>
 
   logoKeyColor.oninput = (e) => {
     engine.state.logo.keyColor = e.target.value;
+    if (typeof pvSource !== 'undefined' && pvSource && pvSource.kind === 'logo') pvLastDrawTs = 0;
     saveLogoKeySettings();
     broadcastFullSnapshot();
   };
@@ -10359,13 +10400,20 @@ YUGEN</textarea>
     }
   }
 
+  const STORAGE_THUMB_PRIORITY = 'kiwami_vj_deck_thumb_priority_v1';
+  let thumbPriorityMode = false;
+  try {
+    thumbPriorityMode = localStorage.getItem(STORAGE_THUMB_PRIORITY) === '1';
+  } catch (_) {}
+
   let thumbGuardUntil = 0;
   function markThumbBusy(ms = 200) {
+    if (thumbPriorityMode) return;
     const until = performance.now() + ms;
     if (until > thumbGuardUntil) thumbGuardUntil = until;
   }
   function isThumbPaused() {
-    if (performance.now() < thumbGuardUntil) return true;
+    if (!thumbPriorityMode && performance.now() < thumbGuardUntil) return true;
     if (typeof FX_KEYS !== 'undefined' && typeof fxState !== 'undefined') {
       for (const fx of FX_KEYS) {
         if (fxState.held[fx] || fxState.keyHeld[fx]) return true;
@@ -10374,6 +10422,9 @@ YUGEN</textarea>
     return false;
   }
   function waitThumbIdle() {
+    if (thumbPriorityMode) {
+      return new Promise((resolve) => setTimeout(resolve, 0));
+    }
     if (!thumbRenderer.isUsingWorker() && typeof requestIdleCallback === 'function') {
       return new Promise((resolve) => requestIdleCallback(() => resolve(), { timeout: 450 }));
     }
@@ -10385,7 +10436,7 @@ YUGEN</textarea>
     genreThumbPumpRunning = true;
     try {
       while (genreBrowserOpen && genreThumbQueue.length) {
-        if (isThumbPaused()) {
+        if (isThumbPaused() || (thumbPriorityMode && catalogThumbQueue.length > 0)) {
           await new Promise((r) => setTimeout(r, 50));
           continue;
         }
@@ -10991,7 +11042,7 @@ YUGEN</textarea>
   let catalogThumbQueue = [];
   const catalogThumbQueuedIds = new Set();
   const catalogThumbCardMap = new Map(); // id -> { item, img }
-  let catalogThumbPumpRunning = false;
+  let catalogThumbActiveWorkers = 0;
   let catalogScrollHooked = false;
 
   function cancelCatalogThumbs() {
@@ -11046,10 +11097,8 @@ YUGEN</textarea>
     }
   }
 
-  async function pumpCatalogThumbQueue() {
-    if (catalogThumbPumpRunning || !showThumbs) return;
-    catalogThumbPumpRunning = true;
-    const myToken = thumbGenToken;
+  async function runCatalogThumbWorker(myToken) {
+    catalogThumbActiveWorkers += 1;
     try {
       while (showThumbs && myToken === thumbGenToken && catalogThumbQueue.length) {
         if (isThumbPaused()) {
@@ -11074,13 +11123,22 @@ YUGEN</textarea>
           if (url) applyThumbUrlToImg(job.img, url);
           else markThumbError(job.img);
         }
-        await waitThumbIdle();
+        if (!thumbPriorityMode) await waitThumbIdle();
       }
     } finally {
-      catalogThumbPumpRunning = false;
+      catalogThumbActiveWorkers = Math.max(0, catalogThumbActiveWorkers - 1);
       if (showThumbs && myToken === thumbGenToken && catalogThumbQueue.length) {
         pumpCatalogThumbQueue();
       }
+    }
+  }
+
+  function pumpCatalogThumbQueue() {
+    if (!showThumbs || !catalogThumbQueue.length) return;
+    const maxWorkers = thumbPriorityMode ? 3 : 1;
+    const myToken = thumbGenToken;
+    while (catalogThumbActiveWorkers < maxWorkers && catalogThumbQueue.length) {
+      runCatalogThumbWorker(myToken);
     }
   }
 
@@ -11477,6 +11535,18 @@ YUGEN</textarea>
       }
       const imgEl = card.querySelector('.sh-thumb');
       if (showThumbs && !it.fx && imgEl) {
+        const boxEl = imgEl.closest('.sh-thumb-box');
+        if (boxEl) {
+          boxEl.onclick = (e) => {
+            if (!boxEl.classList.contains('is-error')) return;
+            e.stopPropagation();
+            thumbRenderer.failed.delete(it.id);
+            thumbRenderer.retries.delete(it.id);
+            boxEl.classList.remove('is-error');
+            boxEl.classList.add('is-loading');
+            enqueueCatalogThumb(it.id, true);
+          };
+        }
         if (cachedUrl) {
           applyThumbUrlToImg(imgEl, cachedUrl);
         } else if (thumbRenderer.failed.has(it.id)) {
@@ -11526,6 +11596,14 @@ YUGEN</textarea>
       frag.appendChild(card);
     }
     list.appendChild(frag);
+    if (showThumbs) {
+      // Queue all uncached items on the current page so none stall off-observer
+      for (const it of slice) {
+        if (!it.fx && !thumbRenderer.cache.has(it.id) && !thumbRenderer.failed.has(it.id)) {
+          enqueueCatalogThumb(it.id, thumbPriorityMode);
+        }
+      }
+    }
   }
 
   function renderCatalogPage(page) {
@@ -11554,6 +11632,35 @@ YUGEN</textarea>
     renderCatalogList();
     if (typeof renderMediaFileList === 'function') renderMediaFileList();
   };
+
+  (() => {
+    const btnThumbPriority = document.getElementById('btnThumbPriority');
+    const syncThumbPriorityUI = () => {
+      if (!btnThumbPriority) return;
+      btnThumbPriority.classList.toggle('active', thumbPriorityMode);
+      btnThumbPriority.setAttribute('aria-pressed', String(thumbPriorityMode));
+    };
+    syncThumbPriorityUI();
+    if (btnThumbPriority) {
+      btnThumbPriority.onclick = () => {
+        thumbPriorityMode = !thumbPriorityMode;
+        try { localStorage.setItem(STORAGE_THUMB_PRIORITY, thumbPriorityMode ? '1' : '0'); } catch (_) {}
+        syncThumbPriorityUI();
+        if (thumbPriorityMode && !showThumbs) {
+          showThumbs = true;
+          const btnThumbsEl = document.getElementById('btnThumbs');
+          if (btnThumbsEl) {
+            btnThumbsEl.classList.add('active');
+            btnThumbsEl.setAttribute('aria-pressed', 'true');
+          }
+          renderCatalogList();
+          if (typeof renderMediaFileList === 'function') renderMediaFileList();
+        } else if (thumbPriorityMode && showThumbs) {
+          pumpCatalogThumbQueue();
+        }
+      };
+    }
+  })();
 
   const deckSnapshotCache = { A: null, B: null, FX: null, OVERLAY: null };
   function captureDeckSnapshot(slotName) {
@@ -16528,6 +16635,9 @@ YUGEN</textarea>
     if (pvTitleBadge) {
       pvTitleBadge.textContent = pvSwapped ? 'LIVE OUTPUT' : (hasSrc ? pvSource.label : 'PV: -');
     }
+    if (typeof window._vjSyncPvFxViewMode === 'function') {
+      window._vjSyncPvFxViewMode();
+    }
   }
 
   function clearPvMonitor() {
@@ -16936,58 +17046,63 @@ YUGEN</textarea>
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (usePvFx && pvGlSrcTex) {
-      if (!pvGlFxProg) {
-        const fsFxSrc = `#version 300 es
-          precision highp float;
-          in vec2 v_uv;
-          out vec4 outColor;
-          uniform sampler2D u_tex;
-          uniform float u_time, u_active, u_scale, u_rotate, u_kaleido, u_polKaleido, u_polSplits, u_videoWall, u_wallFlip, u_glitch, u_glow;
-          uniform vec2 u_pos, u_mirror;
-          ${window.VJShaderEngine.LAYER_FX_GLSL}
-          void main() {
-            outColor = _sampleLayerFx(u_tex, v_uv, u_time, u_active, u_scale, u_rotate, u_pos, u_mirror, u_kaleido, u_polKaleido, u_polSplits, u_videoWall, u_wallFlip, u_glitch, u_glow);
-          }`;
-        const fs = gl.createShader(gl.FRAGMENT_SHADER);
-        gl.shaderSource(fs, fsFxSrc);
-        gl.compileShader(fs);
-        if (gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
-          const p = gl.createProgram();
-          gl.attachShader(p, pvGlVs);
-          gl.attachShader(p, fs);
-          gl.linkProgram(p);
-          if (gl.getProgramParameter(p, gl.LINK_STATUS)) pvGlFxProg = p;
-        }
-        gl.deleteShader(fs);
-      }
-      if (pvGlFxProg) {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        gl.viewport(0, 0, rw, rh);
-        gl.useProgram(pvGlFxProg);
-        const uf = (n) => gl.getUniformLocation(pvGlFxProg, n);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, pvGlSrcTex);
-        gl.uniform1i(uf('u_tex'), 0);
-        gl.uniform1f(uf('u_time'), now * 0.001);
-        gl.uniform1f(uf('u_active'), 1.0);
-        gl.uniform1f(uf('u_scale'), pvLayerFx.scale ?? 1.0);
-        gl.uniform1f(uf('u_rotate'), pvLayerFx.rotate ?? 0.0);
-        gl.uniform2f(uf('u_pos'), pvLayerFx.posX ?? 0.0, pvLayerFx.posY ?? 0.0);
-        gl.uniform2f(uf('u_mirror'), pvLayerFx.mirrorX ? 1.0 : 0.0, pvLayerFx.mirrorY ? 1.0 : 0.0);
-        gl.uniform1f(uf('u_kaleido'), pvLayerFx.kaleido ?? 0);
-        gl.uniform1f(uf('u_polKaleido'), pvLayerFx.polKaleido ?? 0.0);
-        gl.uniform1f(uf('u_polSplits'), pvLayerFx.polSplits ?? 6);
-        gl.uniform1f(uf('u_videoWall'), pvLayerFx.videoWall ?? 1);
-        gl.uniform1f(uf('u_wallFlip'), pvLayerFx.wallFlip ? 1.0 : 0.0);
-        gl.uniform1f(uf('u_glitch'), pvLayerFx.glitch ?? 0.0);
-        gl.uniform1f(uf('u_glow'), pvLayerFx.glow ?? 0.0);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-      }
+      runPvGlLayerFxPass(gl, pvGlSrcTex, rw, rh, now);
     }
     return true;
   }
 
   function drawPvDarkCheckerBg(ctx, w, h) {
+
+  function runPvGlLayerFxPass(gl, srcTex, rw, rh, now) {
+    if (!gl || !srcTex || !window.VJShaderEngine || !window.VJShaderEngine.LAYER_FX_GLSL) return false;
+    if (!pvGlFxProg) {
+      const fsFxSrc = `#version 300 es
+        precision highp float;
+        in vec2 v_uv;
+        out vec4 outColor;
+        uniform sampler2D u_tex;
+        uniform float u_time, u_active, u_scale, u_rotate, u_kaleido, u_polKaleido, u_polSplits, u_videoWall, u_wallFlip, u_glitch, u_glow;
+        uniform vec2 u_pos, u_mirror;
+        ${window.VJShaderEngine.LAYER_FX_GLSL}
+        void main() {
+          outColor = _sampleLayerFx(u_tex, v_uv, u_time, u_active, u_scale, u_rotate, u_pos, u_mirror, u_kaleido, u_polKaleido, u_polSplits, u_videoWall, u_wallFlip, u_glitch, u_glow);
+        }`;
+      const fs = gl.createShader(gl.FRAGMENT_SHADER);
+      gl.shaderSource(fs, fsFxSrc);
+      gl.compileShader(fs);
+      if (gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
+        const p = gl.createProgram();
+        gl.attachShader(p, pvGlVs);
+        gl.attachShader(p, fs);
+        gl.linkProgram(p);
+        if (gl.getProgramParameter(p, gl.LINK_STATUS)) pvGlFxProg = p;
+      }
+      gl.deleteShader(fs);
+    }
+    if (!pvGlFxProg) return false;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, rw, rh);
+    gl.useProgram(pvGlFxProg);
+    const uf = (n) => gl.getUniformLocation(pvGlFxProg, n);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, srcTex);
+    gl.uniform1i(uf('u_tex'), 0);
+    gl.uniform1f(uf('u_time'), now * 0.001);
+    gl.uniform1f(uf('u_active'), 1.0);
+    gl.uniform1f(uf('u_scale'), pvLayerFx.scale ?? 1.0);
+    gl.uniform1f(uf('u_rotate'), pvLayerFx.rotate ?? 0.0);
+    gl.uniform2f(uf('u_pos'), pvLayerFx.posX ?? 0.0, pvLayerFx.posY ?? 0.0);
+    gl.uniform2f(uf('u_mirror'), pvLayerFx.mirrorX ? 1.0 : 0.0, pvLayerFx.mirrorY ? 1.0 : 0.0);
+    gl.uniform1f(uf('u_kaleido'), pvLayerFx.kaleido ?? 0);
+    gl.uniform1f(uf('u_polKaleido'), pvLayerFx.polKaleido ?? 0.0);
+    gl.uniform1f(uf('u_polSplits'), pvLayerFx.polSplits ?? 6);
+    gl.uniform1f(uf('u_videoWall'), pvLayerFx.videoWall ?? 1);
+    gl.uniform1f(uf('u_wallFlip'), pvLayerFx.wallFlip ? 1.0 : 0.0);
+    gl.uniform1f(uf('u_glitch'), pvLayerFx.glitch ?? 0.0);
+    gl.uniform1f(uf('u_glow'), pvLayerFx.glow ?? 0.0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return true;
+  }
     ctx.fillStyle = '#05070c';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#0b101c';
@@ -17067,18 +17182,189 @@ YUGEN</textarea>
     ctx.restore();
   }
 
-  function drawPvLogoPreview(ctx, w, h) {
+  const pvLogoKeyCache = {
+    canvas: null,
+    ctx: null,
+    sig: '',
+    lastTs: 0,
+  };
+  let pvLogoCompositeCanvas = null;
+  let pvLogoCompositeCtx = null;
+  let pvLogoGlTex = null;
+
+  function _smoothstep(edge0, edge1, x) {
+    const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(1e-5, edge1 - edge0)));
+    return t * t * (3 - 2 * t);
+  }
+
+  function getKeyedLogoSource(mediaEl, lg, sw, sh, now) {
+    const mode = (lg.keyMode ?? 0) | 0;
+    if (mode === 0) return mediaEl;
+    const thresh = Number(lg.keyThreshold ?? 0.12);
+    const soft = Math.max(0.01, Number(lg.keySoftness ?? 0.10));
+    const colorHex = String(lg.keyColor || '#00ff00');
+    const srcId = mediaEl.src || '';
+    const sig = `${srcId}|${sw}x${sh}|${mode}|${colorHex}|${thresh.toFixed(3)}|${soft.toFixed(3)}`;
+    if (pvLogoKeyCache.canvas && pvLogoKeyCache.sig === sig) {
+      return pvLogoKeyCache.canvas;
+    }
+    if (pvLogoKeyCache.canvas && (now - pvLogoKeyCache.lastTs) < 50) {
+      return pvLogoKeyCache.canvas;
+    }
+    const maxDim = 320;
+    const downScale = Math.min(1, maxDim / Math.max(sw, sh));
+    const kw = Math.max(1, Math.round(sw * downScale));
+    const kh = Math.max(1, Math.round(sh * downScale));
+    if (!pvLogoKeyCache.canvas) {
+      pvLogoKeyCache.canvas = document.createElement('canvas');
+      pvLogoKeyCache.ctx = pvLogoKeyCache.canvas.getContext('2d', { willReadFrequently: true });
+    }
+    const kc = pvLogoKeyCache.canvas;
+    const kctx = pvLogoKeyCache.ctx;
+    if (!kctx) return mediaEl;
+    if (kc.width !== kw || kc.height !== kh) {
+      kc.width = kw;
+      kc.height = kh;
+    } else {
+      kctx.clearRect(0, 0, kw, kh);
+    }
+    kctx.drawImage(mediaEl, 0, 0, kw, kh);
+    const imgData = kctx.getImageData(0, 0, kw, kh);
+    const d = imgData.data;
+    const kr = parseInt(colorHex.slice(1, 3), 16) / 255 || 0;
+    const kg = parseInt(colorHex.slice(3, 5), 16) / 255 || 0;
+    const kb = parseInt(colorHex.slice(5, 7), 16) / 255 || 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3];
+      if (a === 0) continue;
+      let r = d[i] / 255;
+      let g = d[i + 1] / 255;
+      let b = d[i + 2] / 255;
+      let mask = 1;
+      if (mode === 1) {
+        const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+        mask = _smoothstep(thresh, thresh + soft, luma);
+      } else if (mode === 2) {
+        const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+        mask = 1 - _smoothstep(1 - thresh - soft, 1 - thresh, luma);
+      } else if (mode === 3) {
+        const greenExcess = g - Math.max(r, b);
+        mask = 1 - _smoothstep(thresh * 0.6, thresh * 0.6 + soft, greenExcess);
+        if (greenExcess > 0) {
+          const spill = Math.min(0.85, greenExcess * 1.5);
+          g = g * (1 - spill) + Math.max(r, b) * spill;
+          d[i + 1] = Math.round(g * 255);
+        }
+      } else if (mode === 4) {
+        const dr = r - kr, dg = g - kg, db = b - kb;
+        const dist = Math.sqrt(dr * dr + dg * dg + db * db);
+        mask = _smoothstep(thresh, thresh + soft, dist);
+      }
+      d[i + 3] = Math.round(a * mask);
+    }
+    kctx.putImageData(imgData, 0, 0);
+    pvLogoKeyCache.sig = sig;
+    pvLogoKeyCache.lastTs = now;
+    return kc;
+  }
+
+  function drawPvLogoPreview(ctx, w, h, now = performance.now()) {
     drawPvDarkCheckerBg(ctx, w, h);
     if (!pvMediaEl || !pvMediaEl.complete) return;
     const sw = pvMediaEl.naturalWidth || pvMediaEl.width || 0;
     const sh = pvMediaEl.naturalHeight || pvMediaEl.height || 0;
-    if (sw > 0 && sh > 0) {
-      const pad = 0.84;
-      const scale = Math.min((w * pad) / sw, (h * pad) / sh);
-      const dw = sw * scale;
-      const dh = sh * scale;
-      ctx.drawImage(pvMediaEl, (w - dw) * 0.5, (h - dh) * 0.5, dw, dh);
+    if (sw <= 0 || sh <= 0) return;
+
+    const lg = (engine && engine.state && engine.state.logo) ? engine.state.logo : {};
+    const fit = (lg.fit ?? 0) | 0;
+    const asp = w / Math.max(1, h);
+    const logoAsp = sw / Math.max(1, sh);
+    let boxH = 1.0;
+    if (fit === 0) boxH = Math.min(1.0, asp / logoAsp);
+    else if (fit === 1) boxH = Math.max(1.0, asp / logoAsp);
+    else if (fit === 2) boxH = asp / logoAsp;
+    else if (fit === 3) boxH = 1.0;
+    else boxH = sh / Math.max(1, (canvas && canvas.height) ? canvas.height : 720);
+
+    const sc = Math.max(0.05, Number(lg.scale ?? 1.0));
+    const dw = h * boxH * logoAsp * sc;
+    const dh = h * boxH * sc;
+    const cx = w * (0.5 + (Number(lg.x) || 0) * 0.45);
+    const cy = h * (0.5 - (Number(lg.y) || 0) * 0.45);
+    const alpha = Math.max(0, Math.min(1, Number(lg.opacity ?? 0.95)));
+    const glowBoost = Math.max(0, Number(lg.glow ?? 0));
+    const fxGlow = Math.max(0, Number(pvLayerFx.glow ?? 0));
+    const totalGlow = glowBoost + fxGlow;
+
+    const logoSrc = getKeyedLogoSource(pvMediaEl, lg, sw, sh, now);
+    const hasHeavyPvFx =
+      (pvLayerFx.kaleido || 0) > 0.5 ||
+      (pvLayerFx.polKaleido || 0) > 0.01 ||
+      (pvLayerFx.videoWall || 1) > 1 ||
+      (pvLayerFx.glitch || 0) > 0.01;
+
+    const drawLogo2d = (targetCtx, tw, th, applySimplePvFx) => {
+      targetCtx.save();
+      targetCtx.globalAlpha = alpha;
+      const sx = tw / w;
+      const sy = th / h;
+      targetCtx.translate(cx * sx, cy * sy);
+      if (applySimplePvFx) {
+        const rotRad = ((Number(pvLayerFx.rotate) || 0) * Math.PI) / 180;
+        const psc = Math.max(0.05, Number(pvLayerFx.scale ?? 1.0));
+        if (rotRad !== 0) targetCtx.rotate(rotRad);
+        if (psc !== 1) targetCtx.scale(psc, psc);
+      }
+      if (totalGlow > 0.01) {
+        const bri = 1 + totalGlow * 0.65;
+        targetCtx.filter = `brightness(${bri.toFixed(2)}) drop-shadow(0 0 ${Math.round(totalGlow * 10)}px rgba(255,255,255,0.65))`;
+      }
+      targetCtx.drawImage(logoSrc, (-dw * 0.5) * sx, (-dh * 0.5) * sy, dw * sx, dh * sy);
+      targetCtx.restore();
+    };
+
+    if (hasHeavyPvFx && ensurePvGl()) {
+      const rw = Math.max(64, Math.round(w * pvSettings.scale));
+      const rh = Math.max(36, Math.round(h * pvSettings.scale));
+      if (pvGlCanvas.width !== rw || pvGlCanvas.height !== rh) {
+        pvGlCanvas.width = rw;
+        pvGlCanvas.height = rh;
+      }
+      if (!pvLogoCompositeCanvas) {
+        pvLogoCompositeCanvas = document.createElement('canvas');
+        pvLogoCompositeCtx = pvLogoCompositeCanvas.getContext('2d');
+      }
+      if (pvLogoCompositeCanvas.width !== rw || pvLogoCompositeCanvas.height !== rh) {
+        pvLogoCompositeCanvas.width = rw;
+        pvLogoCompositeCanvas.height = rh;
+      }
+      pvLogoCompositeCtx.fillStyle = '#05070c';
+      pvLogoCompositeCtx.fillRect(0, 0, rw, rh);
+      drawLogo2d(pvLogoCompositeCtx, rw, rh, false);
+
+      const gl = pvGl;
+      if (pvGlVao) gl.bindVertexArray(pvGlVao);
+      if (!pvLogoGlTex) {
+        pvLogoGlTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, pvLogoGlTex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      } else {
+        gl.bindTexture(gl.TEXTURE_2D, pvLogoGlTex);
+      }
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pvLogoCompositeCanvas);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      if (runPvGlLayerFxPass(gl, pvLogoGlTex, rw, rh, now)) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(pvGlCanvas, 0, 0, w, h);
+        return;
+      }
     }
+
+    drawLogo2d(ctx, w, h, true);
   }
 
   function drawPvVizPreview(ctx, w, h, src, now) {
@@ -17141,7 +17427,8 @@ YUGEN</textarea>
       return;
     }
 
-    const minMs = 1000 / pvSettings.fps;
+    const thumbBusy = thumbPriorityMode && showThumbs && (catalogThumbQueue.length > 0 || catalogThumbActiveWorkers > 0);
+    const minMs = thumbBusy ? Math.max(250, 1000 / pvSettings.fps) : (1000 / pvSettings.fps);
     if (pvLastDrawTs > 0 && (now - pvLastDrawTs) < minMs) return;
     pvLastDrawTs = now;
 
@@ -17165,7 +17452,7 @@ YUGEN</textarea>
     } else if (pvSource.kind === 'text') {
       drawPvTextPreview(targetCtx, dstW, dstH, pvSource, now);
     } else if (pvSource.kind === 'logo') {
-      drawPvLogoPreview(targetCtx, dstW, dstH);
+      drawPvLogoPreview(targetCtx, dstW, dstH, now);
     } else if (pvSource.kind === 'viz') {
       drawPvVizPreview(targetCtx, dstW, dstH, pvSource, now);
     } else if (pvSource.mode === '2d' && pvMediaEl) {
@@ -17226,10 +17513,33 @@ YUGEN</textarea>
   if (btnPvApplyLive) btnPvApplyLive.onclick = applyPvOverlayToLive;
   if (btnPvClr) btnPvClr.onclick = clearPvMonitor;
   (() => {
+    const STORAGE_PV_FX_UI_MODE = 'kiwami_vj_deck_pv_fx_ui_mode_v1';
     const btnPvFxToggle = document.getElementById('btnPvFxToggle');
     const pvFxDrawer = document.getElementById('pvFxDrawer');
     const pvFxControls = document.getElementById('pvFxControls');
     const btnPvFxReset = document.getElementById('btnPvFxReset');
+    const btnPvFxUiMode = document.getElementById('btnPvFxUiMode');
+    const btnPvFxPopout = document.getElementById('btnPvFxPopout');
+
+    let pvFxUiPref = 'auto'; // 'auto' | 'knob' | 'slider'
+    try {
+      const saved = localStorage.getItem(STORAGE_PV_FX_UI_MODE);
+      if (saved === 'auto' || saved === 'knob' || saved === 'slider') pvFxUiPref = saved;
+    } catch (_) {}
+
+    const shouldUseKnobMode = () => {
+      if (pvFxUiPref === 'knob') return true;
+      if (pvFxUiPref === 'slider') return false;
+      return pvSettings.size === 'S' || pvSettings.size === 'M';
+    };
+
+    const syncPvFxUiModeBtn = () => {
+      if (!btnPvFxUiMode) return;
+      const knobOn = shouldUseKnobMode();
+      btnPvFxUiMode.textContent = knobOn ? '◎' : '☰';
+      btnPvFxUiMode.title = `表示: ${knobOn ? 'スマートノブ' : 'スライダー'} (${pvFxUiPref.toUpperCase()}) — クリックで切替`;
+    };
+
     const syncPvFxBtn = () => {
       const isAct = window.VJShaderEngine && window.VJShaderEngine.isLayerFxActive;
       const active = Boolean(isAct && isAct(pvLayerFx));
@@ -17240,9 +17550,139 @@ YUGEN</textarea>
       }
       if (pvFxDrawer) pvFxDrawer.hidden = !pvFxOpen;
     };
+
+    const formatFxVal = (val, step) => {
+      const dec = step < 0.1 ? 2 : (step < 1 ? 1 : 0);
+      return Number(val).toFixed(dec);
+    };
+
+    const createSmartKnobCell = (label, key, min, max, step, defVal) => {
+      const cell = document.createElement('div');
+      cell.className = 'pv-knob-cell';
+      cell.title = `${label}: 上下ドラッグ (Shift微調整) / ホイール / ダブルクリックでリセット`;
+      cell.setAttribute('role', 'slider');
+      cell.setAttribute('aria-label', label);
+      cell.setAttribute('aria-valuemin', String(min));
+      cell.setAttribute('aria-valuemax', String(max));
+      cell.tabIndex = 0;
+
+      const lbl = document.createElement('div');
+      lbl.className = 'pv-knob-lbl';
+      lbl.textContent = label;
+
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(svgNS, 'svg');
+      svg.setAttribute('viewBox', '0 0 40 40');
+      svg.classList.add('pv-knob-svg');
+
+      const r = 14;
+      const cx = 20;
+      const cy = 20;
+      const startDeg = 135;
+      const sweepDeg = 270;
+      const polar = (deg) => {
+        const rad = (deg * Math.PI) / 180;
+        return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+      };
+      const arcPath = (d0, d1) => {
+        const [x0, y0] = polar(d0);
+        const [x1, y1] = polar(d1);
+        const large = (d1 - d0) > 180 ? 1 : 0;
+        return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+      };
+
+      const track = document.createElementNS(svgNS, 'path');
+      track.setAttribute('d', arcPath(startDeg, startDeg + sweepDeg));
+      track.classList.add('pv-knob-track');
+
+      const arc = document.createElementNS(svgNS, 'path');
+      arc.classList.add('pv-knob-arc');
+
+      const dot = document.createElementNS(svgNS, 'circle');
+      dot.setAttribute('r', '2.5');
+      dot.classList.add('pv-knob-dot');
+
+      svg.appendChild(track);
+      svg.appendChild(arc);
+      svg.appendChild(dot);
+
+      const valEl = document.createElement('div');
+      valEl.className = 'pv-knob-val';
+
+      cell.appendChild(lbl);
+      cell.appendChild(svg);
+      cell.appendChild(valEl);
+
+      const applyVisual = (v) => {
+        const norm = Math.max(0, Math.min(1, (v - min) / Math.max(1e-6, max - min)));
+        const endDeg = startDeg + Math.max(1, norm * sweepDeg);
+        arc.setAttribute('d', norm <= 0.002 ? '' : arcPath(startDeg, endDeg));
+        const [dx, dy] = polar(startDeg + norm * sweepDeg);
+        dot.setAttribute('cx', dx.toFixed(2));
+        dot.setAttribute('cy', dy.toFixed(2));
+        valEl.textContent = formatFxVal(v, step);
+        cell.classList.toggle('is-active', Math.abs(v - defVal) > 1e-4);
+        cell.setAttribute('aria-valuenow', String(v));
+      };
+
+      const commitValue = (next) => {
+        const snapped = Math.round(next / step) * step;
+        const clamped = Math.max(min, Math.min(max, Number(snapped.toFixed(4))));
+        pvLayerFx[key] = clamped;
+        applyVisual(clamped);
+        pvLastDrawTs = 0;
+        syncPvFxBtn();
+      };
+
+      applyVisual(Number(pvLayerFx[key] ?? defVal));
+
+      let dragging = false;
+      let startY = 0;
+      let startVal = 0;
+      cell.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        dragging = true;
+        startY = e.clientY;
+        startVal = Number(pvLayerFx[key] ?? defVal);
+        cell.classList.add('is-dragging');
+        try { cell.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+      cell.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const dy = startY - e.clientY;
+        const sensitivity = e.shiftKey ? 0.1 : 1.0;
+        const delta = (dy / 110) * (max - min) * sensitivity;
+        commitValue(startVal + delta);
+      });
+      const endDrag = (e) => {
+        if (!dragging) return;
+        dragging = false;
+        cell.classList.remove('is-dragging');
+        try { cell.releasePointerCapture(e.pointerId); } catch (_) {}
+      };
+      cell.addEventListener('pointerup', endDrag);
+      cell.addEventListener('pointercancel', endDrag);
+      cell.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        commitValue(defVal);
+      });
+      cell.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const dir = e.deltaY < 0 ? 1 : -1;
+        const mult = e.shiftKey ? 0.25 : 1;
+        commitValue(Number(pvLayerFx[key] ?? defVal) + dir * step * mult);
+      }, { passive: false });
+
+      return cell;
+    };
+
     const renderPvFxControls = () => {
       if (!pvFxControls) return;
       pvFxControls.innerHTML = '';
+      const useKnob = shouldUseKnobMode();
+      pvFxControls.classList.toggle('is-knob-mode', useKnob);
+      syncPvFxUiModeBtn();
       const specs = [
         ['Scale', 'scale', 0.25, 3.0, 0.05, 1.0],
         ['Rotate', 'rotate', -180, 180, 1, 0],
@@ -17253,6 +17693,10 @@ YUGEN</textarea>
         ['Glow', 'glow', 0, 1, 0.05, 0],
       ];
       specs.forEach(([label, key, min, max, step, defVal]) => {
+        if (useKnob) {
+          pvFxControls.appendChild(createSmartKnobCell(label, key, min, max, step, defVal));
+          return;
+        }
         const row = document.createElement('label');
         row.className = 'pv-fx-row';
         const lbl = document.createElement('span');
@@ -17269,14 +17713,40 @@ YUGEN</textarea>
           pvLastDrawTs = 0;
           syncPvFxBtn();
         };
+        rng.ondblclick = () => {
+          pvLayerFx[key] = defVal;
+          rng.value = String(defVal);
+          valEl.textContent = String(defVal);
+          pvLastDrawTs = 0;
+          syncPvFxBtn();
+        };
         row.appendChild(lbl); row.appendChild(rng); row.appendChild(valEl);
         pvFxControls.appendChild(row);
       });
     };
+
+    window._vjSyncPvFxViewMode = () => {
+      syncPvFxUiModeBtn();
+      if (pvFxOpen) renderPvFxControls();
+    };
+
+    if (btnPvFxUiMode) {
+      btnPvFxUiMode.onclick = () => {
+        const currentlyKnob = shouldUseKnobMode();
+        pvFxUiPref = currentlyKnob ? 'slider' : 'knob';
+        try { localStorage.setItem(STORAGE_PV_FX_UI_MODE, pvFxUiPref); } catch (_) {}
+        renderPvFxControls();
+      };
+    }
+    if (btnPvFxPopout) {
+      btnPvFxPopout.onclick = () => {
+        window.open('remote.html', 'kiwami_vj_remote', 'width=440,height=720,noopener');
+      };
+    }
     if (btnPvFxToggle) {
       btnPvFxToggle.onclick = () => {
         pvFxOpen = !pvFxOpen;
-        if (pvFxOpen && pvFxControls && !pvFxControls.children.length) renderPvFxControls();
+        if (pvFxOpen) renderPvFxControls();
         syncPvFxBtn();
       };
     }
@@ -17289,6 +17759,7 @@ YUGEN</textarea>
         syncPvFxBtn();
       };
     }
+    syncPvFxUiModeBtn();
     syncPvFxBtn();
   })();
   syncPvUI();
@@ -17461,8 +17932,8 @@ YUGEN</textarea>
       au.bass = au.mid = au.high = au.volume = 0;
     }
 
-    // GPU-only scaleX/opacity update (~25fps & delta >= 0.015 guard; skipped completely when OFF)
-    if (audioMeterMode !== 'off' && (now - lastMeterUiTs) >= 40) {
+    // GPU-only scaleX/opacity update (~25fps & delta >= 0.015 guard; skipped completely when OFF or tab hidden)
+    if (!document.hidden && audioMeterMode !== 'off' && (now - lastMeterUiTs) >= 40) {
       lastMeterUiTs = now;
       if (Math.abs(au.bass - lastBassM) >= 0.015) {
         lastBassM = au.bass;
