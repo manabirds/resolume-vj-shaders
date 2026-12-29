@@ -1,75 +1,65 @@
 /*{
+  "DESCRIPTION": "METABALL_001 - Full-bleed liquid neon metaballs v3 with electric contour rims and iridescent fusion glow",
+  "CREDIT": "manabirds / Kiwami VJ-Deck",
   "ISFVSN": "2.0",
-  "DESCRIPTION": "Glossy Liquid Chrome Metaballs Layer 4 Main Visual Loop",
-  "TYPE": "generator",
+  "CATEGORIES": ["METABALL", "L4"],
   "INPUTS": [
-    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.9, "MIN": 0.0, "MAX": 4.0 },
-    { "NAME": "uBlobCount", "TYPE": "float", "DEFAULT": 7.0, "MIN": 3.0, "MAX": 10.0 },
-    { "NAME": "uSmoothness", "TYPE": "float", "DEFAULT": 0.14, "MIN": 0.05, "MAX": 0.35 },
-    { "NAME": "uChromeContrast", "TYPE": "float", "DEFAULT": 1.4, "MIN": 0.5, "MAX": 3.0 },
-    { "NAME": "uHueShift", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 1.10, "MIN": 0.0, "MAX": 3.0 },
+    { "NAME": "uScale", "TYPE": "float", "DEFAULT": 1.25, "MIN": 0.6, "MAX": 2.4 },
+    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.32, "MIN": 0.3, "MAX": 2.2 },
+    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.38, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uColorA", "TYPE": "color", "DEFAULT": [0.04, 0.94, 1.0, 1.0] },
+    { "NAME": "uColorB", "TYPE": "color", "DEFAULT": [0.92, 0.16, 0.88, 1.0] },
+    { "NAME": "uColorGold", "TYPE": "color", "DEFAULT": [1.0, 0.84, 0.32, 1.0] }
   ]
 }*/
-vec3 palette(float t) {
-    vec3 a = vec3(0.5, 0.5, 0.5);
-    vec3 b = vec3(0.5, 0.5, 0.5);
-    vec3 c = vec3(1.0, 1.0, 1.0);
-    vec3 d = vec3(0.1, 0.45, 0.85);
-    return a + b * cos(6.2831853 * (c * t + d));
-}
-
-vec3 hueRotate(vec3 col, float a) {
-    vec3 k = vec3(0.57735);
-    float c = cos(a * 6.2831853);
-    return col * c + cross(k, col) * sin(a * 6.2831853) + k * dot(k, col) * (1.0 - c);
-}
 
 void main() {
-    vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-    float t = mod(TIME * uSpeed, 8.0) * 0.78539816;
-    float bassBoost = pow(clamp(max(uAudioLow, audioBass), 0.0, 1.0), 2.5) * 0.35;
+  vec2 res = max(RENDERSIZE.xy, vec2(1.0));
+  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / min(res.x, res.y);
+  float t = TIME * uSpeed;
+  vec2 p = uv * uScale;
 
-    float phi = 0.0;
-    vec2 grad = vec2(0.0);
-    int count = int(uBlobCount + 0.5);
+  float field = 0.0;
+  vec3 tint = vec3(0.0);
+  float beat = 1.0 + 0.22 * uAudioLow;
 
-    for(int i = 0; i < 10; i++) {
-        if(i >= count) break;
-        float fi = float(i);
-        float phaseShift = fi * 1.6180339;
-        float radOrbit = 0.28 + 0.12 * sin(fi * 2.3 + phaseShift);
-        vec2 center = vec2(cos(t + phaseShift), sin(t * 1.5 + phaseShift * 0.7)) * radOrbit;
-        
-        vec2 d = uv - center;
-        float d2 = dot(d, d) + 0.003;
-        float rBlob = (0.045 + 0.015 * sin(fi * 3.1 + t)) * (1.0 + bassBoost);
-        float r2 = rBlob * rBlob;
-        
-        float contrib = r2 / d2;
-        phi += contrib;
-        grad -= 2.0 * r2 * d / (d2 * d2);
-    }
+  for (int i = 0; i < 8; i++) {
+    float fi = float(i);
+    float ang = fi * 0.785398 + t * (0.42 + 0.08 * mod(fi, 3.0));
+    vec2 center = vec2(
+      sin(ang * 1.15 + fi * 1.7) * (0.62 + 0.18 * sin(t * 0.55 + fi)),
+      cos(ang * 0.92 - fi * 1.1) * (0.44 + 0.14 * cos(t * 0.48 + fi))
+    );
+    float rad = (0.14 + 0.05 * sin(t * 1.3 + fi * 2.1)) * beat;
+    float d2 = dot(p - center, p - center) + 0.012;
+    float contrib = (rad * rad) / d2;
+    field += contrib;
+    vec3 orbCol = mix(uColorA.rgb, uColorB.rgb, 0.5 + 0.5 * sin(fi * 1.15 + t * 0.65));
+    tint += orbCol * contrib;
+  }
 
-    float surface = smoothstep(1.0 - uSmoothness, 1.0 + uSmoothness, phi);
-    vec3 bg = vec3(0.02, 0.02, 0.04) * (1.0 - length(uv));
+  vec3 baseCol = tint / max(field, 0.001);
+  // Crisp neon membrane contour + soft volumetric glow
+  float rim = exp(-abs(field - 1.15) * 10.5);
+  float inner = exp(-abs(field - 2.35) * 7.5) * 0.55;
+  float halo = exp(-abs(field - 1.15) * 2.8) * 0.42;
+  float fill = smoothstep(0.95, 2.1, field) * 0.28;
 
-    vec3 normal = normalize(vec3(grad * 0.08, 0.8));
-    vec3 viewDir = vec3(0.0, 0.0, 1.0);
-    vec3 ref = reflect(-viewDir, normal);
+  // Fine topographic contour bands inside fused liquid
+  float rings = exp(-abs(fract(field * 1.6 - t * 0.4) - 0.5) * 22.0) * smoothstep(0.85, 1.4, field) * 0.45;
 
-    float fresnel = pow(1.0 - max(dot(normal, viewDir), 0.0), 3.0);
-    float spec = pow(max(dot(ref, normalize(vec3(0.5, 0.8, 1.0))), 0.0), 24.0);
-    
-    vec3 chrome = palette(ref.y * 0.5 + ref.x * 0.3 + t * 0.1);
-    chrome = pow(chrome, vec3(uChromeContrast));
-    chrome += spec * vec3(1.2, 1.4, 1.6);
+  vec3 col = baseCol * (rim * 1.45 + inner + halo + fill);
+  col += mix(uColorGold.rgb, vec3(1.0), 0.5) * (rings + pow(rim, 2.0) * 0.7) * (0.8 + 0.5 * uAudioHigh);
 
-    vec3 rimColor = mix(vec3(0.0, 0.9, 1.0), vec3(1.0, 0.1, 0.8), sin(t + uv.x) * 0.5 + 0.5);
-    chrome += rimColor * (fresnel * (1.5 + bassBoost * 2.0));
+  // Subtle full-bleed ambient plasma grid sheen behind blobs
+  float bgWave = 0.08 * (0.5 + 0.5 * sin(p.x * 5.0 + t * 0.8) * cos(p.y * 5.0 - t * 0.6));
+  col += mix(uColorA.rgb, uColorB.rgb, 0.5) * bgWave;
 
-    vec3 col = mix(bg, chrome, surface);
-    col = hueRotate(col, uHueShift);
-
-    gl_FragColor = vec4(col, 1.0);
+  col *= uGlow * (0.94 + 0.32 * uAudioLow);
+  vec3 finalCol = 1.0 - exp(-col * 1.28);
+  float peak = max(finalCol.r, max(finalCol.g, finalCol.b));
+  float alpha = smoothstep(0.02, 0.35, peak);
+  gl_FragColor = vec4(finalCol, alpha);
 }

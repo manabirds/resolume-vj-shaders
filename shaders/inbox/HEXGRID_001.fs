@@ -1,28 +1,56 @@
-/*{ "ISFVSN": "2.0", "TYPE": "SOURCE", "DESCRIPTION": "[Layer3 / Blend: Add or Screen] Glowing hexagonal grid with propagating energy waves.", "INPUTS": [ { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 4.0 }, { "NAME": "uScale", "TYPE": "float", "DEFAULT": 7.0, "MIN": 3.0, "MAX": 18.0 }, { "NAME": "uEdgeWidth", "TYPE": "float", "DEFAULT": 0.04, "MIN": 0.01, "MAX": 0.12 }, { "NAME": "uWaveMode", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.0, "MAX": 1.0 }, { "NAME": "uAudioMid", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }, { "NAME": "uAlphaMode", "TYPE": "bool", "DEFAULT": true } ] }*/
-float shapeAudio(float a) { return pow(clamp(a, 0.0, 1.0), 2.5); }
+/*{
+  "DESCRIPTION": "HEXGRID_001 - Full-bleed cybernetic honeycomb hexgrid v3 with racing DMX wave pulses and glowing beveled rims (no center gap)",
+  "CREDIT": "manabirds / Kiwami VJ-Deck",
+  "ISFVSN": "2.0",
+  "CATEGORIES": ["HEXGRID", "L4"],
+  "INPUTS": [
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 1.15, "MIN": 0.0, "MAX": 3.0 },
+    { "NAME": "uScale", "TYPE": "float", "DEFAULT": 7.2, "MIN": 3.0, "MAX": 14.0 },
+    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.32, "MIN": 0.3, "MAX": 2.2 },
+    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.38, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uColorA", "TYPE": "color", "DEFAULT": [0.05, 0.96, 0.92, 1.0] },
+    { "NAME": "uColorB", "TYPE": "color", "DEFAULT": [0.76, 0.16, 1.0, 1.0] },
+    { "NAME": "uColorGold", "TYPE": "color", "DEFAULT": [1.0, 0.84, 0.32, 1.0] }
+  ]
+}*/
+
+float hexDist(vec2 p) {
+  p = abs(p);
+  float c = dot(p, normalize(vec2(1.0, 1.7320508)));
+  return max(c, p.x);
+}
 
 void main() {
-    vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.xy.x, RENDERSIZE.xy.y);
-    float t = mod(TIME * uSpeed, 8.0) * 0.785398;
-    vec2 tCircle = vec2(cos(t), sin(t));
-    
-    vec2 p = uv * uScale;
-    vec2 q = vec2(p.x * 1.5, p.x * 0.866 + p.y * 1.732);
-    vec2 id = floor(q);
-    
-    float audioBoost = shapeAudio(uAudioMid);
-    float rHex = length(uv);
-    float wave = sin(rHex * 10.0 - t * 4.0 + tCircle.x * 2.0);
-    
-    float hexDist = max(abs(p.x), abs(p.x * 0.5 + p.y * 0.866));
-    float border = smoothstep(uEdgeWidth, uEdgeWidth + 0.02, abs(fract(hexDist) - 0.5));
-    
-    vec3 col = vec3(0.0, 0.9, 1.0) * (1.0 - border) * (1.0 + wave + audioBoost * 2.0);
-    col += vec3(1.0, 0.0, 0.8) * audioBoost * 0.5;
-    
-    float luma = dot(col, vec3(0.299, 0.587, 0.114));
-    col *= smoothstep(0.02, 0.08, luma);
-    
-    float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0) : 1.0;
-    gl_FragColor = vec4(col, alpha);
+  vec2 res = max(RENDERSIZE.xy, vec2(1.0));
+  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / min(res.x, res.y);
+  float t = TIME * uSpeed;
+
+  vec2 p = uv * uScale + vec2(t * 0.25, t * 0.14);
+  vec2 r = vec2(1.0, 1.7320508);
+  vec2 h = r * 0.5;
+  vec2 a = mod(p, r) - h;
+  vec2 b = mod(p - h, r) - h;
+  vec2 gv = (dot(a, a) < dot(b, b)) ? a : b;
+  vec2 id = p - gv;
+
+  float d = 0.5 - hexDist(gv);
+  float rim = exp(-d * 34.0);
+  float halo = exp(-d * 8.2) * 0.42;
+
+  float distC = length(id / uScale);
+  float wave = 0.5 + 0.5 * sin(distC * 9.5 - t * 3.8);
+  float waveDiag = 0.5 + 0.5 * sin((id.x * 0.5 + id.y * 0.35) - t * 2.4);
+  float cellPulse = pow(max(0.0, wave * 0.7 + waveDiag * 0.3), 2.4) * (0.65 + 0.65 * uAudioLow);
+  float cellFill = smoothstep(0.06, 0.22, d) * cellPulse * 0.42;
+
+  vec3 hexCol = mix(uColorA.rgb, uColorB.rgb, smoothstep(0.15, 0.85, waveDiag));
+  vec3 col = hexCol * (rim * (0.55 + 0.95 * cellPulse) + halo + cellFill);
+  col += mix(uColorGold.rgb, vec3(1.0), 0.45) * rim * pow(max(0.0, wave), 6.0) * (0.7 + 0.7 * uAudioHigh);
+
+  col *= uGlow * (0.94 + 0.30 * uAudioLow);
+  vec3 finalCol = 1.0 - exp(-col * 1.28);
+  float peak = max(finalCol.r, max(finalCol.g, finalCol.b));
+  float alpha = smoothstep(0.02, 0.35, peak);
+  gl_FragColor = vec4(finalCol, alpha);
 }

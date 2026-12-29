@@ -1,81 +1,58 @@
 /*{
+  "DESCRIPTION": "Mecha_001 - Full-bleed futuristic mecha HUD panel & circuit blueprint v3 with sweeping telemetry scanlines",
+  "CREDIT": "manabirds / Kiwami VJ-Deck",
   "ISFVSN": "2.0",
-  "DESCRIPTION": "Intricate 2.5D Cyber Machine Core with interlocking gears and pistons",
+  "CATEGORIES": ["Mecha", "L4"],
   "INPUTS": [
-    { "NAME": "speed", "TYPE": "float", "DEFAULT": 0.8, "MIN": 0.0, "MAX": 3.0 },
-    { "NAME": "hueShift", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "gearCount", "TYPE": "float", "DEFAULT": 12.0, "MIN": 6.0, "MAX": 24.0 },
-    { "NAME": "coreRadius", "TYPE": "float", "DEFAULT": 0.35, "MIN": 0.1, "MAX": 0.8 },
-    { "NAME": "pistonPulsation", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "neonGlow", "TYPE": "float", "DEFAULT": 0.8, "MIN": 0.2, "MAX": 1.5 }
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 1.05, "MIN": 0.0, "MAX": 3.0 },
+    { "NAME": "uScale", "TYPE": "float", "DEFAULT": 6.0, "MIN": 3.0, "MAX": 12.0 },
+    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.32, "MIN": 0.3, "MAX": 2.2 },
+    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.38, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uColorA", "TYPE": "color", "DEFAULT": [0.05, 0.94, 1.0, 1.0] },
+    { "NAME": "uColorB", "TYPE": "color", "DEFAULT": [1.0, 0.38, 0.12, 1.0] },
+    { "NAME": "uColorGold", "TYPE": "color", "DEFAULT": [1.0, 0.86, 0.34, 1.0] }
   ]
 }*/
 
-vec3 hsv2rgb(vec3 c) {
-  vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
-  vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
-  return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
-}
-
-float sdGear(vec2 p, float r, float teeth, float t) {
-  float d = length(p) - r;
-  float angle = atan(p.y, p.x) + t;
-  float tooth = sin(angle * teeth) * 0.04;
-  return d - tooth;
+float hash21(vec2 p) {
+  p = fract(p * vec2(127.1, 311.7));
+  p += dot(p, p + 41.2);
+  return fract(p.x * p.y);
 }
 
 void main() {
-  vec2 st = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-  float t = TIME * speed;
-  
-  vec3 finalColor = vec3(0.01, 0.02, 0.04);
-  
-  // Base background grid / circuit lines
-  vec2 gv = fract(st * 10.0) - 0.5;
-  float grid = smoothstep(0.48, 0.5, max(abs(gv.x), abs(gv.y)));
-  finalColor += vec3(0.0, 0.15, 0.25) * grid * 0.3;
-  
-  // Layer 1: Outer Counter-Rotating Gear
-  float gear1 = sdGear(st, 0.65, gearCount, -t * 0.5);
-  float gear1Edge = smoothstep(0.01, 0.0, abs(gear1) - 0.015);
-  vec3 gear1Col = hsv2rgb(vec3(hueShift + 0.55, 0.8, 1.0)) * gear1Edge;
-  
-  // Layer 2: Hydraulic Pistons (Radial)
-  float angle = atan(st.y, st.x);
-  float dist = length(st);
-  float pistonNum = 8.0;
-  float sector = floor((angle / 6.28318 + 0.5) * pistonNum);
-  float pistonAnim = sin(t * 3.0 + sector) * 0.08 * pistonPulsation;
-  float pistonLine = smoothstep(0.02, 0.0, abs(fract((angle / 6.28318 + 0.5) * pistonNum) - 0.5) - 0.05);
-  float pistonLen = smoothstep(0.01, 0.0, abs(dist - (0.45 + pistonAnim)) - 0.08);
-  vec3 pistonCol = vec3(0.7, 0.8, 0.9) * pistonLine * pistonLen;
-  
-  // Layer 3: Inner Fast Interlocking Gear
-  float gear2 = sdGear(st, 0.38, gearCount * 0.75, t * 1.0);
-  float gear2Fill = smoothstep(0.01, 0.0, gear2);
-  float gear2Edge = smoothstep(0.01, 0.0, abs(gear2) - 0.008);
-  vec3 gear2Col = mix(vec3(0.05, 0.07, 0.1), hsv2rgb(vec3(hueShift + 0.9, 0.9, 1.0)), gear2Edge);
-  gear2Col *= (1.0 - gear2Fill);
-  
-  // Layer 4: Glowing Reactor Core Ring
-  float coreD = length(st) - coreRadius;
-  float coreGlow = 0.015 / (abs(coreD) + 0.01) * neonGlow;
-  float corePulse = 0.8 + 0.2 * sin(t * 5.0);
-  vec3 coreCol = hsv2rgb(vec3(hueShift + 0.05, 0.85, 1.0)) * coreGlow * corePulse;
-  
-  // Core Center Specular Sheen
-  float center = smoothstep(0.12, 0.0, length(st));
-  vec3 centerCol = vec3(1.0) * center * (0.5 + 0.5 * sin(t * 2.0));
-  
-  // Composition
-  finalColor += gear1Col;
-  finalColor += pistonCol * 0.8;
-  finalColor = mix(finalColor, gear2Col + gear2Edge * hsv2rgb(vec3(hueShift + 0.9, 0.8, 1.0)), 1.0 - gear2Fill);
-  finalColor += coreCol;
-  finalColor += centerCol;
-  
-  // Anti-whiteout highlight compression
-  finalColor = finalColor / (1.0 + finalColor * 0.2);
-  
-  gl_FragColor = vec4(finalColor, 1.0);
+  vec2 res = max(RENDERSIZE.xy, vec2(1.0));
+  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / min(res.x, res.y);
+  float t = TIME * uSpeed;
+
+  vec2 p = uv * uScale + vec2(t * 0.28, 0.0);
+  vec2 ip = floor(p);
+  vec2 fp = fract(p) - 0.5;
+  float h = hash21(ip);
+
+  // Crisp beveled mecha panel frame
+  vec2 ap = abs(fp);
+  float chamfer = max(max(ap.x, ap.y), (ap.x + ap.y) * 0.72);
+  float frame = exp(-abs(chamfer - 0.44) * 40.0);
+  float halo = exp(-abs(chamfer - 0.44) * 9.0) * 0.38;
+
+  // Inner circuit crosshair & corner brackets
+  float trace = exp(-abs(ap.x - ap.y) * 32.0) * step(0.45, h) * step(chamfer, 0.42);
+  float dotNode = exp(-length(fp) * 14.0) * step(0.55, h);
+
+  // Sweeping vertical telemetry scanner beam across whole 16:9 deck
+  float scanX = sin(t * 0.85) * 1.15;
+  float scanBeam = exp(-abs(uv.x - scanX) * 14.0);
+  float chase = 0.42 + 0.58 * pow(0.5 + 0.5 * sin(ip.x * 0.8 + ip.y * 0.5 - t * 3.2), 3.0);
+
+  vec3 panelCol = mix(uColorA.rgb, uColorB.rgb, step(0.74, h));
+  vec3 col = panelCol * (frame * 1.18 + halo + trace * 0.65) * chase;
+  col += mix(uColorA.rgb, uColorGold.rgb, 0.5) * (scanBeam * 0.62 + dotNode * 1.1) * (0.8 + 0.5 * uAudioHigh);
+
+  col *= uGlow * (0.94 + 0.30 * uAudioLow);
+  vec3 finalCol = 1.0 - exp(-col * 1.28);
+  float peak = max(finalCol.r, max(finalCol.g, finalCol.b));
+  float alpha = smoothstep(0.02, 0.35, peak);
+  gl_FragColor = vec4(finalCol, alpha);
 }

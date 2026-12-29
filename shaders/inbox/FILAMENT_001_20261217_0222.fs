@@ -1,75 +1,51 @@
 /*{
+  "DESCRIPTION": "FILAMENT_001 - Full-bleed glowing plasma filament web v3 with zero floor stepping and silk-thin harmonic arcs",
+  "CREDIT": "manabirds / Kiwami VJ-Deck",
   "ISFVSN": "2.0",
-  "TYPE": "FF_SOURCE",
+  "CATEGORIES": ["FILAMENT", "L4"],
   "INPUTS": [
-    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 4.0 },
-    { "NAME": "uScale", "TYPE": "float", "DEFAULT": 2.5, "MIN": 0.5, "MAX": 8.0 },
-    { "NAME": "uTightness", "TYPE": "float", "DEFAULT": 10.0, "MIN": 3.0, "MAX": 24.0 },
-    { "NAME": "uSymmetry", "TYPE": "float", "DEFAULT": 4.0, "MIN": 1.0, "MAX": 8.0 },
-    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "uAlphaMode", "TYPE": "bool", "DEFAULT": true },
-    { "NAME": "hueShift", "TYPE": "float", "DEFAULT": 0.6, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "glowIntensity", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.2, "MAX": 1.5 }
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 1.15, "MIN": 0.0, "MAX": 3.0 },
+    { "NAME": "uTension", "TYPE": "float", "DEFAULT": 1.25, "MIN": 0.5, "MAX": 2.5 },
+    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.32, "MIN": 0.3, "MAX": 2.2 },
+    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.38, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uColorA", "TYPE": "color", "DEFAULT": [0.05, 0.96, 1.0, 1.0] },
+    { "NAME": "uColorB", "TYPE": "color", "DEFAULT": [0.88, 0.18, 1.0, 1.0] },
+    { "NAME": "uColorSpark", "TYPE": "color", "DEFAULT": [1.0, 0.86, 0.34, 1.0] }
   ]
 }*/
-vec3 hsv2rgb(vec3 c) {
-    vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
-    vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
-    return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
-}
-
-float hash(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
-}
-
-float noise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    float a = hash(i);
-    float b = hash(i + vec2(1.0, 0.0));
-    float c = hash(i + vec2(0.0, 1.0));
-    float d = hash(i + vec2(1.0, 1.0));
-    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
-
-float fbm(vec2 p) {
-    float v = 0.0;
-    float amp = 0.5;
-    for (int i = 0; i < 4; i++) {
-        v += amp * (1.0 - abs(noise(p) * 2.0 - 1.0));
-        p *= 2.02;
-        amp *= 0.5;
-    }
-    return v;
-}
 
 void main() {
-    vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-    float t = (mod(TIME * uSpeed, 8.0) / 8.0 + phase) * 6.2831853;
-    vec2 tCirc = vec2(cos(t), sin(t));
-    
-    float a = atan(uv.y, uv.x);
-    float r = length(uv);
-    float symA = mod(a, 6.2831853 / uSymmetry) - (3.14159265 / uSymmetry);
-    vec2 symUV = vec2(cos(symA), sin(symA)) * r;
-    
-    vec2 q = symUV * uScale + tCirc;
-    vec2 warp = vec2(fbm(q), fbm(q + vec2(5.2, 1.3)));
-    float n = fbm(q + warp * 2.0 + tCirc);
-    
-    float arc = pow(clamp(n, 0.0, 1.0), uTightness);
-    vec3 arcColor = hsv2rgb(vec3(hueShift, 0.85, 1.0));
-    
-    float boost = 1.0 + max(audioHigh, uAudioHigh) * 1.5;
-    vec3 col = arcColor * arc * glowIntensity * 4.0 * boost;
-    
-    // ACES tonemapping compression
-    col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
-    col = max(col - vec3(0.02), 0.0); // Black floor clipping
-    
-    float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0) : 1.0;
-    gl_FragColor = vec4(col, alpha);
+  vec2 res = max(RENDERSIZE.xy, vec2(1.0));
+  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / min(res.x, res.y);
+  float t = TIME * uSpeed;
+
+  vec3 col = vec3(0.0);
+  float beat = 1.0 + 0.32 * uAudioLow;
+
+  // 8 silky intersecting electric filaments sweeping full 16:9 canvas
+  for (int i = 0; i < 8; i++) {
+    float fi = float(i);
+    float ang = fi * 0.392699 + sin(t * 0.25 + fi * 0.7) * 0.35;
+    float ca = cos(ang), sa = sin(ang);
+    vec2 rp = vec2(ca * uv.x - sa * uv.y, sa * uv.x + ca * uv.y);
+
+    float wave = sin(rp.x * (2.6 + fi * 0.32) * uTension + t * (1.2 + 0.18 * fi) + fi * 1.3) * 0.18 * beat;
+    float d = abs(rp.y - wave);
+    float core = exp(-d * 48.0);
+    float halo = exp(-d * 9.5) * 0.28;
+
+    float travel = 0.55 + 0.45 * sin(rp.x * 4.5 - t * 3.8 + fi * 2.1);
+    vec3 fCol = mix(uColorA.rgb, uColorB.rgb, fi / 7.0);
+    col += fCol * (core * 0.95 + halo) * travel;
+
+    float spark = pow(max(0.0, sin(rp.x * 3.2 - t * 4.2 + fi * 1.7)), 10.0) * core;
+    col += mix(uColorSpark.rgb, vec3(1.0), 0.55) * spark * (0.65 + 0.8 * uAudioHigh);
+  }
+
+  col *= uGlow * (0.94 + 0.30 * uAudioLow);
+  vec3 finalCol = 1.0 - exp(-col * 1.28);
+  float peak = max(finalCol.r, max(finalCol.g, finalCol.b));
+  float alpha = smoothstep(0.02, 0.35, peak);
+  gl_FragColor = vec4(finalCol, alpha);
 }

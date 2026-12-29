@@ -1,65 +1,45 @@
 /*{
+  "DESCRIPTION": "SILKMARBLE_001 - Full-bleed iridescent liquid silk marble ribbons v3 with domain-warped contour sheen",
+  "CREDIT": "manabirds / Kiwami VJ-Deck",
   "ISFVSN": "2.0",
+  "CATEGORIES": ["SILKMARBLE", "L4"],
   "INPUTS": [
-    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.0, "MAX": 3.0 },
-    { "NAME": "uScale", "TYPE": "float", "DEFAULT": 2.0, "MIN": 0.5, "MAX": 6.0 },
-    { "NAME": "uWarpDepth", "TYPE": "float", "DEFAULT": 1.5, "MIN": 0.2, "MAX": 3.5 },
-    { "NAME": "uSheen", "TYPE": "float", "DEFAULT": 1.2, "MIN": 0.0, "MAX": 3.0 },
-    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "hueShift", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.90, "MIN": 0.0, "MAX": 3.0 },
+    { "NAME": "uScale", "TYPE": "float", "DEFAULT": 2.8, "MIN": 1.2, "MAX": 6.0 },
+    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.30, "MIN": 0.3, "MAX": 2.2 },
+    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.38, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uColorA", "TYPE": "color", "DEFAULT": [0.06, 0.92, 0.96, 1.0] },
+    { "NAME": "uColorB", "TYPE": "color", "DEFAULT": [0.96, 0.22, 0.78, 1.0] },
+    { "NAME": "uColorGold", "TYPE": "color", "DEFAULT": [1.0, 0.82, 0.36, 1.0] }
   ]
 }*/
-float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
-}
-
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i + vec2(0.0,0.0)), hash(i + vec2(1.0,0.0)), u.x),
-             mix(hash(i + vec2(0.0,1.0)), hash(i + vec2(1.0,1.0)), u.x), u.y);
-}
-
-float fbm(vec2 p) {
-  float v = 0.0;
-  float a = 0.5;
-  for(int i = 0; i < 4; i++) {
-    v += a * noise(p);
-    p *= 2.05;
-    a *= 0.5;
-  }
-  return v;
-}
-
-vec3 pal(float t, vec3 a, vec3 b, vec3 c, vec3 d) {
-  return a + b * cos(6.28318 * (c * t + d));
-}
 
 void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-  float tLoop = fract(TIME * uSpeed / 8.0) * 6.2831853;
-  vec2 tVec = vec2(cos(tLoop), sin(tLoop)) * 0.8;
-  float bass = pow(clamp(max(uAudioLow, audioBass), 0.0, 1.0), 2.5);
-
+  vec2 res = max(RENDERSIZE.xy, vec2(1.0));
+  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / min(res.x, res.y);
+  float t = TIME * uSpeed;
   vec2 p = uv * uScale;
-  vec2 q = vec2(fbm(p + tVec), fbm(p - tVec + vec2(5.2, 1.3)));
-  vec2 r = vec2(fbm(p + uWarpDepth * q + vec2(1.7, 9.2) + tVec * 0.5),
-                fbm(p + uWarpDepth * q + vec2(8.3, 2.8) - tVec * 0.5));
-  float f = fbm(p + r);
 
-  vec3 col = pal(f + length(q) * 0.3 + hueShift,
-                 vec3(0.5, 0.45, 0.6),
-                 vec3(0.5, 0.4, 0.5),
-                 vec3(1.0, 1.0, 0.7),
-                 vec3(0.1, 0.33, 0.67));
+  // Iterative domain warp for silky fluid marble folds
+  for (int i = 1; i <= 4; i++) {
+    float fi = float(i);
+    p.x += 0.58 / fi * sin(fi * p.y + t * 0.85 + 0.5 * fi);
+    p.y += 0.58 / fi * cos(fi * p.x - t * 0.72 + 0.3 * fi);
+  }
 
-  vec2 eps = vec2(0.01, 0.0);
-  float dfdx = (fbm(p + eps.xy + r) - f) / 0.01;
-  float dfdy = (fbm(p + eps.yx + r) - f) / 0.01;
-  vec3 norm = normalize(vec3(-dfdx, -dfdy, 0.5));
-  float sheen = pow(max(dot(norm, normalize(vec3(0.5, 0.7, 1.0))), 0.0), 16.0) * uSheen;
+  float band = 0.5 + 0.5 * sin(p.x * 1.45 + p.y * 1.15);
+  float ridgeA = exp(-abs(sin(p.x * 1.9 + p.y * 0.9)) * 7.5);
+  float ridgeB = exp(-abs(cos(p.x * 1.1 - p.y * 2.1 + t * 0.6)) * 9.0);
+  float vein = pow(max(0.0, ridgeA * 0.7 + ridgeB * 0.55), 1.6);
 
-  col += vec3(0.95, 0.98, 1.0) * sheen + bass * 0.25;
-  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+  vec3 silkCol = mix(uColorA.rgb, uColorB.rgb, band);
+  vec3 col = silkCol * (0.28 + 1.05 * ridgeA + 0.72 * ridgeB);
+  col += mix(uColorGold.rgb, vec3(1.0), 0.42) * vein * (0.65 + 0.65 * uAudioHigh);
+
+  col *= uGlow * (0.94 + 0.32 * uAudioLow);
+  vec3 finalCol = 1.0 - exp(-col * 1.28);
+  float peak = max(finalCol.r, max(finalCol.g, finalCol.b));
+  float alpha = smoothstep(0.02, 0.35, peak);
+  gl_FragColor = vec4(finalCol, alpha);
 }

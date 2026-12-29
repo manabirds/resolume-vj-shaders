@@ -1,75 +1,54 @@
 /*{
-  "DESCRIPTION": "Bioluminescent organic ferrofluid and liquid caustics visual for Layer 2 backgrounds.",
-  "CREDIT": "VJ Shader",
+  "DESCRIPTION": "Abstract_001 - Full-bleed kinetic harmonic wave ribbons v3 with neon symmetry interference and festival bloom",
+  "CREDIT": "manabirds / Kiwami VJ-Deck",
   "ISFVSN": "2.0",
+  "CATEGORIES": ["Abstract", "L4"],
   "INPUTS": [
-    { "NAME": "speed", "TYPE": "float", "DEFAULT": 0.6, "MIN": 0.0, "MAX": 2.0 },
-    { "NAME": "hueShift", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "viscosity", "TYPE": "float", "DEFAULT": 0.6, "MIN": 0.1, "MAX": 2.0 },
-    { "NAME": "bioluminescence", "TYPE": "float", "DEFAULT": 0.8, "MIN": 0.0, "MAX": 2.0 },
-    { "NAME": "distortion", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.0, "MAX": 1.5 },
-    { "NAME": "pulse", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.0, "MAX": 1.0 }
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 1.15, "MIN": 0.0, "MAX": 3.0 },
+    { "NAME": "uWaves", "TYPE": "float", "DEFAULT": 6.0, "MIN": 2.0, "MAX": 12.0 },
+    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.32, "MIN": 0.3, "MAX": 2.2 },
+    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.38, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uColorA", "TYPE": "color", "DEFAULT": [0.05, 0.94, 1.0, 1.0] },
+    { "NAME": "uColorB", "TYPE": "color", "DEFAULT": [1.0, 0.18, 0.72, 1.0] },
+    { "NAME": "uColorC", "TYPE": "color", "DEFAULT": [1.0, 0.84, 0.30, 1.0] }
   ]
 }*/
 
-vec3 hsv2rgb(vec3 c) {
-  vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
-  vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
-  return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
-}
-
-float hash(vec3 p) {
-  p = fract(p * vec3(443.897, 441.423, 437.195));
-  p += dot(p, p.yxz + 19.19);
-  return fract((p.x + p.y) * p.z);
-}
-
-float noise(vec3 p) {
-  vec3 i = floor(p);
-  vec3 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(mix(hash(i + vec3(0,0,0)), hash(i + vec3(1,0,0)), f.x),
-        mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
-    mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
-        mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
-}
-
-float map(vec3 p, float t) {
-  vec3 q = p;
-  float n = 0.0;
-  float amp = 0.5;
-  for (int i = 0; i < 4; i++) {
-    n += amp * noise(q + t * 0.15);
-    q = q * 2.02 + vec3(n * 0.4, n * 0.2, n * 0.3);
-    amp *= 0.5;
-  }
-  return n;
-}
-
 void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-  float t = TIME * speed * 0.5;
+  vec2 res = max(RENDERSIZE.xy, vec2(1.0));
+  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / min(res.x, res.y);
+  float t = TIME * uSpeed;
 
-  vec3 p = vec3(uv * (3.0 / viscosity), t * 0.2);
-  float d1 = map(p, t);
-  float d2 = map(p + vec3(d1 * distortion, d1 * distortion, t * 0.1), t);
+  vec3 col = vec3(0.0);
+  float beat = 1.0 + 0.35 * uAudioLow;
 
-  float pattern = sin(d2 * 10.0 + pulse * 6.28318) * 0.5 + 0.5;
-  pattern = pow(pattern, 3.0);
+  for (int i = 0; i < 6; i++) {
+    float fi = float(i);
+    float freq = 1.8 + fi * 0.55;
+    float amp = (0.14 + 0.045 * sin(t * 0.9 + fi)) * beat;
+    float yCurve = amp * sin(uv.x * freq * (uWaves * 0.25) + t * (1.2 + fi * 0.25) + fi * 1.1)
+                 + amp * 0.45 * cos(uv.x * (freq * 1.7) - t * 1.6);
+    float d = abs(uv.y - yCurve);
+    float dMir = abs(uv.y + yCurve);
+    float core = exp(-d * 32.0) + exp(-dMir * 32.0);
+    float halo = (exp(-d * 6.5) + exp(-dMir * 6.5)) * 0.35;
 
-  float edgeGlow = pow(d1, 2.2) * bioluminescence;
-  float liquid = pattern * bioluminescence + edgeGlow * 0.6;
+    float cMix = fi / 5.0;
+    vec3 ribCol = mix(uColorA.rgb, uColorB.rgb, cMix);
+    if (i == 2 || i == 5) {
+      ribCol = mix(ribCol, uColorC.rgb, 0.45 + 0.35 * uAudioHigh);
+    }
+    col += ribCol * (core * 0.85 + halo * 0.65);
+  }
 
-  float baseHue = 0.52 + hueShift;
-  vec3 col1 = hsv2rgb(vec3(mod(baseHue, 1.0), 0.8, liquid * 1.3));
-  vec3 col2 = hsv2rgb(vec3(mod(baseHue + 0.2, 1.0), 0.85, edgeGlow * 1.6));
-  vec3 darkBg = hsv2rgb(vec3(mod(baseHue - 0.12, 1.0), 0.9, 0.04));
+  // Cross-diagonal subtle laser harmonic weave
+  float diag = abs(sin((uv.x * 3.0 + uv.y * 2.2) + t * 0.9) * cos((uv.x * 2.2 - uv.y * 3.0) - t * 0.7));
+  col += mix(uColorA.rgb, uColorB.rgb, 0.5) * exp(-diag * 10.0) * 0.28;
 
-  vec3 finalColor = mix(darkBg, col1 + col2, clamp(liquid * 1.4, 0.0, 1.0));
-
-  float dist = length(uv);
-  finalColor *= smoothstep(1.6, 0.2, dist * 0.7);
-
-  gl_FragColor = vec4(finalColor, 1.0);
+  col *= uGlow * (0.94 + 0.30 * uAudioLow);
+  vec3 finalCol = 1.0 - exp(-col * 1.28);
+  float peak = max(finalCol.r, max(finalCol.g, finalCol.b));
+  float alpha = smoothstep(0.02, 0.35, peak);
+  gl_FragColor = vec4(finalCol, alpha);
 }

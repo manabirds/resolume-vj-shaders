@@ -1,10 +1,14 @@
 /*{
-  "DESCRIPTION": "TUNNEL_HEX_001 - Full-bleed infinite hexagonal laser tunnel v3 with dynamic banking roll, DMX chase ribs, and glowing vanishing core",
+  "DESCRIPTION": "TUNNEL_HEX_001 - Full-bleed infinite hexagonal laser tunnel v3.1 with FlowDir (toward/stop/away), Wobble, Wave, and CenterDrift controls",
   "CREDIT": "manabirds / Kiwami VJ-Deck",
   "ISFVSN": "2.0",
   "CATEGORIES": ["TUNNEL", "L4"],
   "INPUTS": [
     { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 1.15, "MIN": 0.0, "MAX": 3.0 },
+    { "NAME": "uFlowDir", "TYPE": "float", "DEFAULT": 1.0, "MIN": -1.0, "MAX": 1.0 },
+    { "NAME": "uWobble", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uWave", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uCenterDrift", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
     { "NAME": "uRibs", "TYPE": "float", "DEFAULT": 6.5, "MIN": 3.0, "MAX": 14.0 },
     { "NAME": "uRollAmt", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.0, "MAX": 1.5 },
     { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.32, "MIN": 0.3, "MAX": 2.2 },
@@ -30,18 +34,27 @@ mat2 rot2(float a) {
 void main() {
   vec2 res = max(RENDERSIZE.xy, vec2(1.0));
   vec2 uv = (gl_FragCoord.xy - 0.5 * res) / min(res.x, res.y);
-  float t = TIME * uSpeed;
+  float animT = TIME * uSpeed;
+  float flowT = animT * uFlowDir;
 
-  // Dynamic gentle camera drift + banking roll
-  vec2 drift = vec2(sin(t * 0.52), cos(t * 0.38)) * 0.09;
-  vec2 p = rot2(sin(t * 0.31) * uRollAmt) * (uv - drift);
+  // Center locked at (0,0) when uCenterDrift == 0.0
+  vec2 drift = vec2(sin(animT * 0.52), cos(animT * 0.38)) * 0.14 * uCenterDrift;
+  // Camera shake & banking roll gated by uWobble
+  float roll = (sin(animT * 0.31) * uRollAmt + sin(animT * 1.15) * 0.08) * uWobble;
+  vec2 shake = vec2(sin(animT * 2.3), cos(animT * 1.9)) * 0.025 * uWobble * (0.6 + 0.4 * uAudioLow);
+  vec2 p = rot2(roll) * (uv - drift - shake);
 
   float hexR = max(sdHexDist(p), 0.025);
   float depth = 1.0 / hexR;
   float ang = atan(p.y, p.x);
 
-  // Flying hexagonal ring ribs rushing forward toward the viewer
-  float ribCoord = depth * (uRibs * 0.42) - t * 2.6;
+  // Optional tunnel twist & harmonic wall wave (0.0 = razor-straight geometry)
+  float waveTwist = 0.28 * uWave * sin(depth * 0.45 + flowT * 1.6);
+  ang += waveTwist;
+  float waveRipple = 0.16 * uWave * sin(ang * 6.0 + depth * 0.9 + flowT * 2.2) * (0.7 + 0.3 * uAudioLow);
+
+  // +flowT rushes ribs toward the viewer (uFlowDir = +1), away (-1), or stops (0)
+  float ribCoord = (depth + waveRipple) * (uRibs * 0.42) + flowT * 2.6;
   float ribIdx = floor(ribCoord);
   float dRib = abs(fract(ribCoord) - 0.5);
   float ribCore = exp(-dRib * 34.0);
@@ -52,15 +65,15 @@ void main() {
   float railCore = exp(-railPhase * 32.0);
   float railHalo = exp(-railPhase * 9.0) * 0.30;
 
-  // DMX chase strobe racing from the horizon to the screen edges
-  float chase = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(ribIdx * 0.72 - t * 4.2), 3.5);
-  float cornerSpark = pow(max(0.0, sin(depth * 2.5 - t * 6.0)), 6.0) * railCore;
+  // DMX chase strobe racing in the same direction as flow
+  float chase = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(ribIdx * 0.72 + flowT * 4.2), 3.5);
+  float cornerSpark = pow(max(0.0, sin(depth * 2.5 + flowT * 6.0)), 6.0) * railCore;
 
   // Distance fog fade ONLY near the very vanishing singularity (keeps outer 16:9 walls blazing bright)
   float farMask = smoothstep(0.04, 0.22, hexR);
   float horizonCore = exp(-length(p) * 6.8) * (0.85 + 0.55 * uAudioLow);
 
-  float cMix = 0.5 + 0.5 * sin(ribIdx * 0.38 - t * 0.9);
+  float cMix = 0.5 + 0.5 * sin(ribIdx * 0.38 + flowT * 0.9);
   vec3 wallCol = mix(uColorA.rgb, uColorB.rgb, cMix);
 
   vec3 col = vec3(0.0);
