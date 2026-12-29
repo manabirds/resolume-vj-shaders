@@ -1,18 +1,41 @@
-/*{ "ISFVSN": "2.0", "DESCRIPTION": "[Layer3 / Blend: Add or Screen] Symmetric stage blinder strobe light bars", "INPUTS": [ { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 3.0 }, { "NAME": "uScale", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.5, "MAX": 2.0 }, { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.2, "MAX": 2.0 }, { "NAME": "uBarAngle", "TYPE": "float", "DEFAULT": 0.5, "MIN": -1.57, "MAX": 1.57 }, { "NAME": "uDotDensity", "TYPE": "float", "DEFAULT": 16.0, "MIN": 4.0, "MAX": 32.0 }, { "NAME": "uStrobeDuty", "TYPE": "float", "DEFAULT": 0.3, "MIN": 0.0, "MAX": 0.45 }, { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }, { "NAME": "uAudioMid", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }, { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }, { "NAME": "uAlphaMode", "TYPE": "bool", "DEFAULT": true } ] }*/
+/*{
+  "DESCRIPTION": "STROBEBAR v3 - Choreographed club LED strobe bar matrix with rhythmic chase sweeps and bloom trails",
+  "CREDIT": "Kiwami VJ-Deck v3",
+  "ISFVSN": "2.0",
+  "CATEGORIES": ["STROBEBAR", "Stage", "v3"],
+  "INPUTS": [
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.65, "MIN": 0.0, "MAX": 2.0 },
+    { "NAME": "uRows", "TYPE": "float", "DEFAULT": 8.0, "MIN": 3.0, "MAX": 14.0 },
+    { "NAME": "uIntensity", "TYPE": "float", "DEFAULT": 1.3, "MIN": 0.2, "MAX": 2.5 },
+    { "NAME": "uHueShift", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }
+  ]
+}*/
+
+vec3 pal(float t) {
+  return 0.5 + 0.5 * cos(6.28318 * (t + uHueShift + vec3(0.0, 0.3, 0.66)));
+}
+
 void main() {
-    vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-    uv *= uScale;
-    vec2 p = abs(uv);
-    float c = cos(uBarAngle), s = sin(uBarAngle);
-    mat2 rot = mat2(c, -s, s, c);
-    vec2 rp = rot * p;
-    float cellId = floor(rp.y * uDotDensity);
-    float cellHash = fract(sin(cellId * 127.1) * 43758.5453);
-    float flash = step(1.0 - uStrobeDuty, fract(TIME * uSpeed + cellHash));
-    float audioFlash = pow(clamp(uAudioHigh, 0.0, 1.0), 2.5);
-    float bar = smoothstep(0.05, 0.0, abs(rp.x - 0.3)) * flash;
-    vec3 col = vec3(0.9, 0.95, 1.0) * bar * uGlow * (1.0 + audioFlash * 3.0);
-    col = (1.0 - exp(-col * 1.3));
-    float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0) : 1.0;
-    gl_FragColor = vec4(col, alpha);
+  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / RENDERSIZE.y;
+  float t = TIME * uSpeed;
+  vec3 col = vec3(0.0);
+
+  int rows = int(clamp(uRows, 3.0, 14.0));
+  for (int i = 0; i < 14; i++) {
+    if (i >= rows) break;
+    float fi = float(i);
+    float norm = fi / max(1.0, float(rows - 1));
+    float y = (norm - 0.5) * 0.92;
+    float dy = abs(uv.y - y);
+
+    float chase = 0.5 + 0.5 * sin(uv.x * 3.8 + t * (2.6 + norm * 1.4) + fi * 1.25);
+    float strobe = pow(max(0.0, 0.5 + 0.5 * sin(t * 6.0 + fi * 1.9)), 2.5);
+    float bar = exp(-dy * 46.0) + exp(-dy * 10.5) * 0.3;
+    float seg = 0.35 + 0.65 * pow(max(0.0, sin(uv.x * 16.0 - t * 4.0 + fi)), 2.0);
+    col += pal(norm * 0.62 + t * 0.08 + uv.x * 0.14) * bar * (0.45 + 0.95 * chase) * (0.55 + 0.65 * strobe) * seg;
+  }
+
+  col = 1.0 - exp(-col * uIntensity * 1.28);
+  float alpha = clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0);
+  gl_FragColor = vec4(col, alpha);
 }

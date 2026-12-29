@@ -1,35 +1,40 @@
-/*{ "ISFVSN": "2.0", "DESCRIPTION": "[Layer3 / Blend: Add or Screen] Platinum silk filament harmonic wave overlay", "INPUTS": [ { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.8, "MIN": 0.0, "MAX": 3.0 }, { "NAME": "uScale", "TYPE": "float", "DEFAULT": 2.0, "MIN": 0.5, "MAX": 5.0 }, { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 0.01, "MIN": 0.002, "MAX": 0.05 }, { "NAME": "uWaveAmp", "TYPE": "float", "DEFAULT": 0.3, "MIN": 0.05, "MAX": 0.8 }, { "NAME": "uPhaseSpread", "TYPE": "float", "DEFAULT": 1.5, "MIN": 0.1, "MAX": 4.0 }, { "NAME": "uTwist", "TYPE": "float", "DEFAULT": 2.0, "MIN": 0.5, "MAX": 5.0 }, { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }, { "NAME": "uAudioMid", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }, { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }, { "NAME": "uAlphaMode", "TYPE": "bool", "DEFAULT": true } ] }*/
-float shapeAudio(float a) { return pow(clamp(a, 0.0, 1.0), 2.5); }
+/*{
+  "DESCRIPTION": "SILKWAVE v3 - Flowing luminous silk ribbon sheets with iridescent sheen and layered wave undulation",
+  "CREDIT": "Kiwami VJ-Deck v3",
+  "ISFVSN": "2.0",
+  "CATEGORIES": ["SILKWAVE", "Flow", "v3"],
+  "INPUTS": [
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.0, "MAX": 2.0 },
+    { "NAME": "uWaves", "TYPE": "float", "DEFAULT": 6.0, "MIN": 3.0, "MAX": 10.0 },
+    { "NAME": "uIntensity", "TYPE": "float", "DEFAULT": 1.28, "MIN": 0.2, "MAX": 2.5 },
+    { "NAME": "uHueShift", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }
+  ]
+}*/
+
+vec3 pal(float t) {
+  return 0.5 + 0.5 * cos(6.28318 * (t + uHueShift + vec3(0.05, 0.35, 0.68)));
+}
 
 void main() {
-    vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-    float t = mod(TIME * uSpeed, 8.0) * 0.785398;
-    
-    vec3 col = vec3(0.0);
-    float audioMod = 1.0 + 1.5 * shapeAudio(uAudioMid) + 1.0 * shapeAudio(uAudioLow);
-    
-    const int NUM_THREADS = 16;
-    for (int i = 0; i < NUM_THREADS; i++) {
-        float fi = float(i) / float(NUM_THREADS);
-        float phase = t + fi * uPhaseSpread * 6.28;
-        float waveY = sin(uv.x * uTwist * uScale + phase) * uWaveAmp * audioMod * (1.0 - fi * 0.3);
-        float d = abs(uv.y - waveY);
-        
-        float intensity = uGlow / max(d, 0.001);
-        vec3 threadColor = mix(vec3(0.7, 0.9, 1.0), vec3(0.9, 0.4, 1.0), fi);
-        col += threadColor * intensity;
-    }
-    
-    col = (1.0 - exp(-col * 1.3));
-    float edgeFade = smoothstep(0.9, 0.4, abs(uv.x));
-    col *= edgeFade;
-    
-    float luma = dot(col, vec3(0.299, 0.587, 0.114));
-    col *= smoothstep(0.02, 0.08, luma);
-    
-    float alpha = 1.0;
-    if (uAlphaMode) {
-        alpha = clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);
-    }
-    gl_FragColor = vec4(col, alpha);
+  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / RENDERSIZE.y;
+  float t = TIME * uSpeed;
+  vec3 col = vec3(0.0);
+
+  int waves = int(clamp(uWaves, 3.0, 10.0));
+  for (int i = 0; i < 10; i++) {
+    if (i >= waves) break;
+    float fi = float(i);
+    float norm = fi / max(1.0, float(waves - 1));
+    float y = (norm - 0.5) * 0.72
+            + 0.16 * sin(uv.x * (2.6 + norm * 2.2) + t * (0.9 + norm * 0.45) + fi)
+            + 0.07 * cos(uv.x * 5.5 - t * 1.3 + fi * 1.7);
+    float d = abs(uv.y - y);
+    float silk = exp(-d * 18.0) * 0.55 + exp(-d * 52.0) * 0.95;
+    float sheen = 0.65 + 0.35 * sin(uv.x * 4.0 + y * 5.0 - t * 1.4);
+    col += pal(norm * 0.58 + uv.x * 0.18 + t * 0.06) * silk * sheen;
+  }
+
+  col = 1.0 - exp(-col * uIntensity * 1.28);
+  float alpha = clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0);
+  gl_FragColor = vec4(col, alpha);
 }
