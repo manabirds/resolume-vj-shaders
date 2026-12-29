@@ -1,52 +1,38 @@
 /*{
+  "DESCRIPTION": "MOIRE v3 - Counter-drifting concentric moire interference rings with prismatic beat harmonics",
+  "CREDIT": "Kiwami VJ-Deck v3",
   "ISFVSN": "2.0",
-  "DESCRIPTION": "[Layer3 / Blend: Add or Screen] Ultra-sharp Concentric x Grid Laser Moire",
+  "CATEGORIES": ["MOIRE", "Optical", "v3"],
   "INPUTS": [
-    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.8, "MIN": 0.0, "MAX": 4.0 },
-    { "NAME": "uDensity", "TYPE": "float", "DEFAULT": 28.0, "MIN": 5.0, "MAX": 80.0 },
-    { "NAME": "uOffset", "TYPE": "float", "DEFAULT": 0.35, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "uSharpness", "TYPE": "float", "DEFAULT": 12.0, "MIN": 2.0, "MAX": 30.0 },
-    { "NAME": "uAudioFFT", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "uAlphaMode", "TYPE": "bool", "DEFAULT": true }
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.0, "MAX": 2.0 },
+    { "NAME": "uDensity", "TYPE": "float", "DEFAULT": 38.0, "MIN": 16.0, "MAX": 72.0 },
+    { "NAME": "uIntensity", "TYPE": "float", "DEFAULT": 1.25, "MIN": 0.2, "MAX": 2.5 },
+    { "NAME": "uHueShift", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }
   ]
 }*/
-float shapeAudio(float a) { return pow(clamp(a, 0.0, 1.0), 2.5); }
+
+vec3 pal(float t) {
+  return 0.5 + 0.5 * cos(6.28318 * (t + uHueShift + vec3(0.0, 0.33, 0.67)));
+}
 
 void main() {
-    vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-    float loopT = mod(TIME * uSpeed, 8.0) / 8.0 * 6.2831853;
-    float fft = shapeAudio(uAudioFFT);
-    
-    float rot = loopT * 0.25;
-    mat2 mRot = mat2(cos(rot), -sin(rot), sin(rot), cos(rot));
-    vec2 rUV = mRot * uv;
-    
-    vec2 cPos1 = vec2(sin(loopT * 0.5) * uOffset * 0.5, 0.0);
-    vec2 cPos2 = -cPos1;
-    
-    float d1 = length(uv - cPos1);
-    float d2 = length(uv - cPos2);
-    
-    float wave1 = sin(d1 * uDensity - loopT);
-    float wave2 = sin(d2 * uDensity + loopT);
-    float grid = sin(rUV.x * uDensity * 0.75 + rUV.y * uDensity * 0.75);
-    
-    float pattern = (wave1 + wave2 + grid) * 0.3333;
-    float sharp = exp(-abs(pattern) * (uSharpness + fft * 8.0));
-    
-    vec3 cCyan = vec3(0.0, 0.85, 1.0);
-    vec3 cPink = vec3(1.0, 0.15, 0.75);
-    vec3 cWhite = vec3(1.0, 1.0, 1.0);
-    
-    vec3 col = mix(cCyan, cPink, sin(d1 * 10.0 + loopT) * 0.5 + 0.5) * sharp;
-    col += cWhite * pow(sharp, 3.0) * (0.8 + fft);
-    
-    float vignette = 1.0 - smoothstep(0.65, 0.95, length(uv));
-    col *= vignette;
-    
-    float luma = dot(col, vec3(0.299, 0.587, 0.114));
-    col *= smoothstep(0.02, 0.08, luma);
-    
-    float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0) : 1.0;
-    gl_FragColor = vec4(col, alpha);
+  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / RENDERSIZE.y;
+  float t = TIME * uSpeed;
+
+  vec2 c1 = vec2(0.28 * sin(t * 0.7), 0.18 * cos(t * 0.55));
+  vec2 c2 = vec2(-0.28 * sin(t * 0.6), 0.18 * sin(t * 0.65));
+  vec2 c3 = vec2(0.14 * cos(t * 0.9), -0.22 * cos(t * 0.5));
+
+  float r1 = sin(length(uv - c1) * uDensity - t * 2.2);
+  float r2 = sin(length(uv - c2) * uDensity * 1.04 + t * 1.9);
+  float r3 = sin(length(uv - c3) * uDensity * 0.96 - t * 1.5);
+
+  float m = abs(r1 + r2 + r3) / 3.0;
+  float sharp = pow(max(0.0, m), 1.8) * 1.35;
+  float edge = exp(-abs(r1 * r2) * 8.0) * 0.35;
+  vec3 col = pal(r1 * 0.18 + r2 * 0.18 + length(uv) * 0.25 + t * 0.06) * (sharp + edge);
+
+  col = 1.0 - exp(-col * uIntensity * 1.28);
+  float alpha = clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0);
+  gl_FragColor = vec4(col, alpha);
 }
