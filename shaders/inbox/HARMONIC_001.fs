@@ -1,58 +1,41 @@
 /*{
+  "DESCRIPTION": "HARMONIC v3 - Layered standing-wave harmonic chords with luminous interference ribbons",
+  "CREDIT": "Kiwami VJ-Deck v3",
   "ISFVSN": "2.0",
-  "DESCRIPTION": "[Layer3 / Blend: Add or Screen] Harmonic Standing Wave Strings Overlay",
+  "CATEGORIES": ["HARMONIC", "Wave", "v3"],
   "INPUTS": [
-    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 1.2, "MIN": 0.0, "MAX": 4.0 },
-    { "NAME": "uStrings", "TYPE": "float", "DEFAULT": 10.0, "MIN": 4.0, "MAX": 16.0 },
-    { "NAME": "uHarmonics", "TYPE": "float", "DEFAULT": 3.0, "MIN": 1.0, "MAX": 8.0 },
-    { "NAME": "uAmplitude", "TYPE": "float", "DEFAULT": 0.06, "MIN": 0.01, "MAX": 0.16 },
-    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "uAudioMid", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "uAlphaMode", "TYPE": "bool", "DEFAULT": true }
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.55, "MIN": 0.0, "MAX": 2.0 },
+    { "NAME": "uHarmonics", "TYPE": "float", "DEFAULT": 7.0, "MIN": 2.0, "MAX": 12.0 },
+    { "NAME": "uIntensity", "TYPE": "float", "DEFAULT": 1.25, "MIN": 0.2, "MAX": 2.5 },
+    { "NAME": "uHueShift", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }
   ]
 }*/
-#define PI 3.14159265359
 
-float shapeAudio(float a) { return pow(clamp(a, 0.0, 1.0), 2.5); }
+vec3 pal(float t) {
+  return 0.5 + 0.5 * cos(6.28318 * (t + uHueShift + vec3(0.05, 0.36, 0.7)));
+}
 
 void main() {
-    vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-    float loopT = mod(TIME * uSpeed, 8.0) / 8.0 * 6.2831853;
-    
-    float kick = shapeAudio(uAudioLow);
-    float mid = shapeAudio(uAudioMid);
-    float high = shapeAudio(uAudioHigh);
-    
-    float xNorm = uv.x + 0.5;
-    float fixedEnd = sin(clamp(xNorm, 0.0, 1.0) * PI);
-    
-    vec3 col = vec3(0.0);
-    
-    for (int i = 0; i < 16; i++) {
-        if (float(i) < uStrings) {
-            float normIdx = float(i) / (uStrings - 1.0);
-            float baseY = (normIdx - 0.5) * 0.8;
-            
-            float audioWeight = mix(kick, mid, smoothstep(0.0, 0.5, normIdx));
-            audioWeight = mix(audioWeight, high, smoothstep(0.5, 1.0, normIdx));
-            
-            float mode = 1.0 + floor(mod(float(i), uHarmonics));
-            float wave = sin(PI * mode * xNorm) * sin(loopT * (1.0 + mode * 0.3) + float(i));
-            wave *= uAmplitude * (1.0 + audioWeight * 1.5) * fixedEnd;
-            
-            float dY = abs(uv.y - (baseY + wave));
-            float beam = 0.0015 / (dY + 0.001);
-            float glow = 0.008 / (dY * dY * 60.0 + 0.015);
-            
-            vec3 sCol = mix(vec3(0.0, 0.9, 1.0), vec3(0.6, 0.1, 1.0), normIdx);
-            col += sCol * glow + vec3(1.0) * beam * 0.4;
-        }
-    }
-    
-    float luma = dot(col, vec3(0.299, 0.587, 0.114));
-    col *= smoothstep(0.02, 0.08, luma);
-    
-    float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0) : 1.0;
-    gl_FragColor = vec4(col, alpha);
+  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / RENDERSIZE.y;
+  float t = TIME * uSpeed;
+  vec3 col = vec3(0.0);
+
+  int count = int(clamp(uHarmonics, 2.0, 12.0));
+  for (int i = 0; i < 12; i++) {
+    if (i >= count) break;
+    float fi = float(i + 1);
+    float env = exp(-uv.x * uv.x * (0.45 + fi * 0.05));
+    float y = sin(uv.x * fi * 3.14159 * 0.75 + t * (0.7 + fi * 0.12))
+            * cos(t * (0.4 + fi * 0.09) + fi * 0.8) * 0.34 * (0.55 + 0.45 * env);
+    float d = abs(uv.y - y);
+    float ribbon = exp(-d * 46.0) + exp(-d * 10.0) * 0.28;
+    col += pal(fi * 0.11 + uv.x * 0.22 - t * 0.08) * ribbon * (0.95 / sqrt(fi));
+  }
+
+  float envWave = sin(uv.x * 6.0 - t * 1.4) * sin(uv.y * 8.0 + t * 1.1);
+  col += pal(0.62 + uv.x * 0.25) * pow(max(0.0, envWave), 4.0) * 0.18;
+
+  col = 1.0 - exp(-col * uIntensity * 1.28);
+  float alpha = clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0);
+  gl_FragColor = vec4(col, alpha);
 }
