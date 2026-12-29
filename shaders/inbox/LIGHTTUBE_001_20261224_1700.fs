@@ -1,97 +1,100 @@
 /*{
+  "DESCRIPTION": "LIGHTTUBE_001 - Full-bleed kinetic DMX LED neon tube truss v3 with symmetrical pixel-chase waves and glowing end-cap nodes",
+  "CREDIT": "manabirds / Kiwami VJ-Deck",
   "ISFVSN": "2.0",
-  "TYPE": "FF_SOURCE",
-  "DESCRIPTION": "[Layer3 / Blend: Add or Screen] Vertical LED light tubes with symmetrical glide",
+  "CATEGORIES": ["LIGHTTUBE", "L3"],
   "INPUTS": [
-    {
-      "NAME": "uSpeed",
-      "TYPE": "float",
-      "DEFAULT": 0.8,
-      "MIN": 0.0,
-      "MAX": 3.0
-    },
-    {
-      "NAME": "uScale",
-      "TYPE": "float",
-      "DEFAULT": 1.0,
-      "MIN": 0.2,
-      "MAX": 3.0
-    },
-    {
-      "NAME": "uGlow",
-      "TYPE": "float",
-      "DEFAULT": 0.8,
-      "MIN": 0.1,
-      "MAX": 1.5
-    },
-    {
-      "NAME": "uTubeCount",
-      "TYPE": "float",
-      "DEFAULT": 16.0,
-      "MIN": 4.0,
-      "MAX": 32.0
-    },
-    {
-      "NAME": "uSegLen",
-      "TYPE": "float",
-      "DEFAULT": 0.5,
-      "MIN": 0.1,
-      "MAX": 2.0
-    },
-    {
-      "NAME": "uCenterGap",
-      "TYPE": "float",
-      "DEFAULT": 0.4,
-      "MIN": 0.1,
-      "MAX": 0.8
-    },
-    {
-      "NAME": "uDirection",
-      "TYPE": "float",
-      "DEFAULT": 1.0,
-      "MIN": -1.0,
-      "MAX": 1.0
-    },
-    {
-      "NAME": "uAudioLow",
-      "TYPE": "float",
-      "DEFAULT": 0.0,
-      "MIN": 0.0,
-      "MAX": 1.0
-    },
-    {
-      "NAME": "uAlphaMode",
-      "TYPE": "bool",
-      "DEFAULT": true
-    }
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.75, "MIN": 0.0, "MAX": 2.5 },
+    { "NAME": "uRows", "TYPE": "float", "DEFAULT": 7.0, "MIN": 3.0, "MAX": 12.0 },
+    { "NAME": "uTilt", "TYPE": "float", "DEFAULT": 0.28, "MIN": -0.6, "MAX": 0.6 },
+    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.32, "MIN": 0.3, "MAX": 2.2 },
+    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.35, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.30, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uColorCyan", "TYPE": "color", "DEFAULT": [0.04, 0.92, 1.0, 1.0] },
+    { "NAME": "uColorMagenta", "TYPE": "color", "DEFAULT": [1.0, 0.16, 0.72, 1.0] },
+    { "NAME": "uColorGold", "TYPE": "color", "DEFAULT": [1.0, 0.85, 0.42, 1.0] }
   ]
 }*/
+
+const float PI = 3.14159265359;
+
+float sdBox(vec2 p, vec2 b) {
+  vec2 q = abs(p) - b;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
+}
+
+mat2 rot2(float a) {
+  float c = cos(a);
+  float s = sin(a);
+  return mat2(c, -s, s, c);
+}
+
 void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-  uv *= uScale;
-  float loopT = mod(TIME * uSpeed, 8.0) / 8.0;
-  float phaseT = loopT * 6.2831853;
-  
-  // Center horizontal gap protection
-  if (abs(uv.x) < uCenterGap) {
-    gl_FragColor = vec4(0.0);
-    return;
-  }
-  
-  float cellId = floor(uv.x * uTubeCount + 0.5);
-  float tubeX = fract(uv.x * uTubeCount + 0.5) - 0.5;
-  
-  float audioBoost = pow(clamp(uAudioLow, 0.0, 1.0), 2.5);
-  float glide = uv.y + (phaseT * uDirection + cellId * 1.5);
-  float wave = abs(sin(glide * (3.14159 / uSegLen)));
-  float tubeMask = smoothstep(0.05, 0.0, abs(tubeX));
-  
-  float luma = pow(wave, 2.0) * tubeMask * (0.8 + 1.2 * audioBoost) * uGlow;
-  vec3 col = vec3(0.7, 0.9, 1.0) * luma;
-  
-  col = col / (1.0 + col);
-  col = mix(col, vec3(0.0), smoothstep(0.02, 0.08, luma) == 0.0 ? 1.0 : 0.0);
-  
-  float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0) : 1.0;
-  gl_FragColor = vec4(col, alpha);
+  vec2 res = max(RENDERSIZE.xy, vec2(1.0));
+  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / min(res.x, res.y);
+  float t = TIME * uSpeed;
+
+  // Full-bleed symmetrical mainstage LED light-tube array (NO edgeMask, NO uCenterGap)
+  vec2 symUv = vec2(abs(uv.x), uv.y);
+
+  // Perspective depth tilt + smooth sway animation
+  float sway = uTilt + 0.14 * sin(t * 0.65);
+  vec2 p = rot2(sway * (symUv.x > 0.0 ? 0.55 : -0.55)) * symUv;
+
+  float rows = max(uRows, 3.0);
+  float yScaled = p.y * rows + 0.5 * sin(t * 0.5 + symUv.x * 1.4);
+  float rowId = floor(yScaled);
+  float yLocal = fract(yScaled) - 0.5;
+
+  // Tube repetition horizontally inside each row
+  float xFreq = 1.65;
+  float xScroll = p.x * xFreq - t * (0.28 + 0.08 * mod(abs(rowId), 3.0));
+  float tubeId = floor(xScroll);
+  float xLocal = fract(xScroll) - 0.5;
+
+  // Rounded capsule light tube geometry
+  vec2 tubeLocal = vec2(xLocal, yLocal * 1.45);
+  float halfLen = 0.36;
+  float dTube = sdBox(tubeLocal, vec2(halfLen, 0.065)) - 0.035;
+
+  // Crisp LED white core + saturated neon tube body + wide club haze halo
+  float core = exp(-max(dTube, 0.0) * 65.0) * (1.0 - smoothstep(0.0, 0.03, dTube));
+  float neon = exp(-max(dTube, 0.0) * 16.0);
+  float haze = exp(-max(dTube, 0.0) * 5.2) * 0.34;
+
+  // Glowing end-cap hardware sockets on both ends of each LED tube
+  float dCap = min(length(tubeLocal - vec2(halfLen, 0.0)), length(tubeLocal + vec2(halfLen, 0.0))) - 0.055;
+  float capGlow = exp(-max(dCap, 0.0) * 38.0);
+
+  // DMX pixel-chase intensity racing along each tube and cascading across rows
+  float segPos = clamp((xLocal + halfLen) / (2.0 * halfLen), 0.0, 1.0);
+  float chase1 = pow(max(0.5 + 0.5 * sin(segPos * 6.28318 - t * 4.8 + rowId * 0.9 + tubeId * 1.7), 0.0), 5.0);
+  float chase2 = pow(max(0.5 + 0.5 * cos(length(symUv) * 5.5 - t * 3.4 + rowId * 0.45), 0.0), 4.0);
+  float strobe = 0.62 + 0.78 * chase1 + 0.55 * chase2 * (0.75 + 0.65 * uAudioLow);
+
+  // Subtle counter-angled secondary background truss (depth & parallax!)
+  vec2 pBack = rot2(-sway * 0.85) * symUv;
+  float bRow = abs(fract(pBack.y * (rows * 1.35) + t * 0.18) - 0.5);
+  float bTube = exp(-bRow * 24.0) * 0.42;
+  float bChase = pow(max(0.5 + 0.5 * sin(pBack.x * 5.0 - t * 3.8 + floor(pBack.y * rows) * 1.3), 0.0), 7.0);
+
+  // Color choreography per row & chase peak (Cyan <-> Magenta <-> White-Gold peak)
+  float hueWave = 0.5 + 0.5 * sin(rowId * 0.95 + symUv.x * 1.8 - t * 0.75);
+  vec3 tubeCol = mix(uColorCyan.rgb, uColorMagenta.rgb, hueWave);
+  vec3 peakCol = mix(uColorGold.rgb, vec3(1.0), 0.65);
+
+  vec3 col = vec3(0.0);
+  // Secondary depth truss
+  col += mix(uColorMagenta.rgb, uColorCyan.rgb, 1.0 - hueWave) * bTube * (0.35 + 0.95 * bChase);
+  // Main kinetic DMX LED tubes
+  col += tubeCol * (neon * 0.95 + haze) * strobe;
+  col += peakCol * (core * (0.92 + 0.85 * chase1 + 0.45 * uAudioHigh));
+  col += uColorGold.rgb * (capGlow * (0.55 + 0.55 * uAudioHigh));
+
+  col *= uGlow * (0.92 + 0.36 * uAudioLow);
+
+  vec3 finalCol = 1.0 - exp(-col * 1.30);
+  float peak = max(finalCol.r, max(finalCol.g, finalCol.b));
+  float alpha = smoothstep(0.03, 0.38, peak);
+  gl_FragColor = vec4(finalCol, alpha);
 }
