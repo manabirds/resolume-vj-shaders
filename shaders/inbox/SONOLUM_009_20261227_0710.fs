@@ -112,7 +112,7 @@ void main() {
     col += mix(cerenkovBlue, plasmaViolet, tendril) * corona;
     col += incandescentCore * starCore;
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

@@ -17,7 +17,7 @@ void main() {
     
     vec3 col = vec3(0.0, 0.8, 1.0) * beam1 + vec3(1.0, 0.1, 0.7) * beam2;
     col *= (1.0 + audioBoost * 3.0) * uGlow;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     
     float luma = max(col.r, max(col.g, col.b));
     col *= smoothstep(0.02, 0.08, luma);

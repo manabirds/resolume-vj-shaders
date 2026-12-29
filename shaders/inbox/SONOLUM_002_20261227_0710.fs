@@ -87,7 +87,7 @@ void main() {
   col += vec3(0.2, 0.72, 1.0) * (bubbleWall * 1.1 + fresnelRim * 0.55);
   col += plasmaCol * (coreFlash + starRays * 0.7 + tendril * exp(-r * 2.8) * (0.8 + high * 1.4)) * uPlasmaGain;
   col += archCol * (archRib * 0.55 + edgeSweep * 0.95) * (0.6 + 0.6 * uGlow);
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
 
   float alpha = 1.0;
   gl_FragColor = vec4(col, alpha);

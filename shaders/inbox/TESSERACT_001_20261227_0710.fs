@@ -122,7 +122,7 @@ void main() {
   col += rippleCol * spiralBand * beatRipple * clamp(edgeGlowField * 0.16, 0.0, 0.8) * (0.4 + 0.8 * uGlow);
   col *= centerMask;
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = layer3Alpha(col);
   gl_FragColor = vec4(col, alpha);
 }

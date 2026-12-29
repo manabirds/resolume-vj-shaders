@@ -80,7 +80,7 @@ void main() {
     col = col * (glowBand * uGlow) + colCore * filament * (0.85 + 0.65 * uGlow) + colGold * shimmer * 0.35;
     col *= safeMask;
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col *= smoothstep(0.02, 0.08, luma);
 

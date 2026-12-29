@@ -27,6 +27,6 @@ void main() {
     float centerGlow = 0.02 / (r + 0.02);
     col += vec3(0.0, 0.6, 1.0) * centerGlow * (0.5 + bass);
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

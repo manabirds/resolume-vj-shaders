@@ -91,8 +91,8 @@ void main() {
   col += vec3(0.35, 0.88, 1.0) * rimSharp * beamAccum * 0.65;
   col *= centerMask * outerFade;
 
-  col = mix(col / (1.0 + col), acesApprox(col), 0.35);
-  col = col / (1.0 + col);
+  col = mix((1.0 - exp(-col * 1.3)), acesApprox(col), 0.35);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = layer3Alpha(col);
   gl_FragColor = vec4(col, alpha);
 }

@@ -6,7 +6,7 @@ void main() {
   float gate = step(0.3, box) - step(0.4, box);
   float audioB = pow(clamp(uAudioLow, 0.0, 1.0), 2.5);
   vec3 col = vec3(1.0, 0.2, 0.1) * gate * (1.0 + audioB * 2.0);
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float luma = max(col.r, max(col.g, col.b));
   luma = smoothstep(0.02, 0.08, luma);
   col *= luma;

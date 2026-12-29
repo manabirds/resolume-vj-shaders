@@ -91,7 +91,7 @@ void main() {
     float horizonHaze = exp(-abs(uv.y - floorY) * (7.5 - uFogDensity * 2.5));
     col += mix(vec3(0.06, 0.32, 0.78), vec3(0.55, 0.14, 0.75), 0.5 + 0.5 * sin(cyc)) * horizonHaze * (0.35 + midShape * 0.6);
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

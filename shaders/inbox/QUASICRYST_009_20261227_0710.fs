@@ -74,7 +74,7 @@ void main() {
     col += mix(nodeGold, vec3(0.95, 0.99, 1.0), peakField) * (starNodes + starHalo);
     col *= smoothstep(0.92, 0.32, length(uv));
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col *= smoothstep(0.02, 0.08, luma);
     float alpha = clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);

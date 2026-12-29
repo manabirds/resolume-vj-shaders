@@ -93,7 +93,7 @@ void main() {
     col += vec3(0.35, 0.88, 1.0) * railGlow * (0.45 + 0.85 * kick);
     col += vec3(1.0, 0.85, 0.95) * vertexHotspot * (0.55 + 1.25 * highSpark);
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

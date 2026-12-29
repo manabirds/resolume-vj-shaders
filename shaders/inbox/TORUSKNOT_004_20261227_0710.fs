@@ -94,7 +94,7 @@ void main() {
   vec3 col = knotTone * (tubeCore * 1.15 + tubeHalo * 0.42) * depthAtten;
   col += vec3(0.95, 0.98, 1.0) * specBoost * depthAtten;
   col += mix(cyanCol, vec3(0.85, 0.45, 1.0), diagWave) * hexAccent;
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
 
   float luma = dot(col, vec3(0.299, 0.587, 0.114));
   col *= smoothstep(0.02, 0.08, luma);

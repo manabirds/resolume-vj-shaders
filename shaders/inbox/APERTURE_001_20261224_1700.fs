@@ -23,7 +23,7 @@ void main() {
     col += vec3(0.9, 0.9, 1.0) * smoothstep(0.4, 0.41, r) * 0.8;
     
     float luma = max(col.r, max(col.g, col.b));
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     col *= smoothstep(0.02, 0.08, luma);
     
     float alpha = uAlphaMode ? clamp(luma * 1.3, 0.0, 1.0) : 1.0;

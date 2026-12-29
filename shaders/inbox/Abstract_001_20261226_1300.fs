@@ -54,7 +54,7 @@ void main() {
 
   vec3 col = 0.5 + 0.5 * cos(6.2831853 * (vec3(0.0, 0.33, 0.67) + p.x * 0.2 + t * 0.1 + vec3(0.0, 0.5, 1.0)));
   col *= (1.5 + audioKick * 1.5);
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
 
   gl_FragColor = vec4(col * uIntensity, 1.0);
 }

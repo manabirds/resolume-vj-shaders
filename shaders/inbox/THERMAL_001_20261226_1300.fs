@@ -67,6 +67,6 @@ void main() {
   float contour = abs(sin(T * 30.0));
   col += vec3(1.0) * smoothstep(0.9, 1.0, contour) * uContourBoost;
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   gl_FragColor = vec4(col, 1.0);
 }

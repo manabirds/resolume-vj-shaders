@@ -65,7 +65,7 @@ void main() {
     finalColor *= fog * smoothstep(0.02, 0.15, r);
     
     // Highlight compression for safety
-    finalColor = finalColor / (1.0 + finalColor);
+    finalColor = (1.0 - exp(-finalColor * 1.3));
     
     gl_FragColor = vec4(finalColor, 1.0);
 }

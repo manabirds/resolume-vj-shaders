@@ -37,6 +37,6 @@ void main() {
     col = mix(col, violet, uv.y + 0.5);
     col *= inten;
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

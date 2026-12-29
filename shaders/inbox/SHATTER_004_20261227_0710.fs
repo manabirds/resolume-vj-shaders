@@ -100,7 +100,7 @@ void main() {
 
     vec3 col = (cyanVeins * shockwave + whiteCore + archHighlight) * safeMask;
     col = acesApprox(col * 1.35);
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
 
     float alpha = layer3Alpha(col);
     gl_FragColor = vec4(col, alpha);

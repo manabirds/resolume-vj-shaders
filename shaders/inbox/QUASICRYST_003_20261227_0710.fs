@@ -65,7 +65,7 @@ void main() {
     col += vec3(0.62, 0.42, 1.0) * (spec * 0.9 + fresnel * 0.5) * clamp(meshMask + nodes, 0.0, 1.0);
     col += vec3(1.0, 0.90, 0.65) * nodes;
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col *= smoothstep(0.02, 0.08, luma);
 

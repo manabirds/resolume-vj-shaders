@@ -114,7 +114,7 @@ void main() {
     col += mix(vec3(0.15, 0.85, 1.0), vec3(0.95, 0.35, 0.92), 0.5 + 0.5 * sin(cyc)) * hexShimmer * exp(-minCurveDist * 7.5) * (0.5 + uGlow * 0.5);
     col *= centerMask * smoothstep(1.22, 0.62, rad);
 
-    vec3 reinhard = col / (1.0 + col);
+    vec3 reinhard = (1.0 - exp(-col * 1.3));
     col = mix(acesApprox(col), reinhard, 0.2);
     float alpha = layer3Alpha(col);
     gl_FragColor = vec4(col, alpha);

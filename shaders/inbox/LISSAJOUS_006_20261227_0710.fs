@@ -69,7 +69,7 @@ void main() {
     col += mix(vec3(0.05, 0.65, 0.9), vec3(0.18, 0.95, 0.72), 0.5 + 0.5 * radialRipple) * interference * (0.28 + midAudio * 0.85);
     col *= smoothstep(1.15, 0.45, rDist);
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
     col *= smoothstep(0.02, 0.08, luma);
 

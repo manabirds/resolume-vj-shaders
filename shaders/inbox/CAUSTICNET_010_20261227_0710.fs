@@ -89,7 +89,7 @@ void main() {
     vec3 col = abyssBg + vec3(0.04, 0.16, 0.26) * godRay * (0.6 + bass * 0.8);
     col += (causticTint1 + causticTint2 + dmxRailCol) * uGlow * (1.0 + bass * 0.65);
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
 
     gl_FragColor = vec4(col, alpha);

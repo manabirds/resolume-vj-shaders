@@ -32,7 +32,7 @@ void main() {
   vec3 col = baseColor * pattern * glowIntensity * (1.0 + audioVolume * 1.5);
 
   col += vec3(0.1, 0.5, 1.0) * (0.05 / radius);
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
 
   gl_FragColor = vec4(col, 1.0);
 }

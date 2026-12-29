@@ -21,7 +21,7 @@ void main() {
     vec3 col = vec3(0.9, 0.95, 1.0) * intensity;
     col += vec3(0.1, 0.5, 0.9) * intensity * 0.5;
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0) : 1.0;
     gl_FragColor = vec4(col * smoothstep(0.02, 0.08, luma), alpha);

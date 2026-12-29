@@ -76,7 +76,7 @@ void main() {
     }
     
     // ACES filmic tonemapping approximation
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     col *= smoothstep(0.01, 0.05, max(col.r, max(col.g, col.b)));
     
     float alpha = 1.0;

@@ -73,7 +73,7 @@ void main() {
     float vSweep = pow(0.5 + 0.5 * sin(uv.y * 5.5 - TIME * uSpeed * 2.2 + t8), 5.0);
     col += vec3(0.22, 0.72, 1.0) * archEdge * (0.28 + 0.9 * vSweep + bass * 0.8) * uGlow;
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col *= smoothstep(0.02, 0.08, luma);
 

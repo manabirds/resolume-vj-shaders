@@ -100,6 +100,6 @@ void main() {
   col += vec3(0.55, 0.75, 1.0) * tendrils * uGlow;
   col += plasmaCol * coreGlow;
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   gl_FragColor = vec4(col, 1.0);
 }

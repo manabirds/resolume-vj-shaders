@@ -120,7 +120,7 @@ void main() {
     float ribbonHalo = exp(-minRibbonDist * 14.0) * latticeMod * (0.45 + uGlow * 0.65);
     col += mix(vec3(0.12, 0.42, 0.95), vec3(0.92, 0.35, 0.98), 0.5 + 0.5 * sin((p.x - p.y) * 4.0 + loopAngle)) * ribbonHalo;
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
     col *= smoothstep(0.02, 0.08, luma);
     float alpha = clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);

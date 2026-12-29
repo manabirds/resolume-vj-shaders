@@ -48,7 +48,7 @@ void main() {
     float patB = sin((uvB.x + uvB.y) * 15.0 + t * 6.1);
     
     vec3 col = vec3(patR, patG, patB) * uGlow;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     
     gl_FragColor = vec4(col, 1.0);
 }

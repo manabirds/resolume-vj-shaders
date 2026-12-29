@@ -32,6 +32,6 @@ void main() {
     col = mix(cobalt, magenta, smoothstep(0.0, 0.5, T));
     col = mix(col, yellow, smoothstep(0.5, 1.0, T));
     col += vec3(contour);
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

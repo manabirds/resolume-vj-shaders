@@ -23,7 +23,7 @@ void main() {
         col += vec3(0.0, 1.0, 0.9) * (fan / (r + 0.1)) * (1.0 + high * 2.0);
     }
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = max(col.r, max(col.g, col.b));
     col *= smoothstep(0.02, 0.08, luma);
     

@@ -74,7 +74,7 @@ void main() {
   col += baseLaser * 0.28 * (0.4 + high);
   col *= centerMask * outerVignette;
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = layer3Alpha(col);
   gl_FragColor = vec4(col, alpha);
 }

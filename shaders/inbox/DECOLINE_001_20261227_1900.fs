@@ -37,7 +37,7 @@ void main() {
   vec3 col = 0.5 + 0.5 * cos(2.0 * PI * (vec3(1.0, 0.8, 0.4) * hueShift + vec3(0.0, 0.33, 0.67)));
   col *= line * (pulse + 0.5);
   
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
   float alpha = clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);
   

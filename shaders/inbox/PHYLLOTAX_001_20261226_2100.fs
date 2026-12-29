@@ -11,7 +11,7 @@ void main() {
   float spiral = sin(uArmA * theta + log(r + 1e-3) * 3.0 - t);
   float node = smoothstep(0.7, 1.0, abs(spiral)) * uGlow;
   vec3 col = mix(vec3(0.0, 0.9, 1.0), vec3(0.8, 0.1, 0.9), r) * node;
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0) : 1.0;
   gl_FragColor = vec4(col, alpha);
 }

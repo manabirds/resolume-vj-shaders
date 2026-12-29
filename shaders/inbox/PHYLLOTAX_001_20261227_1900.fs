@@ -84,7 +84,7 @@ void main() {
   node *= (1.0 + bass * 2.0);
   
   vec3 col = vec3(0.0, 0.85, 1.0) * node * uGlow;
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   
   float alpha = 1.0;
   if (uAlphaMode) {

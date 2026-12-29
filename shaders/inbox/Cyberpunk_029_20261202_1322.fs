@@ -67,7 +67,7 @@ void main() {
   }
   
   // Soft highlight compression & background clamp
-  color = color / (1.0 + color);
+  color = (1.0 - exp(-color * 1.3));
   color = max(color, vec3(0.005));
   
   gl_FragColor = vec4(color, 1.0);

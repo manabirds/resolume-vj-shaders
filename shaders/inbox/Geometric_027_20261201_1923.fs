@@ -46,7 +46,7 @@ void main() {
 	
 	finalColor *= glowIntensity;
 	// Soft highlight compression and dark background
-	finalColor = finalColor / (1.0 + finalColor);
+	finalColor = (1.0 - exp(-finalColor * 1.3));
 	
 	gl_FragColor = vec4(finalColor, 1.0);
 }

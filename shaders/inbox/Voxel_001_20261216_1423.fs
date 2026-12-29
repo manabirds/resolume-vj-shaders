@@ -51,7 +51,7 @@ void main() {
 
   // Soft ambient depth falloff
   col *= smoothstep(1.8, 0.3, length(uv));
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
 
   gl_FragColor = vec4(col, 1.0);
 }

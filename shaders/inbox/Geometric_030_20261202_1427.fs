@@ -59,7 +59,7 @@ void main() {
   col += hsv2rgb(vec3(hueShift, 0.6, 1.0)) * core * glowIntensity * 0.5;
   
   // Soft highlight compression and dark background enforcement
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float luma = dot(col, vec3(0.299, 0.587, 0.114));
   
   gl_FragColor = vec4(col, clamp(luma * 1.5, 0.0, 1.0));

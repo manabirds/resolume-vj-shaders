@@ -73,7 +73,7 @@ void main() {
     col += mix(iceTone, emeraldTone, rungHash) * (rungCore * 0.8 + rungHalo * 0.42) * (0.35 + 0.65 * rungChase + 1.8 * midPulse);
 
     col *= smoothstep(1.15, 0.75, abs(uv.x));
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col *= smoothstep(0.02, 0.08, luma);
     float alpha = clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);

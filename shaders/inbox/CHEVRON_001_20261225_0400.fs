@@ -22,7 +22,7 @@ void main() {
         col += vec3(0.0, 0.8, 1.0) * mask * uGlow * audioBoost;
     }
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = max(col.r, max(col.g, col.b));
     col *= smoothstep(0.02, 0.08, luma);
     

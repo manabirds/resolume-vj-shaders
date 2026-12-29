@@ -72,7 +72,7 @@ void main() {
     col += vec3(0.0, 0.5, 1.0) * glow * 0.08;
   }
   
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   float alpha = 1.0;
   if (uAlphaMode) {

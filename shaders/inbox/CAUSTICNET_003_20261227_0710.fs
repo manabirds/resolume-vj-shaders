@@ -80,6 +80,6 @@ void main() {
     col += vec3(0.45, 0.95, 1.0) * fresnel * (0.2 + chG * 0.65);
     col += vec3(1.0, 0.97, 0.9) * spec * (0.45 + high * 0.9);
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

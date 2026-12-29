@@ -40,7 +40,7 @@ void main() {
     vec3 baseColor = hsv2rgb(vec3(fract(uv.x * 0.2 + hueShift + t * 0.05), 0.8, 0.9));
     col *= baseColor * glowIntensity;
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
     

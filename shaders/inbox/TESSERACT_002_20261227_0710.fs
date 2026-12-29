@@ -94,7 +94,7 @@ void main() {
   float centerMask = smoothstep(uCenterGap - 0.02, uCenterGap + 0.06, r);
   float archVal = mirrorArchOverlay(uv, loopAngle, high);
   vec3 col = (accum * 0.45 + vec3(0.22, 0.68, 1.0) * archVal * uGlow) * centerMask;
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
 
   float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col *= smoothstep(0.02, 0.08, luma);

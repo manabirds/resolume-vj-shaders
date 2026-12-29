@@ -114,7 +114,7 @@ void main() {
     netCol += prismSpark * hotspots * (0.45 + 0.65 * high);
 
     vec3 col = bgCol + netCol * (0.75 + uGlow * 0.95) * (1.0 + 0.55 * bass);
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

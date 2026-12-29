@@ -100,7 +100,7 @@ void main() {
     float outerMask = smoothstep(gap * 0.92, gap + 0.03, r);
     vec3 col = chamberBg + outerMask * (shockHalo + fresnelRim * rimCol * uGlow + flashCore * plasmaTint * (0.7 + uGlow));
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

@@ -46,7 +46,7 @@ void main() {
     col += vec3(1.0, 0.95, 0.9) * (dwell1 + dwell2) * 2.0;
     
     // Tonemap & Black floor
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     float alpha = clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);
     col *= smoothstep(0.02, 0.08, luma);

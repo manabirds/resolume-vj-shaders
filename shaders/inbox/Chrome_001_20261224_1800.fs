@@ -43,6 +43,6 @@ void main() {
     vec3 iridColor = 0.5 + 0.5 * cos(h * 6.28318 + vec3(0.0, 2.0, 4.0) + t);
     vec3 col = mix(vec3(0.1, 0.12, 0.15), iridColor, uIridescence * h) * diff + vec3(spec);
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

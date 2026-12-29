@@ -111,7 +111,7 @@ void main() {
   col += vec3(0.35, 0.75, 1.0) * rimShimmer * (0.3 + 0.6 * lineCore);
   col *= diskMask * centerMask;
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = layer3Alpha(col);
   gl_FragColor = vec4(col, alpha);
 }

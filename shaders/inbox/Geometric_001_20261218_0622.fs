@@ -37,7 +37,7 @@ void main() {
     vec3 col = palette(ringIdx * 0.08 + t * 0.1, primaryColor.rgb) * pattern;
     col += vec3(0.9, 0.5, 1.0) * exp(-r * 3.5) * (0.6 + beat * 0.5);
     col *= glowIntensity;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
 
     gl_FragColor = vec4(col, 1.0);
 }

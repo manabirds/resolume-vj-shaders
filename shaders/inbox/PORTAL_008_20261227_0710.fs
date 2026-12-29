@@ -69,7 +69,7 @@ void main() {
     float periArc = exp(-abs(length(uv) - 0.66) * 42.0) * (0.4 + 0.6 * sin(atan(uv.y, uv.x) * sidesFloor + cyc * 12.56637));
     col = col * voidMask + vec3(0.25, 0.88, 1.15) * periArc * (0.35 + bass * 0.9);
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col *= smoothstep(0.02, 0.08, luma);
 

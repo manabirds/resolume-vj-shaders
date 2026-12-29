@@ -90,7 +90,7 @@ void main() {
     col += vec3(0.28, 0.75, 1.0) * geoShimmer * smoothstep(0.25, 0.95, length(uv)) * 0.55;
     col += vec3(0.15, 0.55, 1.0) * horizonGlow * 0.5;
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

@@ -10,7 +10,7 @@ void main() {
     float audioMod = pow(clamp(uAudioMid, 0.0, 1.0), 2.5);
     float border = smoothstep(0.45 - uEdgeWidth, 0.45, hex);
     vec3 col = vec3(0.0, 0.9, 1.0) * border * (0.5 + 0.5 * wave + audioMod);
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = max(col.r, max(col.g, col.b));
     float alpha = uAlphaMode ? clamp(luma * 1.3, 0.0, 1.0) : 1.0;
     gl_FragColor = vec4(col, alpha);

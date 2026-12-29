@@ -27,7 +27,7 @@ void main() {
     vec3 col = mix(vec3(0.0, 0.7, 1.0), vec3(1.0, 0.8, 0.2), h) * line;
     
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     col *= smoothstep(0.02, 0.08, luma);
     
     float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0) : 1.0;

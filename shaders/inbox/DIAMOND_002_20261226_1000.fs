@@ -16,7 +16,7 @@ void main() {
     vec3 col = vec3(0.1, 0.8, 1.0) * wire * uGlow;
     col += vec3(0.9, 0.2, 1.0) * smoothstep(0.4, 0.0, abs(uv.x)) * smoothstep(0.4, 0.0, abs(uv.y)) * uFlareGain * kick;
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col *= smoothstep(0.02, 0.08, luma);
     

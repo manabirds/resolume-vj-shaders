@@ -38,6 +38,6 @@ void main() {
     col = mix(col, vec3(0.9, 0.4, 0.7), clamp(length(q), 0.0, 1.0));
     col += vec3(uSheen * f);
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

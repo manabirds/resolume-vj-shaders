@@ -90,7 +90,7 @@ void main() {
     vec3 isoCol = vec3(isoR, isoG, isoB) * vec3(0.45, 0.85, 1.0) * 0.55;
     vec3 col = bodyCol + isoCol + diamondGlint + vec3(0.85, 0.96, 1.0) * ridgeLine * (0.35 + 0.65 * hi);
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

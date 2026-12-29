@@ -62,7 +62,7 @@ void main() {
   float b = crystalSample(uv - dispVec, loopPhase, highDrive).b;
 
   vec3 col = vec3(r, g, b);
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = 1.0;
   gl_FragColor = vec4(col, alpha);
 }

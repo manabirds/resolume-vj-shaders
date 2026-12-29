@@ -102,7 +102,7 @@ void main() {
     col += mix(colB, colC, clamp(railGlow * 0.4, 0.0, 1.0)) * railGlow * 0.55 * uGlow;
     col += vec3(1.0, 0.92, 0.85) * dwellGlow * 0.75 * uGlow;
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col *= smoothstep(0.02, 0.08, luma);
 

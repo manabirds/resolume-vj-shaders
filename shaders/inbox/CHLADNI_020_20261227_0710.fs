@@ -71,7 +71,7 @@ void main() {
   float safeMask = smoothstep(uCenterGap - 0.02, uCenterGap + 0.06, r);
   float outerFade = smoothstep(1.15, 0.68, r);
   vec3 col = accum * safeMask * outerFade * (0.85 + 0.75 * sub);
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
 
   float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col *= smoothstep(0.02, 0.08, luma);

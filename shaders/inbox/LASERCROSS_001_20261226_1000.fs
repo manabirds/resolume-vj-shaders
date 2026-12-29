@@ -20,7 +20,7 @@ void main() {
         vec3 beamCol = mix(vec3(0.0, 0.8, 1.0), vec3(0.8, 0.0, 1.0), fi / 6.0);
         col += beamCol * beam * (1.0 + low * 2.0);
     }
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     col = acesApprox(col * uGlow);
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col *= smoothstep(0.02, 0.08, luma);

@@ -128,6 +128,6 @@ void main() {
   col += vec3(0.35, 0.95, 0.92) * rigRail * (0.35 + 0.5 * uCreaseGlow);
   col += vec3(1.0, 0.85, 0.55) * rigVertex * (0.5 + 0.8 * highEnv);
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   gl_FragColor = vec4(col, 1.0);
 }

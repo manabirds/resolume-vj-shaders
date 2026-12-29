@@ -35,6 +35,6 @@ void main() {
     col += nebulaCol * filaments * (1.2 + audioBoost * 2.0);
     float stars = step(0.97, hash(uv * 400.0 + vec2(t))) * uStarfield;
     col += vec3(stars * (0.8 + 0.5 * sin(t * 3.0 + uv.x * 10.0)));
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

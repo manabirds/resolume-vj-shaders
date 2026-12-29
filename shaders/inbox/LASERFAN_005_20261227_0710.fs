@@ -65,7 +65,7 @@ void main() {
     float arcShimmer = 0.5 + 0.5 * cos(atan(uv.y + 0.52, uv.x) * 24.0 + tAnim * 2.0);
     col += vec3(0.18, 0.95, 0.85) * geoArc * arcShimmer * (0.25 + 0.85 * hiFlash) * upwardMask;
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col *= smoothstep(0.02, 0.08, luma);
     float alpha = clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);

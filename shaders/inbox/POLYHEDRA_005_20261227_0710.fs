@@ -137,7 +137,7 @@ void main() {
   float orbital = smoothstep(0.004 + aa, 0.0005, ringDist) + exp(-ringDist * 48.0) * 0.25 * uGlow;
   col += vec3(0.22, 0.72, 1.0) * (orbital + isoLine * 0.12 * exp(-abs(length(uv) - 0.54 * uScale) * 7.0) * uGlow);
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col *= smoothstep(0.02, 0.08, luma);
   float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0) : 1.0;

@@ -70,7 +70,7 @@ void main() {
     vec3 col = layered * (0.75 + 0.45 * bass) + vec3(0.75, 0.92, 1.0) * glassSpec;
     col = mix(col, col * 0.55, ribSeam * 0.45);
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

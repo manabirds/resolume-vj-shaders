@@ -69,6 +69,6 @@ void main() {
     vec3 col = vec3(r, g, b) * stream;
     col += vec3(0.1, 0.8, 1.0) * smoothstep(0.4, 0.0, abs(uv.x)) * (0.5 + 0.5 * audio);
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

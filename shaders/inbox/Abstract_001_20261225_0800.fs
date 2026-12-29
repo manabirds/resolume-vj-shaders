@@ -13,6 +13,6 @@ void main() {
     col.g += cos(p.x - p.y - t) * 0.5 + 0.5;
     col.b += sin(p.x * p.y + t * 0.5) * 0.5 + 0.5;
     col *= primaryColor.rgb * uGlow;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

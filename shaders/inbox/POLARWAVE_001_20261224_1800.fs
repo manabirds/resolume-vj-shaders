@@ -16,7 +16,7 @@ void main() {
         float ring = 1.0 - smoothstep(0.0, max(uGlow, f), dist);
         col += vec3(0.0, 0.8, 1.0) * ring * (1.0 - fi * 0.15);
     }
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = max(col.r, max(col.g, col.b));
     col *= smoothstep(0.02, 0.08, luma);
     float alpha = uAlphaMode ? clamp(luma * 1.3, 0.0, 1.0) : 1.0;

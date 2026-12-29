@@ -62,7 +62,7 @@ void main() {
   moire = pow(moire, uSharpness * 0.2);
 
   vec3 col = vec3(0.0, 0.9, 1.0) * moire * (1.0 + audioBoost * 1.5);
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   float alpha = uAlphaMode ? smoothstep(0.02, 0.08, lum) : 1.0;

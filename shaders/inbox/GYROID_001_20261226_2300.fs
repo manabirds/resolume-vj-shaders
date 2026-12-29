@@ -15,7 +15,7 @@ void main() {
     d += max(abs(gy), 0.02);
   }
   vec3 col = vec3(0.0, 0.9, 0.8) * (acc * 0.05 * uGlow);
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);
   gl_FragColor = vec4(col, alpha);
 }

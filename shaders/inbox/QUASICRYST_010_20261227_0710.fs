@@ -84,7 +84,7 @@ void main() {
     vec3 railCol = mix(vec3(0.18, 0.65, 1.0), vec3(1.0, 0.86, 0.52), chase) * (railCore + railHalo) * segCut;
 
     vec3 col = meshCol + railCol;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
 
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col *= smoothstep(0.02, 0.08, luma);

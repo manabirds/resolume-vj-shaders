@@ -103,7 +103,7 @@ void main() {
     col += mountainCol * (mountainCrease * 0.95 + creaseHalo * 0.25) * pulseEnergy;
     col += valleyCol * (valleyCrease * 0.85 + creaseHalo * 0.18) * pulseEnergy;
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

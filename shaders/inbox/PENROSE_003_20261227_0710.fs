@@ -90,8 +90,8 @@ void main() {
   col += electricCyan * clamp(altSeam * 0.14, 0.0, 0.65) * (0.4 + 0.8 * high);
   col += mix(electricCyan, champagneGold, 0.6) * diagWave * (0.28 + 0.65 * primarySeam + 0.35 * uGlow);
 
-  col = mix(col / (1.0 + col), acesApprox(col), 0.5);
-  col = col / (1.0 + col);
+  col = mix((1.0 - exp(-col * 1.3)), acesApprox(col), 0.5);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = 1.0;
   gl_FragColor = vec4(col, alpha);
 }

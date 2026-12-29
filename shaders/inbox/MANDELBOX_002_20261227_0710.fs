@@ -126,7 +126,7 @@ void main() {
         col += vec3(0.12, 0.45, 0.92) * halo * (0.5 + bass);
     }
 
-    col = mix(col / (1.0 + col), acesApprox(col), 0.78);
+    col = mix((1.0 - exp(-col * 1.3)), acesApprox(col), 0.78);
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

@@ -66,7 +66,7 @@ void main() {
   float cB = pow(1.0 / (dB + 0.05), uGlow);
 
   vec3 col = vec3(cR, cG, cB) * (0.4 + audioKick * 0.8);
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
 
   gl_FragColor = vec4(col, 1.0);
 }

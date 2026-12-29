@@ -115,7 +115,7 @@ void main() {
     
     // Energy Glow & Compression
     col += primaryColor.rgb * (bPulse * 0.5) * (glowIntensity / (d * 0.5 + 0.5));
-    col = col / (1.0 + col); // Tone mapping
+    col = (1.0 - exp(-col * 1.3)); // Tone mapping
     
     gl_FragColor = vec4(col, 1.0);
 }

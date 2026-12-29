@@ -16,7 +16,7 @@ void main() {
         float safeMask = smoothstep(uSpread, uSpread + 0.1, r);
         col += vec3(0.0, 0.8, 1.0) * trailMask * safeMask * (1.0 + audioBoost);
     }
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
     col *= smoothstep(0.02, 0.08, luma);
     float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0) : 1.0;

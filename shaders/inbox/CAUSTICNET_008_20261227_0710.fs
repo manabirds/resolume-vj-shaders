@@ -91,7 +91,7 @@ void main() {
     lightNet *= (1.0 + 0.55 * bass + 0.45 * high);
 
     vec3 col = abyss + (lightNet + scatter) * centerOasis;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
 
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);

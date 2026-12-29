@@ -12,7 +12,7 @@ void main() {
     float audioFlash = pow(clamp(uAudioHigh, 0.0, 1.0), 2.5);
     float bar = smoothstep(0.05, 0.0, abs(rp.x - 0.3)) * flash;
     vec3 col = vec3(0.9, 0.95, 1.0) * bar * uGlow * (1.0 + audioFlash * 3.0);
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0) : 1.0;
     gl_FragColor = vec4(col, alpha);
 }

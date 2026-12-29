@@ -11,7 +11,7 @@ void main() {
     col += vec3(0.2, 0.8, 1.0) * wave * (1.0 + bass * 2.0);
     col += vec3(0.9, 0.9, 1.0) * beam * 0.5;
     col += vec3(1.0, 0.5, 0.2) * (0.01 / max(r, 0.001)) * (1.0 + bass);
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col *= smoothstep(0.02, 0.08, luma);
     float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0) : 1.0;

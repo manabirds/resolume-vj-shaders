@@ -78,7 +78,7 @@ void main() {
 
     float edgeFade = smoothstep(1.15, 0.75, abs(uv.x)) * smoothstep(0.68, 0.42, abs(uv.y));
     vec3 col = (frontCol + backCol) * edgeFade;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
 
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col *= smoothstep(0.02, 0.08, luma);

@@ -73,7 +73,7 @@ void main() {
     }
     
     // Tone mapping to prevent over-exposure
-    finalColor = finalColor / (1.0 + finalColor);
+    finalColor = (1.0 - exp(-finalColor * 1.3));
     
     // Layer 3 format (Luma alpha for Add/Screen blending)
     float alpha = clamp(max(max(finalColor.r, finalColor.g), finalColor.b), 0.0, 1.0);

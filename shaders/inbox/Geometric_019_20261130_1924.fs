@@ -69,7 +69,7 @@ void main() {
   
   // Apply glow intensity and compressive soft clamping to prevent whiteout
   color *= glowIntensity;
-  color = color / (1.0 + color);
+  color = (1.0 - exp(-color * 1.3));
   
   // Dark vignette background
   color *= smoothstep(1.2, 0.1, r);

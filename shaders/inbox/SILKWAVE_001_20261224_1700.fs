@@ -20,7 +20,7 @@ void main() {
         col += threadColor * intensity;
     }
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float edgeFade = smoothstep(0.9, 0.4, abs(uv.x));
     col *= edgeFade;
     

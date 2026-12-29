@@ -80,7 +80,7 @@ void main() {
 
   float depthFog = exp(-length(uv) * 1.15);
   vec3 col = mix(bgLayer * 0.45, fgLayer, 0.55 + 0.35 * depthFog);
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = 1.0;
   gl_FragColor = vec4(col, alpha);
 }

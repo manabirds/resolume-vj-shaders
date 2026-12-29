@@ -102,8 +102,8 @@ void main() {
   vec3 col = layerNear + layerFar * 0.48;
   col *= centerMask;
 
-  col = mix(col / (1.0 + col), acesApprox(col), 0.45);
-  col = col / (1.0 + col);
+  col = mix((1.0 - exp(-col * 1.3)), acesApprox(col), 0.45);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = layer3Alpha(col);
   gl_FragColor = vec4(col, alpha);
 }

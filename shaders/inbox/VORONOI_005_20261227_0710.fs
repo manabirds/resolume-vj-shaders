@@ -95,7 +95,7 @@ void main() {
     float innerHalo = exp(-abs(rUV - (safeGap + 0.04)) * 28.0) * (0.25 + 0.55 * mid);
     col = col * centerMask + borderCol * innerHalo * centerMask;
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

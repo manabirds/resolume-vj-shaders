@@ -95,7 +95,7 @@ void main() {
     vec3 dmxCol = mix(vec3(0.12, 0.48, 1.0), vec3(0.85, 0.95, 1.0), dmxPulse) * (railCore + railHalo) * segCut;
 
     vec3 col = chamberBg + shockCol + plasmaCol * (0.65 + 0.65 * uGlow) + dmxCol;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
 
     gl_FragColor = vec4(col, 1.0);
 }

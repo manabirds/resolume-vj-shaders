@@ -76,7 +76,7 @@ void main() {
   float horizonMask = smoothstep(uRadius, uRadius + 0.02, r);
   col *= horizonMask;
   
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0) : 1.0;
   gl_FragColor = vec4(col, alpha);
 }

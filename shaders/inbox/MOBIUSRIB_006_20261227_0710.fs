@@ -101,7 +101,7 @@ void main() {
 
   float perimShimmer = smoothstep(0.48, 0.95, length(uv)) * (0.2 + high * 0.9) * (0.5 + 0.5 * sin(atan(uv.y, uv.x) * 8.0 - phase * 2.0));
   vec3 col = accumCol * 0.34 * uGlow + vec3(0.25, 0.85, 1.0) * perimShimmer * 0.16;
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
 
   float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col *= smoothstep(0.02, 0.08, luma);

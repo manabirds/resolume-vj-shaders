@@ -25,7 +25,7 @@ void main() {
 
   float vignette = smoothstep(1.2, 0.2, length(uv));
   col *= vignette;
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
 
   gl_FragColor = vec4(col, 1.0);
 }

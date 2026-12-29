@@ -83,7 +83,7 @@ void main() {
   float outerMask = smoothstep(1.05, 0.72, length(uv));
   vec3 col = metallicCol * (coreLine * 1.25 + tubeGlow * 0.75) * uGlow * centerMask * outerMask;
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col *= smoothstep(0.02, 0.08, luma);
   float alpha = clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);

@@ -14,6 +14,6 @@ void main() {
     vec3 cCyan = vec3(0.0, 0.8, 1.0);
     vec3 cMagenta = vec3(1.0, 0.0, 0.5);
     col += mix(cCyan, cMagenta, h * 0.5 + 0.5) * box * (h + 1.2) * uGlow;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

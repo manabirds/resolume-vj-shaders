@@ -54,7 +54,7 @@ void main() {
   float orb = smoothstep(0.12 * coreRadius, 0.0, r);
   col += vec3(1.0, 1.0, 1.0) * orb * (0.8 + beat * 0.8);
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = clamp(max(col.r, max(col.g, col.b)) * 1.35, 0.0, 1.0);
   gl_FragColor = vec4(col, alpha);
 }

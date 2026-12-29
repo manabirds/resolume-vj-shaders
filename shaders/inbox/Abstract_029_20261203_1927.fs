@@ -87,7 +87,7 @@ void main() {
   }
   
   col *= glowIntensity;
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   
   float alpha = clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);
   gl_FragColor = vec4(col, alpha);

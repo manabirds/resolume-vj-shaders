@@ -36,7 +36,7 @@ void main() {
     vec3 col = mix(vec3(0.2, 0.4, 1.0), vec3(1.0, 0.2, 0.8), sin(t + r) * 0.5 + 0.5);
     col *= n * (2.0 + audio * 3.0);
     
-    col = col / (1.0 + col); // ACES tone mapping simulation
+    col = (1.0 - exp(-col * 1.3)); // ACES tone mapping simulation
     float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0) : 1.0;
     gl_FragColor = vec4(col, alpha);
 }

@@ -99,7 +99,7 @@ void main() {
 
     float audioMod = pow(clamp(uAudioMid, 0.0, 1.0), 2.5) + pow(clamp(uAudioLow, 0.0, 1.0), 2.5);
     col *= (1.0 + audioMod * 2.0);
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
 
     float edgeFade = smoothstep(1.2, 0.8, abs(uv.x));
     col *= edgeFade;

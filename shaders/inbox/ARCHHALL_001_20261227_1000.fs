@@ -38,7 +38,7 @@ void main() {
     
     float fog = exp(-abs(uv.y - horizon) * uFogDensity * 5.0);
     col = mix(vec3(0.01, 0.02, 0.04), col, fog);
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     
     gl_FragColor = vec4(col, 1.0);
 }

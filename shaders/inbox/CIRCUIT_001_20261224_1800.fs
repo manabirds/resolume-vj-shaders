@@ -13,7 +13,7 @@ void main() {
     float packet = step(0.8, sin((p.x + p.y) * 10.0 - t * uPacketRate * 3.0));
     vec3 col = vec3(0.0, 0.9, 1.0) * line * (1.0 + packet * 2.0) * (1.0 + audioKick * 1.5);
     col *= smoothstep(uCenterDim, uCenterDim + 0.2, length(uv));
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = max(col.r, max(col.g, col.b));
     col *= smoothstep(0.02, 0.08, luma);
     float alpha = uAlphaMode ? clamp(luma * 1.3, 0.0, 1.0) : 1.0;

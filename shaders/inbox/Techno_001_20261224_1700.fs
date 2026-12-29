@@ -59,7 +59,7 @@ void main() {
   vec3 col = vec3(0.9, 0.1, 0.2) * (diff + spec * 2.0) * line * glowIntensity;
   col += vec3(0.1, 0.5, 0.9) * (1.0 - smoothstep(0.0, 0.5, rCenter)) * 0.3;
   
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);
   gl_FragColor = vec4(col, alpha);
 }

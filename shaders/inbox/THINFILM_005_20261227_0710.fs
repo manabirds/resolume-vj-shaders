@@ -84,7 +84,7 @@ void main() {
     float hVignette = smoothstep(1.12, 0.48, abs(uv.x)) * smoothstep(1.18, 0.60, rad);
     col *= centerMask * hVignette;
 
-    vec3 reinhard = col / (1.0 + col);
+    vec3 reinhard = (1.0 - exp(-col * 1.3));
     col = mix(acesApprox(col), reinhard, 0.2);
     float alpha = layer3Alpha(col);
     gl_FragColor = vec4(col, alpha);

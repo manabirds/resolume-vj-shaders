@@ -42,6 +42,6 @@ void main() {
     col = mix(colIndigo, colCyan, beam);
     col += colGold * pow(beam, 3.0) * 0.8;
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

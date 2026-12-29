@@ -76,7 +76,7 @@ void main() {
   col += vec3(0.14, 0.46, 0.68) * godRay * (0.35 + bass * 0.45);
   col = mix(col, abyssBase * 1.15, smoothstep(0.35, 1.15, length(uv)) * 0.38);
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = 1.0;
   gl_FragColor = vec4(col, alpha);
 }

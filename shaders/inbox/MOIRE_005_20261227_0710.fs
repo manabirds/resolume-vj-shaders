@@ -59,7 +59,7 @@ void main() {
     vec3 col = beamCol * moireBeat * (0.45 + 0.75 * sparseGate + 0.85 * diagWave);
     col += hotCore * pow(clamp(moireBeat, 0.0, 1.0), 3.0) * (0.4 + 1.4 * fft + 0.9 * hi);
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col *= smoothstep(0.02, 0.08, luma);
     float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0) : 1.0;

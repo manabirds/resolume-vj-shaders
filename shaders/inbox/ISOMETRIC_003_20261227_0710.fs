@@ -77,7 +77,7 @@ void main() {
     vec3 col = railHue * (dmxGlow * (0.85 + waveEnergy) + wireHalo * 0.45 * uGlow * (0.4 + waveEnergy));
     col += colIce * wireCore * diagWave * (0.6 + 1.1 * lowBand);
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col *= smoothstep(0.02, 0.08, luma);
 

@@ -17,7 +17,7 @@
 // 5-axis pentagrid coordinates (constant loop, zero recursion)
 // NOTE: Do NOT emit #extension GL_OES_standard_derivatives — fwidth is core in WebGL2 / ES 3.00.
 vec3 reinhardTone(vec3 c) {
-  return c / (vec3(1.0) + c);
+  return (vec3(1.0) - exp(-c * 1.3));
 }
 
 void main() {

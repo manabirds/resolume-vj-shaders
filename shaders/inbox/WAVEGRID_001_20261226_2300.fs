@@ -73,7 +73,7 @@ void main() {
   float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
   luma = smoothstep(0.02, 0.08, luma);
   col *= luma;
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
 
   float alpha = 1.0;
   if (uAlphaMode) {

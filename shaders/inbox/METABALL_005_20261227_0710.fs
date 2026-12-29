@@ -65,7 +65,7 @@ void main() {
   float safeMask = smoothstep(safeGap * 0.72, safeGap * 1.05, rad);
   vec3 darkChamber = vec3(0.015, 0.02, 0.045) + neonRim * exp(-abs(rad - safeGap) * 24.0) * (0.35 + 0.65 * lowDrive);
   vec3 col = mix(darkChamber, chrome * surfaceMask + neonRim * rimGlow, safeMask);
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
 
   float alpha = 1.0;
   gl_FragColor = vec4(col, alpha);

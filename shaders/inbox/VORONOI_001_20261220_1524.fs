@@ -67,7 +67,7 @@ void main() {
     float audioPulse = pow(clamp(uAudioMid + audioMed, 0.0, 1.0), 2.5) * 0.6;
     vec3 interior = cellBase * (0.35 + 0.65 * facet) * (1.0 - smoothstep(0.0, 1.2, f1)) * (1.0 + audioPulse);
     vec3 col = interior + edgeCol * edge;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     
     gl_FragColor = vec4(col, 1.0);
 }

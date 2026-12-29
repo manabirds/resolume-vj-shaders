@@ -117,7 +117,7 @@ void main() {
     vec3 colRim = mix(cCyan, cGold, 0.5 + 0.5 * high) * rimShimmer;
 
     vec3 col = (colGeo + colHex + colRim) * (1.0 + 0.4 * high + 0.3 * bass) * safeMask * unitMask;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
 
     float alpha = layer3Alpha(col);
     gl_FragColor = vec4(col, alpha);

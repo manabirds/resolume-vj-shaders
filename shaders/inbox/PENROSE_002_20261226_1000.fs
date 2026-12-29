@@ -17,6 +17,6 @@ void main() {
     vec3 col = mix(vec3(0.02, 0.03, 0.07), vec3(0.06, 0.85, 0.95), facets);
     col += vec3(0.95, 0.75, 0.4) * pow(1.0 - ridgeMin, 4.0) * uGoldMix;
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

@@ -85,7 +85,7 @@ void main() {
   vec3 colArch = mix(vec3(0.10, 0.42, 0.98), vec3(0.95, 0.45, 1.0), 0.5 + 0.5 * sin(loopAngle)) * archEnergy * uGlow * safeZone;
 
   vec3 col = colMembrane + colArch * (0.65 + 0.55 * bass);
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
 
   float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
   float floorCut = smoothstep(0.02, 0.08, luma);

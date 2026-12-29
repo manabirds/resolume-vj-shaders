@@ -146,6 +146,6 @@ void main() {
   col += vec3(0.28, 0.68, 1.0) * railGlow * (0.45 + 0.45 * midEnv) * uGlow;
   col += vec3(0.95, 0.85, 0.65) * dwellGlow * (0.5 + 0.9 * highEnv) * uGlow;
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   gl_FragColor = vec4(col, 1.0);
 }

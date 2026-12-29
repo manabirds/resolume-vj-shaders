@@ -14,7 +14,7 @@ void main() {
     float intensity = pattern * (1.0 / max(r, 0.2)) * uGlow * safeMask * (1.0 + audioBeat);
     
     vec3 col = mix(vec3(0.1, 0.8, 1.0), vec3(0.8, 0.2, 0.9), r * 0.5) * intensity;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0) : 1.0;

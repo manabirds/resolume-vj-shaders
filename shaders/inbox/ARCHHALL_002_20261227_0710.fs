@@ -87,7 +87,7 @@ void main() {
     }
 
     col += vec3(0.12, 0.42, 0.95) * exp(-abs(uv.y) * 18.0) * (0.4 + 0.8 * bass);
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

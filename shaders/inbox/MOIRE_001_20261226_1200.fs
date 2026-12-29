@@ -63,7 +63,7 @@ void main() {
   moire = pow(moire, 2.0) * uSharpness * (1.0 + audioBoost);
   
   vec3 col = vec3(0.0, 0.9, 1.0) * moire;
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   float alpha = 1.0;

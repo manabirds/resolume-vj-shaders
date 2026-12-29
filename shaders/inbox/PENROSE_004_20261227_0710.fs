@@ -81,7 +81,7 @@ void main() {
     vec3 col = surface + glowLines * (0.6 + 0.9 * uGlow);
 
     col = acesApprox(col) * 1.85;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

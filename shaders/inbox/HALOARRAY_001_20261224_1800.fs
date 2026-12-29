@@ -27,7 +27,7 @@ void main() {
         float depthAtten = 1.0 - abs(fi) * 0.12;
         col += ringShape * segPulse * ringColor * (1.0 + audioKick * 1.5) * depthAtten;
     }
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = max(col.r, max(col.g, col.b));
     col *= smoothstep(0.02, 0.08, luma);
     float alpha = uAlphaMode ? clamp(luma * 1.3, 0.0, 1.0) : 1.0;

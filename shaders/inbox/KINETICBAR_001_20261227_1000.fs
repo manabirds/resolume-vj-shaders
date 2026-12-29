@@ -71,7 +71,7 @@ void main() {
         col += vec3(1.0, 0.8, 0.3) * barGlow * (1.0 + audioMod);
     }
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col *= smoothstep(0.02, 0.08, luma);
     

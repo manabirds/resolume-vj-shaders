@@ -46,6 +46,6 @@ void main() {
     vec3 neonColor = mix(vec3(0.0, 0.9, 1.0), vec3(1.0, 0.0, 0.8), fract(cellId.x * 0.1 + cellId.y * 0.15));
     vec3 col = mix(cellColor * 0.3, neonColor * 2.5, glow);
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

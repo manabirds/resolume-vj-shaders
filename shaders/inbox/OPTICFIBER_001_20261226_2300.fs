@@ -9,7 +9,7 @@ void main() {
   float fiber = abs(sin(a * uFiberCount + t));
   float spark = smoothstep(0.05, 0.0, abs(r - (0.5 + sin(t * uPulseRate + a) * 0.1)));
   vec3 col = vec3(0.0, 0.8, 1.0) * fiber * uGlow + vec3(1.0) * spark * (1.0 + audioBoost * 2.0);
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col *= smoothstep(0.02, 0.08, lum);
   float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0) : 1.0;

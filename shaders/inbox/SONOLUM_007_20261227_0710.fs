@@ -96,7 +96,7 @@ void main() {
   col += vec3(shockRear * 0.35) * rearTint * depthFog;
   col += (plasmaCore + starRays * 0.55 + corona) * coreTint * uPlasmaGain * (0.55 + 0.55 * uGlow);
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = 1.0;
   gl_FragColor = vec4(col, alpha);
 }

@@ -115,7 +115,7 @@ void main() {
     vec3 col = tint * intensity * 3.0;
     
     // ACES tonemapping approximation
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     
     // Pure black background preservation
     col *= smoothstep(0.0, 0.1, intensity);

@@ -17,7 +17,7 @@ void main() {
     vec3 baseCol = vec3(sin(id.x + t), cos(id.y - t), sin(id.x + id.y)) * 0.5 + 0.5;
     col += baseCol * shape * uGlow;
     
-    vec3 aces = col / (1.0 + col);
+    vec3 aces = (1.0 - exp(-col * 1.3));
     float alpha = uAlphaMode ? clamp(max(aces.r, max(aces.g, aces.b)), 0.0, 1.0) : 1.0;
     gl_FragColor = vec4(aces, alpha);
 }

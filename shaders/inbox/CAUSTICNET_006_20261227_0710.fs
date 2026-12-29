@@ -87,7 +87,7 @@ void main() {
   col += cFar * farTint * 0.032 * uGlow * (0.7 + med * 0.8);
   col += vec3(0.35, 0.95, 0.88) * perimShimmer * 0.22 * uGlow;
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = 1.0;
   gl_FragColor = vec4(col, alpha);
 }

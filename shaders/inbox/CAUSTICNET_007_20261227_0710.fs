@@ -76,7 +76,7 @@ void main() {
   col += farCaustic * farTint * fogFar * (0.55 + 0.5 * uGlow);
   col += sparkle * vec3(0.85, 0.98, 1.0) * uGlow;
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = 1.0;
   gl_FragColor = vec4(col, alpha);
 }

@@ -49,7 +49,7 @@ void main() {
     col += mix(cPink, cCyan, l * 0.3) * lGlow * glowIntensity * (1.0 + beat * 0.5);
   }
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = clamp(max(col.r, max(col.g, col.b)) * 1.35, 0.0, 1.0);
   gl_FragColor = vec4(col, alpha);
 }

@@ -29,7 +29,7 @@ void main() {
         }
     }
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     col = acesApprox(col);
     float luma = max(col.r, max(col.g, col.b));
     float alpha = uAlphaMode > 0.5 ? layer3Alpha(col, 0.02, 0.08) : 1.0;

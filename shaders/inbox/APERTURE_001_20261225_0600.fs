@@ -20,7 +20,7 @@ void main() {
     vec3 col = vec3(0.0, 0.8, 1.0) * bladeEdge * uGlow;
     col += vec3(0.6, 0.9, 1.0) * ring * 0.8;
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = max(col.r, max(col.g, col.b));
     float alpha = uAlphaMode ? clamp(luma * 1.3, 0.0, 1.0) : 1.0;
     gl_FragColor = vec4(col, alpha);

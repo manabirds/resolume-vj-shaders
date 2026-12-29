@@ -15,6 +15,6 @@ void main() {
     float arch = abs(abs(p.x) - 0.8) + abs(p.y - 0.5);
     float line = smoothstep(0.08, 0.02, arch);
     col = vec3(0.0, 0.8, 1.0) * line * uGlow * (1.0 + audioKick * 1.5) / (z * uFogDensity + 0.5);
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

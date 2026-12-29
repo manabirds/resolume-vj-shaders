@@ -12,7 +12,7 @@ void main() {
         float beam = uBeamWidth / max(d, 0.0005);
         col += vec3(0.1, 0.8, 1.0) * beam * uGlow * (1.0 + bass);
     }
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col *= smoothstep(0.02, 0.08, luma);
     float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0) : 1.0;

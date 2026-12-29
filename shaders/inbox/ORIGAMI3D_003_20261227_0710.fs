@@ -86,7 +86,7 @@ void main() {
     col += vec3(0.14, 0.94, 1.0) * (mEdge * 1.35 + mHalo * 0.25) * uCreaseGlow * pulse;
     col += vec3(1.0, 0.24, 0.72) * (vEdge * 1.15 + vHalo * 0.22) * uCreaseGlow * pulse;
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

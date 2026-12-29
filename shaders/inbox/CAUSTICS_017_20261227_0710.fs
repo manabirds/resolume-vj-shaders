@@ -71,7 +71,7 @@ void main() {
   vec3 deepBase = mix(vec3(0.01, 0.03, 0.08), vec3(0.04, 0.12, 0.24), smoothstep(0.0, 1.1, length(uv)));
 
   vec3 col = deepBase + prism * (1.1 + 0.85 * kick) + vec3(0.35, 0.90, 1.0) * geo * (0.6 + 0.7 * shimmerHigh);
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
 
   float alpha = 1.0;
   gl_FragColor = vec4(col, alpha);

@@ -16,6 +16,6 @@ void main() {
     float audio = shapeAudio(uAudioLow);
     col += mix(neonCyan, neonMagenta, gate) * (1.0 / (r + 0.1)) * (1.0 - grid) * 0.4;
     col += neonMagenta * pow(z, 4.0) * uGlow * (1.0 + audio * 2.0);
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

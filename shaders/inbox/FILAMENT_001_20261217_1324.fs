@@ -46,7 +46,7 @@ void main() {
   vec3 edgeCol = vec3(0.3, 0.1, 0.95);
   vec3 col = mix(edgeCol, coreCol, smoothstep(0.3, 0.9, energy)) * energy * 2.5;
   
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float luma = max(col.r, max(col.g, col.b));
   col *= smoothstep(0.01, 0.06, luma);
   float alpha = uAlphaMode ? clamp(luma * 1.4, 0.0, 1.0) : 1.0;

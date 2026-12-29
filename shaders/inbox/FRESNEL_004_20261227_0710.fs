@@ -116,7 +116,7 @@ void main() {
 
     vec3 col = (fresnelCol + wireAccum * 0.35) * safeMask * outerFade;
     col = acesApprox(col * 1.3);
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
 
     float alpha = layer3Alpha(col);
     gl_FragColor = vec4(col, alpha);

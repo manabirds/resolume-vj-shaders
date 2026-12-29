@@ -15,7 +15,7 @@ void main() {
     diag *= step(uCenterGap, length(uv) * uScale) * uFlareGain;
     
     vec3 col = vec3(0.8, 0.95, 1.0) * wire + vec3(0.2, 0.6, 1.0) * diag;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
     col *= smoothstep(0.02, 0.08, luma);

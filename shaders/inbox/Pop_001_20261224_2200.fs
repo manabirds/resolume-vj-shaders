@@ -63,6 +63,6 @@ void main() {
         col = mix(col, shapeCol * (1.0 + specular * 0.8), glowMask * glow);
     }
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

@@ -121,7 +121,7 @@ void main() {
   col += vec3(0.32, 0.88, 1.0) * cageRails * 0.45 * uGlow;
   col += vec3(1.0, 0.9, 0.65) * cageHotspots * uNodeGain * (0.5 + 0.7 * highEnv);
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col *= smoothstep(0.02, 0.08, luma);
 

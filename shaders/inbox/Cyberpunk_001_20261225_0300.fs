@@ -10,6 +10,6 @@ void main() {
         float intensity = smoothstep(0.02, 0.002, d) * (1.0 - fi * 0.15);
         col += vec3(0.0, 0.8, 1.0) * intensity * glow;
     }
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

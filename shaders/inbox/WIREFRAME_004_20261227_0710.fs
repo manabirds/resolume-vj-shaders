@@ -79,7 +79,7 @@ void main() {
     terrainCol += mix(iceBlue, whiteCore, 0.4) * horizonBloom * (0.65 + bass * 0.9);
 
     vec3 col = terrainCol * smoothstep(1.25, 0.55, length(uv * vec2(0.85, 1.0)));
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
     col *= smoothstep(0.02, 0.08, luma);
 

@@ -13,7 +13,7 @@ void main() {
     vec3 col = vec3(0.0, 0.9, 1.0) * lineMask * uGlow;
     col += vec3(0.9, 0.95, 1.0) * lineMask * (1.0 + audioLow * 2.0);
     col *= safeMask;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = max(col.r, max(col.g, col.b));
     luma = smoothstep(0.02, 0.08, luma);
     col *= luma;

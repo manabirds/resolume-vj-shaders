@@ -18,7 +18,7 @@ void main() {
         vec3 barCol = mix(vec3(1.0, 0.9, 0.8), vec3(0.0, 0.9, 1.0), fi / 12.0);
         col += barCol * line * (1.0 + ah * uStrobe);
     }
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     
     float luma = max(col.r, max(col.g, col.b));
     luma = smoothstep(0.02, 0.08, luma);

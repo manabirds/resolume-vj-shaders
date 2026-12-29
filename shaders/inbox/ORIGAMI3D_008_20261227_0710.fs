@@ -88,7 +88,7 @@ void main() {
     col += vec3(0.15, 0.85, 1.0) * rimGlow;
     col += vec3(0.012, 0.015, 0.025) * (1.0 - safeMask);
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

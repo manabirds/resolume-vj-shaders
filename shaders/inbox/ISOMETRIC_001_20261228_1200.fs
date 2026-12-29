@@ -40,7 +40,7 @@ void main() {
     vec3 col = mix(vec3(0.1, 0.4, 0.8), vec3(0.9, 0.95, 1.0), waveMask);
     col *= line * (uGlow + bass * 1.5);
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     float alpha = uAlphaMode ? smoothstep(0.02, 0.08, luma) : 1.0;
     

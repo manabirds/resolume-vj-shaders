@@ -120,7 +120,7 @@ void main() {
   col += spiralTint * spiralInterf * clamp(proxAccum * 0.14, 0.0, 0.85) * (0.45 + 0.7 * uGlow);
   col += vec3(0.35, 0.92, 1.0) * beatRipple * clamp(proxAccum * 0.18, 0.0, 0.9) * (0.4 + 0.9 * bass);
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = layer3Alpha(col);
   gl_FragColor = vec4(col, alpha);
 }

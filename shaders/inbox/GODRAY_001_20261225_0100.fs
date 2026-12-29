@@ -21,6 +21,6 @@ void main() {
     float audio = shapeAudio(uAudioLow);
     float intensity = (rays + haze) / (r + 0.5) * (1.0 + audio * 1.0);
     vec3 col = vec3(0.05, 0.1, 0.3) + vec3(0.0, 0.8, 1.0) * intensity;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

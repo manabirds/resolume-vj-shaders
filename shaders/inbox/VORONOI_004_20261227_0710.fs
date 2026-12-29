@@ -90,7 +90,7 @@ void main() {
   vec3 col = glassCol * (0.85 + midAudio * 1.1 + diagWave * 0.45 * sparsityMask);
   col += borderCol * borderGlow * (0.75 + midAudio * 1.35 + diagWave * 0.6);
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = 1.0;
   gl_FragColor = vec4(col, alpha);
 }

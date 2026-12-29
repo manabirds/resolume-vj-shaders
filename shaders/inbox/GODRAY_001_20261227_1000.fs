@@ -70,6 +70,6 @@ void main() {
   vec3 col = vec3(0.05, 0.2, 0.5) * intensity;
   col += vec3(0.8, 0.6, 0.3) * intensity * 0.3;
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   gl_FragColor = vec4(col, 1.0);
 }

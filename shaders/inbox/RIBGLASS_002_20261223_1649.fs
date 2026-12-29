@@ -16,6 +16,6 @@ void main() {
     );
     col *= (0.7 + 0.3 * abs(normal));
     col += vec3(pow(abs(normal), 4.0)) * 0.6;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

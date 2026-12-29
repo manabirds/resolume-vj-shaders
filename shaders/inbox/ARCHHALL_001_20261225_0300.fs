@@ -5,6 +5,6 @@ void main() {
     vec2 p = uv * uScale;
     float z = fract(1.0 / (abs(p.y) + 0.1) - t * 0.5);
     vec3 col = vec3(0.0, 0.4, 0.9) * smoothstep(0.1, 0.0, abs(p.x) - z) * uGlow;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

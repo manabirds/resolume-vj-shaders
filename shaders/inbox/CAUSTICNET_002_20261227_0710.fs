@@ -80,7 +80,7 @@ void main() {
   vec3 archGlow = mix(vec3(0.08, 0.65, 0.95), vec3(0.85, 0.55, 1.0), high) * archLight * uGlow;
 
   vec3 col = abyssCol + causticAccum + archGlow * (0.55 + 0.6 * bass);
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
 
   float alpha = 1.0;
   gl_FragColor = vec4(col, alpha);

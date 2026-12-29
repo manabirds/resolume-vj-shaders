@@ -15,7 +15,7 @@ void main() {
         float glow = uHorizonGlow * exp(-abs(uv.y - horizonY) * 10.0);
         col = vec3(0.0, 0.4, 0.8) * glow;
     }
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     col *= smoothstep(0.08, 0.02, abs(uv.y - horizonY) * 0.1);
     float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0) : 1.0;
     gl_FragColor = vec4(col, alpha);

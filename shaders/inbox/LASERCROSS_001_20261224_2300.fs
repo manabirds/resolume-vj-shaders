@@ -24,7 +24,7 @@ void main() {
     col += sapphire * beamSum * 0.1;
     col += magenta * pow(beamSum * 0.1, 2.0) * uGlow;
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
     col *= smoothstep(0.02, 0.08, luma);
     

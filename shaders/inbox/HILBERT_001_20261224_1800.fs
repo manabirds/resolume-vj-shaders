@@ -11,7 +11,7 @@ void main() {
     float lineShape = smoothstep(uLineWidth, uLineWidth + 0.02, abs(p.x - 0.5) + abs(p.y - 0.5));
     float pulse = sin(d * uPulseCount * 6.28 - t * 3.0);
     vec3 col = vec3(0.0, 0.9, 1.0) * (1.0 - lineShape) * (0.5 + 0.5 * pulse) * (1.0 + audioKick * 2.0);
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = max(col.r, max(col.g, col.b));
     col *= smoothstep(0.02, 0.08, luma);
     float alpha = uAlphaMode ? clamp(luma * 1.3, 0.0, 1.0) : 1.0;

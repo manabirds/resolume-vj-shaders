@@ -9,7 +9,7 @@ void main() {
     
     float audioHigh = pow(clamp(uAudioHigh, 0.0, 1.0), 2.5) * 1.5;
     vec3 col = vec3(0.5, 0.2, 1.0) * arc * (1.0 + audioHigh);
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     
     float luma = max(col.r, max(col.g, col.b));
     col *= smoothstep(0.02, 0.08, luma);

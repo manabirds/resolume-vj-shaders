@@ -19,7 +19,7 @@ void main() {
     float core = smoothstep(0.1, 0.0, r) * (2.0 + 3.0 * audioBoost);
     col += vec3(1.0) * core;
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col *= smoothstep(0.02, 0.08, luma);
     

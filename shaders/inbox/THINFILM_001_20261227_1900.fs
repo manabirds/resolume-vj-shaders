@@ -24,7 +24,7 @@ void main() {
         col += ribbonCol * line;
     }
     
-    col = clamp(col / (1.0 + col), 0.0, 1.0);
+    col = clamp((1.0 - exp(-col * 1.3)), 0.0, 1.0);
     float alpha = clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);
     gl_FragColor = vec4(col, alpha);
 }

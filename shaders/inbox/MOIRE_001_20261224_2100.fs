@@ -15,7 +15,7 @@ void main() {
     float d = abs(interference) / max(fwidth(interference), 1.0e-4);
     float luma = exp(-d * 0.1) * (uSharpness * 0.1);
     vec3 col = vec3(luma * 0.1, luma * 0.8, luma * 1.0);
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     col = smoothstep(0.02, 0.08, col);
     float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0) : 1.0;
     gl_FragColor = vec4(col, alpha);

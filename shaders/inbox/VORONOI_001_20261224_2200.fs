@@ -47,6 +47,6 @@ void main() {
     vec3 cellCol = vec3(0.1, 0.4, 0.8) + vec3(0.5, 0.1, 0.4) * sin(m_point.x * 3.14);
     vec3 col = mix(vec3(0.0, 0.9, 1.0) * uEdgeGlow, cellCol * (0.5 + 0.5 * uFacetDepth), border);
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

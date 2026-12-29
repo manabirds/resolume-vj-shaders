@@ -89,7 +89,7 @@ void main() {
     float diamondFlash = (fG.y + bPlane.y * fogFactor * 0.6) * (0.65 + 0.7 * uSparkle);
     col += vec3(0.95, 0.98, 1.0) * diamondFlash;
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

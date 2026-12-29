@@ -88,7 +88,7 @@ void main() {
   float screenR = length(uv);
   float centerSafe = smoothstep(uCenterGap - 0.015, uCenterGap + 0.045, screenR);
   vec3 col = accum * centerSafe;
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   col = acesApprox(col * 1.45);
 
   float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));

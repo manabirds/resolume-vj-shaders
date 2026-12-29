@@ -23,7 +23,7 @@ void main() {
     col += colWhite * smoothstep(0.7, 0.72, r) * (0.5 + audioP);
     col += colViolet * (1.0 - smoothstep(uCenterGap, uCenterGap + 0.05, r)) * 0.5;
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = max(col.r, max(col.g, col.b));
     col *= smoothstep(0.02, 0.08, luma);
     

@@ -60,6 +60,6 @@ void main() {
   col += mix(sapphire, cyan, vortex) * uGlow * (1.0 + 1.5 * kick);
   col += gold * pow(vortex, 4.0) * uGlow;
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   gl_FragColor = vec4(col, 1.0);
 }

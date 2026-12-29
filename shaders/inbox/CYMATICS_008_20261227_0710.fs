@@ -94,7 +94,7 @@ void main() {
     energy *= (1.0 + 0.45 * high + 0.35 * bass);
 
     vec3 col = tone * energy * safeMask * outerFade;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
 
     float alpha = layer3Alpha(col);
     gl_FragColor = vec4(col, alpha);

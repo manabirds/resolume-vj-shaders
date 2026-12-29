@@ -49,6 +49,6 @@ void main() {
   vec3 col = vec3(0.5) + 0.5 * refl;
   col += vec3(0.2, 0.6, 0.9) * fresnel * uGlow;
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   gl_FragColor = vec4(col, 1.0);
 }

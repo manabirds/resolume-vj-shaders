@@ -90,7 +90,7 @@ void main() {
   float archVal = mirrorArchPulse(uv, loopAngle, high);
   vec3 archCol = mix(vec3(0.42, 0.16, 0.98), vec3(0.18, 0.90, 1.0), 0.5 + 0.5 * cos(loopAngle));
   vec3 col = accum * 0.42 + archCol * archVal * uGlow * (0.7 + 0.5 * bass);
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
 
   float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col *= smoothstep(0.02, 0.08, luma);

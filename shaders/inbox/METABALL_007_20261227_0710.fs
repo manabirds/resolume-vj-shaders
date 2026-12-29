@@ -92,7 +92,7 @@ void main() {
     vec3 col = mix(bgField, ballCol, surfaceMask);
     col += neonRim * isoFilament * 0.22 * surfaceMask;
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

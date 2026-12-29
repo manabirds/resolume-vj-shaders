@@ -84,7 +84,7 @@ void main() {
     float pulse = 0.7 + 0.6 * high + 0.35 * max(radialRipple, 0.0);
     col += creaseCol * (edgeMask * 1.45 + edgeHalo) * uCreaseGlow * pulse;
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

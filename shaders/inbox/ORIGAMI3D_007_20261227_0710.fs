@@ -124,7 +124,7 @@ void main() {
     vec3 col = mix(frontCol, frontCol + backCol * zFog * (0.45 + 0.35 * interMask), 0.85);
     col = mix(col, fogTint, 0.12 * (1.0 - exp(-length(uv) * 0.7)));
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

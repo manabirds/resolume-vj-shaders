@@ -19,7 +19,7 @@ void main() {
     vec3 col = vec3(0.9, 0.95, 1.0) * bar * uGlow;
     col += vec3(0.1, 0.4, 0.9) * smoothstep(0.2, 0.0, lineDist) * strobe * 0.5;
     
-    col = clamp(col / (1.0 + col), 0.0, 1.0);
+    col = clamp((1.0 - exp(-col * 1.3)), 0.0, 1.0);
     float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0) : 1.0;
     gl_FragColor = vec4(col, alpha);
 }

@@ -32,6 +32,6 @@ void main() {
     float spec = pow(max(dot(reflect(-lightDir, normal), vec3(0.0, 0.0, 1.0)), 0.0), 32.0);
     vec3 envColor = 0.5 + 0.5 * cos(vec3(0.0, 2.0, 4.0) + h * 6.2831853 + uHueShift * 6.2831853);
     vec3 col = envColor * (diff * 0.5 + 0.5) + vec3(1.0) * spec * uMetallic;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

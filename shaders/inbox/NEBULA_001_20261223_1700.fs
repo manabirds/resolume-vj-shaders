@@ -52,6 +52,6 @@ void main() {
     float star = step(0.97, hash(floor(st) + tCircle)) * uStarfield;
     col += vec3(star * (0.5 + 0.5 * sin(TIME * 5.0 + hash(floor(st)) * 10.0)));
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

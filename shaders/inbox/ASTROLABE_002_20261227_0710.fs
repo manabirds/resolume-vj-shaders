@@ -97,8 +97,8 @@ void main() {
   col += archCol * (archLine * 0.55 + edgePulse * 0.45 * smoothstep(0.03, 0.0, min(dArchA, dArchB))) * uArchFrame;
 
   col *= centerMask * uExposure;
-  col = mix(col / (1.0 + col), acesApprox(col), 0.45);
-  col = col / (1.0 + col);
+  col = mix((1.0 - exp(-col * 1.3)), acesApprox(col), 0.45);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = layer3Alpha(col);
   gl_FragColor = vec4(col, alpha);
 }

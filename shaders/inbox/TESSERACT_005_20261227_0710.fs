@@ -129,7 +129,7 @@ void main() {
     col += mix(vec3(0.10, 0.72, 0.98), vec3(0.75, 0.25, 0.98), diagWave) * lat * exp(-minEdgeDist * 2.4) * (0.5 + uGlow * 0.5);
     col *= centerMask * smoothstep(1.25, 0.65, rDist);
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
     col *= smoothstep(0.02, 0.08, luma);
     float alpha = clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);

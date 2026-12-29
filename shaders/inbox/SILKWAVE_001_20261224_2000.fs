@@ -14,7 +14,7 @@ void main() {
     float audioMid = pow(clamp(uAudioMid, 0.0, 1.0), 2.5);
     vec3 col = vec3(0.8, 0.9, 1.0) * acc * 0.25 * uGlow * edgeFade;
     col += vec3(0.0, 0.6, 1.0) * acc * 0.1 * (1.0 + audioMid * 2.0) * edgeFade;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = max(col.r, max(col.g, col.b));
     luma = smoothstep(0.02, 0.08, luma);
     col *= luma;

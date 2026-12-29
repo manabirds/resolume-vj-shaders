@@ -27,6 +27,6 @@ void main() {
     vec3 col = mix(vec3(0.02, 0.05, 0.12), vec3(0.1, 0.7, 0.9), smoothstep(0.0, 0.3, edge));
     col += vec3(1.0, 0.9, 0.8) * pow(1.0 - edge, 4.0) * uSparkle;
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

@@ -65,7 +65,7 @@ void main() {
   vec3 col = metalBase + specCol;
   col += creaseCol * creaseLine * uCreaseGlow * (0.85 + 0.9 * high);
   col += sweepCol * (archRib * 0.65 + edgeSweep * 0.95) * (0.5 + 0.5 * uCreaseGlow);
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
 
   float alpha = 1.0;
   gl_FragColor = vec4(col, alpha);

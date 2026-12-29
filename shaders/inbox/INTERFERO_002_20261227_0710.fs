@@ -66,7 +66,7 @@ void main() {
   vec3 pulseCol = mix(laserSapphire, vec3(1.0, 0.35, 0.82), 0.5 + 0.5 * high) * (vertSweep + counterSweep * 0.8);
 
   vec3 col = (fringeCol * (0.65 + 0.75 * uGlow) + archCol * (archLine * 0.7 + archBevel * 0.35) + pulseCol * (0.8 + 0.6 * uGlow)) * frameMask;
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
 
   float luma = dot(col, vec3(0.299, 0.587, 0.114));
   col *= smoothstep(0.02, 0.08, luma);

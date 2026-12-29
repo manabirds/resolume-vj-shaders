@@ -18,6 +18,6 @@ void main() {
     vec3 col = mix(deepPurple, neonPink, abs(plasma));
     col += electricBlue * pow(abs(plasma), 2.0) * uGlow;
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

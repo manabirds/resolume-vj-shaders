@@ -65,7 +65,7 @@ void main() {
 
   float glassSpecular = pow(nz, 6.0) * 0.22 + exp(-abs(abs(ribLocal) - 0.92) * 18.0) * 0.28;
   vec3 col = mix(baseLiquid * 0.85, baseLiquid * 1.35 + vec3(0.95, 0.88, 1.0) * isoLine, 0.65) + vec3(0.75, 0.90, 1.0) * glassSpecular;
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
 
   float alpha = 1.0;
   gl_FragColor = vec4(col, alpha);

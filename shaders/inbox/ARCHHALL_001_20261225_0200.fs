@@ -14,6 +14,6 @@ void main() {
   vec3 neonCol = mix(vec3(0.0, 0.8, 1.0), vec3(1.0, 0.1, 0.6), sin(z + uv.x) * 0.5 + 0.5);
   col += neonCol * archLine * (1.0 + audioB * 2.0);
   col *= exp(-uFogDensity * depth * 0.1);
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   gl_FragColor = vec4(col, 1.0);
 }

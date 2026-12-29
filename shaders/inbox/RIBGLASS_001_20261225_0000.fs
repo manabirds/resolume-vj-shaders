@@ -13,6 +13,6 @@ void main() {
   float pattern = sin(flowUV.x * 10.0 + t) * cos(flowUV.y * 10.0 - t);
   vec3 col = cosinePalette(pattern * uIridescence + t*0.1, vec3(0.5), vec3(0.5), vec3(1.0), vec3(0.0, 0.33, 0.67));
   col += vec3(0.1, 0.2, 0.3) * (1.0 - abs(normalX)*2.0);
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   gl_FragColor = vec4(col, 1.0);
 }

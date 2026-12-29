@@ -23,7 +23,7 @@ void main() {
     float hud = smoothstep(0.01, 0.0, abs(r - 0.55)) * (sin(theta * 8.0 - t * 2.0) * 0.5 + 0.5);
     col += vec3(1.0, 0.3, 0.8) * hud;
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
     luma = smoothstep(0.02, 0.08, luma);
     col *= luma;

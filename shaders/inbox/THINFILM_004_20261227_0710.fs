@@ -88,7 +88,7 @@ void main() {
   float edgeVignette = smoothstep(1.42, 0.58, abs(uv.x));
   vec3 col = accum * centerMask * edgeVignette;
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   col = acesApprox(col * 1.4);
 
   float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));

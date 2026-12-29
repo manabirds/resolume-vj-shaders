@@ -59,7 +59,7 @@ void main() {
   finalColor += baseColor * pow(linePattern, 3.0) * glowIntensity * 0.5;
   
   // Highlight compression to prevent whiteout
-  finalColor = finalColor / (1.0 + finalColor);
+  finalColor = (1.0 - exp(-finalColor * 1.3));
   
   // Luma key for Layer 3 Overlay
   float alpha = clamp(max(max(finalColor.r, finalColor.g), finalColor.b), 0.0, 1.0);

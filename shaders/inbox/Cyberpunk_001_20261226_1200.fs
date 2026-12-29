@@ -50,6 +50,6 @@ void main() {
   col += vec3(1.0, 0.0, 0.8) * (1.0 - gate) * (z + med * 0.5) * uGlow;
   col += vec3(0.0, 0.9, 1.0) * (sin(angle * 6.0 + t * 2.0) * 0.5 + 0.5) * smoothstep(0.8, 0.2, r);
   
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   gl_FragColor = vec4(col, 1.0);
 }

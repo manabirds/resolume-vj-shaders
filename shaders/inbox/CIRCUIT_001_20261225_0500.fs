@@ -39,7 +39,7 @@ void main() {
   col += vec3(0.0, 0.7, 1.0) * trace * uGlow;
   col += vec3(1.0, 0.1, 0.8) * packet * (1.0 + bass * 3.0);
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float luma = dot(col, vec3(0.299, 0.587, 0.114));
   col *= smoothstep(0.02, 0.08, luma);
 

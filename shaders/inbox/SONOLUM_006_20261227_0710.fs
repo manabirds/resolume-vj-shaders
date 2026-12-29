@@ -91,7 +91,7 @@ void main() {
     vec3 periCol = vec3(0.45, 0.65, 1.1) * geodesicRing * (0.4 + high * 0.8);
 
     vec3 col = chamberBg + coreCol + rimCol + haloCol + periCol;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
 
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);

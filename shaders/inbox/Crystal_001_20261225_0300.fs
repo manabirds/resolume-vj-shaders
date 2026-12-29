@@ -6,6 +6,6 @@ void main() {
     float f = sin(p.x + t) * cos(p.y - t) + sin(p.x * p.y - t);
     vec3 col = vec3(0.2, 0.8, 1.0) * abs(f) * uGlow;
     col += vec3(0.8, 0.2, 1.0) * (1.0 - length(uv));
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

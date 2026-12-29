@@ -59,7 +59,7 @@ void main() {
   vec3 farTint = vec3(0.35, 0.55, 0.98) * farRGB * 0.65;
   vec3 col = mix(fogCol + nearTint + farTint, fogCol * 1.1, fogMix);
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = 1.0;
   gl_FragColor = vec4(col, alpha);
 }

@@ -28,7 +28,7 @@ void main() {
         col += orbCol * orb * 1.5;
     }
     
-    col = clamp(col / (1.0 + col), 0.0, 1.0);
+    col = clamp((1.0 - exp(-col * 1.3)), 0.0, 1.0);
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0) : 1.0;
     gl_FragColor = vec4(col, alpha);

@@ -71,7 +71,7 @@ void main() {
     float centerRim = exp(-pow((r - (CENTER_GAP + 0.01)) * 90.0, 2.0)) * (0.28 + 0.55 * lowBand);
     col = col * safeZone + vec3(0.20, 0.82, 1.0) * centerRim * smoothstep(CENTER_GAP - 0.015, CENTER_GAP + 0.02, r);
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col *= smoothstep(0.02, 0.08, luma);
     float alpha = clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);

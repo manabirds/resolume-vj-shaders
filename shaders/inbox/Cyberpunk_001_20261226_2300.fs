@@ -56,7 +56,7 @@ void main() {
   vec3 col = vec3(1.0, 0.1, 0.6) * gate * uGlow * (1.0 + bass * 3.0);
   
   float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   col *= smoothstep(0.02, 0.08, luma);
   
   float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0) : 1.0;

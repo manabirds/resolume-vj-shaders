@@ -41,7 +41,7 @@ void main() {
     
     vec3 col = faceCol * (0.2 + 0.8 * wave * uHeightFactor) + neon * edgeLine * 1.8;
     col *= smoothstep(1.3, 0.2, length(uv * vec2(0.8, 1.0)));
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     
     gl_FragColor = vec4(col, 1.0);
 }

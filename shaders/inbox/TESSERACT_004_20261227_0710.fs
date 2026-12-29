@@ -115,7 +115,7 @@ void main() {
 
     float safeMask = smoothstep(uCenterGap - 0.03, uCenterGap + 0.05, screenR);
     vec3 col = (railCol * 0.36 + vertexCol * 0.16) * (0.65 + uGlow * 0.95) * safeMask;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col *= smoothstep(0.02, 0.08, luma);
     float alpha = clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);

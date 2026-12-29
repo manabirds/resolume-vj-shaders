@@ -27,7 +27,7 @@ void main() {
     
     float sideFade = smoothstep(0.8, 0.65, abs(uv.x));
     col *= sideFade;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     
     float luma = max(col.r, max(col.g, col.b));
     col *= smoothstep(0.02, 0.08, luma);

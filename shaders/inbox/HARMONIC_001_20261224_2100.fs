@@ -14,7 +14,7 @@ void main() {
         float line = smoothstep(0.015, 0.0, d);
         col += vec3(0.0, 0.8, 1.0) * line * (0.5 + fi * 0.5);
     }
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = max(col.r, max(col.g, col.b));
     float alpha = uAlphaMode ? clamp(luma * 1.3, 0.0, 1.0) : 1.0;
     gl_FragColor = vec4(col, alpha);

@@ -9,7 +9,7 @@ void main() {
   float d = abs(suv.x + suv.y - 0.6);
   float line = smoothstep(0.01, 0.0, d);
   vec3 col = vec3(0.9, 0.95, 1.0) * line;
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float luma = max(col.r, max(col.g, col.b));
   luma = smoothstep(0.02, 0.08, luma);
   col *= luma;

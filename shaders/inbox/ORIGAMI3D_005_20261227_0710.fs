@@ -90,7 +90,7 @@ void main() {
     float creaseEnergy = uCreaseGlow * (0.6 + 1.2 * high + 0.9 * diagWave);
     vec3 col = lit + creaseCol * (creaseLine * 1.35 + creaseHalo * 0.35) * creaseEnergy;
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

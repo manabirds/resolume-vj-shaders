@@ -25,7 +25,7 @@ void main() {
     vec3 col = vec3(1.0, 0.2, 0.5) * shape * uGlow;
     col += vec3(0.2, 0.8, 1.0) * smoothstep(0.4, 0.35, r);
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     float alpha = uAlphaMode ? smoothstep(0.02, 0.08, luma) : 1.0;
     

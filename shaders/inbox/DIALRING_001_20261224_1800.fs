@@ -26,7 +26,7 @@ void main() {
     float total = (ringVal + tickRing) * mask * uGlow * (1.0 + audioP * 0.5);
     
     vec3 col = vec3(0.6, 0.9, 1.0) * total + vec3(0.1, 0.4, 0.9) * ringVal * 0.5;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
     col *= smoothstep(0.02, 0.08, luma);

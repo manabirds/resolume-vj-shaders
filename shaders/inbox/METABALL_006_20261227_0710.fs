@@ -78,7 +78,7 @@ void main() {
   vec3 col = mix(bgField, metalCol, surfaceMask);
   col += rimTint * perimShimmer * 0.18;
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = 1.0;
   gl_FragColor = vec4(col, alpha);
 }

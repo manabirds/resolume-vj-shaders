@@ -79,6 +79,6 @@ void main() {
     vec3 col = abyssBg + vec3(0.05, 0.24, 0.36) * lightShaft * (0.8 + 0.4 * bass);
     col += causticCol * uGlow * edgeAA * (0.65 + 0.45 * depthFog);
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }

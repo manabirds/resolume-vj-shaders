@@ -134,7 +134,7 @@ void main() {
     col += parallaxPlane * (0.4 + 0.6 * uGlow);
 
     col = acesApprox(col * 1.25);
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

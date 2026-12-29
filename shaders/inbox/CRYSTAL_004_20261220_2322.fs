@@ -83,7 +83,7 @@ void main() {
   col.b += diff * 0.9 + spec * (uSparkle + audioSparkle) * 1.5;
   
   col += vec3(0.05, 0.15, 0.3) * (1.0 - length(f));
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   
   gl_FragColor = vec4(col, 1.0);
 }

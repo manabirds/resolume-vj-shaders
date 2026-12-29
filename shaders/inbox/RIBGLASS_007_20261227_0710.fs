@@ -82,7 +82,7 @@ void main() {
     col += vec3(0.65, 0.88, 1.0) * spec * (0.45 + 0.75 * mid) * uGlow;
     col *= (1.0 - 0.35 * ribSeam);
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

@@ -26,7 +26,7 @@ void main() {
     
     col += vec3(1.0, 0.8, 0.4) * smoothstep(0.006, 0.0, abs(p.x - 0.5)) * (1.0 + audioKick * 1.5);
     
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
     col *= smoothstep(0.02, 0.08, luma);
     

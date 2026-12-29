@@ -123,7 +123,7 @@ void main() {
   col += vec3(0.92, 0.98, 1.0) * hotspotAccum * (0.6 + 0.8 * highEnv) * uGlow;
 
   col *= centerMask;
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
 
   float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
   float floorCut = smoothstep(0.02, 0.08, luma);

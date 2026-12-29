@@ -12,7 +12,7 @@ void main() {
   vec3 col = vec3(0.0, 0.8, 1.0) * (0.02 / (line + 0.005));
   float luma = dot(col, vec3(0.299, 0.587, 0.114));
   col *= smoothstep(0.02, 0.08, luma);
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0) : 1.0;
   gl_FragColor = vec4(col, alpha);
 }

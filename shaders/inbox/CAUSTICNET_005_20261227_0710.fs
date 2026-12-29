@@ -94,7 +94,7 @@ void main() {
     col += vec3(0.35, 0.95, 0.88) * sparseCell * waveBoost * cNear * 0.55;
     col += vec3(0.8, 0.95, 1.0) * pow(max(cNear.g, 0.0), 1.6) * (0.15 + 0.65 * high);
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }

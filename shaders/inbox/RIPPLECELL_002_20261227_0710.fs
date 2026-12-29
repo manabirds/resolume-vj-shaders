@@ -83,7 +83,7 @@ void main() {
     vec3 grad = mix(vec3(0.05, 0.85, 1.0), vec3(0.95, 0.22, 0.78), smoothstep(0.15, 0.75, energy));
     vec3 col = mix(grad * energy, cyanMag, 0.45 * high) * cellMask * uGlow * 1.8 * safeMask * vignette;
 
-    col = mix(col / (1.0 + col), acesApprox(col), 0.78);
+    col = mix((1.0 - exp(-col * 1.3)), acesApprox(col), 0.78);
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col *= smoothstep(0.02, 0.08, luma);
     float alpha = layer3Alpha(col);

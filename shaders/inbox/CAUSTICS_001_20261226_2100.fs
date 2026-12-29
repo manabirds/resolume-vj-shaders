@@ -28,7 +28,7 @@ void main() {
   float cB = 1.0 / (abs(sin(p.x + p.y - uDispersion) * cos(p.x - p.y)) + 0.05);
 
   vec3 col = vec3(cR, cG, cB) * 0.1 * uGlow * (1.0 + kick);
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
 
   gl_FragColor = vec4(col, 1.0);
 }

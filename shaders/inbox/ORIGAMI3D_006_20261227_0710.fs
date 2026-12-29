@@ -77,7 +77,7 @@ void main() {
     float pulse = 0.65 + uCreaseGlow * 0.8 + high * 1.15;
 
     vec3 col = litFacet + (mountainCol + valleyCol + diagCol) * pulse + vec3(0.35, 0.9, 1.1) * periArc * pulse * 0.5;
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
 
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);

@@ -92,7 +92,7 @@ void main() {
     vec3 col = fluidBg + coreCol + rimCol + tendrilCol + shockCol * vec3(0.35, 0.75, 1.0);
     col += vec3(0.18, 0.65, 0.95) * hexStanding * exp(-r * 0.9) * (0.25 + 0.45 * uGlow);
 
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     float alpha = 1.0;
     gl_FragColor = vec4(col, alpha);
 }
