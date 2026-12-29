@@ -1238,7 +1238,8 @@
     background: rgba(0, 229, 255, 0.09);
   }
   .sh-card.is-multi-mode { cursor: pointer; }
-  .sh-card.is-multi-mode .sh-actions button { opacity: 0.35; pointer-events: none; }
+  .sh-card.is-multi-mode .sh-actions button:not(.pv-btn) { opacity: 0.35; pointer-events: none; }
+  .sh-card.is-multi-mode .sh-actions button.pv-btn { opacity: 1; pointer-events: auto; cursor: pointer; }
   .sh-multi-check {
     display: none; align-items: center; justify-content: center;
     width: 16px; height: 16px; border-radius: 3px; flex-shrink: 0;
@@ -1262,13 +1263,15 @@
   .pl-transport-slot-tag.slot-B { color: var(--magenta); border: 1px solid rgba(255,0,170,0.4); }
   .pl-transport-slot-tag.slot-FX { color: var(--amber); border: 1px solid rgba(255,183,3,0.4); }
   .pv-fx-drawer {
+    --fx-ui-accent: var(--amber);
     margin-top: 4px; padding: 6px 8px; border-radius: 6px;
     background: rgba(11, 16, 28, 0.96); border: 1px solid rgba(245, 158, 11, 0.35);
-    display: flex; flex-direction: column; gap: 4px;
+    display: flex; flex-direction: column; gap: 5px;
   }
   .pv-fx-drawer[hidden] { display: none; }
-  .pv-fx-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
+  .pv-fx-grid { display: flex; flex-direction: column; gap: 5px; }
   .pv-fx-grid.is-knob-mode {
+    display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px 4px;
   }
@@ -2368,29 +2371,225 @@
     border-color: var(--amber); color: #fde047; background: rgba(255,183,3,0.16);
   }
   .layer-fx-drawer {
+    --fx-ui-accent: var(--cyan);
     display: flex; flex-direction: column; gap: 5px;
     padding: 7px 8px; border-radius: 6px;
     background: rgba(8, 13, 24, 0.78);
     border: 1px solid rgba(255, 255, 255, 0.09);
   }
-  .deck-param-card[data-slot="A"] .layer-fx-drawer { border-color: rgba(6, 182, 212, 0.35); }
-  .deck-param-card[data-slot="B"] .layer-fx-drawer { border-color: rgba(255, 31, 142, 0.35); }
-  .deck-param-card[data-slot="FX"] .layer-fx-drawer { border-color: rgba(255, 183, 3, 0.35); }
+  .deck-param-card[data-slot="A"] .layer-fx-drawer { --fx-ui-accent: var(--cyan); border-color: rgba(6, 182, 212, 0.35); }
+  .deck-param-card[data-slot="B"] .layer-fx-drawer { --fx-ui-accent: var(--magenta); border-color: rgba(255, 31, 142, 0.35); }
+  .deck-param-card[data-slot="FX"] .layer-fx-drawer { --fx-ui-accent: var(--amber); border-color: rgba(255, 183, 3, 0.35); }
   .layer-fx-drawer[hidden] { display: none; }
   .layer-fx-head {
     display: flex; align-items: center; justify-content: space-between; gap: 6px;
     font-size: 10px; font-weight: 800; letter-spacing: 0.06em; color: #94a3b8;
     padding-bottom: 3px; border-bottom: 1px solid rgba(255,255,255,0.06);
   }
+  .layer-fx-drawer input[type="range"],
+  .pv-fx-drawer input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    min-width: 0;
+    height: 4px;
+    border-radius: 999px;
+    background: #1e293b;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    outline: none;
+    cursor: pointer;
+  }
+  .layer-fx-drawer input[type="range"]::-webkit-slider-thumb,
+  .pv-fx-drawer input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--fx-ui-accent, var(--cyan));
+    border: 1.5px solid #090d16;
+    box-shadow: 0 0 6px color-mix(in srgb, var(--fx-ui-accent, var(--cyan)) 55%, transparent);
+    cursor: pointer;
+    transition: transform 0.1s ease;
+  }
+  .layer-fx-drawer input[type="range"]::-webkit-slider-thumb:hover,
+  .pv-fx-drawer input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.15);
+  }
+  .layer-fx-drawer input[type="range"]::-moz-range-track,
+  .pv-fx-drawer input[type="range"]::-moz-range-track {
+    height: 4px;
+    border-radius: 999px;
+    background: #1e293b;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+  }
+  .layer-fx-drawer input[type="range"]::-moz-range-thumb,
+  .pv-fx-drawer input[type="range"]::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--fx-ui-accent, var(--cyan));
+    border: 1.5px solid #090d16;
+    cursor: pointer;
+  }
+  .fx-mod-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .fx-mod-card {
+    background: rgba(15, 23, 42, 0.65);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 6px;
+    padding: 5px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: border-color 0.14s, background-color 0.14s, opacity 0.14s;
+  }
+  .fx-mod-card.is-active {
+    border-color: color-mix(in srgb, var(--fx-ui-accent, var(--cyan)) 55%, transparent);
+    background: color-mix(in srgb, var(--fx-ui-accent, var(--cyan)) 6%, rgba(15, 23, 42, 0.75));
+  }
+  .fx-mod-card.is-dragging { opacity: 0.48; }
+  .fx-mod-card.is-drag-over {
+    border-color: var(--fx-ui-accent, var(--cyan));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--fx-ui-accent, var(--cyan)) 45%, transparent);
+  }
+  .fx-mod-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    min-height: 18px;
+  }
+  .fx-mod-head-left {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .fx-mod-drag {
+    color: #64748b;
+    font-size: 11px;
+    line-height: 1;
+    cursor: grab;
+    user-select: none;
+    padding: 0 2px;
+  }
+  .fx-mod-drag:active { cursor: grabbing; }
+  .fx-mod-title {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: #cbd5e1;
+    text-transform: uppercase;
+  }
+  .fx-mod-card.is-active .fx-mod-title {
+    color: #f8fafc;
+  }
+  .fx-mod-head-right {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  .fx-mod-btn {
+    height: 17px;
+    min-width: 17px;
+    padding: 0 4px;
+    border-radius: 4px;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: rgba(15, 23, 42, 0.85);
+    color: #94a3b8;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .fx-mod-btn:hover:not(:disabled) {
+    border-color: var(--fx-ui-accent, var(--cyan));
+    color: #fff;
+  }
+  .fx-mod-btn:disabled { opacity: 0.3; cursor: default; }
+  .fx-seg-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 3px;
+    flex: 1;
+    min-width: 0;
+  }
+  .fx-seg-btn, .fx-pill-toggle {
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 4px;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: rgba(15, 23, 42, 0.88);
+    color: #94a3b8;
+    font-size: 9.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.12s;
+    user-select: none;
+  }
+  .fx-seg-btn:hover, .fx-pill-toggle:hover {
+    border-color: rgba(203, 213, 225, 0.45);
+    color: #e2e8f0;
+  }
+  .fx-seg-btn.is-active, .fx-pill-toggle.is-active {
+    background: color-mix(in srgb, var(--fx-ui-accent, var(--cyan)) 22%, #0f172a);
+    border-color: var(--fx-ui-accent, var(--cyan));
+    color: #fff;
+    box-shadow: 0 0 8px color-mix(in srgb, var(--fx-ui-accent, var(--cyan)) 35%, transparent);
+  }
+  .fx-stepper {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 4px;
+    background: rgba(15, 23, 42, 0.88);
+    overflow: hidden;
+  }
+  .fx-stepper-btn {
+    width: 18px;
+    height: 18px;
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+  .fx-stepper-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+  .fx-stepper-val {
+    min-width: 18px;
+    text-align: center;
+    font-size: 10px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #e2e8f0;
+  }
   .layer-fx-row {
     display: flex; align-items: center; gap: 5px; font-size: 10.5px; min-width: 0;
   }
   .layer-fx-lbl {
-    width: 62px; flex-shrink: 0; color: #94a3b8; font-weight: 600; font-size: 10px;
+    width: 56px; flex-shrink: 0; color: #94a3b8; font-weight: 600; font-size: 10px;
+    cursor: default;
   }
-  .layer-fx-row input[type="range"] { flex: 1; min-width: 0; height: 14px; }
   .layer-fx-val {
-    width: 38px; flex-shrink: 0; text-align: right; font-variant-numeric: tabular-nums;
+    width: 36px; flex-shrink: 0; text-align: right; font-variant-numeric: tabular-nums;
     font-size: 10px; color: #e2e8f0;
   }
   .layer-fx-checks {
@@ -11515,8 +11714,8 @@ YUGEN</textarea>
               <button class="sm sh-menu-btn ${isFav ? 'amber' : ''}" data-act="menu" aria-label="素材メニュー (お気に入り / 書き出し)" title="${isFav ? '★お気に入り済 · メニュー (お気に入り / Export)' : 'メニュー (お気に入り / Export)'}">${isFav ? '★⋮' : '⋮'}</button>
             </div>
             <div class="sh-actions">
-              ${!it.fx ? `<button class="sm cyan" data-act="A" title="Deck A へ送出">A</button><button class="sm mag" data-act="B" title="Deck B へ送出">B</button>` : ''}
-              <button class="sm amber" data-act="FX" title="FL: Front Layer（手前レイヤー）へ送出">FL</button>
+              ${!it.fx ? `<button class="sm cyan" data-act="A" title="Deck A へ送出"${shaderMultiSelect ? ' disabled aria-disabled="true"' : ''}>A</button><button class="sm mag" data-act="B" title="Deck B へ送出"${shaderMultiSelect ? ' disabled aria-disabled="true"' : ''}>B</button>` : ''}
+              <button class="sm amber" data-act="FX" title="FL: Front Layer（手前レイヤー）へ送出"${shaderMultiSelect ? ' disabled aria-disabled="true"' : ''}>FL</button>
               <button class="sm pv-btn" data-act="PV" title="PVモニターで事前確認">PV</button>
             </div>
           </div>
@@ -11589,6 +11788,7 @@ YUGEN</textarea>
           } else if (act === 'PV') {
             if (typeof sendShaderToPv === 'function') sendShaderToPv(it);
           } else {
+            if (shaderMultiSelect) return;
             assignSlot(act, it);
           }
         };
@@ -11889,7 +12089,10 @@ YUGEN</textarea>
     if (!assetKey) return;
     const store = ensureAssetFxStore();
     const isAct = window.VJShaderEngine && window.VJShaderEngine.isLayerFxActive;
-    const fxActive = isAct ? isAct(fxObj) : countActiveLayerFx(fxObj) > 0;
+    const isOrderCustom = window.VJShaderEngine && window.VJShaderEngine.isFxOrderDefault
+      ? !window.VJShaderEngine.isFxOrderDefault(fxObj && fxObj.fxOrder)
+      : false;
+    const fxActive = (isAct ? isAct(fxObj) : countActiveLayerFx(fxObj) > 0) || isOrderCustom;
     const sparseParams = {};
     if (Array.isArray(paramsArr)) {
       for (const p of paramsArr) {
@@ -12042,7 +12245,7 @@ YUGEN</textarea>
     ) c++;
     if ((fx.kaleido ?? 0) >= 2) c++;
     if ((fx.polKaleido ?? 0) > 0.002) c++;
-    if ((fx.videoWall ?? 1) >= 2) c++;
+    if ((fx.wallCols ?? fx.videoWall ?? 1) >= 2 || (fx.wallRows ?? fx.videoWall ?? 1) >= 2) c++;
     if ((fx.glitch ?? 0) > 0.005) c++;
     if ((fx.glow ?? 0) > 0.005) c++;
     return c;
@@ -12072,6 +12275,343 @@ YUGEN</textarea>
     } catch (_) {}
   })();
 
+  function renderFxModulesUI({ container, fx, onUpdate, onRender }) {
+    const normOrder = window.VJShaderEngine && window.VJShaderEngine.normalizeFxOrder;
+    if (!Array.isArray(fx.fxOrder) || fx.fxOrder.length !== 6) {
+      fx.fxOrder = normOrder ? normOrder(fx.fxOrder) : ['transform', 'kaleido', 'polKaleido', 'wall', 'glitch', 'glow'];
+    }
+    const order = fx.fxOrder;
+    container.innerHTML = '';
+    const listEl = document.createElement('div');
+    listEl.className = 'fx-mod-list';
+    container.appendChild(listEl);
+
+    const MOD_LABELS = {
+      transform: 'Transform',
+      kaleido: 'Kaleido',
+      polKaleido: 'PolKaleido',
+      wall: 'VideoWALL',
+      glitch: 'Glitch',
+      glow: 'Glow',
+    };
+
+    const isModActive = (id) => {
+      if (id === 'transform') {
+        return Math.abs((fx.scale ?? 1) - 1) > 0.002 || Math.abs(fx.rotate ?? 0) > 0.1 ||
+          Math.abs(fx.posX ?? 0) > 0.002 || Math.abs(fx.posY ?? 0) > 0.002 ||
+          Boolean(fx.mirrorX) || Boolean(fx.mirrorY);
+      }
+      if (id === 'kaleido') return (fx.kaleido ?? 0) >= 2;
+      if (id === 'polKaleido') return (fx.polKaleido ?? 0) > 0.002;
+      if (id === 'wall') return (fx.wallCols ?? fx.videoWall ?? 1) >= 2 || (fx.wallRows ?? fx.videoWall ?? 1) >= 2;
+      if (id === 'glitch') return (fx.glitch ?? 0) > 0.005;
+      if (id === 'glow') return (fx.glow ?? 0) > 0.005;
+      return false;
+    };
+
+    const resetMod = (id) => {
+      if (id === 'transform') {
+        fx.scale = 1.0; fx.rotate = 0.0; fx.posX = 0.0; fx.posY = 0.0;
+        fx.mirrorX = false; fx.mirrorY = false;
+      } else if (id === 'kaleido') {
+        fx.kaleido = 0; fx.kaleidoAngle = 0.0;
+      } else if (id === 'polKaleido') {
+        fx.polKaleido = 0.0; fx.polSplits = 6;
+      } else if (id === 'wall') {
+        fx.videoWall = 1; fx.wallCols = 1; fx.wallRows = 1; fx.wallFlip = false;
+      } else if (id === 'glitch') {
+        fx.glitch = 0.0;
+      } else if (id === 'glow') {
+        fx.glow = 0.0;
+      }
+      onUpdate(true);
+      onRender();
+    };
+
+    const moveMod = (fromIdx, toIdx) => {
+      if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= order.length || toIdx >= order.length) return;
+      const [moved] = order.splice(fromIdx, 1);
+      order.splice(toIdx, 0, moved);
+      onUpdate(true);
+      onRender();
+    };
+
+    const makeSliderRow = (parent, label, key, min, max, step, dec, defVal, suffix) => {
+      const row = document.createElement('div');
+      row.className = 'layer-fx-row';
+      const lbl = document.createElement('span');
+      lbl.className = 'layer-fx-lbl';
+      lbl.textContent = label;
+      lbl.title = `ダブルクリックで初期値 (${defVal}) に戻す`;
+      const rng = document.createElement('input');
+      rng.type = 'range';
+      rng.min = String(min);
+      rng.max = String(max);
+      rng.step = String(step);
+      rng.value = String(fx[key] ?? defVal);
+      const valEl = document.createElement('span');
+      valEl.className = 'layer-fx-val';
+      const fmt = (v) => (dec === 0 ? `${Math.round(v)}${suffix || ''}` : `${Number(v).toFixed(dec)}${suffix || ''}`);
+      valEl.textContent = fmt(fx[key] ?? defVal);
+      const applyVal = (v, commit) => {
+        fx[key] = v;
+        valEl.textContent = fmt(v);
+        onUpdate(commit);
+      };
+      rng.oninput = () => applyVal(parseFloat(rng.value), false);
+      rng.onchange = () => applyVal(parseFloat(rng.value), true);
+      lbl.ondblclick = () => {
+        rng.value = String(defVal);
+        applyVal(defVal, true);
+      };
+      row.appendChild(lbl);
+      row.appendChild(rng);
+      row.appendChild(valEl);
+      parent.appendChild(row);
+    };
+
+    let dragSrcIdx = -1;
+
+    order.forEach((modId, idx) => {
+      const card = document.createElement('div');
+      card.className = 'fx-mod-card' + (isModActive(modId) ? ' is-active' : '');
+      card.draggable = true;
+      card.dataset.fxMod = modId;
+
+      card.addEventListener('dragstart', (e) => {
+        dragSrcIdx = idx;
+        card.classList.add('is-dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', String(idx));
+        }
+      });
+      card.addEventListener('dragend', () => {
+        dragSrcIdx = -1;
+        listEl.querySelectorAll('.fx-mod-card').forEach((c) => c.classList.remove('is-dragging', 'is-drag-over'));
+      });
+      card.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        if (dragSrcIdx >= 0 && dragSrcIdx !== idx) card.classList.add('is-drag-over');
+      });
+      card.addEventListener('dragleave', () => card.classList.remove('is-drag-over'));
+      card.addEventListener('drop', (e) => {
+        e.preventDefault();
+        card.classList.remove('is-drag-over');
+        if (dragSrcIdx >= 0 && dragSrcIdx !== idx) moveMod(dragSrcIdx, idx);
+      });
+
+      const mHead = document.createElement('div');
+      mHead.className = 'fx-mod-head';
+      const mLeft = document.createElement('div');
+      mLeft.className = 'fx-mod-head-left';
+      const dragHandle = document.createElement('span');
+      dragHandle.className = 'fx-mod-drag';
+      dragHandle.textContent = '⋮⋮';
+      dragHandle.title = 'ドラッグまたは▲▼でFX適用順を並び替え';
+      const mTitle = document.createElement('span');
+      mTitle.className = 'fx-mod-title';
+      mTitle.textContent = MOD_LABELS[modId] || modId;
+      mLeft.appendChild(dragHandle);
+      mLeft.appendChild(mTitle);
+
+      const mRight = document.createElement('div');
+      mRight.className = 'fx-mod-head-right';
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button'; upBtn.className = 'fx-mod-btn'; upBtn.textContent = '▲';
+      upBtn.title = '適用順を1つ上へ'; upBtn.disabled = idx === 0;
+      upBtn.onclick = (e) => { e.stopPropagation(); moveMod(idx, idx - 1); };
+      const dnBtn = document.createElement('button');
+      dnBtn.type = 'button'; dnBtn.className = 'fx-mod-btn'; dnBtn.textContent = '▼';
+      dnBtn.title = '適用順を1つ下へ'; dnBtn.disabled = idx === order.length - 1;
+      dnBtn.onclick = (e) => { e.stopPropagation(); moveMod(idx, idx + 1); };
+      const rstBtn = document.createElement('button');
+      rstBtn.type = 'button'; rstBtn.className = 'fx-mod-btn'; rstBtn.textContent = '↺';
+      rstBtn.title = `${MOD_LABELS[modId] || modId} をリセット`;
+      rstBtn.onclick = (e) => { e.stopPropagation(); resetMod(modId); };
+      mRight.appendChild(upBtn);
+      mRight.appendChild(dnBtn);
+      mRight.appendChild(rstBtn);
+
+      mHead.appendChild(mLeft);
+      mHead.appendChild(mRight);
+      card.appendChild(mHead);
+
+      if (modId === 'transform') {
+        makeSliderRow(card, 'Scale', 'scale', 0.25, 4.0, 0.05, 2, 1.0, '');
+        makeSliderRow(card, 'Rotate', 'rotate', -180, 180, 1, 0, 0, '°');
+        makeSliderRow(card, 'Pos X', 'posX', -1.0, 1.0, 0.02, 2, 0.0, '');
+        makeSliderRow(card, 'Pos Y', 'posY', -1.0, 1.0, 0.02, 2, 0.0, '');
+        const mirRow = document.createElement('div');
+        mirRow.className = 'layer-fx-row';
+        const mirLbl = document.createElement('span');
+        mirLbl.className = 'layer-fx-lbl';
+        mirLbl.textContent = 'Mirror';
+        const mirGrp = document.createElement('div');
+        mirGrp.className = 'fx-seg-group';
+        [['mirrorX', 'Mirror X'], ['mirrorY', 'Mirror Y']].forEach(([k, txt]) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'fx-pill-toggle' + (fx[k] ? ' is-active' : '');
+          btn.setAttribute('aria-pressed', String(Boolean(fx[k])));
+          btn.textContent = txt;
+          btn.onclick = () => {
+            fx[k] = !fx[k];
+            btn.classList.toggle('is-active', Boolean(fx[k]));
+            btn.setAttribute('aria-pressed', String(Boolean(fx[k])));
+            card.classList.toggle('is-active', isModActive(modId));
+            onUpdate(true);
+          };
+          mirGrp.appendChild(btn);
+        });
+        mirRow.appendChild(mirLbl);
+        mirRow.appendChild(mirGrp);
+        card.appendChild(mirRow);
+      } else if (modId === 'kaleido') {
+        const segRow = document.createElement('div');
+        segRow.className = 'layer-fx-row';
+        const segLbl = document.createElement('span');
+        segLbl.className = 'layer-fx-lbl';
+        segLbl.textContent = 'Splits';
+        const segGrp = document.createElement('div');
+        segGrp.className = 'fx-seg-group';
+        [[0, 'OFF'], [2, '2'], [3, '3'], [4, '4'], [6, '6'], [8, '8'], [12, '12']].forEach(([val, txt]) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'fx-seg-btn' + ((fx.kaleido ?? 0) === val ? ' is-active' : '');
+          btn.textContent = txt;
+          btn.onclick = () => {
+            fx.kaleido = val;
+            segGrp.querySelectorAll('.fx-seg-btn').forEach((b) => b.classList.remove('is-active'));
+            btn.classList.add('is-active');
+            card.classList.toggle('is-active', isModActive(modId));
+            onUpdate(true);
+          };
+          segGrp.appendChild(btn);
+        });
+        segRow.appendChild(segLbl);
+        segRow.appendChild(segGrp);
+        card.appendChild(segRow);
+        makeSliderRow(card, 'Angle', 'kaleidoAngle', -180, 180, 1, 0, 0, '°');
+      } else if (modId === 'polKaleido') {
+        makeSliderRow(card, 'Amount', 'polKaleido', 0.0, 1.0, 0.02, 2, 0.0, '');
+        const polRow = document.createElement('div');
+        polRow.className = 'layer-fx-row';
+        const polLbl = document.createElement('span');
+        polLbl.className = 'layer-fx-lbl';
+        polLbl.textContent = 'PolSplits';
+        const polGrp = document.createElement('div');
+        polGrp.className = 'fx-seg-group';
+        [4, 6, 8].forEach((val) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'fx-seg-btn' + ((fx.polSplits ?? 6) === val ? ' is-active' : '');
+          btn.textContent = `${val}`;
+          btn.onclick = () => {
+            fx.polSplits = val;
+            polGrp.querySelectorAll('.fx-seg-btn').forEach((b) => b.classList.remove('is-active'));
+            btn.classList.add('is-active');
+            onUpdate(true);
+          };
+          polGrp.appendChild(btn);
+        });
+        polRow.appendChild(polLbl);
+        polRow.appendChild(polGrp);
+        card.appendChild(polRow);
+      } else if (modId === 'wall') {
+        const wCols = fx.wallCols ?? fx.videoWall ?? 1;
+        const wRows = fx.wallRows ?? fx.videoWall ?? 1;
+        const presetRow = document.createElement('div');
+        presetRow.className = 'layer-fx-row';
+        const presetLbl = document.createElement('span');
+        presetLbl.className = 'layer-fx-lbl';
+        presetLbl.textContent = 'Preset';
+        const presetGrp = document.createElement('div');
+        presetGrp.className = 'fx-seg-group';
+        const presetBtns = [];
+        [[1, '1×1'], [2, '2×2'], [3, '3×3'], [4, '4×4']].forEach(([val, txt]) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'fx-seg-btn' + (wCols === val && wRows === val ? ' is-active' : '');
+          btn.textContent = txt;
+          presetBtns.push({ val, btn });
+          btn.onclick = () => {
+            fx.videoWall = val;
+            fx.wallCols = val;
+            fx.wallRows = val;
+            onUpdate(true);
+            onRender();
+          };
+          presetGrp.appendChild(btn);
+        });
+        const flipBtn = document.createElement('button');
+        flipBtn.type = 'button';
+        flipBtn.className = 'fx-pill-toggle' + (fx.wallFlip ? ' is-active' : '');
+        flipBtn.setAttribute('aria-pressed', String(Boolean(fx.wallFlip)));
+        flipBtn.textContent = 'Flip';
+        flipBtn.onclick = () => {
+          fx.wallFlip = !fx.wallFlip;
+          flipBtn.classList.toggle('is-active', Boolean(fx.wallFlip));
+          flipBtn.setAttribute('aria-pressed', String(Boolean(fx.wallFlip)));
+          onUpdate(true);
+        };
+        presetGrp.appendChild(flipBtn);
+        presetRow.appendChild(presetLbl);
+        presetRow.appendChild(presetGrp);
+        card.appendChild(presetRow);
+
+        const xyRow = document.createElement('div');
+        xyRow.className = 'layer-fx-row';
+        const xyLbl = document.createElement('span');
+        xyLbl.className = 'layer-fx-lbl';
+        xyLbl.textContent = 'Cols / Rows';
+        const xyGrp = document.createElement('div');
+        xyGrp.className = 'fx-seg-group';
+        const makeStepper = (axisLabel, prop) => {
+          const wrap = document.createElement('span');
+          wrap.style.cssText = 'display:inline-flex;align-items:center;gap:3px;font-size:9.5px;color:#94a3b8;';
+          wrap.appendChild(document.createTextNode(axisLabel));
+          const st = document.createElement('span');
+          st.className = 'fx-stepper';
+          const decB = document.createElement('button');
+          decB.type = 'button'; decB.className = 'fx-stepper-btn'; decB.textContent = '−';
+          const valS = document.createElement('span');
+          valS.className = 'fx-stepper-val';
+          valS.textContent = String(fx[prop] ?? fx.videoWall ?? 1);
+          const incB = document.createElement('button');
+          incB.type = 'button'; incB.className = 'fx-stepper-btn'; incB.textContent = '+';
+          const setAxis = (nextVal) => {
+            const clamped = Math.max(1, Math.min(6, nextVal));
+            fx[prop] = clamped;
+            if (fx.wallCols === undefined) fx.wallCols = fx.videoWall ?? 1;
+            if (fx.wallRows === undefined) fx.wallRows = fx.videoWall ?? 1;
+            fx.videoWall = fx.wallCols === fx.wallRows ? fx.wallCols : Math.max(fx.wallCols, fx.wallRows);
+            valS.textContent = String(clamped);
+            presetBtns.forEach(({ val, btn }) => btn.classList.toggle('is-active', fx.wallCols === val && fx.wallRows === val));
+            card.classList.toggle('is-active', isModActive(modId));
+            onUpdate(true);
+          };
+          decB.onclick = () => setAxis((fx[prop] ?? fx.videoWall ?? 1) - 1);
+          incB.onclick = () => setAxis((fx[prop] ?? fx.videoWall ?? 1) + 1);
+          st.appendChild(decB); st.appendChild(valS); st.appendChild(incB);
+          wrap.appendChild(st);
+          return wrap;
+        };
+        xyGrp.appendChild(makeStepper('X', 'wallCols'));
+        xyGrp.appendChild(makeStepper('Y', 'wallRows'));
+        xyRow.appendChild(xyLbl);
+        xyRow.appendChild(xyGrp);
+        card.appendChild(xyRow);
+      } else if (modId === 'glitch') {
+        makeSliderRow(card, 'Amount', 'glitch', 0.0, 1.0, 0.02, 2, 0.0, '');
+      } else if (modId === 'glow') {
+        makeSliderRow(card, 'Amount', 'glow', 0.0, 1.0, 0.02, 2, 0.0, '');
+      }
+
+      listEl.appendChild(card);
+    });
+  }
+
   function buildLayerFxDrawer(slotName, fxBtn) {
     const fxKey = getLayerFxKey(slotName);
     const fx = engine.state.layerFx[fxKey];
@@ -12095,13 +12635,14 @@ YUGEN</textarea>
     resetBtn.type = 'button';
     resetBtn.className = 'sm';
     resetBtn.textContent = '↺ Reset';
-    resetBtn.title = `${fxKey} のレイヤーFXをすべてリセット`;
+    resetBtn.title = `${fxKey} のレイヤーFXをすべてリセット（適用順も含む）`;
     resetBtn.onclick = (e) => {
       e.stopPropagation();
       const createDef = window.VJShaderEngine && window.VJShaderEngine.createDefaultLayerFx;
       engine.state.layerFx[fxKey] = createDef ? createDef() : {
         scale: 1, rotate: 0, posX: 0, posY: 0, mirrorX: false, mirrorY: false,
-        kaleido: 0, polKaleido: 0, polSplits: 6, videoWall: 1, wallFlip: false, glitch: 0, glow: 0,
+        kaleido: 0, kaleidoAngle: 0, polKaleido: 0, polSplits: 6, videoWall: 1, wallCols: 1, wallRows: 1, wallFlip: false, glitch: 0, glow: 0,
+        fxOrder: ['transform', 'kaleido', 'polKaleido', 'wall', 'glitch', 'glow'],
       };
       const sl = engine.slots && engine.slots[slotName];
       if (sl && sl.id) deleteAssetFxEntry(getAssetFxKey(sl));
@@ -12113,163 +12654,22 @@ YUGEN</textarea>
     head.appendChild(resetBtn);
     drawer.appendChild(head);
 
-    const addSlider = (label, key, min, max, step, dec, defVal) => {
-      const row = document.createElement('div');
-      row.className = 'layer-fx-row';
-      const lbl = document.createElement('span');
-      lbl.className = 'layer-fx-lbl';
-      lbl.textContent = label;
-      lbl.title = `ダブルクリックで初期値 (${defVal}) に戻す`;
-      const rng = document.createElement('input');
-      rng.type = 'range';
-      rng.min = String(min);
-      rng.max = String(max);
-      rng.step = String(step);
-      rng.value = String(fx[key] ?? defVal);
-      const valEl = document.createElement('span');
-      valEl.className = 'layer-fx-val';
-      const fmt = (v) => (dec === 0 ? `${Math.round(v)}°` : Number(v).toFixed(dec));
-      valEl.textContent = fmt(fx[key] ?? defVal);
-      const applyVal = (v) => {
-        fx[key] = v;
-        valEl.textContent = fmt(v);
-        syncFxBadge();
-        saveLayerFxToStorage(slotName);
-      };
-      rng.oninput = () => applyVal(parseFloat(rng.value));
-      rng.onchange = () => broadcastFullSnapshot();
-      lbl.ondblclick = () => {
-        rng.value = String(defVal);
-        applyVal(defVal);
-        broadcastFullSnapshot();
-      };
-      row.appendChild(lbl);
-      row.appendChild(rng);
-      row.appendChild(valEl);
-      drawer.appendChild(row);
+    const body = document.createElement('div');
+    drawer.appendChild(body);
+
+    const renderBody = () => {
+      renderFxModulesUI({
+        container: body,
+        fx: engine.state.layerFx[fxKey],
+        onUpdate: (commit) => {
+          syncFxBadge();
+          saveLayerFxToStorage(slotName);
+          if (commit) broadcastFullSnapshot();
+        },
+        onRender: renderBody,
+      });
     };
-
-    // 1. Transform
-    addSlider('Scale', 'scale', 0.25, 4.0, 0.05, 2, 1.0);
-    addSlider('Rotate', 'rotate', -180, 180, 1, 0, 0);
-    addSlider('Pos X', 'posX', -1.0, 1.0, 0.02, 2, 0.0);
-    addSlider('Pos Y', 'posY', -1.0, 1.0, 0.02, 2, 0.0);
-
-    const chkRow = document.createElement('div');
-    chkRow.className = 'layer-fx-row';
-    const chkLbl = document.createElement('span');
-    chkLbl.className = 'layer-fx-lbl';
-    chkLbl.textContent = 'Mirror';
-    const chkWrap = document.createElement('div');
-    chkWrap.className = 'layer-fx-checks';
-    [['mirrorX', 'Mirror X'], ['mirrorY', 'Mirror Y']].forEach(([k, text]) => {
-      const l = document.createElement('label');
-      const cb = document.createElement('input');
-      cb.type = 'checkbox';
-      cb.checked = Boolean(fx[k]);
-      cb.onchange = () => {
-        fx[k] = cb.checked;
-        syncFxBadge();
-        saveLayerFxToStorage();
-        broadcastFullSnapshot();
-      };
-      l.appendChild(cb);
-      l.appendChild(document.createTextNode(text));
-      chkWrap.appendChild(l);
-    });
-    chkRow.appendChild(chkLbl);
-    chkRow.appendChild(chkWrap);
-    drawer.appendChild(chkRow);
-
-    // 2. Kaleido & 4. VideoWALL
-    const selRow = document.createElement('div');
-    selRow.className = 'layer-fx-row';
-    const kalLbl = document.createElement('span');
-    kalLbl.className = 'layer-fx-lbl';
-    kalLbl.textContent = 'Kaleido';
-    const kalSel = document.createElement('select');
-    kalSel.className = 'layer-fx-sel';
-    [[0, 'OFF'], [2, '2'], [3, '3'], [4, '4'], [6, '6'], [8, '8'], [12, '12']].forEach(([v, t]) => {
-      const o = document.createElement('option');
-      o.value = String(v);
-      o.textContent = t;
-      kalSel.appendChild(o);
-    });
-    kalSel.value = String(fx.kaleido ?? 0);
-    kalSel.onchange = () => {
-      fx.kaleido = parseInt(kalSel.value, 10) || 0;
-      syncFxBadge();
-      saveLayerFxToStorage();
-      broadcastFullSnapshot();
-    };
-
-    const wallLbl = document.createElement('span');
-    wallLbl.style.cssText = 'color:#94a3b8;font-weight:600;font-size:10px;margin-left:6px;';
-    wallLbl.textContent = 'WALL';
-    const wallSel = document.createElement('select');
-    wallSel.className = 'layer-fx-sel';
-    [[1, '1×1'], [2, '2×2'], [3, '3×3'], [4, '4×4']].forEach(([v, t]) => {
-      const o = document.createElement('option');
-      o.value = String(v);
-      o.textContent = t;
-      wallSel.appendChild(o);
-    });
-    wallSel.value = String(fx.videoWall ?? 1);
-    wallSel.onchange = () => {
-      fx.videoWall = parseInt(wallSel.value, 10) || 1;
-      syncFxBadge();
-      saveLayerFxToStorage();
-      broadcastFullSnapshot();
-    };
-
-    const flipLbl = document.createElement('label');
-    flipLbl.style.cssText = 'display:inline-flex;align-items:center;gap:3px;font-size:10px;color:#cbd5e1;cursor:pointer;margin-left:4px;';
-    const flipCb = document.createElement('input');
-    flipCb.type = 'checkbox';
-    flipCb.checked = Boolean(fx.wallFlip);
-    flipCb.onchange = () => {
-      fx.wallFlip = flipCb.checked;
-      saveLayerFxToStorage();
-      broadcastFullSnapshot();
-    };
-    flipLbl.appendChild(flipCb);
-    flipLbl.appendChild(document.createTextNode('Flip'));
-
-    selRow.appendChild(kalLbl);
-    selRow.appendChild(kalSel);
-    selRow.appendChild(wallLbl);
-    selRow.appendChild(wallSel);
-    selRow.appendChild(flipLbl);
-    drawer.appendChild(selRow);
-
-    // 3. PolKaleido (Amount + Splits)
-    addSlider('PolKaleido', 'polKaleido', 0.0, 1.0, 0.02, 2, 0.0);
-    const polRow = document.createElement('div');
-    polRow.className = 'layer-fx-row';
-    const polLbl = document.createElement('span');
-    polLbl.className = 'layer-fx-lbl';
-    polLbl.textContent = 'PolSplits';
-    const polSel = document.createElement('select');
-    polSel.className = 'layer-fx-sel';
-    [4, 6, 8].forEach((v) => {
-      const o = document.createElement('option');
-      o.value = String(v);
-      o.textContent = `${v} Splits`;
-      polSel.appendChild(o);
-    });
-    polSel.value = String(fx.polSplits ?? 6);
-    polSel.onchange = () => {
-      fx.polSplits = parseInt(polSel.value, 10) || 6;
-      saveLayerFxToStorage();
-      broadcastFullSnapshot();
-    };
-    polRow.appendChild(polLbl);
-    polRow.appendChild(polSel);
-    drawer.appendChild(polRow);
-
-    // 5. Glitch & 6. Glow
-    addSlider('Glitch', 'glitch', 0.0, 1.0, 0.02, 2, 0.0);
-    addSlider('Glow', 'glow', 0.0, 1.0, 0.02, 2, 0.0);
+    renderBody();
 
     return drawer;
   }
@@ -17061,11 +17461,12 @@ YUGEN</textarea>
         in vec2 v_uv;
         out vec4 outColor;
         uniform sampler2D u_tex;
-        uniform float u_time, u_active, u_scale, u_rotate, u_kaleido, u_polKaleido, u_polSplits, u_videoWall, u_wallFlip, u_glitch, u_glow;
-        uniform vec2 u_pos, u_mirror;
+        uniform float u_time, u_active, u_scale, u_rotate, u_polKaleido, u_polSplits, u_wallFlip, u_glitch, u_glow;
+        uniform vec2 u_pos, u_mirror, u_kaleidoCfg, u_wallCfg;
+        uniform int u_order[6];
         ${window.VJShaderEngine.LAYER_FX_GLSL}
         void main() {
-          outColor = _sampleLayerFx(u_tex, v_uv, u_time, u_active, u_scale, u_rotate, u_pos, u_mirror, u_kaleido, u_polKaleido, u_polSplits, u_videoWall, u_wallFlip, u_glitch, u_glow);
+          outColor = _sampleLayerFx(u_tex, v_uv, u_time, u_active, u_scale, u_rotate, u_pos, u_mirror, u_kaleidoCfg, u_polKaleido, u_polSplits, u_wallCfg, u_wallFlip, u_glitch, u_glow, u_order);
         }`;
       const fs = gl.createShader(gl.FRAGMENT_SHADER);
       gl.shaderSource(fs, fsFxSrc);
@@ -17093,13 +17494,17 @@ YUGEN</textarea>
     gl.uniform1f(uf('u_rotate'), pvLayerFx.rotate ?? 0.0);
     gl.uniform2f(uf('u_pos'), pvLayerFx.posX ?? 0.0, pvLayerFx.posY ?? 0.0);
     gl.uniform2f(uf('u_mirror'), pvLayerFx.mirrorX ? 1.0 : 0.0, pvLayerFx.mirrorY ? 1.0 : 0.0);
-    gl.uniform1f(uf('u_kaleido'), pvLayerFx.kaleido ?? 0);
+    gl.uniform2f(uf('u_kaleidoCfg'), pvLayerFx.kaleido ?? 0, pvLayerFx.kaleidoAngle ?? 0.0);
     gl.uniform1f(uf('u_polKaleido'), pvLayerFx.polKaleido ?? 0.0);
     gl.uniform1f(uf('u_polSplits'), pvLayerFx.polSplits ?? 6);
-    gl.uniform1f(uf('u_videoWall'), pvLayerFx.videoWall ?? 1);
+    gl.uniform2f(uf('u_wallCfg'), pvLayerFx.wallCols ?? pvLayerFx.videoWall ?? 1, pvLayerFx.wallRows ?? pvLayerFx.videoWall ?? 1);
     gl.uniform1f(uf('u_wallFlip'), pvLayerFx.wallFlip ? 1.0 : 0.0);
     gl.uniform1f(uf('u_glitch'), pvLayerFx.glitch ?? 0.0);
     gl.uniform1f(uf('u_glow'), pvLayerFx.glow ?? 0.0);
+    const pvOrderLoc = uf('u_order[0]');
+    if (pvOrderLoc && window.VJShaderEngine && window.VJShaderEngine.fxOrderToIntArray) {
+      gl.uniform1iv(pvOrderLoc, window.VJShaderEngine.fxOrderToIntArray(pvLayerFx.fxOrder));
+    }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return true;
   }
@@ -17683,45 +18088,32 @@ YUGEN</textarea>
       const useKnob = shouldUseKnobMode();
       pvFxControls.classList.toggle('is-knob-mode', useKnob);
       syncPvFxUiModeBtn();
-      const specs = [
-        ['Scale', 'scale', 0.25, 3.0, 0.05, 1.0],
-        ['Rotate', 'rotate', -180, 180, 1, 0],
-        ['Kaleido', 'kaleido', 0, 12, 1, 0],
-        ['PolKal', 'polKaleido', 0, 1, 0.05, 0],
-        ['V-Wall', 'videoWall', 1, 6, 1, 1],
-        ['Glitch', 'glitch', 0, 1, 0.05, 0],
-        ['Glow', 'glow', 0, 1, 0.05, 0],
-      ];
-      specs.forEach(([label, key, min, max, step, defVal]) => {
-        if (useKnob) {
+      if (useKnob) {
+        const specs = [
+          ['Scale', 'scale', 0.25, 3.0, 0.05, 1.0],
+          ['Rotate', 'rotate', -180, 180, 1, 0],
+          ['Kaleido', 'kaleido', 0, 12, 1, 0],
+          ['KalAng', 'kaleidoAngle', -180, 180, 1, 0],
+          ['PolKal', 'polKaleido', 0, 1, 0.05, 0],
+          ['V-Wall', 'videoWall', 1, 6, 1, 1],
+          ['Glitch', 'glitch', 0, 1, 0.05, 0],
+          ['Glow', 'glow', 0, 1, 0.05, 0],
+        ];
+        specs.forEach(([label, key, min, max, step, defVal]) => {
           pvFxControls.appendChild(createSmartKnobCell(label, key, min, max, step, defVal));
-          return;
-        }
-        const row = document.createElement('label');
-        row.className = 'pv-fx-row';
-        const lbl = document.createElement('span');
-        lbl.textContent = label;
-        const rng = document.createElement('input');
-        rng.type = 'range'; rng.min = String(min); rng.max = String(max); rng.step = String(step);
-        rng.value = String(pvLayerFx[key] ?? defVal);
-        const valEl = document.createElement('span');
-        valEl.className = 'pv-fx-val';
-        valEl.textContent = String(pvLayerFx[key] ?? defVal);
-        rng.oninput = () => {
-          pvLayerFx[key] = parseFloat(rng.value);
-          valEl.textContent = rng.value;
+        });
+        return;
+      }
+      renderFxModulesUI({
+        container: pvFxControls,
+        fx: pvLayerFx,
+        onUpdate: () => {
+          if (pvLayerFx.wallCols === undefined) pvLayerFx.wallCols = pvLayerFx.videoWall ?? 1;
+          if (pvLayerFx.wallRows === undefined) pvLayerFx.wallRows = pvLayerFx.videoWall ?? 1;
           pvLastDrawTs = 0;
           syncPvFxBtn();
-        };
-        rng.ondblclick = () => {
-          pvLayerFx[key] = defVal;
-          rng.value = String(defVal);
-          valEl.textContent = String(defVal);
-          pvLastDrawTs = 0;
-          syncPvFxBtn();
-        };
-        row.appendChild(lbl); row.appendChild(rng); row.appendChild(valEl);
-        pvFxControls.appendChild(row);
+        },
+        onRender: renderPvFxControls,
       });
     };
 

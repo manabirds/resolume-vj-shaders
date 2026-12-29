@@ -33,6 +33,49 @@ window.VJShaderEngine = (function () {
     }
   `;
 
+  const DEFAULT_FX_ORDER = Object.freeze(['transform', 'kaleido', 'polKaleido', 'wall', 'glitch', 'glow']);
+  const FX_ORDER_ID_MAP = Object.freeze({
+    transform: 0,
+    kaleido: 1,
+    polKaleido: 2,
+    wall: 3,
+    glitch: 4,
+    glow: 5,
+  });
+
+  function normalizeFxOrder(rawOrder) {
+    const out = [];
+    const seen = new Set();
+    if (Array.isArray(rawOrder)) {
+      for (const k of rawOrder) {
+        if (typeof k === 'string' && Object.prototype.hasOwnProperty.call(FX_ORDER_ID_MAP, k) && !seen.has(k)) {
+          seen.add(k);
+          out.push(k);
+        }
+      }
+    }
+    for (const k of DEFAULT_FX_ORDER) {
+      if (!seen.has(k)) {
+        seen.add(k);
+        out.push(k);
+      }
+    }
+    return out;
+  }
+
+  function isFxOrderDefault(order) {
+    if (!Array.isArray(order) || order.length !== DEFAULT_FX_ORDER.length) return false;
+    for (let i = 0; i < DEFAULT_FX_ORDER.length; i++) {
+      if (order[i] !== DEFAULT_FX_ORDER[i]) return false;
+    }
+    return true;
+  }
+
+  function fxOrderToIntArray(order) {
+    const norm = normalizeFxOrder(order);
+    return new Int32Array(norm.map((k) => FX_ORDER_ID_MAP[k] ?? 0));
+  }
+
   const DEFAULT_LAYER_FX = Object.freeze({
     scale: 1.0,
     rotate: 0.0,
@@ -41,16 +84,20 @@ window.VJShaderEngine = (function () {
     mirrorX: false,
     mirrorY: false,
     kaleido: 0,
+    kaleidoAngle: 0.0,
     polKaleido: 0.0,
     polSplits: 6,
     videoWall: 1,
+    wallCols: 1,
+    wallRows: 1,
     wallFlip: false,
     glitch: 0.0,
     glow: 0.0,
+    fxOrder: DEFAULT_FX_ORDER,
   });
 
   function createDefaultLayerFx() {
-    return { ...DEFAULT_LAYER_FX };
+    return { ...DEFAULT_LAYER_FX, fxOrder: [...DEFAULT_FX_ORDER] };
   }
 
   function normalizeLayerFx(raw) {
@@ -64,14 +111,22 @@ window.VJShaderEngine = (function () {
     d.mirrorY = Boolean(raw.mirrorY);
     const kal = Math.round(Number(raw.kaleido));
     if ([0, 2, 3, 4, 6, 8, 12].includes(kal)) d.kaleido = kal;
+    if (Number.isFinite(Number(raw.kaleidoAngle))) d.kaleidoAngle = Math.max(-180.0, Math.min(180.0, Number(raw.kaleidoAngle)));
     if (Number.isFinite(Number(raw.polKaleido))) d.polKaleido = Math.max(0.0, Math.min(1.0, Number(raw.polKaleido)));
     const ps = Math.round(Number(raw.polSplits));
     if ([4, 6, 8].includes(ps)) d.polSplits = ps;
     const vw = Math.round(Number(raw.videoWall));
-    if ([1, 2, 3, 4].includes(vw)) d.videoWall = vw;
+    if (vw >= 1 && vw <= 6) d.videoWall = vw;
+    const wc = raw.wallCols !== undefined ? Math.round(Number(raw.wallCols)) : d.videoWall;
+    const wr = raw.wallRows !== undefined ? Math.round(Number(raw.wallRows)) : d.videoWall;
+    d.wallCols = (Number.isFinite(wc) && wc >= 1 && wc <= 6) ? wc : d.videoWall;
+    d.wallRows = (Number.isFinite(wr) && wr >= 1 && wr <= 6) ? wr : d.videoWall;
+    if (d.wallCols === d.wallRows) d.videoWall = d.wallCols;
+    else d.videoWall = Math.max(d.wallCols, d.wallRows);
     d.wallFlip = Boolean(raw.wallFlip);
     if (Number.isFinite(Number(raw.glitch))) d.glitch = Math.max(0.0, Math.min(1.0, Number(raw.glitch)));
     if (Number.isFinite(Number(raw.glow))) d.glow = Math.max(0.0, Math.min(1.0, Number(raw.glow)));
+    d.fxOrder = normalizeFxOrder(raw.fxOrder);
     return d;
   }
 
@@ -86,7 +141,8 @@ window.VJShaderEngine = (function () {
       Boolean(fx.mirrorY) ||
       (fx.kaleido ?? 0) >= 2 ||
       (fx.polKaleido ?? 0.0) > 0.002 ||
-      (fx.videoWall ?? 1) >= 2 ||
+      (fx.wallCols ?? fx.videoWall ?? 1) >= 2 ||
+      (fx.wallRows ?? fx.videoWall ?? 1) >= 2 ||
       (fx.glitch ?? 0.0) > 0.005 ||
       (fx.glow ?? 0.0) > 0.005
     );
@@ -105,89 +161,112 @@ window.VJShaderEngine = (function () {
     vec4 _sampleLayerFx(
       sampler2D tex, vec2 baseUv, float t, float isActive,
       float scale, float rotDeg, vec2 pos, vec2 mirror,
-      float kaleido, float polKal, float polSplits,
-      float videoWall, float wallFlip, float glitch, float glow
+      vec2 kaleidoCfg, float polKal, float polSplits,
+      vec2 wallCfg, float wallFlip, float glitch, float glow,
+      int fxOrder[6]
     ) {
       if (isActive < 0.5) {
         return texture(tex, baseUv);
       }
       vec2 uv = baseUv;
-      // 1. Transform (Scale / Rotate / Pos / Mirror)
+      vec4 col = vec4(0.0);
+      bool hasSampled = false;
       bool hasTrans = abs(scale - 1.0) > 0.002 || abs(rotDeg) > 0.1 || abs(pos.x) > 0.002 || abs(pos.y) > 0.002 || mirror.x > 0.5 || mirror.y > 0.5;
-      if (hasTrans) {
-        vec2 p = (uv - 0.5 - pos * 0.5) / max(0.05, scale);
-        if (abs(rotDeg) > 0.1) {
-          p = _lfxRot2(-rotDeg * 0.0174532925) * p;
+      float kalCount = kaleidoCfg.x;
+      float kalAngleRad = kaleidoCfg.y * 0.0174532925;
+      float wallX = wallCfg.x;
+      float wallY = wallCfg.y;
+
+      for (int i = 0; i < 6; i++) {
+        int op = fxOrder[i];
+        if (op == 0) {
+          if (hasTrans) {
+            vec2 p = (uv - 0.5 - pos * 0.5) / max(0.05, scale);
+            if (abs(rotDeg) > 0.1) {
+              p = _lfxRot2(-rotDeg * 0.0174532925) * p;
+            }
+            if (mirror.x > 0.5) p.x = abs(p.x);
+            if (mirror.y > 0.5) p.y = abs(p.y);
+            uv = p + 0.5;
+          }
+        } else if (op == 1) {
+          if (kalCount >= 2.0) {
+            vec2 kp = uv - 0.5;
+            float a = atan(kp.y, kp.x) - kalAngleRad;
+            float r = length(kp);
+            float sec = 6.2831853 / floor(kalCount + 0.5);
+            a = abs(mod(a, sec) - sec * 0.5) + kalAngleRad;
+            uv = vec2(cos(a), sin(a)) * r + 0.5;
+          }
+        } else if (op == 2) {
+          if (polKal > 0.002) {
+            vec2 pp = uv - 0.5;
+            float r = length(pp);
+            float theta = atan(pp.y, pp.x);
+            float sec = 6.2831853 / max(2.0, polSplits);
+            float foldedTheta = abs(mod(theta, sec) - sec * 0.5);
+            float radLoop = fract(r * (1.0 + polKal * 2.5));
+            vec2 polUv = vec2(cos(foldedTheta), sin(foldedTheta)) * (radLoop * 0.7071) + 0.5;
+            uv = mix(uv, polUv, polKal);
+          }
+        } else if (op == 3) {
+          if (wallX >= 2.0 || wallY >= 2.0) {
+            vec2 wuv = uv * max(vec2(1.0), floor(vec2(wallX, wallY) + 0.5));
+            vec2 fuv = fract(wuv);
+            if (wallFlip > 0.5) {
+              vec2 tid = floor(wuv);
+              if (mod(tid.x, 2.0) > 0.5) fuv.x = 1.0 - fuv.x;
+              if (mod(tid.y, 2.0) > 0.5) fuv.y = 1.0 - fuv.y;
+            }
+            uv = fuv;
+          }
+        } else if (op == 4) {
+          if (glitch > 0.005) {
+            if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+              return vec4(0.0);
+            }
+            float tQ = floor(t * 16.0);
+            float band = floor(uv.y * 24.0);
+            float trig = step(1.0 - min(0.92, glitch * 0.65), _lfxHash21(vec2(band, tQ)));
+            float xShift = (_lfxHash21(vec2(band, tQ + 7.13)) - 0.5) * 0.14 * glitch * trig;
+            vec2 gUv = vec2(fract(uv.x + xShift), uv.y);
+            float chr = 0.014 * glitch;
+            col.r = texture(tex, clamp(gUv + vec2(chr, 0.0), 0.0, 1.0)).r;
+            vec4 cMid = texture(tex, clamp(gUv, 0.0, 1.0));
+            col.g = cMid.g;
+            col.a = cMid.a;
+            col.b = texture(tex, clamp(gUv - vec2(chr, 0.0), 0.0, 1.0)).b;
+            uv = gUv;
+            hasSampled = true;
+          }
+        } else if (op == 5) {
+          if (glow > 0.005) {
+            if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+              return vec4(0.0);
+            }
+            if (!hasSampled) {
+              col = texture(tex, uv);
+              hasSampled = true;
+            }
+            vec2 go = vec2(0.005 + glow * 0.012);
+            vec3 g1 = texture(tex, clamp(uv + vec2( go.x,  go.y), 0.0, 1.0)).rgb;
+            vec3 g2 = texture(tex, clamp(uv + vec2(-go.x,  go.y), 0.0, 1.0)).rgb;
+            vec3 g3 = texture(tex, clamp(uv + vec2( go.x, -go.y), 0.0, 1.0)).rgb;
+            vec3 g4 = texture(tex, clamp(uv + vec2(-go.x, -go.y), 0.0, 1.0)).rgb;
+            vec3 gAvg = (g1 + g2 + g3 + g4) * 0.25;
+            float gLuma = dot(gAvg, vec3(0.2126, 0.7152, 0.0722));
+            float gMask = smoothstep(0.35, 0.90, gLuma);
+            col.rgb += gAvg * gMask * glow * 1.4;
+            float pk = max(col.r, max(col.g, col.b));
+            col.rgb = col.rgb / (1.0 + pk * 0.35 * glow);
+          }
         }
-        if (mirror.x > 0.5) p.x = abs(p.x);
-        if (mirror.y > 0.5) p.y = abs(p.y);
-        uv = p + 0.5;
       }
-      // 2. Kaleido
-      if (kaleido >= 2.0) {
-        vec2 kp = uv - 0.5;
-        float a = atan(kp.y, kp.x);
-        float r = length(kp);
-        float sec = 6.2831853 / floor(kaleido + 0.5);
-        a = abs(mod(a, sec) - sec * 0.5);
-        uv = vec2(cos(a), sin(a)) * r + 0.5;
-      }
-      // 3. PolKaleido (Polar coordinate kaleidoscope + radial loop)
-      if (polKal > 0.002) {
-        vec2 pp = uv - 0.5;
-        float r = length(pp);
-        float theta = atan(pp.y, pp.x);
-        float sec = 6.2831853 / max(2.0, polSplits);
-        float foldedTheta = abs(mod(theta, sec) - sec * 0.5);
-        float radLoop = fract(r * (1.0 + polKal * 2.5));
-        vec2 polUv = vec2(cos(foldedTheta), sin(foldedTheta)) * (radLoop * 0.7071) + 0.5;
-        uv = mix(uv, polUv, polKal);
-      }
-      // 4. VideoWALL (Tile split)
-      if (videoWall >= 2.0) {
-        vec2 wuv = uv * floor(videoWall + 0.5);
-        vec2 fuv = fract(wuv);
-        if (wallFlip > 0.5) {
-          vec2 tid = floor(wuv);
-          if (mod(tid.x, 2.0) > 0.5) fuv.x = 1.0 - fuv.x;
-          if (mod(tid.y, 2.0) > 0.5) fuv.y = 1.0 - fuv.y;
+      if (!hasSampled) {
+        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+          return vec4(0.0);
         }
-        uv = fuv;
-      }
-      if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
-        return vec4(0.0);
-      }
-      // 5. Glitch (Horizontal slice offset + RGB split)
-      vec4 col;
-      if (glitch > 0.005) {
-        float tQ = floor(t * 16.0);
-        float band = floor(uv.y * 24.0);
-        float trig = step(1.0 - min(0.92, glitch * 0.65), _lfxHash21(vec2(band, tQ)));
-        float xShift = (_lfxHash21(vec2(band, tQ + 7.13)) - 0.5) * 0.14 * glitch * trig;
-        vec2 gUv = vec2(fract(uv.x + xShift), uv.y);
-        float chr = 0.014 * glitch;
-        col.r = texture(tex, clamp(gUv + vec2(chr, 0.0), 0.0, 1.0)).r;
-        vec4 cMid = texture(tex, clamp(gUv, 0.0, 1.0));
-        col.g = cMid.g;
-        col.a = cMid.a;
-        col.b = texture(tex, clamp(gUv - vec2(chr, 0.0), 0.0, 1.0)).b;
-        uv = gUv;
-      } else {
         col = texture(tex, uv);
-      }
-      // 6. Glow (Single-pass 4-tap diagonal + luma threshold + Reinhard anti-whiteout)
-      if (glow > 0.005) {
-        vec2 go = vec2(0.005 + glow * 0.012);
-        vec3 g1 = texture(tex, clamp(uv + vec2( go.x,  go.y), 0.0, 1.0)).rgb;
-        vec3 g2 = texture(tex, clamp(uv + vec2(-go.x,  go.y), 0.0, 1.0)).rgb;
-        vec3 g3 = texture(tex, clamp(uv + vec2( go.x, -go.y), 0.0, 1.0)).rgb;
-        vec3 g4 = texture(tex, clamp(uv + vec2(-go.x, -go.y), 0.0, 1.0)).rgb;
-        vec3 gAvg = (g1 + g2 + g3 + g4) * 0.25;
-        float gLuma = dot(gAvg, vec3(0.2126, 0.7152, 0.0722));
-        float gMask = smoothstep(0.35, 0.90, gLuma);
-        col.rgb += gAvg * gMask * glow * 1.4;
-        float pk = max(col.r, max(col.g, col.b));
-        col.rgb = col.rgb / (1.0 + pk * 0.35 * glow);
       }
       return col;
     }
@@ -212,16 +291,18 @@ window.VJShaderEngine = (function () {
     uniform float u_audioHigh;
     uniform float u_time;
 
-    uniform float u_fxA_active, u_fxA_scale, u_fxA_rotate, u_fxA_kaleido, u_fxA_polKaleido, u_fxA_polSplits, u_fxA_videoWall, u_fxA_wallFlip, u_fxA_glitch, u_fxA_glow;
-    uniform vec2  u_fxA_pos, u_fxA_mirror;
-    uniform float u_fxB_active, u_fxB_scale, u_fxB_rotate, u_fxB_kaleido, u_fxB_polKaleido, u_fxB_polSplits, u_fxB_videoWall, u_fxB_wallFlip, u_fxB_glitch, u_fxB_glow;
-    uniform vec2  u_fxB_pos, u_fxB_mirror;
+    uniform float u_fxA_active, u_fxA_scale, u_fxA_rotate, u_fxA_polKaleido, u_fxA_polSplits, u_fxA_wallFlip, u_fxA_glitch, u_fxA_glow;
+    uniform vec2  u_fxA_pos, u_fxA_mirror, u_fxA_kaleidoCfg, u_fxA_wallCfg;
+    uniform int   u_fxA_order[6];
+    uniform float u_fxB_active, u_fxB_scale, u_fxB_rotate, u_fxB_polKaleido, u_fxB_polSplits, u_fxB_wallFlip, u_fxB_glitch, u_fxB_glow;
+    uniform vec2  u_fxB_pos, u_fxB_mirror, u_fxB_kaleidoCfg, u_fxB_wallCfg;
+    uniform int   u_fxB_order[6];
 
     ${LAYER_FX_GLSL}
 
     void main() {
-      vec4 a = (u_hasA > 0.5) ? _sampleLayerFx(u_texA, v_uv, u_time, u_fxA_active, u_fxA_scale, u_fxA_rotate, u_fxA_pos, u_fxA_mirror, u_fxA_kaleido, u_fxA_polKaleido, u_fxA_polSplits, u_fxA_videoWall, u_fxA_wallFlip, u_fxA_glitch, u_fxA_glow) : vec4(0.0);
-      vec4 b = (u_hasB > 0.5) ? _sampleLayerFx(u_texB, v_uv, u_time, u_fxB_active, u_fxB_scale, u_fxB_rotate, u_fxB_pos, u_fxB_mirror, u_fxB_kaleido, u_fxB_polKaleido, u_fxB_polSplits, u_fxB_videoWall, u_fxB_wallFlip, u_fxB_glitch, u_fxB_glow) : vec4(0.0);
+      vec4 a = (u_hasA > 0.5) ? _sampleLayerFx(u_texA, v_uv, u_time, u_fxA_active, u_fxA_scale, u_fxA_rotate, u_fxA_pos, u_fxA_mirror, u_fxA_kaleidoCfg, u_fxA_polKaleido, u_fxA_polSplits, u_fxA_wallCfg, u_fxA_wallFlip, u_fxA_glitch, u_fxA_glow, u_fxA_order) : vec4(0.0);
+      vec4 b = (u_hasB > 0.5) ? _sampleLayerFx(u_texB, v_uv, u_time, u_fxB_active, u_fxB_scale, u_fxB_rotate, u_fxB_pos, u_fxB_mirror, u_fxB_kaleidoCfg, u_fxB_polKaleido, u_fxB_polSplits, u_fxB_wallCfg, u_fxB_wallFlip, u_fxB_glitch, u_fxB_glow, u_fxB_order) : vec4(0.0);
 
       a.rgb *= u_opacityA;
       b.rgb *= u_opacityB;
@@ -269,7 +350,7 @@ window.VJShaderEngine = (function () {
         } else if (u_blendMode == 8) {
           // TRUE COMPOSITE: Domain Warp (Shader B refracts & warps Shader A!)
           vec2 warpOff = (b.rg - vec2(0.5)) * (0.14 * u_mix * (1.0 + u_audioBass * 1.4));
-          vec3 warpedA = _sampleLayerFx(u_texA, fract(v_uv + warpOff), u_time, u_fxA_active, u_fxA_scale, u_fxA_rotate, u_fxA_pos, u_fxA_mirror, u_fxA_kaleido, u_fxA_polKaleido, u_fxA_polSplits, u_fxA_videoWall, u_fxA_wallFlip, u_fxA_glitch, u_fxA_glow).rgb * u_opacityA;
+          vec3 warpedA = _sampleLayerFx(u_texA, fract(v_uv + warpOff), u_time, u_fxA_active, u_fxA_scale, u_fxA_rotate, u_fxA_pos, u_fxA_mirror, u_fxA_kaleidoCfg, u_fxA_polKaleido, u_fxA_polSplits, u_fxA_wallCfg, u_fxA_wallFlip, u_fxA_glitch, u_fxA_glow, u_fxA_order).rgb * u_opacityA;
           col = warpedA + b.rgb * bKey * (0.45 * u_mix);
         } else {
           // TRUE COMPOSITE: Mask Cutout (Shader B carves out Shader A!)
@@ -420,8 +501,9 @@ window.VJShaderEngine = (function () {
     uniform float u_masterHue;
 
     // Per-Layer Lightweight FX for FL (FX / Overlay)
-    uniform float u_fxFL_active, u_fxFL_scale, u_fxFL_rotate, u_fxFL_kaleido, u_fxFL_polKaleido, u_fxFL_polSplits, u_fxFL_videoWall, u_fxFL_wallFlip, u_fxFL_glitch, u_fxFL_glow;
-    uniform vec2  u_fxFL_pos, u_fxFL_mirror;
+    uniform float u_fxFL_active, u_fxFL_scale, u_fxFL_rotate, u_fxFL_polKaleido, u_fxFL_polSplits, u_fxFL_wallFlip, u_fxFL_glitch, u_fxFL_glow;
+    uniform vec2  u_fxFL_pos, u_fxFL_mirror, u_fxFL_kaleidoCfg, u_fxFL_wallCfg;
+    uniform int   u_fxFL_order[6];
     ${LAYER_FX_GLSL}
 
     // DJ Logo Overlay Layer (Layer L)
@@ -745,7 +827,7 @@ window.VJShaderEngine = (function () {
 
       vec4 bg = texture(u_bgTex, bgUV);
       if (u_useFx > 0.5 && u_fxMix > 0.001) {
-        vec4 fx = _sampleLayerFx(u_fxTex, bgUV, u_time, u_fxFL_active, u_fxFL_scale, u_fxFL_rotate, u_fxFL_pos, u_fxFL_mirror, u_fxFL_kaleido, u_fxFL_polKaleido, u_fxFL_polSplits, u_fxFL_videoWall, u_fxFL_wallFlip, u_fxFL_glitch, u_fxFL_glow);
+        vec4 fx = _sampleLayerFx(u_fxTex, bgUV, u_time, u_fxFL_active, u_fxFL_scale, u_fxFL_rotate, u_fxFL_pos, u_fxFL_mirror, u_fxFL_kaleidoCfg, u_fxFL_polKaleido, u_fxFL_polSplits, u_fxFL_wallCfg, u_fxFL_wallFlip, u_fxFL_glitch, u_fxFL_glow, u_fxFL_order);
         bg = mix(bg, fx, u_fxMix);
       }
 
@@ -1002,7 +1084,7 @@ window.VJShaderEngine = (function () {
           ovFxA = u_vizFxAlpha;
         }
         if (ovFxA > 0.005 && ovUv.x >= 0.0 && ovUv.x <= 1.0 && ovUv.y >= 0.0 && ovUv.y <= 1.0) {
-          vec4 ov = _sampleLayerFx(u_overlayTex, ovUv, u_time, u_fxFL_active, u_fxFL_scale, u_fxFL_rotate, u_fxFL_pos, u_fxFL_mirror, u_fxFL_kaleido, u_fxFL_polKaleido, u_fxFL_polSplits, u_fxFL_videoWall, u_fxFL_wallFlip, u_fxFL_glitch, u_fxFL_glow);
+          vec4 ov = _sampleLayerFx(u_overlayTex, ovUv, u_time, u_fxFL_active, u_fxFL_scale, u_fxFL_rotate, u_fxFL_pos, u_fxFL_mirror, u_fxFL_kaleidoCfg, u_fxFL_polKaleido, u_fxFL_polSplits, u_fxFL_wallCfg, u_fxFL_wallFlip, u_fxFL_glitch, u_fxFL_glow, u_fxFL_order);
           if (u_overlayIsViz > 0.5 && u_vizFxBlur > 0.005) {
             vec2 bpx = (min(10.0, u_vizFxBlur * 10.0) / max(u_resolution, vec2(1.0)));
             ov = (ov + texture(u_overlayTex, clamp(ovUv + vec2(bpx.x, 0.0), 0.0, 1.0))
@@ -2262,13 +2344,18 @@ void main() {
       gl.uniform1f(this._getLoc(prog, `${prefix}_rotate`), Number(f.rotate ?? 0.0));
       gl.uniform2f(this._getLoc(prog, `${prefix}_pos`), Number(f.posX ?? 0.0), Number(f.posY ?? 0.0));
       gl.uniform2f(this._getLoc(prog, `${prefix}_mirror`), f.mirrorX ? 1.0 : 0.0, f.mirrorY ? 1.0 : 0.0);
-      gl.uniform1f(this._getLoc(prog, `${prefix}_kaleido`), Number(f.kaleido ?? 0));
+      gl.uniform2f(this._getLoc(prog, `${prefix}_kaleidoCfg`), Number(f.kaleido ?? 0), Number(f.kaleidoAngle ?? 0.0));
       gl.uniform1f(this._getLoc(prog, `${prefix}_polKaleido`), Number(f.polKaleido ?? 0.0));
       gl.uniform1f(this._getLoc(prog, `${prefix}_polSplits`), Number(f.polSplits ?? 6));
-      gl.uniform1f(this._getLoc(prog, `${prefix}_videoWall`), Number(f.videoWall ?? 1));
+      const vw = Number(f.videoWall ?? 1);
+      const wc = Number(f.wallCols ?? vw);
+      const wr = Number(f.wallRows ?? vw);
+      gl.uniform2f(this._getLoc(prog, `${prefix}_wallCfg`), wc, wr);
       gl.uniform1f(this._getLoc(prog, `${prefix}_wallFlip`), f.wallFlip ? 1.0 : 0.0);
       gl.uniform1f(this._getLoc(prog, `${prefix}_glitch`), Number(f.glitch ?? 0.0));
       gl.uniform1f(this._getLoc(prog, `${prefix}_glow`), Number(f.glow ?? 0.0));
+      const orderLoc = this._getLoc(prog, `${prefix}_order[0]`);
+      if (orderLoc) gl.uniform1iv(orderLoc, fxOrderToIntArray(f.fxOrder));
     }
 
     _applyFeedbackPass(sourceTex) {
@@ -3025,5 +3112,5 @@ void main() {
     }
   }
 
-  return { Engine, ThumbnailRenderer, transpileISF, DEFAULT_LAYER_FX, createDefaultLayerFx, normalizeLayerFx, isLayerFxActive, LAYER_FX_GLSL };
+  return { Engine, ThumbnailRenderer, transpileISF, DEFAULT_LAYER_FX, DEFAULT_FX_ORDER, createDefaultLayerFx, normalizeLayerFx, normalizeFxOrder, isFxOrderDefault, fxOrderToIntArray, isLayerFxActive, LAYER_FX_GLSL };
 })();
