@@ -1,51 +1,47 @@
 /*{
+  "DESCRIPTION": "MAGFIELD v3 - Flowing magnetic dipole field lines between orbiting poles with glowing flux pulses",
+  "CREDIT": "Kiwami VJ-Deck v3",
   "ISFVSN": "2.0",
-  "DESCRIPTION": "Analytic Dipole Magnetic Field Flux [Layer3 / Blend: Add or Screen]",
-  "TYPE": "SOURCE",
+  "CATEGORIES": ["MAGFIELD", "Field", "v3"],
   "INPUTS": [
-    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.8, "MIN": 0.0, "MAX": 3.0 },
-    { "NAME": "uScale", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.4, "MAX": 2.5 },
-    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 0.8, "MIN": 0.2, "MAX": 2.0 },
-    { "NAME": "uPoleDist", "TYPE": "float", "DEFAULT": 0.32, "MIN": 0.1, "MAX": 0.7 },
-    { "NAME": "uFieldDensity", "TYPE": "float", "DEFAULT": 16.0, "MIN": 6.0, "MAX": 36.0 },
-    { "NAME": "uPulseRate", "TYPE": "float", "DEFAULT": 4.0, "MIN": 1.0, "MAX": 10.0 },
-    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "uAudioMid", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "uAlphaMode", "TYPE": "bool", "DEFAULT": true }
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.0, "MAX": 2.0 },
+    { "NAME": "uLines", "TYPE": "float", "DEFAULT": 16.0, "MIN": 6.0, "MAX": 28.0 },
+    { "NAME": "uIntensity", "TYPE": "float", "DEFAULT": 1.28, "MIN": 0.2, "MAX": 2.5 },
+    { "NAME": "uHueShift", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }
   ]
 }*/
-float shapeAudio(float a) { return pow(clamp(a, 0.0, 1.0), 2.5); }
+
+vec3 pal(float t) {
+  return 0.5 + 0.5 * cos(6.28318 * (t + uHueShift + vec3(0.0, 0.34, 0.68)));
+}
 
 void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y) / uScale;
-  float t = mod(TIME * uSpeed, 8.0) * 0.785398;
-  float kick = shapeAudio(uAudioLow);
+  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / RENDERSIZE.y;
+  float t = TIME * uSpeed;
 
-  vec2 p1 = uv - vec2(0.0, uPoleDist * 0.5);
-  vec2 p2 = uv + vec2(0.0, uPoleDist * 0.5);
-  float r1 = length(p1);
-  float r2 = length(p2);
+  vec2 p1 = vec2(-0.42 + 0.1 * cos(t * 0.8), 0.14 * sin(t * 0.65));
+  vec2 p2 = vec2( 0.42 - 0.1 * cos(t * 0.7), -0.14 * sin(t * 0.75));
+  vec2 p3 = vec2( 0.05 * sin(t * 1.1), 0.34 * cos(t * 0.55));
 
-  float psi = (p1.y / max(r1, 0.02) - p2.y / max(r2, 0.02)) * 0.5;
-  float streamCoord = psi * uFieldDensity;
-  float streamFrac = abs(fract(streamCoord) - 0.5);
-  float fw = max(fwidth(streamCoord), 0.02);
-  float lineAA = smoothstep(fw * 1.5, 0.0, streamFrac);
+  float ang1 = atan(uv.y - p1.y, uv.x - p1.x);
+  float ang2 = atan(uv.y - p2.y, uv.x - p2.x);
+  float ang3 = atan(uv.y - p3.y, uv.x - p3.x);
+  float pot = ang1 - ang2 + 0.5 * ang3;
 
-  float potential = 1.0 / max(r1, 0.05) - 1.0 / max(r2, 0.05);
-  float pulse = sin(potential * 2.0 - t * uPulseRate) * 0.5 + 0.5;
-  pulse = pow(pulse, 6.0) * (1.0 + kick * 2.2);
+  float flux = sin(pot * uLines * 0.5 + t * 1.6);
+  float line = exp(-abs(flux) * 9.5);
+  float fine = exp(-abs(sin(pot * uLines - t * 2.1)) * 16.0) * 0.45;
 
-  vec3 baseCol = mix(vec3(0.05, 0.3, 0.9), vec3(0.0, 0.95, 1.0), abs(psi));
-  vec3 col = baseCol * lineAA * uGlow;
-  col += vec3(0.9, 0.98, 1.0) * pulse * lineAA * 1.5;
+  float d1 = length(uv - p1);
+  float d2 = length(uv - p2);
+  float d3 = length(uv - p3);
+  float poles = exp(-d1 * 10.0) + exp(-d2 * 10.0) + exp(-d3 * 12.0) * 0.7;
 
-  float poleFlare = 0.015 / max(r1, 0.01) + 0.015 / max(r2, 0.01);
-  col += vec3(0.3, 0.8, 1.0) * poleFlare * (1.0 + kick);
+  float wave = 0.65 + 0.35 * sin((d1 - d2) * 14.0 - t * 3.0);
+  vec3 col = pal(0.55 + pot * 0.08 + t * 0.06) * (line + fine) * wave
+           + pal(0.08 + t * 0.09) * poles * 1.1;
 
-  float luma = max(col.r, max(col.g, col.b));
-  col *= smoothstep(0.02, 0.08, luma);
-  float a = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0) : 1.0;
-  gl_FragColor = vec4(col, a);
+  col = 1.0 - exp(-col * uIntensity * 1.28);
+  float alpha = clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0);
+  gl_FragColor = vec4(col, alpha);
 }

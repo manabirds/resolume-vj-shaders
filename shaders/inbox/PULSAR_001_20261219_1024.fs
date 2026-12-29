@@ -1,41 +1,50 @@
 /*{
+  "DESCRIPTION": "PULSAR v3 - Rotating relativistic neutron star pulsar with sweeping plasma jets and magnetic ring waves",
+  "CREDIT": "Kiwami VJ-Deck v3",
   "ISFVSN": "2.0",
-  "DESCRIPTION": "Cosmic Pulsar Shockwaves & Beams (Layer 3 Overlay)",
+  "CATEGORIES": ["PULSAR", "Space", "v3"],
   "INPUTS": [
-    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 1.4, "MIN": 0.0, "MAX": 5.0 },
-    { "NAME": "uRingFreq", "TYPE": "float", "DEFAULT": 18.0, "MIN": 4.0, "MAX": 40.0 },
-    { "NAME": "uBeamCount", "TYPE": "float", "DEFAULT": 1.0, "MIN": 1.0, "MAX": 4.0 },
-    { "NAME": "uBeamTightness", "TYPE": "float", "DEFAULT": 40.0, "MIN": 10.0, "MAX": 120.0 },
-    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "uAlphaMode", "TYPE": "bool", "DEFAULT": true }
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.55, "MIN": 0.0, "MAX": 2.0 },
+    { "NAME": "uPulseRate", "TYPE": "float", "DEFAULT": 1.4, "MIN": 0.3, "MAX": 3.5 },
+    { "NAME": "uIntensity", "TYPE": "float", "DEFAULT": 1.3, "MIN": 0.2, "MAX": 2.5 },
+    { "NAME": "uHueShift", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }
   ]
 }*/
+
+vec3 pal(float t) {
+  return 0.5 + 0.5 * cos(6.28318 * (t + uHueShift + vec3(0.0, 0.32, 0.68)));
+}
+
+mat2 rot(float a) {
+  float s = sin(a), c = cos(a);
+  return mat2(c, -s, s, c);
+}
+
 void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-  float t = mod(TIME * uSpeed, 8.0) * (6.2831853 / 8.0);
+  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / RENDERSIZE.y;
+  float t = TIME * uSpeed;
   float r = length(uv);
-  float theta = atan(uv.y, uv.x);
+  float a = atan(uv.y, uv.x);
 
-  float kick = pow(clamp(uAudioLow > 0.0 ? uAudioLow : audioBass, 0.0, 1.0), 2.5);
+  vec2 p = rot(t * 0.55) * uv;
+  float jet = exp(-abs(p.x) * (16.0 - 5.0 * exp(-abs(p.y) * 2.5))) * exp(-r * 0.9);
+  float jetCore = exp(-abs(p.x) * 48.0) * exp(-r * 1.1);
+  float disk = exp(-abs(p.y) * 24.0) * exp(-abs(r - 0.28) * 6.5);
 
-  float ringWave = sin(r * uRingFreq - t * 4.0);
-  float rings = pow(max(ringWave, 0.0), 8.0) * exp(-r * 2.2);
+  float pulse = 0.0;
+  for (int i = 0; i < 4; i++) {
+    float fi = float(i);
+    float ringR = fract(t * uPulseRate * 0.35 + fi * 0.25) * 1.05;
+    float fade = 1.0 - ringR * 0.85;
+    pulse += exp(-abs(r - ringR) * 26.0) * fade;
+  }
 
-  float rot = t * 1.0;
-  float beam = pow(abs(cos((theta - rot) * uBeamCount)), uBeamTightness);
-  beam *= smoothstep(1.2, 0.05, r);
+  float swirl = sin(a * 6.0 - r * 14.0 + t * 2.2) * 0.5 + 0.5;
+  vec3 col = pal(0.56 + r * 0.25 - t * 0.08) * (jet * 1.2 + disk * 0.9)
+           + vec3(0.95, 0.98, 1.0) * (jetCore * 1.4 + exp(-r * 11.0) * 1.35)
+           + pal(0.08 + swirl * 0.35 + t * 0.1) * pulse * 0.72;
 
-  float core = 0.012 / (r + 0.012);
-  vec3 coreCol = vec3(0.9, 0.95, 1.0) * core * (1.0 + 2.5 * kick);
-  vec3 beamCol = vec3(0.0, 0.7, 1.0) * beam * 2.0;
-  vec3 ringCol = vec3(0.2, 0.9, 1.0) * rings * (1.2 + 1.5 * kick);
-
-  vec3 col = coreCol + beamCol + ringCol;
-  col = col / (col + vec3(1.0));
-
-  float luma = max(col.r, max(col.g, col.b));
-  col *= smoothstep(0.02, 0.08, luma);
-
-  float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0) : 1.0;
+  col = 1.0 - exp(-col * uIntensity * 1.28);
+  float alpha = clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0);
   gl_FragColor = vec4(col, alpha);
 }

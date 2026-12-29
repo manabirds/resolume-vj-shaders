@@ -1,35 +1,57 @@
-/*{ "ISFVSN": "2.0", "DESCRIPTION": "[Layer3 / Blend: Add or Screen] Procedural PCB circuit trace and data pulse overlay", "INPUTS": [ { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.8, "MIN": 0.0, "MAX": 3.0 }, { "NAME": "uScale", "TYPE": "float", "DEFAULT": 4.0, "MIN": 1.0, "MAX": 10.0 }, { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 0.015, "MIN": 0.005, "MAX": 0.05 }, { "NAME": "uTraceDensity", "TYPE": "float", "DEFAULT": 3.0, "MIN": 1.0, "MAX": 6.0 }, { "NAME": "uPacketRate", "TYPE": "float", "DEFAULT": 1.5, "MIN": 0.2, "MAX": 4.0 }, { "NAME": "uCenterDim", "TYPE": "float", "DEFAULT": 0.3, "MIN": 0.0, "MAX": 0.7 }, { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }, { "NAME": "uAudioMid", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }, { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }, { "NAME": "uAlphaMode", "TYPE": "bool", "DEFAULT": true } ] }*/
-float shapeAudio(float a) { return pow(clamp(a, 0.0, 1.0), 2.5); }
+/*{
+  "DESCRIPTION": "CIRCUIT v3 - Procedural PCB cyber circuit traces with traveling data packets and glowing solder nodes",
+  "CREDIT": "Kiwami VJ-Deck v3",
+  "ISFVSN": "2.0",
+  "CATEGORIES": ["CIRCUIT", "Tech", "v3"],
+  "INPUTS": [
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.55, "MIN": 0.0, "MAX": 2.0 },
+    { "NAME": "uScale", "TYPE": "float", "DEFAULT": 7.0, "MIN": 3.0, "MAX": 14.0 },
+    { "NAME": "uIntensity", "TYPE": "float", "DEFAULT": 1.28, "MIN": 0.2, "MAX": 2.5 },
+    { "NAME": "uHueShift", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }
+  ]
+}*/
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+vec3 pal(float t) {
+  return 0.5 + 0.5 * cos(6.28318 * (t + uHueShift + vec3(0.0, 0.34, 0.64)));
+}
 
 void main() {
-    vec2 uv = abs((gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y));
-    float t = mod(TIME * uSpeed, 8.0) * 0.785398;
-    
-    vec2 gridUV = uv * uScale;
-    vec2 id = floor(gridUV);
-    vec2 f = fract(gridUV) - 0.5;
-    
-    float d = min(abs(f.x), abs(f.y));
-    float traceMask = smoothstep(uGlow, 0.0, d);
-    
-    float cellHash = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
-    float packetPhase = fract(cellHash + t * uPacketRate * (1.0 + 2.0 * shapeAudio(uAudioLow)));
-    float packet = smoothstep(0.1, 0.0, abs(f.x - (packetPhase - 0.5)));
-    
-    vec3 col = vec3(0.0);
-    vec3 traceCol = mix(vec3(0.0, 0.7, 1.0), vec3(1.0, 0.1, 0.8), cellHash);
-    
-    col += traceCol * traceMask * 0.8;
-    col += vec3(1.0, 1.0, 1.0) * packet * traceMask * 2.0;
-    
-    col *= (1.0 - smoothstep(0.0, uCenterDim, length(uv)));
-    
-    float luma = dot(col, vec3(0.299, 0.587, 0.114));
-    col *= smoothstep(0.02, 0.08, luma);
-    
-    float alpha = 1.0;
-    if (uAlphaMode) {
-        alpha = clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);
-    }
-    gl_FragColor = vec4(col, alpha);
+  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / RENDERSIZE.y;
+  float t = TIME * uSpeed;
+  vec2 p = uv * uScale + vec2(t * 0.28, t * 0.14);
+
+  vec2 id = floor(p);
+  vec2 f = fract(p) - 0.5;
+  float rnd = hash21(id);
+
+  float dTrace = 10.0;
+  if (rnd < 0.35) {
+    dTrace = min(abs(f.x), abs(f.y));
+  } else if (rnd < 0.7) {
+    float s = rnd < 0.52 ? 1.0 : -1.0;
+    dTrace = abs(f.x - s * f.y) * 0.7071;
+  } else {
+    dTrace = abs(f.y);
+  }
+
+  float wire = exp(-dTrace * 26.0);
+  float glow = exp(-dTrace * 7.5) * 0.24;
+  float node = exp(-length(f) * 14.0) * smoothstep(0.45, 0.85, hash21(id + 7.3));
+
+  float packetPos = fract(t * (0.6 + rnd * 0.8) + rnd * 5.0);
+  float along = fract((f.x + f.y) * 0.5 + 0.5);
+  float packet = exp(-abs(along - packetPos) * 16.0) * wire * 2.1;
+
+  vec3 col = pal(0.5 + rnd * 0.25 + t * 0.05) * (wire * 0.75 + glow)
+           + pal(0.12 + rnd * 0.4 + t * 0.1) * (packet + node * 1.15);
+
+  col = 1.0 - exp(-col * uIntensity * 1.28);
+  float alpha = clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0);
+  gl_FragColor = vec4(col, alpha);
 }

@@ -1,98 +1,44 @@
 /*{
+  "DESCRIPTION": "WIREFRAME v3 - Scrolling 3D neon wireframe canyon and horizon grid with crisp depth glow",
+  "CREDIT": "Kiwami VJ-Deck v3",
   "ISFVSN": "2.0",
-  "DESCRIPTION": "[Layer3 / Blend: Add or Screen] Retro Perspective Wireframe Landscape Effect",
-  "CATEGORIES": [
-    "WIREFRAME",
-    "Overlay"
-  ],
+  "CATEGORIES": ["WIREFRAME", "3D", "v3"],
   "INPUTS": [
-    {
-      "NAME": "uSpeed",
-      "TYPE": "float",
-      "DEFAULT": 1.2,
-      "MIN": 0.0,
-      "MAX": 5.0
-    },
-    {
-      "NAME": "uGridDensity",
-      "TYPE": "float",
-      "DEFAULT": 1.0,
-      "MIN": 0.4,
-      "MAX": 3.0
-    },
-    {
-      "NAME": "uMountainHeight",
-      "TYPE": "float",
-      "DEFAULT": 0.6,
-      "MIN": 0.0,
-      "MAX": 1.5
-    },
-    {
-      "NAME": "uHorizonGlow",
-      "TYPE": "float",
-      "DEFAULT": 1.0,
-      "MIN": 0.2,
-      "MAX": 2.5
-    },
-    {
-      "NAME": "uAudioLow",
-      "TYPE": "float",
-      "DEFAULT": 0.0,
-      "MIN": 0.0,
-      "MAX": 1.0
-    },
-    {
-      "NAME": "uAlphaMode",
-      "TYPE": "bool",
-      "DEFAULT": true
-    }
-  ],
-  "CREDIT": "Expert VJ Shader"
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.65, "MIN": 0.0, "MAX": 2.0 },
+    { "NAME": "uAmplitude", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.0, "MAX": 1.2 },
+    { "NAME": "uIntensity", "TYPE": "float", "DEFAULT": 1.3, "MIN": 0.2, "MAX": 2.5 },
+    { "NAME": "uHueShift", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }
+  ]
 }*/
-#define TWO_PI 6.28318530718
+
+vec3 pal(float t) {
+  return 0.5 + 0.5 * cos(6.28318 * (t + uHueShift + vec3(0.0, 0.34, 0.68)));
+}
 
 void main() {
-    vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-    
-    float horizonY = -0.1;
-    vec3 col = vec3(0.0);
-    
-    if (uv.y < horizonY) {
-        float t = mod(TIME * uSpeed, 8.0) / 8.0 * TWO_PI;
-        float invY = 1.0 / max(horizonY - uv.y, 0.001);
-        vec2 p = vec2(uv.x * invY, invY);
-        p.y -= t * 2.0;
-        
-        float audioBoost = pow(clamp(uAudioLow, 0.0, 1.0), 2.5);
-        float edgeMask = abs(uv.x);
-        float mountain = (sin(p.x * 2.0) * cos(p.y * 0.5) + sin(p.x * 5.0) * 0.3) * uMountainHeight * (1.0 + edgeMask * 1.5);
-        
-        vec2 grid = abs(fract(p * uGridDensity - 0.5) - 0.5) / fwidth(p * uGridDensity);
-        float line = min(grid.x, grid.y);
-        float gridFactor = 1.0 - min(line, 1.0);
-        
-        float depthFade = clamp(invY * 0.1, 0.0, 1.0);
-        vec3 lineColor = mix(vec3(0.0, 0.6, 1.0), vec3(0.8, 0.2, 1.0), edgeMask * 0.5);
-        
-        col += lineColor * gridFactor * depthFade * (1.0 + audioBoost * 2.0);
-        
-        if (invY > 8.0 + mountain * 5.0) {
-            col += vec3(0.2, 0.9, 1.0) * gridFactor * 0.5;
-        }
-    }
-    
-    float horizonDist = abs(uv.y - horizonY);
-    float glow = uHorizonGlow * exp(-horizonDist * 15.0);
-    col += vec3(0.0, 0.8, 1.0) * glow * (1.0 + pow(clamp(uAudioLow, 0.0, 1.0), 2.5));
-    
-    float luma = dot(col, vec3(0.299, 0.587, 0.114));
-    luma = smoothstep(0.02, 0.08, luma);
-    col *= luma;
-    
-    float alpha = 1.0;
-    if(uAlphaMode) {
-        alpha = clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0);
-    }
-    
-    gl_FragColor = vec4(col, alpha);
+  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / RENDERSIZE.y;
+  float t = TIME * uSpeed;
+  vec3 col = vec3(0.0);
+
+  float horizon = 0.06 * sin(t * 0.6);
+  float side = abs(uv.y - horizon);
+  float depth = 1.0 / max(0.04, side);
+  float px = uv.x * depth;
+  float pz = depth * 0.42 + t * 2.4;
+
+  float ridge = sin(px * 0.55) * cos(pz * 0.45) * uAmplitude;
+  vec2 grid = abs(fract(vec2(px * 0.65, pz * 0.85 + ridge * 0.35)) - 0.5);
+  float wireX = exp(-grid.x * 24.0);
+  float wireZ = exp(-grid.y * 24.0);
+  float mesh = max(wireX, wireZ);
+
+  float fade = exp(-depth * 0.085);
+  vec3 gridCol = pal(0.54 + pz * 0.04 + abs(uv.x) * 0.25) * mesh * (0.4 + 1.15 * fade);
+  float glowLine = exp(-side * 16.0);
+
+  col = gridCol + pal(0.08 + t * 0.08) * glowLine * 1.15;
+
+  col = 1.0 - exp(-col * uIntensity * 1.28);
+  float alpha = clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0);
+  gl_FragColor = vec4(col, alpha);
 }
