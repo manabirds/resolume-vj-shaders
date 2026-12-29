@@ -1,54 +1,44 @@
 /*{
+  "DESCRIPTION": "SHOCKWAVE_001 - Full-bleed concentric acoustic shockwave ripples v3 with electric distortion rings and golden flash core",
+  "CREDIT": "manabirds / Kiwami VJ-Deck",
   "ISFVSN": "2.0",
-  "DESCRIPTION": "[Layer3 / Blend: Add or Screen] Concentric Blast Shockwave with Chromatic Dispersion",
+  "CATEGORIES": ["SHOCKWAVE", "L4"],
   "INPUTS": [
-    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 1.2, "MIN": 0.0, "MAX": 4.0 },
-    { "NAME": "uWaves", "TYPE": "float", "DEFAULT": 3.0, "MIN": 1.0, "MAX": 4.0 },
-    { "NAME": "uDispersion", "TYPE": "float", "DEFAULT": 0.02, "MIN": 0.0, "MAX": 0.08 },
-    { "NAME": "uJaggedness", "TYPE": "float", "DEFAULT": 0.06, "MIN": 0.0, "MAX": 0.18 },
-    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "uAlphaMode", "TYPE": "bool", "DEFAULT": true }
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 1.25, "MIN": 0.0, "MAX": 3.0 },
+    { "NAME": "uWaves", "TYPE": "float", "DEFAULT": 4.5, "MIN": 2.0, "MAX": 9.0 },
+    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.32, "MIN": 0.3, "MAX": 2.2 },
+    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.38, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uColorA", "TYPE": "color", "DEFAULT": [0.05, 0.96, 1.0, 1.0] },
+    { "NAME": "uColorB", "TYPE": "color", "DEFAULT": [0.96, 0.16, 0.72, 1.0] },
+    { "NAME": "uColorFlash", "TYPE": "color", "DEFAULT": [1.0, 0.88, 0.34, 1.0] }
   ]
 }*/
-float shapeAudio(float a) { return pow(clamp(a, 0.0, 1.0), 2.5); }
 
 void main() {
-    vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-    float r = length(uv);
-    float a = atan(uv.y, uv.x);
-    
-    float loopT = mod(TIME * uSpeed, 8.0) / 8.0;
-    float kick = shapeAudio(uAudioLow);
-    
-    float jagged = abs(sin(a * 16.0 + loopT * 6.2831853)) * uJaggedness;
-    jagged += abs(cos(a * 32.0 - loopT * 12.56637)) * (uJaggedness * 0.5);
-    
-    vec3 col = vec3(0.0);
-    
-    for (int i = 0; i < 4; i++) {
-        if (float(i) < uWaves) {
-            float phaseOffset = float(i) / uWaves;
-            float progress = fract(loopT + phaseOffset);
-            float waveR = progress * 1.1 + kick * 0.15;
-            float life = 1.0 - smoothstep(0.6, 1.1, waveR);
-            
-            float dr = r - (waveR + jagged);
-            
-            float dR = abs(dr + uDispersion);
-            float dG = abs(dr);
-            float dB = abs(dr - uDispersion);
-            
-            float cR = exp(-dR * 35.0) * life;
-            float cG = exp(-dG * 35.0) * life;
-            float cB = exp(-dB * 35.0) * life;
-            
-            col += vec3(cR * 1.2, cG * 0.9, cB * 1.4) * (1.0 + kick * 1.5);
-        }
-    }
-    
-    float luma = dot(col, vec3(0.299, 0.587, 0.114));
-    col *= smoothstep(0.02, 0.08, luma);
-    
-    float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0) : 1.0;
-    gl_FragColor = vec4(col, alpha);
+  vec2 res = max(RENDERSIZE.xy, vec2(1.0));
+  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / min(res.x, res.y);
+  float t = TIME * uSpeed;
+
+  float r = length(uv);
+  float ang = atan(uv.y, uv.x);
+  float wobble = 0.03 * sin(ang * 8.0 - t * 4.2) * (0.65 + 0.55 * uAudioLow);
+
+  float phase1 = fract((r + wobble) * uWaves * 0.55 - t * 1.4);
+  float phase2 = fract((r - wobble) * uWaves * 0.55 - t * 1.4 + 0.5);
+
+  float ring1 = exp(-abs(phase1 - 0.5) * 28.0);
+  float ring2 = exp(-abs(phase2 - 0.5) * 32.0);
+  float halo = exp(-abs(phase1 - 0.5) * 7.2) * 0.44;
+  float flare = exp(-r * 6.0) * (0.95 + 0.65 * uAudioLow);
+
+  vec3 col = uColorA.rgb * (ring1 * 1.32 + halo);
+  col += uColorB.rgb * (ring2 * 1.15);
+  col += mix(uColorFlash.rgb, vec3(1.0), 0.5) * (flare + ring1 * pow(0.5 + 0.5 * sin(ang * 12.0 + t * 5.0), 4.0) * 0.7) * (0.8 + 0.5 * uAudioHigh);
+
+  col *= uGlow * (0.94 + 0.30 * uAudioLow);
+  vec3 finalCol = 1.0 - exp(-col * 1.28);
+  float peak = max(finalCol.r, max(finalCol.g, finalCol.b));
+  float alpha = smoothstep(0.02, 0.35, peak);
+  gl_FragColor = vec4(finalCol, alpha);
 }

@@ -1,49 +1,45 @@
 /*{
+  "DESCRIPTION": "WAVEGRID_001 - Full-bleed 3D synthwave undulating grid landscape v3 with neon horizon waves",
+  "CREDIT": "manabirds / Kiwami VJ-Deck",
   "ISFVSN": "2.0",
-  "DESCRIPTION": "[Layer3 / Blend: Add or Screen] Isometric Acoustic Wave Grid",
+  "CATEGORIES": ["WAVEGRID", "L4"],
   "INPUTS": [
-    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.9, "MIN": 0.0, "MAX": 3.5 },
-    { "NAME": "uScale", "TYPE": "float", "DEFAULT": 10.0, "MIN": 4.0, "MAX": 20.0 },
-    { "NAME": "uAmplitude", "TYPE": "float", "DEFAULT": 0.14, "MIN": 0.02, "MAX": 0.35 },
-    { "NAME": "uNodeSize", "TYPE": "float", "DEFAULT": 0.025, "MIN": 0.005, "MAX": 0.06 },
-    { "NAME": "uAudioMid", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "uAlphaMode", "TYPE": "bool", "DEFAULT": true },
-    { "NAME": "hueShift", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 1.15, "MIN": 0.0, "MAX": 3.0 },
+    { "NAME": "uScale", "TYPE": "float", "DEFAULT": 6.5, "MIN": 3.0, "MAX": 14.0 },
+    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.32, "MIN": 0.3, "MAX": 2.2 },
+    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.38, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uColorA", "TYPE": "color", "DEFAULT": [0.05, 0.96, 1.0, 1.0] },
+    { "NAME": "uColorB", "TYPE": "color", "DEFAULT": [1.0, 0.16, 0.72, 1.0] },
+    { "NAME": "uColorSun", "TYPE": "color", "DEFAULT": [1.0, 0.80, 0.28, 1.0] }
   ]
 }*/
+
 void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-  float t = (mod(TIME * uSpeed, 8.0) / 8.0) * 6.2831853;
-  float midHit = pow(clamp(uAudioMid + audioMed, 0.0, 1.0), 2.5);
-  float amp = uAmplitude * (1.0 + midHit * 1.8);
+  vec2 res = max(RENDERSIZE.xy, vec2(1.0));
+  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / min(res.x, res.y);
+  float t = TIME * uSpeed;
 
-  mat2 rot45 = mat2(0.707106, -0.707106, 0.707106, 0.707106);
-  vec2 p = rot45 * uv * uScale;
+  // Dual mirrored horizon perspective planes (top ceiling + bottom synthwave floor)
+  float yAbs = max(abs(uv.y), 0.025);
+  float z = 0.55 / yAbs;
+  float x = uv.x / yAbs;
+  float ripple = 0.18 * sin(x * 1.4 + t * 1.8) * cos(z * 0.9 - t * 2.2) * (0.65 + 0.55 * uAudioLow);
 
-  float wave = 0.0;
-  for (int i = 0; i < 12; i++) {
-    float fi = float(i) * 0.5236;
-    wave += sin(p.x * 0.6 + p.y * 0.4 + fi + t) * amp;
-  }
+  vec2 gridUV = vec2(x * 0.85, z + t * 2.4 + ripple);
+  vec2 f = abs(fract(gridUV * (uScale * 0.35)) - 0.5);
 
-  vec2 gId = floor(p);
-  vec2 gF = fract(p) - 0.5;
-  float gridLines = smoothstep(0.04, 0.0, abs(gF.x)) + smoothstep(0.04, 0.0, abs(gF.y));
-  float crossDist = min(max(abs(gF.x) - uNodeSize * 2.5, abs(gF.y) - uNodeSize * 0.6),
-                        max(abs(gF.y) - uNodeSize * 2.5, abs(gF.x) - uNodeSize * 0.6));
-  float crosshair = smoothstep(0.015, 0.0, crossDist);
+  float line = exp(-f.x * 28.0) + exp(-f.y * 28.0);
+  float halo = (exp(-f.x * 7.5) + exp(-f.y * 7.5)) * 0.32;
+  float farMask = smoothstep(0.03, 0.16, yAbs);
+  float horizon = exp(-abs(uv.y) * 9.0) * (0.95 + 0.55 * uAudioLow);
 
-  float glow = exp(-abs(wave) * 8.0) * 0.9;
-  float total = gridLines * 0.25 + crosshair * 1.2 + glow * 0.5;
-  total *= smoothstep(1.3, 0.2, length(uv));
+  vec3 col = mix(uColorA.rgb, uColorB.rgb, smoothstep(0.0, 0.5, abs(uv.y))) * (line + halo) * farMask;
+  col += mix(uColorSun.rgb, vec3(1.0), 0.45) * horizon * (0.8 + 0.45 * uAudioHigh);
 
-  vec3 cBase = mix(vec3(0.0, 0.85, 1.0), vec3(0.7, 0.95, 1.0), crosshair);
-  cBase = mix(cBase, vec3(0.9, 0.4, 1.0), hueShift);
-  vec3 col = cBase * total;
-
-  float luma = max(col.r, max(col.g, col.b));
-  col *= smoothstep(0.02, 0.08, luma);
-
-  float alpha = uAlphaMode ? clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0) : 1.0;
-  gl_FragColor = vec4(col, alpha);
+  col *= uGlow * (0.94 + 0.30 * uAudioLow);
+  vec3 finalCol = 1.0 - exp(-col * 1.28);
+  float peak = max(finalCol.r, max(finalCol.g, finalCol.b));
+  float alpha = smoothstep(0.02, 0.35, peak);
+  gl_FragColor = vec4(finalCol, alpha);
 }

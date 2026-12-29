@@ -1,33 +1,45 @@
-/*{ "ISFVSN": "2.0", "INPUTS": [ { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 5.0 }, { "NAME": "uScale", "TYPE": "float", "DEFAULT": 3.5, "MIN": 1.0, "MAX": 10.0 }, { "NAME": "uWarp", "TYPE": "float", "DEFAULT": 1.2, "MIN": 0.0, "MAX": 3.0 }, { "NAME": "uDispersion", "TYPE": "float", "DEFAULT": 0.03, "MIN": 0.0, "MAX": 0.15 }, { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.4, "MIN": 0.5, "MAX": 3.0 }, { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 } ] }*/
+/*{
+  "DESCRIPTION": "CAUSTICS_001 - Full-bleed shimmering underwater caustic light web v3 with turquoise refraction and sunlit ripples",
+  "CREDIT": "manabirds / Kiwami VJ-Deck",
+  "ISFVSN": "2.0",
+  "CATEGORIES": ["CAUSTICS", "L4"],
+  "INPUTS": [
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 1.05, "MIN": 0.0, "MAX": 3.0 },
+    { "NAME": "uScale", "TYPE": "float", "DEFAULT": 4.2, "MIN": 2.0, "MAX": 8.0 },
+    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.32, "MIN": 0.3, "MAX": 2.2 },
+    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.38, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uColorA", "TYPE": "color", "DEFAULT": [0.05, 0.96, 1.0, 1.0] },
+    { "NAME": "uColorB", "TYPE": "color", "DEFAULT": [0.16, 0.56, 1.0, 1.0] },
+    { "NAME": "uColorSun", "TYPE": "color", "DEFAULT": [1.0, 0.94, 0.58, 1.0] }
+  ]
+}*/
+
 void main() {
-    vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-    float t = mod(TIME * uSpeed, 8.0) / 8.0 * 6.2831853;
-    float audio = pow(clamp(uAudioLow, 0.0, 1.0), 2.5);
-    
-    vec2 p = uv * uScale;
-    vec2 tc = vec2(cos(t), sin(t)) * 0.2;
-    
-    vec2 pR = p + tc + vec2(uDispersion, 0.0);
-    vec2 pG = p + tc;
-    vec2 pB = p + tc - vec2(uDispersion, 0.0);
-    
-    for(int i = 0; i < 3; i++) {
-        pR += cos(pR.yx + t + audio) * uWarp;
-        pG += cos(pG.yx + t + audio) * uWarp;
-        pB += cos(pB.yx + t + audio) * uWarp;
-    }
-    
-    float dR = abs(sin(pR.x + pR.y));
-    float dG = abs(sin(pG.x + pG.y));
-    float dB = abs(sin(pB.x + pB.y));
-    
-    float rCol = pow(1.0 / (dR + 0.02), uGlow);
-    float gCol = pow(1.0 / (dG + 0.02), uGlow);
-    float bCol = pow(1.0 / (dB + 0.02), uGlow);
-    
-    vec3 col = vec3(rCol, gCol, bCol) * 0.25;
-    col *= (1.0 + audio * 1.5);
-    col = clamp(col, 0.0, 1.0);
-    
-    gl_FragColor = vec4(col, 1.0);
+  vec2 res = max(RENDERSIZE.xy, vec2(1.0));
+  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / min(res.x, res.y);
+  float t = TIME * uSpeed * 0.65;
+
+  vec2 p = mod(uv * uScale, 6.2831853) - 250.0;
+  vec2 i = p;
+  float c = 1.0;
+  float inten = 0.005;
+
+  for (int n = 0; n < 4; n++) {
+    float nt = t * (1.0 - (3.5 / float(n + 1)));
+    i = p + vec2(cos(nt - i.x) + sin(nt + i.y), sin(nt - i.y) + cos(nt + i.x));
+    c += 1.0 / max(length(vec2(p.x / (sin(i.x + nt) / inten), p.y / (cos(i.y + nt) / inten))), 0.001);
+  }
+  c /= 4.0;
+  c = 1.17 - pow(max(c, 0.0), 1.4);
+  float caustic = pow(clamp(abs(c), 0.0, 1.0), 7.5);
+
+  vec3 col = mix(uColorB.rgb, uColorA.rgb, clamp(caustic * 1.6, 0.0, 1.0)) * (0.14 + caustic * 1.85);
+  col += uColorSun.rgb * pow(caustic, 2.2) * (0.85 + 0.6 * uAudioHigh);
+
+  col *= uGlow * (0.94 + 0.30 * uAudioLow);
+  vec3 finalCol = 1.0 - exp(-col * 1.28);
+  float peak = max(finalCol.r, max(finalCol.g, finalCol.b));
+  float alpha = smoothstep(0.02, 0.35, peak);
+  gl_FragColor = vec4(finalCol, alpha);
 }
