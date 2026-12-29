@@ -1,43 +1,42 @@
 /*{
+  "DESCRIPTION": "RIBGLASS_001 - Full-bleed architectural fluted glass panel v3 refracting flowing neon light ribbons",
+  "CREDIT": "manabirds / Kiwami VJ-Deck",
   "ISFVSN": "2.0",
-  "TYPE": "generator",
+  "CATEGORIES": ["RIBGLASS", "L4"],
   "INPUTS": [
-    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.9, "MIN": 0.0, "MAX": 4.0 },
-    { "NAME": "uRibs", "TYPE": "float", "DEFAULT": 24.0, "MIN": 4.0, "MAX": 64.0 },
-    { "NAME": "uRefraction", "TYPE": "float", "DEFAULT": 0.18, "MIN": 0.0, "MAX": 0.5 },
-    { "NAME": "uIridescence", "TYPE": "float", "DEFAULT": 1.2, "MIN": 0.2, "MAX": 3.0 },
-    { "NAME": "uAudioMid", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "hueShift", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 1.05, "MIN": 0.0, "MAX": 3.0 },
+    { "NAME": "uRibs", "TYPE": "float", "DEFAULT": 24.0, "MIN": 10.0, "MAX": 48.0 },
+    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.32, "MIN": 0.3, "MAX": 2.2 },
+    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.38, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uColorA", "TYPE": "color", "DEFAULT": [0.05, 0.96, 1.0, 1.0] },
+    { "NAME": "uColorB", "TYPE": "color", "DEFAULT": [0.96, 0.20, 0.78, 1.0] },
+    { "NAME": "uColorGold", "TYPE": "color", "DEFAULT": [1.0, 0.84, 0.34, 1.0] }
   ]
 }*/
-vec3 irid(float v, float hue) {
-  return 0.5 + 0.5 * cos(6.2831853 * (vec3(1.0) * v + vec3(0.0, 0.33, 0.67) + hue));
-}
 
 void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-  float loopProg = mod(TIME * uSpeed, 8.0) / 8.0;
-  float t = loopProg * 6.2831853;
+  vec2 res = max(RENDERSIZE.xy, vec2(1.0));
+  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / min(res.x, res.y);
+  float t = TIME * uSpeed;
 
-  // Cylindrical fluted rib lens profile
-  float ribCoord = fract(uv.x * uRibs) - 0.5;
-  float lensNorm = sin(ribCoord * 3.1415926);
-  float refractOffset = lensNorm * uRefraction;
+  // Vertical fluted glass lens refraction distortion
+  float ribX = fract(uv.x * uRibs) - 0.5;
+  vec2 refr = vec2(uv.x + sin(ribX * 6.2831853) * 0.045, uv.y);
 
-  vec2 sampleUV = uv + vec2(refractOffset, 0.0);
-  float audioPulse = pow(clamp(uAudioMid + audioMed, 0.0, 1.0), 2.5) * 0.4;
+  // Flowing neon bands behind the ribbed glass
+  float w1 = exp(-abs(refr.y - sin(refr.x * 2.8 + t * 1.4) * 0.28) * 9.5);
+  float w2 = exp(-abs(refr.y + cos(refr.x * 2.4 - t * 1.1) * 0.26) * 9.5);
+  float glassEdge = exp(-abs(abs(ribX) - 0.48) * 30.0) * 0.38;
+  float sheen = pow(max(0.0, cos(ribX * 6.2831853)), 8.0) * (w1 + w2) * 0.85;
 
-  // Liquid flow light layers
-  float flow1 = sin(sampleUV.y * 3.0 + sampleUV.x * 2.0 + t);
-  float flow2 = cos(sampleUV.x * 4.0 - sampleUV.y * 2.5 - t * 0.7);
-  float combined = (flow1 + flow2) * 0.5 * uIridescence;
+  vec3 col = uColorA.rgb * (w1 * 1.25 + glassEdge * 0.7);
+  col += uColorB.rgb * (w2 * 1.25);
+  col += mix(uColorGold.rgb, vec3(1.0), 0.5) * sheen * (0.75 + 0.6 * uAudioHigh);
 
-  vec3 col = irid(combined + audioPulse, hueShift);
-
-  // Flute specular highlight
-  float spec = pow(max(1.0 - abs(ribCoord * 2.0), 0.0), 16.0);
-  col += vec3( spec * 0.65 );
-
-  col = col / (1.0 + col * 0.45);
-  gl_FragColor = vec4(col, 1.0);
+  col *= uGlow * (0.94 + 0.30 * uAudioLow);
+  vec3 finalCol = 1.0 - exp(-col * 1.28);
+  float peak = max(finalCol.r, max(finalCol.g, finalCol.b));
+  float alpha = smoothstep(0.02, 0.35, peak);
+  gl_FragColor = vec4(finalCol, alpha);
 }

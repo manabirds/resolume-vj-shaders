@@ -1,100 +1,50 @@
 /*{
+  "DESCRIPTION": "KLEININV_001 - Full-bleed inverted Klein hyperbolic circle-packing lattice v3 with neon stained-glass edges (no center gap)",
+  "CREDIT": "manabirds / Kiwami VJ-Deck",
   "ISFVSN": "2.0",
-  "DESCRIPTION": "Kleinian Schottky Circle-Inversion Limit Set Frame with Polar Spiral Symmetry and Center Safe Zone [Layer3 / Blend: Add or Screen]",
+  "CATEGORIES": ["KLEININV", "L4"],
   "INPUTS": [
-    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.0, "MAX": 2.0, "LABEL": "Orbit Speed" },
-    { "NAME": "uScale", "TYPE": "float", "DEFAULT": 1.1, "MIN": 0.5, "MAX": 2.2, "LABEL": "Hyperbolic Scale" },
-    { "NAME": "uCenterGap", "TYPE": "float", "DEFAULT": 0.42, "MIN": 0.35, "MAX": 0.72, "LABEL": "Center Safe Gap" },
-    { "NAME": "uLineWidth", "TYPE": "float", "DEFAULT": 0.02, "MIN": 0.005, "MAX": 0.06, "LABEL": "Arc Line Width" },
-    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 0.9, "MIN": 0.0, "MAX": 1.5, "LABEL": "Glow Intensity" },
-    { "NAME": "uAudioGain", "TYPE": "float", "DEFAULT": 0.75, "MIN": 0.0, "MAX": 2.0, "LABEL": "Audio Gain" }
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.90, "MIN": 0.0, "MAX": 3.0 },
+    { "NAME": "uScale", "TYPE": "float", "DEFAULT": 2.2, "MIN": 1.2, "MAX": 4.5 },
+    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.32, "MIN": 0.3, "MAX": 2.2 },
+    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.38, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uColorA", "TYPE": "color", "DEFAULT": [0.05, 0.96, 1.0, 1.0] },
+    { "NAME": "uColorB", "TYPE": "color", "DEFAULT": [0.78, 0.18, 1.0, 1.0] },
+    { "NAME": "uColorGold", "TYPE": "color", "DEFAULT": [1.0, 0.84, 0.32, 1.0] }
   ]
 }*/
-float shapedFft(float x) {
-    return pow(clamp(x, 0.0, 1.0), 2.5);
-}
-
-mat2 rot2d(float a) {
-    float c = cos(a);
-    float s = sin(a);
-    return mat2(c, -s, s, c);
-}
 
 void main() {
-    vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
+  vec2 res = max(RENDERSIZE.xy, vec2(1.0));
+  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / min(res.x, res.y);
+  float t = TIME * uSpeed;
 
-    float loopT = mod(TIME, 8.0) * 0.78539816339;
-    float bass = shapedFft(audioBass) * uAudioGain;
-    float med = shapedFft(audioMed) * uAudioGain;
-    float high = shapedFft(audioHigh) * uAudioGain;
+  vec2 z = uv * uScale;
+  float kSum = 0.0;
+  float minRing = 10.0;
 
-    float r = length(uv);
-    float safeGap = max(uCenterGap, 0.35);
-    float safeMask = smoothstep(safeGap, safeGap + 0.08, r);
-    if (safeMask <= 0.001) {
-        gl_FragColor = vec4(0.0, 0.0, 0.0, 0.0);
-        return;
+  for (int i = 0; i < 5; i++) {
+    z = abs(z);
+    float d2 = max(dot(z, z), 0.08);
+    if (d2 < 0.72) {
+      z /= d2;
+      kSum += 1.0;
     }
+    z = z - vec2(0.55 + 0.08 * sin(t * 0.45 + float(i)), 0.55 + 0.08 * cos(t * 0.38));
+    minRing = min(minRing, abs(length(z) - 0.42));
+  }
 
-    float theta = atan(uv.y, uv.x + 1e-6);
-    float beatRipple = 0.035 * bass * sin(14.0 * r - loopT * 2.0);
-    float logR = log(max(r + beatRipple, 1e-4));
+  float core = exp(-minRing * 32.0);
+  float halo = exp(-minRing * 7.8) * 0.42;
+  float pulse = 0.55 + 0.45 * sin(kSum * 1.4 - t * 2.2 + length(uv) * 3.0);
 
-    float spiralSym = theta + 0.38 * logR + loopT * floor(uSpeed * 2.0 + 0.5) * 0.5 + 0.3 * med;
-    float counterWave = 0.5 + 0.5 * cos(6.0 * (theta - 0.42 * logR - loopT * 0.5));
+  vec3 col = mix(uColorA.rgb, uColorB.rgb, clamp(kSum * 0.22 + 0.2 * sin(t), 0.0, 1.0)) * (core * 1.28 + halo) * pulse;
+  col += mix(uColorGold.rgb, vec3(1.0), 0.45) * pow(core, 2.0) * (0.65 + 0.65 * uAudioHigh);
 
-    vec2 q = vec2(cos(spiralSym), sin(spiralSym)) * (r + beatRipple) * uScale;
-    float scaleFactor = 1.0;
-
-    float cRad = 0.72 + 0.07 * sin(loopT) + 0.08 * bass;
-    float cRad2 = cRad * cRad;
-    vec2 cCenter = vec2(1.02, 0.0);
-
-    const int MAX_INV = 18;
-    float minArcDist = 1e5;
-    float pearlTrap = 1e5;
-
-    for (int i = 0; i < MAX_INV; i++) {
-        q = abs(q);
-        if (q.x < q.y) {
-            q = q.yx;
-        }
-        q *= rot2d(0.04 * sin(loopT) + 0.06 * med);
-
-        vec2 dVec = q - cCenter;
-        float d2 = max(dot(dVec, dVec), 1e-5);
-        if (d2 < cRad2) {
-            float inv = cRad2 / d2;
-            q = cCenter + dVec * inv;
-            scaleFactor *= inv;
-        }
-
-        float circleBoundary = abs(sqrt(d2) - cRad) / max(scaleFactor, 1e-4);
-        minArcDist = min(minArcDist, circleBoundary);
-
-        float diagDist = abs(q.x - q.y) / max(scaleFactor, 1e-4);
-        pearlTrap = min(pearlTrap, max(circleBoundary, diagDist));
-    }
-
-    float aa = max(fwidth(minArcDist), 1e-4);
-    float arcLine = 1.0 - smoothstep(uLineWidth * 0.35, uLineWidth + aa * 1.4, minArcDist);
-    float arcHalo = exp(-minArcDist / max(uLineWidth * 2.8, 0.01));
-    float pearls = exp(-pearlTrap * 90.0) * (0.45 + 0.95 * high);
-
-    vec3 colSapphire = vec3(0.08, 0.38, 0.95);
-    vec3 colAqua = vec3(0.16, 0.90, 0.98);
-    vec3 colViolet = vec3(0.74, 0.32, 0.98);
-    vec3 colPearl = vec3(0.98, 0.95, 1.00);
-
-    vec3 col = mix(colSapphire, colAqua, clamp(arcHalo, 0.0, 1.0));
-    col = mix(col, colViolet, counterWave * 0.55);
-    col = col * (arcHalo * uGlow * (0.85 + 0.55 * bass)) + colPearl * (arcLine * 1.15 + pearls);
-    col *= safeMask;
-
-    col = (1.0 - exp(-col * 1.3));
-    float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-    col *= smoothstep(0.02, 0.08, luma);
-
-    float alpha = clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);
-    gl_FragColor = vec4(col, alpha);
+  col *= uGlow * (0.94 + 0.30 * uAudioLow);
+  vec3 finalCol = 1.0 - exp(-col * 1.28);
+  float peak = max(finalCol.r, max(finalCol.g, finalCol.b));
+  float alpha = smoothstep(0.02, 0.35, peak);
+  gl_FragColor = vec4(finalCol, alpha);
 }
