@@ -1,89 +1,66 @@
 /*{
+  "DESCRIPTION": "CYMATICS_001_20261227_0710 - Full-bleed continuous Chladni acoustic standing-wave cymatics v3 with smooth mode morphing and golden nodal shimmer",
+  "CREDIT": "manabirds / Kiwami VJ-Deck",
   "ISFVSN": "2.0",
-  "DESCRIPTION": "Circular Membrane Bessel Cymatics Standing-Wave Nodal Filaments with Polar Spiral Twist and Logo Safe Zone [Layer3 / Blend: Add or Screen]",
+  "CATEGORIES": ["CYMATICS", "L3"],
   "INPUTS": [
-    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.0, "MAX": 2.5, "LABEL": "Wave Speed" },
-    { "NAME": "uRadialFreq", "TYPE": "float", "DEFAULT": 14.0, "MIN": 4.0, "MAX": 32.0, "LABEL": "Radial Frequency" },
-    { "NAME": "uAngularOrder", "TYPE": "float", "DEFAULT": 6.0, "MIN": 2.0, "MAX": 16.0, "LABEL": "Angular Order" },
-    { "NAME": "uCenterGap", "TYPE": "float", "DEFAULT": 0.40, "MIN": 0.35, "MAX": 0.70, "LABEL": "Center Safe Gap" },
-    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 0.9, "MIN": 0.0, "MAX": 1.5, "LABEL": "Glow Intensity" },
-    { "NAME": "uAudioGain", "TYPE": "float", "DEFAULT": 0.8, "MIN": 0.0, "MAX": 2.0, "LABEL": "Audio Gain" }
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.82, "MIN": 0.0, "MAX": 2.5 },
+    { "NAME": "uModeN", "TYPE": "float", "DEFAULT": 4.2, "MIN": 1.0, "MAX": 10.0 },
+    { "NAME": "uModeM", "TYPE": "float", "DEFAULT": 7.4, "MIN": 2.0, "MAX": 14.0 },
+    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.30, "MIN": 0.3, "MAX": 2.2 },
+    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.42, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.35, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uColorA", "TYPE": "color", "DEFAULT": [0.05, 0.92, 1.0, 1.0] },
+    { "NAME": "uColorB", "TYPE": "color", "DEFAULT": [0.74, 0.18, 1.0, 1.0] },
+    { "NAME": "uColorGold", "TYPE": "color", "DEFAULT": [1.0, 0.84, 0.30, 1.0] }
   ]
 }*/
-float shapedFft(float x) {
-    return pow(clamp(x, 0.0, 1.0), 2.5);
-}
 
-float besselAsymptotic(float n, float x) {
-    float safeX = max(x, 0.45);
-    float env = sqrt(0.63661977 / safeX);
-    float nearZero = smoothstep(0.0, 1.2 + n * 0.15, x);
-    return mix(cos(x * 0.7), env * cos(safeX - n * 1.5707963 - 0.78539816), nearZero);
+float chladni(vec2 p, float n, float m, float ph) {
+  float a = sin(n * p.x + ph) * sin(m * p.y - ph * 0.6);
+  float b = sin(m * p.x - ph * 0.4) * sin(n * p.y + ph * 0.8);
+  return a - b;
 }
 
 void main() {
-    vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
+  vec2 res = max(RENDERSIZE.xy, vec2(1.0));
+  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / min(res.x, res.y);
+  float t = TIME * uSpeed;
 
-    float loopT = mod(TIME, 8.0) * 0.78539816339;
-    float bass = shapedFft(audioBass) * uAudioGain;
-    float med = shapedFft(audioMed) * uAudioGain;
-    float high = shapedFft(audioHigh) * uAudioGain;
+  // Continuous smooth mode morphing (NO floor() stepping on audio uniforms)
+  float ang = t * 0.16;
+  vec2 p = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * (uv * 3.1415926);
 
-    float r = length(uv);
-    float safeGap = max(uCenterGap, 0.35);
-    float safeMask = smoothstep(safeGap, safeGap + 0.07, r);
-    if (safeMask <= 0.001) {
-        gl_FragColor = vec4(0.0, 0.0, 0.0, 0.0);
-        return;
-    }
+  float nLive = uModeN + 0.65 * sin(t * 0.55) + 0.45 * uAudioLow;
+  float mLive = uModeM + 0.85 * cos(t * 0.42) + 0.55 * uAudioHigh;
 
-    float theta = atan(uv.y, uv.x + 1e-6);
-    float beatRipple = 0.04 * bass * sin(18.0 * r - loopT * 2.0);
-    float rRipple = max(r + beatRipple, 1e-4);
-    float logR = log(rRipple);
+  float field1 = chladni(p, nLive, mLive, t * 0.75);
+  float field2 = chladni(p * 1.38, mLive * 0.72, nLive * 1.25, -t * 0.58);
 
-    float spiralPhase = 0.45 * logR + loopT * floor(uSpeed * 2.0 + 0.5) * 0.5;
-    float counterInterf = cos(uAngularOrder * (theta - 0.35 * logR) - loopT);
+  float d1 = abs(field1);
+  float d2 = abs(field2);
 
-    const int MODES = 5;
-    float field = 0.0;
-    float overtone = 0.0;
+  // Crisp glowing nodal sand-lines + shimmering harmonic halo
+  float core1 = exp(-d1 * 28.0);
+  float halo1 = exp(-d1 * 6.5) * 0.46;
+  float core2 = exp(-d2 * 34.0) * 0.72;
+  float halo2 = exp(-d2 * 8.0) * 0.25;
 
-    for (int i = 0; i < MODES; i++) {
-        float fi = float(i);
-        float n = floor(uAngularOrder + 0.5) + fi * 2.0;
-        float k = (uRadialFreq + fi * 3.5) * (1.0 + 0.14 * bass);
-        float phi = spiralPhase * (1.0 + 0.25 * fi) + med * (1.4 - fi * 0.2);
+  // Bright gold acoustic antinode resonance at wave intersections
+  float nodeSpark = exp(-(d1 + d2) * 18.0) * (0.85 + 0.85 * uAudioHigh);
 
-        float jVal = besselAsymptotic(n, k * rRipple);
-        float modeWeight = 1.0 / (1.0 + fi * 0.45);
-        float term = jVal * cos(n * theta + phi + 0.4 * counterInterf);
+  float r = length(uv);
+  float sweep = 0.45 + 0.55 * sin(r * 7.5 - t * 2.4);
+  float colMix = 0.5 + 0.5 * sin(field1 * 2.2 + r * 3.0 - t * 0.9);
+  vec3 cBase = mix(uColorA.rgb, uColorB.rgb, colMix);
 
-        field += term * modeWeight;
-        overtone += abs(jVal * sin(n * 2.0 * theta - phi)) * (0.25 + high) * modeWeight;
-    }
+  vec3 col = cBase * (core1 * 1.22 + halo1) * (0.65 + 0.55 * sweep);
+  col += mix(uColorB.rgb, uColorA.rgb, 0.35 + 0.65 * cos(r * 4.5 + t)) * (core2 + halo2);
+  col += mix(uColorGold.rgb, vec3(1.0), 0.42) * nodeSpark * 1.30;
 
-    float grad = max(fwidth(field), 1e-4);
-    float dNodal = abs(field) / grad;
-
-    float filament = 1.0 - smoothstep(0.6, 2.2, dNodal);
-    float glowBand = exp(-abs(field) * 6.5) * (0.8 + 0.5 * bass);
-    float shimmer = pow(clamp(overtone * 0.55, 0.0, 1.5), 1.6) * (0.35 + 0.9 * high);
-
-    vec3 colTeal = vec3(0.08, 0.88, 0.82);
-    vec3 colAzure = vec3(0.18, 0.52, 1.00);
-    vec3 colGold = vec3(0.98, 0.82, 0.48);
-    vec3 colCore = vec3(0.96, 0.99, 1.00);
-
-    vec3 col = mix(colAzure, colTeal, 0.5 + 0.5 * counterInterf);
-    col = mix(col, colGold, clamp(shimmer * 0.7, 0.0, 0.65));
-    col = col * (glowBand * uGlow) + colCore * filament * (0.85 + 0.65 * uGlow) + colGold * shimmer * 0.35;
-    col *= safeMask;
-
-    col = (1.0 - exp(-col * 1.3));
-    float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-    col *= smoothstep(0.02, 0.08, luma);
-
-    float alpha = clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);
-    gl_FragColor = vec4(col, alpha);
+  col *= uGlow * (0.94 + 0.32 * uAudioLow);
+  vec3 finalCol = 1.0 - exp(-col * 1.26);
+  float peak = max(finalCol.r, max(finalCol.g, finalCol.b));
+  float alpha = smoothstep(0.03, 0.38, peak);
+  gl_FragColor = vec4(finalCol, alpha);
 }

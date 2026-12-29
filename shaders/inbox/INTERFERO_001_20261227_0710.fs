@@ -1,80 +1,65 @@
 /*{
+  "DESCRIPTION": "INTERFERO_001_20261227_0710 - Full-bleed 4-source orbital optical wave interference moire v3 with prismatic fringes and sweeping phase glow",
+  "CREDIT": "manabirds / Kiwami VJ-Deck",
   "ISFVSN": "2.0",
-  "DESCRIPTION": "INTERFERO: Mach-Zehnder optical interferometer fringes with RGB wavelength dispersion, polar log-spiral counter-interference, and center-safe DJ logo protection. [Layer3 / Blend: Add or Screen]",
+  "CATEGORIES": ["INTERFERO", "L3"],
   "INPUTS": [
-    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.0, "MAX": 2.5 },
-    { "NAME": "uFringeDensity", "TYPE": "float", "DEFAULT": 22.0, "MIN": 6.0, "MAX": 50.0 },
-    { "NAME": "uDispersion", "TYPE": "float", "DEFAULT": 0.25, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "uCenterGap", "TYPE": "float", "DEFAULT": 0.42, "MIN": 0.35, "MAX": 0.72 },
-    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 0.9, "MIN": 0.0, "MAX": 1.5 },
-    { "NAME": "uAudioGain", "TYPE": "float", "DEFAULT": 0.75, "MIN": 0.0, "MAX": 2.0 }
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.88, "MIN": 0.0, "MAX": 2.5 },
+    { "NAME": "uFreq", "TYPE": "float", "DEFAULT": 16.0, "MIN": 8.0, "MAX": 32.0 },
+    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.30, "MIN": 0.3, "MAX": 2.2 },
+    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.42, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.35, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uColorA", "TYPE": "color", "DEFAULT": [0.05, 0.94, 1.0, 1.0] },
+    { "NAME": "uColorB", "TYPE": "color", "DEFAULT": [0.84, 0.16, 1.0, 1.0] },
+    { "NAME": "uColorGold", "TYPE": "color", "DEFAULT": [1.0, 0.82, 0.28, 1.0] }
   ]
 }*/
-float shapedFft(float v) {
-  return pow(clamp(v, 0.0, 1.0), 2.5);
-}
-
-float computeFringe(vec2 uv, float r, float logR, float theta, float lambdaScale, float phaseShift, float tiltAng, float loop8, float bass, float med) {
-  vec2 beamDir = vec2(cos(tiltAng), sin(tiltAng));
-  vec2 srcOffset = vec2(0.18 * cos(loop8), 0.18 * sin(loop8));
-  float sphericalWave = length(uv - srcOffset);
-  float planarWave = dot(uv, beamDir);
-
-  float spiralA = sin(logR * 5.5 + theta * 4.0 - loop8 * 2.0 - med * 1.4);
-  float spiralB = sin(logR * 5.5 - theta * 4.0 + loop8 * 2.0 + med * 0.9);
-  float beatRipple = 0.22 * cos(r * uFringeDensity * 0.65 - loop8 * 3.0 - bass * 5.5);
-
-  float opd = (sphericalWave - planarWave) * uFringeDensity * lambdaScale + phaseShift + 0.55 * (spiralA * spiralB) + beatRipple;
-  float aa = clamp(1.0 - fwidth(opd) * 0.18, 0.15, 1.0);
-  float crest = 0.5 + 0.5 * cos(opd);
-  return pow(max(crest, 0.0), 5.0) * aa;
-}
-
-float layer3Alpha(inout vec3 col) {
-  float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-  col *= smoothstep(0.02, 0.08, luma);
-  return clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);
-}
 
 void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-  float loop8 = TIME * 0.78539816339;
-  float tMotion = TIME * uSpeed;
+  vec2 res = max(RENDERSIZE.xy, vec2(1.0));
+  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / min(res.x, res.y);
+  float t = TIME * uSpeed;
 
-  float bass = shapedFft(audioBass) * uAudioGain;
-  float med = shapedFft(audioMed) * uAudioGain;
-  float high = shapedFft(audioHigh) * uAudioGain;
+  // Four smoothly orbiting coherent wave emitters
+  vec2 s1 = vec2(cos(t * 0.62), sin(t * 0.48)) * 0.42;
+  vec2 s2 = vec2(cos(t * 0.51 + 2.09), sin(t * 0.68 + 1.57)) * 0.46;
+  vec2 s3 = vec2(cos(-t * 0.44 + 4.18), sin(-t * 0.57 + 3.14)) * 0.38;
+  vec2 s4 = vec2(sin(t * 0.37) * 0.26, cos(t * 0.41) * 0.22);
 
-  float r = length(uv);
-  float gap = max(uCenterGap, 0.35);
-  float centerMask = smoothstep(gap - 0.03, gap + 0.07, r);
-  float outerVignette = smoothstep(0.95, 0.52, r);
+  float fLive = uFreq * (1.0 + 0.08 * sin(t * 0.65) + 0.06 * uAudioLow);
 
-  float theta = atan(uv.y, uv.x + 1e-6);
-  float logR = log(max(r, 1e-4));
+  float w1 = sin(length(uv - s1) * fLive - t * 3.1);
+  float w2 = sin(length(uv - s2) * (fLive * 1.06) - t * 2.7);
+  float w3 = sin(length(uv - s3) * (fLive * 0.92) - t * 3.5);
+  float w4 = sin(length(uv - s4) * (fLive * 1.14) - t * 2.2);
 
-  float phaseShift = loop8 * 2.0 + tMotion * 1.8 + bass * 4.2;
-  float tiltAng = 0.45 + 0.55 * sin(loop8) + med * 1.35;
-  float disp = uDispersion * (0.6 + 1.1 * high);
+  // Chromatic phase interference channels for rich prismatic moire fringes
+  float sumR = (w1 + w2 + w3) * 0.3333;
+  float sumG = (w2 + w3 + w4) * 0.3333;
+  float sumB = (w1 + w3 + w4) * 0.3333;
 
-  float fR = computeFringe(uv, r, logR, theta, 1.0 + disp * 0.085, phaseShift, tiltAng, loop8, bass, med);
-  float fG = computeFringe(uv, r, logR, theta, 1.0, phaseShift, tiltAng + 0.02 * disp, loop8, bass, med);
-  float fB = computeFringe(uv, r, logR, theta, 1.0 - disp * 0.085, phaseShift, tiltAng + 0.04 * disp, loop8, bass, med);
+  float ridgeR = exp(-abs(sumR) * 18.0);
+  float ridgeG = exp(-abs(sumG) * 18.0);
+  float ridgeB = exp(-abs(sumB) * 18.0);
+  float haloAll = exp(-abs((w1 + w2 + w3 + w4) * 0.25) * 6.0) * 0.36;
 
-  vec3 baseLaser = vec3(fR, fG, fB);
-  vec3 tintA = vec3(0.08, 0.92, 0.85);
-  vec3 tintB = vec3(0.62, 0.25, 1.0);
-  vec3 tintC = vec3(1.0, 0.42, 0.22);
+  // Bright constructive interference antinode peaks
+  float peakHot = pow(max(0.0, (w1 + w2 + w3 + w4) * 0.25), 4.0) * (0.85 + 0.65 * uAudioHigh);
 
-  float hueMix = 0.5 + 0.5 * sin(logR * 3.0 + theta * 2.0 - loop8);
-  vec3 gradient = mix(tintA, tintB, hueMix);
-  gradient = mix(gradient, tintC, clamp(disp * 0.85, 0.0, 0.8) * pow(max(fR, 0.0), 1.5));
+  vec3 fringe = uColorA.rgb * (ridgeG * 0.85 + ridgeB * 0.55)
+              + uColorB.rgb * (ridgeR * 0.85 + ridgeB * 0.65)
+              + mix(uColorA.rgb, uColorB.rgb, 0.5) * haloAll;
 
-  vec3 col = baseLaser * gradient * (0.85 + 1.15 * uGlow);
-  col += baseLaser * 0.28 * (0.4 + high);
-  col *= centerMask * outerVignette;
+  vec3 col = fringe * 1.15 + mix(uColorGold.rgb, vec3(1.0), 0.45) * peakHot * 1.25;
 
-  col = (1.0 - exp(-col * 1.3));
-  float alpha = layer3Alpha(col);
-  gl_FragColor = vec4(col, alpha);
+  // Subtle glowing emitter beacons
+  float beacon = exp(-length(uv - s1) * 14.0) + exp(-length(uv - s2) * 14.0)
+               + exp(-length(uv - s3) * 14.0) + exp(-length(uv - s4) * 14.0);
+  col += mix(uColorA.rgb, vec3(1.0), 0.5) * beacon * 0.55;
+
+  col *= uGlow * (0.94 + 0.30 * uAudioLow);
+  vec3 finalCol = 1.0 - exp(-col * 1.26);
+  float peak = max(finalCol.r, max(finalCol.g, finalCol.b));
+  float alpha = smoothstep(0.03, 0.38, peak);
+  gl_FragColor = vec4(finalCol, alpha);
 }

@@ -1,84 +1,64 @@
 /*{
+  "DESCRIPTION": "GYROID_001_20261226_1000 - Full-bleed bioluminescent 3D gyroid lattice contour v3 with volumetric wave drift and dual-band exponential glow",
+  "CREDIT": "manabirds / Kiwami VJ-Deck",
   "ISFVSN": "2.0",
-  "TARGET": "FF_SOURCE",
-  "DESCRIPTION": "A raymarched thin-shell triply periodic gyroid lattice floats weightlessly across pure pitch black, glowing brightly exclusively along grazing Fresnel saddle rims. [Layer3 / Blend: Add or Screen]",
+  "CATEGORIES": ["GYROID", "L3"],
   "INPUTS": [
-    {
-      "NAME": "uSpeed",
-      "TYPE": "float",
-      "DEFAULT": 0.45,
-      "MIN": 0.0,
-      "MAX": 2.0
-    },
-    {
-      "NAME": "uScale",
-      "TYPE": "float",
-      "DEFAULT": 2.2,
-      "MIN": 1.0,
-      "MAX": 4.5
-    },
-    {
-      "NAME": "uThickness",
-      "TYPE": "float",
-      "DEFAULT": 0.12,
-      "MIN": 0.04,
-      "MAX": 0.32
-    },
-    {
-      "NAME": "uCenterGap",
-      "TYPE": "float",
-      "DEFAULT": 0.0,
-      "MIN": 0.0,
-      "MAX": 0.65
-    },
-    {
-      "NAME": "uGlow",
-      "TYPE": "float",
-      "DEFAULT": 0.85,
-      "MIN": 0.0,
-      "MAX": 1.5
-    },
-    {
-      "NAME": "uAudioGain",
-      "TYPE": "float",
-      "DEFAULT": 0.7,
-      "MIN": 0.0,
-      "MAX": 2.0
-    }
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.78, "MIN": 0.0, "MAX": 2.5 },
+    { "NAME": "uScale", "TYPE": "float", "DEFAULT": 5.2, "MIN": 2.5, "MAX": 10.0 },
+    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.30, "MIN": 0.3, "MAX": 2.2 },
+    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.42, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.35, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uColorA", "TYPE": "color", "DEFAULT": [0.05, 0.94, 0.88, 1.0] },
+    { "NAME": "uColorB", "TYPE": "color", "DEFAULT": [0.64, 0.16, 1.0, 1.0] },
+    { "NAME": "uColorC", "TYPE": "color", "DEFAULT": [1.0, 0.46, 0.18, 1.0] }
   ]
 }*/
-vec3 acesApprox(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
-float shapedFft(float rawFft, float timeVal, float freqHz) { float idleLfo = 0.22 + 0.14 * sin(timeVal * freqHz * 6.2831853); return clamp(max(rawFft, idleLfo), 0.0, 1.0); }
 
-float gyroidField(vec3 p, float scale) {
-  vec3 q = p * scale;
-  return abs(dot(sin(q), cos(q.zxy))) / max(scale, 0.5);
+float gyroidField(vec3 p) {
+  return dot(sin(p), cos(p.yzx));
 }
 
 void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-  float t = mod(TIME * uSpeed, 8.0) / 8.0 * 6.2831853;
-  float bass = shapedFft(audioBass, TIME, 1.0) * uAudioGain;
-  
-  vec3 ro = vec3(sin(t * 0.5) * 0.8, cos(t * 0.3) * 0.8, TIME * 0.2);
-  vec3 rd = normalize(vec3(uv, 1.0 - dot(uv, uv) * 0.25));
-  
-  float d = 0.0;
-  float th = uThickness + bass * 0.04;
-  for (int i = 0; i < 48; i++) {
-    vec3 p = ro + rd * d;
-    float dist = gyroidField(p, uScale) - th;
-    if (abs(dist) < 0.002 || d > 12.0) break;
-    d += dist * 0.6;
+  vec2 res = max(RENDERSIZE.xy, vec2(1.0));
+  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / min(res.x, res.y);
+  float t = TIME * uSpeed;
+
+  // Dual-depth glowing 3D gyroid minimal surface slices (smooth continuous motion, ultra-fast)
+  float ang = t * 0.18;
+  float ca = cos(ang), sa = sin(ang);
+  vec2 rUv = mat2(ca, -sa, sa, ca) * uv;
+
+  vec3 col = vec3(0.0);
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    float depthScale = uScale * (1.0 + fi * 0.52);
+    float zSlice = t * (0.72 + fi * 0.28) + fi * 2.1;
+    vec3 p = vec3(rUv * depthScale + vec2(sin(t * 0.4 + fi), cos(t * 0.35 + fi * 1.4)) * 0.85, zSlice);
+
+    float g = gyroidField(p);
+    // Primary neon contour membrane + secondary inner ripple contour
+    float ridge = abs(g);
+    float iso2 = abs(abs(g) - (0.48 + 0.12 * sin(t * 1.4 + fi)));
+
+    float core = exp(-ridge * 22.0);
+    float halo = exp(-ridge * 5.2) * 0.45;
+    float fine = exp(-iso2 * 30.0) * 0.55;
+
+    float layerWeight = (1.0 - fi * 0.26);
+    float cMix = 0.5 + 0.5 * sin(g * 2.6 + fi * 1.8 - t * 0.9);
+    vec3 lCol = mix(uColorA.rgb, uColorB.rgb, cMix);
+    if (i == 2) {
+      lCol = mix(uColorC.rgb, uColorA.rgb, 0.5 + 0.5 * sin(zSlice * 0.8));
+    }
+
+    float pulse = 0.55 + 0.45 * sin(length(uv) * 5.5 - t * 2.4 + fi * 1.5);
+    col += lCol * (core * 1.15 + halo + fine * (0.75 + 0.55 * uAudioHigh)) * layerWeight * pulse;
   }
-  
-  vec3 p = ro + rd * d;
-  float rim = 1.0 - clamp(d / 12.0, 0.0, 1.0);
-  vec3 col = vec3(0.2, 0.7, 1.0) * rim * uGlow * (1.0 - smoothstep(0.0, uCenterGap, length(uv)));
-  col = acesApprox(col);
-  
-  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-  float alpha = smoothstep(0.02, 0.08, lum);
-  
-  gl_FragColor = vec4(col * alpha, alpha);
+
+  col *= uGlow * (0.94 + 0.30 * uAudioLow);
+  vec3 finalCol = 1.0 - exp(-col * 1.24);
+  float peak = max(finalCol.r, max(finalCol.g, finalCol.b));
+  float alpha = smoothstep(0.03, 0.38, peak);
+  gl_FragColor = vec4(finalCol, alpha);
 }
