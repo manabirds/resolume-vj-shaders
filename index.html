@@ -48,6 +48,25 @@
     .shell-tabs { display: flex; gap: 5px; padding: 8px 14px 0; }
     .shell-tab { flex: 1; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16); color: #cbd5e1; font-size: 12px; font-weight: 700; padding: 7px 8px; border-radius: 6px 6px 0 0; cursor: pointer; }
     .shell-tab.active { background: rgba(0,240,255,0.22); border-color: #00f0ff; color: #fff; }
+    #glslStageWrap { position: fixed; inset: 0; z-index: 2; display: none; pointer-events: none; background: #000; }
+    .glsl-slot { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; display: block; }
+    #glsl-pane { display: none; flex: 1; min-height: 0; flex-direction: column; overflow: hidden; }
+    #glsl-pane.active { display: flex; }
+    .glsl-tier-tabs { display: flex; gap: 4px; padding: 8px 14px 6px; flex-wrap: wrap; }
+    .glsl-tier-btn { flex: 1; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: #cbd5e1; border-radius: 5px; padding: 5px 6px; font-size: 10px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .glsl-tier-btn.active { background: rgba(0,240,255,0.2); border-color: #00f0ff; color: #fff; }
+    .glsl-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 4px 14px 8px; align-content: start; }
+    .glsl-card { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; overflow: hidden; cursor: pointer; transition: border-color .15s; }
+    .glsl-card:hover { border-color: rgba(0,240,255,0.55); }
+    .glsl-card.selected { border-color: #00f0ff; box-shadow: 0 0 0 1px rgba(0,240,255,0.45); }
+    .glsl-card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: #0b1120; }
+    .glsl-card-meta { padding: 4px 6px; display: flex; flex-direction: column; gap: 2px; }
+    .glsl-card-title { font-size: 10px; font-weight: 700; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .glsl-card-badges { display: flex; gap: 3px; flex-wrap: wrap; }
+    .glsl-badge { font-size: 9px; padding: 1px 4px; border-radius: 3px; background: rgba(255,255,255,0.09); color: #94a3b8; }
+    .glsl-badge.uhue { background: rgba(0,240,255,0.18); color: #67e8f9; }
+    .glsl-badge.css { background: rgba(250,204,21,0.16); color: #fde047; }
+    .glsl-pager { display: flex; align-items: center; justify-content: space-between; padding: 6px 14px 10px; border-top: 1px solid rgba(255,255,255,0.08); font-size: 10px; color: #94a3b8; }
     #ops-pane { flex: 1; display: none; flex-direction: column; min-height: 0; }
     #ops-pane.active { display: flex; }
     #ops-frame { flex: 1; width: 100%; border: none; background: #0a0f1c; }
@@ -148,6 +167,10 @@
     </div>
   </div>
   <iframe id="stage" allow="autoplay; microphone"></iframe>
+  <div id="glslStageWrap" aria-hidden="true">
+    <canvas id="glslSlotA" class="glsl-slot"></canvas>
+    <canvas id="glslSlotB" class="glsl-slot"></canvas>
+  </div>
   <div id="stageText2d"><div id="stageText2dMain"></div><div id="stageText2dSub"></div></div>
   <div id="fxStrobeStage"></div>
   <div id="fxBlackoutStage"></div>
@@ -174,6 +197,7 @@
 
     <div class="shell-tabs" role="tablist" aria-label="Stage">
       <button class="shell-tab active" id="tab-assets" role="tab" aria-selected="true">素材</button>
+      <button class="shell-tab" id="tab-glsl" role="tab" aria-selected="false" title="GLSL v3 Hero Shaders (A/B Crossfade)">GLSL Shaders</button>
       <button class="shell-tab" id="tab-ops" role="tab" aria-selected="false" title="タイムテーブル・DJ名テロップ・ジャンル判定・MIDIクロック・BPM判定・音響反映">運用コンソール</button>
     </div>
 
@@ -248,6 +272,22 @@
     <div id="asset-list">
       <div class="status-msg">カタログを読み込み中...</div>
     </div>
+    </div>
+
+    <div id="glsl-pane">
+      <div class="glsl-tier-tabs" id="glslTierTabs">
+        <button class="glsl-tier-btn active" data-tier="Calm / Lounge">Calm / Lounge (37)</button>
+        <button class="glsl-tier-btn" data-tier="Ambient / Art">Ambient / Art (54)</button>
+        <button class="glsl-tier-btn" data-tier="Club / Event">Club / Event (39)</button>
+      </div>
+      <div class="glsl-grid" id="glslGrid">
+        <div class="status-msg">GLSL マニフェストを読み込み中...</div>
+      </div>
+      <div class="glsl-pager">
+        <button class="btn" id="glslPrevPage">◀ 前へ</button>
+        <span id="glslPageInfo">1 / 1</span>
+        <button class="btn" id="glslNextPage">次へ ▶</button>
+      </div>
     </div>
 
     <div id="ops-pane">
@@ -825,6 +865,7 @@
     if (paletteSelect) paletteSelect.addEventListener('change', () => {
       try { localStorage.setItem('kiwami_vj_stage_palette', paletteSelect.value); } catch (e) {}
       applyStagePalette(paletteSelect.value);
+      if (window.stageGlslPlayer) window.stageGlslPlayer.setPalette(Number(paletteSelect.value));
       broadcastSnapshot();
       sendSync({ type: 'threejs-control', payload: buildCurrentPayload() });
     });
@@ -840,28 +881,142 @@
     fetchAssets();
   })();
   </script>
+  <script src="./studio/isf-engine.js"></script>
+  <script src="./stage-glsl-player.js"></script>
   <script>
-  // Stage shell tabs (2026-12-25): assets launcher + ops console (threejs/control.html, lazy-loaded)
+  // Stage shell tabs: assets launcher (Three.js) + GLSL Shaders (v3 A/B) + ops console (lazy-loaded)
   (() => {
     const hud = document.getElementById('hud');
     const tabAssets = document.getElementById('tab-assets');
+    const tabGlsl = document.getElementById('tab-glsl');
     const tabOps = document.getElementById('tab-ops');
     const assetsPane = document.getElementById('assets-pane');
+    const glslPane = document.getElementById('glsl-pane');
     const opsPane = document.getElementById('ops-pane');
     const opsFrame = document.getElementById('ops-frame');
-    function select(ops) {
-      tabAssets.classList.toggle('active', !ops);
-      tabOps.classList.toggle('active', ops);
-      tabAssets.setAttribute('aria-selected', String(!ops));
-      tabOps.setAttribute('aria-selected', String(ops));
-      assetsPane.classList.toggle('hidden-pane', ops);
-      opsPane.classList.toggle('active', ops);
-      hud.classList.toggle('ops-open', ops);
-      if (ops && !opsFrame.getAttribute('src')) opsFrame.setAttribute('src', './threejs/control.html');
+    const glslGrid = document.getElementById('glslGrid');
+    const glslPageInfo = document.getElementById('glslPageInfo');
+    const glslPrevPage = document.getElementById('glslPrevPage');
+    const glslNextPage = document.getElementById('glslNextPage');
+
+    const PAGE_SIZE = 24;
+    let glslManifest = null;
+    let glslTier = 'Calm / Lounge';
+    let glslPage = 0;
+    let selectedGlslId = '';
+
+    function renderGlslGrid() {
+      if (!glslGrid) return;
+      if (!Array.isArray(glslManifest)) {
+        glslGrid.innerHTML = '<div class="status-msg">GLSL マニフェストを読み込み中...</div>';
+        return;
+      }
+      const list = glslManifest.filter((e) => e.tier === glslTier);
+      const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+      if (glslPage >= totalPages) glslPage = totalPages - 1;
+      if (glslPage < 0) glslPage = 0;
+      const slice = list.slice(glslPage * PAGE_SIZE, (glslPage + 1) * PAGE_SIZE);
+      glslGrid.innerHTML = '';
+      for (const entry of slice) {
+        const card = document.createElement('div');
+        card.className = 'glsl-card' + (entry.id === selectedGlslId ? ' selected' : '');
+        const img = document.createElement('img');
+        img.loading = 'lazy';
+        img.alt = entry.id;
+        img.src = entry.thumbWebp;
+        const meta = document.createElement('div');
+        meta.className = 'glsl-card-meta';
+        const title = document.createElement('div');
+        title.className = 'glsl-card-title';
+        title.textContent = entry.id;
+        const badges = document.createElement('div');
+        badges.className = 'glsl-card-badges';
+        const bCat = document.createElement('span');
+        bCat.className = 'glsl-badge';
+        bCat.textContent = entry.category || 'GLSL';
+        badges.appendChild(bCat);
+        const bHue = document.createElement('span');
+        bHue.className = 'glsl-badge ' + (entry.hasHueShift ? 'uhue' : 'css');
+        bHue.textContent = entry.hasHueShift ? 'uHue' : 'CSS';
+        badges.appendChild(bHue);
+        meta.appendChild(title);
+        meta.appendChild(badges);
+        card.appendChild(img);
+        card.appendChild(meta);
+        card.addEventListener('click', () => {
+          selectedGlslId = entry.id;
+          renderGlslGrid();
+          const pal = document.getElementById('paletteSelect');
+          if (window.stageGlslPlayer && pal) {
+            window.stageGlslPlayer.setPalette(Number(pal.value));
+          }
+          if (window.stageGlslPlayer) {
+            window.stageGlslPlayer.load(entry);
+          }
+        });
+        glslGrid.appendChild(card);
+      }
+      if (glslPageInfo) glslPageInfo.textContent = `${glslPage + 1} / ${totalPages} (${list.length})`;
+      if (glslPrevPage) glslPrevPage.disabled = glslPage <= 0;
+      if (glslNextPage) glslNextPage.disabled = glslPage >= totalPages - 1;
     }
-    tabAssets.addEventListener('click', () => select(false));
-    tabOps.addEventListener('click', () => select(true));
-    if (new URLSearchParams(location.search).get('ops') === '1') select(true);
+
+    async function ensureGlslManifest() {
+      if (glslManifest) return;
+      try {
+        const resp = await fetch('./stage_glsl_v3_manifest.json');
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        const items = Array.isArray(data) ? data : (Array.isArray(data && data.items) ? data.items : null);
+        if (!items) throw new Error('Invalid manifest format (expected array or {items:[]})');
+        glslManifest = items;
+        renderGlslGrid();
+      } catch (err) {
+        console.error('[Stage] Failed to load stage_glsl_v3_manifest.json:', err);
+        const msg = String((err && err.message) || err);
+        if (glslGrid) glslGrid.innerHTML = `<div class="status-msg">マニフェスト読み込み失敗: ${msg}</div>`;
+      }
+    }
+
+    function selectMode(mode) {
+      const isAssets = mode === 'assets';
+      const isGlsl = mode === 'glsl';
+      const isOps = mode === 'ops';
+      tabAssets.classList.toggle('active', isAssets);
+      if (tabGlsl) tabGlsl.classList.toggle('active', isGlsl);
+      tabOps.classList.toggle('active', isOps);
+      tabAssets.setAttribute('aria-selected', String(isAssets));
+      if (tabGlsl) tabGlsl.setAttribute('aria-selected', String(isGlsl));
+      tabOps.setAttribute('aria-selected', String(isOps));
+      assetsPane.classList.toggle('hidden-pane', !isAssets);
+      if (glslPane) glslPane.classList.toggle('active', isGlsl);
+      opsPane.classList.toggle('active', isOps);
+      hud.classList.toggle('ops-open', isOps);
+      if (isGlsl) {
+        ensureGlslManifest();
+      } else {
+        if (window.stageGlslPlayer) window.stageGlslPlayer.stop();
+      }
+      if (isOps && !opsFrame.getAttribute('src')) opsFrame.setAttribute('src', './threejs/control.html');
+    }
+
+    tabAssets.addEventListener('click', () => selectMode('assets'));
+    if (tabGlsl) tabGlsl.addEventListener('click', () => selectMode('glsl'));
+    tabOps.addEventListener('click', () => selectMode('ops'));
+
+    document.querySelectorAll('#glslTierTabs .glsl-tier-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#glslTierTabs .glsl-tier-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        glslTier = btn.dataset.tier || 'Calm / Lounge';
+        glslPage = 0;
+        renderGlslGrid();
+      });
+    });
+    if (glslPrevPage) glslPrevPage.addEventListener('click', () => { glslPage--; renderGlslGrid(); });
+    if (glslNextPage) glslNextPage.addEventListener('click', () => { glslPage++; renderGlslGrid(); });
+
+    if (new URLSearchParams(location.search).get('ops') === '1') selectMode('ops');
   })();
   </script>
 </body>
