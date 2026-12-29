@@ -1,85 +1,69 @@
 /*{
-  "DESCRIPTION": "Japanese Kintsugi ceramic fractures repaired with glowing molten gold and electric neon seams (InfernoGold).",
-  "CREDIT": "VJ Japanese Shader Pack (KINTSUGI)",
+  "DESCRIPTION": "KINTSUGI v3 - Black lacquer ceramic shards repaired with glowing molten gold veins and warm pulse",
+  "CREDIT": "Kiwami VJ-Deck v3",
   "ISFVSN": "2.0",
-  "CATEGORIES": ["Generator", "KINTSUGI", "Japanese", "Layer4"],
+  "CATEGORIES": ["KINTSUGI", "NeoJapan", "v3"],
   "INPUTS": [
-    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.0, "MAX": 2.5 },
-    { "NAME": "uScale", "TYPE": "float", "DEFAULT": 3.9, "MIN": 1.5, "MAX": 10.0 },
-    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.35, "MIN": 0.0, "MAX": 2.0 },
+    { "NAME": "uDensity", "TYPE": "float", "DEFAULT": 3.8, "MIN": 2.0, "MAX": 8.0 },
+    { "NAME": "uIntensity", "TYPE": "float", "DEFAULT": 1.32, "MIN": 0.2, "MAX": 2.5 },
+    { "NAME": "uHueShift", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }
   ]
 }*/
-#define PI 3.14159265359
-#define TAU 6.28318530718
 
-mat2 rot2(float a) {
-  float c = cos(a), s = sin(a);
-  return mat2(c, -s, s, c);
-}
-
-float hash21(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
-
-float vnoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
-    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
-    u.y
-  );
-}
-
-float fbm4(vec2 p) {
-  float v = 0.0;
-  float a = 0.5;
-  for (int i = 0; i < 4; i++) {
-    v += a * vnoise(p);
-    p = rot2(0.62) * p * 2.05 + vec2(1.7, 3.1);
-    a *= 0.5;
-  }
-  return v;
-}
-
-float sdSeg(vec2 p, vec2 a, vec2 b) {
-  vec2 pa = p - a, ba = b - a;
-  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
-  return length(pa - ba * h);
-}
-
-vec3 acesFilm(vec3 x) {
-  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+vec2 hash22(vec2 p) {
+  p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+  return fract(sin(p) * 43758.5453);
 }
 
 void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
+  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / RENDERSIZE.y;
   float t = TIME * uSpeed;
-  float kick = pow(clamp(uAudioLow, 0.0, 1.0), 2.5);
-  float hi = pow(clamp(uAudioHigh, 0.0, 1.0), 2.5);
-  vec2 p = uv * uScale + vec2(fbm4(uv * 3.0 + t * 0.15) * 0.45);
-  vec2 n = floor(p), f = fract(p);
-  float md1 = 8.0, md2 = 8.0;
+  vec2 p = uv * uDensity;
+  vec2 n = floor(p);
+  vec2 f = fract(p);
+
+  vec2 mg = vec2(0.0), mr = vec2(0.0);
+  float md = 8.0;
   vec2 cid = vec2(0.0);
-  for (int y = -1; y <= 1; y++) {
-    for (int x = -1; x <= 1; x++) {
-      vec2 g = vec2(float(x), float(y));
-      vec2 o = vec2(hash21(n + g), hash21(n + g + 17.3));
-      o = 0.5 + 0.42 * sin(t * 0.7 + TAU * o);
-      float d = length(g + o - f);
-      if (d < md1) { md2 = md1; md1 = d; cid = n + g; }
-      else if (d < md2) { md2 = d; }
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(float(i), float(j));
+      vec2 o = 0.5 + 0.35 * sin(t * 0.25 + 6.28318 * hash22(n + g));
+      vec2 r = g + o - f;
+      float d = dot(r, r);
+      if (d < md) {
+        md = d;
+        mr = r;
+        mg = g;
+        cid = n + g;
+      }
     }
   }
-  float edge = md2 - md1;
-  float crack = 0.016 / (edge + 0.008);
-  float goldPulse = 0.65 + 0.35 * sin(hash21(cid) * 20.0 + t * 3.0);
-  vec3 ceramic = vec3(0.03, 0.04, 0.07) * (0.7 + 0.5 * hash21(cid)) + vec3(1.00, 0.28, 0.04) * 0.08 * (1.0 - md1);
-  vec3 gold = mix(vec3(1.0, 0.72, 0.15), vec3(1.00, 0.05, 0.55), 0.5) * crack * (0.85 + kick * 1.5) * goldPulse;
-  vec3 spark = vec3(1.00, 0.98, 0.90) * smoothstep(0.03, 0.0, edge) * (0.6 + hi * 1.8);
-  gl_FragColor = vec4(acesFilm(ceramic + gold + spark), 1.0);
+
+  float edgeD = 8.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 g = mg + vec2(float(i), float(j));
+      vec2 o = 0.5 + 0.35 * sin(t * 0.25 + 6.28318 * hash22(n + g));
+      vec2 r = g + o - f;
+      if (dot(mr - r, mr - r) > 0.00001) {
+        edgeD = min(edgeD, dot(0.5 * (mr + r), normalize(r - mr)));
+      }
+    }
+  }
+
+  float vein = exp(-edgeD * 32.0);
+  float molten = exp(-edgeD * 8.5) * 0.45;
+  float flow = 0.6 + 0.4 * sin(t * 2.4 + uv.x * 5.0 - uv.y * 4.0);
+  float seed = fract(sin(dot(cid, vec2(12.9898, 78.233))) * 43758.5453);
+
+  vec3 lacquer = vec3(0.06, 0.05, 0.08) + vec3(0.18, 0.06, 0.05) * seed * 0.6;
+  vec3 goldCore = vec3(1.0, 0.88, 0.48);
+  vec3 goldWarm = vec3(0.96, 0.58, 0.14);
+  vec3 col = lacquer + (goldCore * vein * 1.85 + goldWarm * molten) * flow;
+
+  col = 1.0 - exp(-col * uIntensity * 1.28);
+  float alpha = clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0);
+  gl_FragColor = vec4(col, alpha);
 }
