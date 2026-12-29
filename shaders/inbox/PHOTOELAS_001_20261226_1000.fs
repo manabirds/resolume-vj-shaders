@@ -1,70 +1,48 @@
 /*{
+  "DESCRIPTION": "PHOTOELAS_001 - Full-bleed rainbow photoelastic stress-field interference fringes v3 around dynamic stress poles (no center gap)",
+  "CREDIT": "manabirds / Kiwami VJ-Deck",
   "ISFVSN": "2.0",
-  "TARGET": "FF_SOURCE",
-  "DESCRIPTION": "Circular polariscope isochromatic stress fringes bloom along the outer perimeter bezel under cyclic torsional flexing while keeping the center strictly pitch black and transparent. [Layer3 / Blend: Add or Screen]",
+  "CATEGORIES": ["PHOTOELAS", "L4"],
   "INPUTS": [
-    {
-      "NAME": "uSpeed",
-      "TYPE": "float",
-      "DEFAULT": 0.35,
-      "MIN": 0.0,
-      "MAX": 2.0
-    },
-    {
-      "NAME": "uFringeFreq",
-      "TYPE": "float",
-      "DEFAULT": 18.0,
-      "MIN": 8.0,
-      "MAX": 36.0
-    },
-    {
-      "NAME": "uCenterGap",
-      "TYPE": "float",
-      "DEFAULT": 0.46,
-      "MIN": 0.35,
-      "MAX": 0.72
-    },
-    {
-      "NAME": "uGlow",
-      "TYPE": "float",
-      "DEFAULT": 0.85,
-      "MIN": 0.0,
-      "MAX": 1.5
-    },
-    {
-      "NAME": "uAudioGain",
-      "TYPE": "float",
-      "DEFAULT": 0.7,
-      "MIN": 0.0,
-      "MAX": 2.0
-    }
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 1.00, "MIN": 0.0, "MAX": 3.0 },
+    { "NAME": "uFringes", "TYPE": "float", "DEFAULT": 9.0, "MIN": 4.0, "MAX": 18.0 },
+    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.32, "MIN": 0.3, "MAX": 2.2 },
+    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.38, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uColorA", "TYPE": "color", "DEFAULT": [0.05, 0.96, 0.94, 1.0] },
+    { "NAME": "uColorB", "TYPE": "color", "DEFAULT": [0.98, 0.22, 0.78, 1.0] },
+    { "NAME": "uColorC", "TYPE": "color", "DEFAULT": [1.0, 0.86, 0.26, 1.0] }
   ]
 }*/
-vec3 acesApprox(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
-float shapedFft(float rawFft, float timeVal, float freqHz) { float idleLfo = 0.22 + 0.14 * sin(timeVal * freqHz * 6.2831853); return clamp(max(rawFft, idleLfo), 0.0, 1.0); }
 
 void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-  float r = length(uv);
-  float theta = atan(uv.y, uv.x);
-  
-  float t = mod(TIME * uSpeed, 8.0) / 8.0 * 6.2831853;
-  float bass = shapedFft(audioBass, TIME, 1.0) * uAudioGain;
-  float med = shapedFft(audioMed, TIME, 2.0) * uAudioGain;
-  float high = shapedFft(audioHigh, TIME, 3.0) * uAudioGain;
-  
-  float stress = sin(theta * 4.0 + t + med * 2.0) * 0.5 + 0.5;
-  float fringeArg = (r * (uFringeFreq + bass * 4.0) - t * 2.0 + stress * 1.5);
-  vec3 fringeColor = cos(fringeArg * vec3(1.0, 1.15, 1.32)) * 0.5 + 0.5;
-  
-  float mask = smoothstep(uCenterGap, uCenterGap + 0.12, r);
-  float edgeGlow = exp(-abs(r - uCenterGap) * 12.0) * (0.5 + 0.5 * high);
-  
-  vec3 col = fringeColor * mask * uGlow + vec3(0.1, 0.4, 0.8) * edgeGlow;
-  col = acesApprox(col);
-  
-  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-  float alpha = smoothstep(0.02, 0.08, lum) * mask;
-  
-  gl_FragColor = vec4(col * alpha, alpha);
+  vec2 res = max(RENDERSIZE.xy, vec2(1.0));
+  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / min(res.x, res.y);
+  float t = TIME * uSpeed;
+
+  vec2 p1 = vec2(sin(t * 0.48) * 0.42, cos(t * 0.37) * 0.26);
+  vec2 p2 = vec2(cos(t * 0.53) * 0.46, sin(t * 0.42) * 0.28);
+  vec2 p3 = vec2(sin(t * 0.31 + 2.1) * 0.32, sin(t * 0.61) * 0.34);
+
+  float d1 = max(length(uv - p1), 0.03);
+  float d2 = max(length(uv - p2), 0.03);
+  float d3 = max(length(uv - p3), 0.03);
+
+  float stress = 0.55 / d1 + 0.55 / d2 - 0.42 / d3;
+  float phase = stress * (uFringes * 0.55) - t * 2.2;
+
+  // Spectral birefringence fringe bands
+  vec3 spec = 0.5 + 0.5 * cos(phase + vec3(0.0, 2.094, 4.188));
+  float sharp = pow(0.5 + 0.5 * cos(phase * 2.0), 3.0);
+  vec3 baseCol = mix(uColorA.rgb, uColorB.rgb, spec.r);
+  baseCol = mix(baseCol, uColorC.rgb, spec.g * 0.55);
+
+  float poleGlow = (exp(-d1 * 8.0) + exp(-d2 * 8.0) + exp(-d3 * 9.0)) * 0.55;
+  vec3 col = baseCol * (0.28 + 1.05 * sharp) + vec3(1.0, 0.94, 0.80) * poleGlow * (0.7 + 0.5 * uAudioHigh);
+
+  col *= uGlow * (0.94 + 0.30 * uAudioLow);
+  vec3 finalCol = 1.0 - exp(-col * 1.28);
+  float peak = max(finalCol.r, max(finalCol.g, finalCol.b));
+  float alpha = smoothstep(0.02, 0.35, peak);
+  gl_FragColor = vec4(finalCol, alpha);
 }

@@ -1,66 +1,50 @@
 /*{
+  "DESCRIPTION": "HOPFRING_001 - Full-bleed linked Hopf fibration neon ring portal v3 with counter-orbiting energy halos (no center gap)",
+  "CREDIT": "manabirds / Kiwami VJ-Deck",
   "ISFVSN": "2.0",
-  "DESCRIPTION": "[Layer3 / Blend: Add or Screen] Stereographic projection of 4D Hopf fibration linked great circles forms a floating torus halo with a guaranteed dark center safe zone.",
+  "CATEGORIES": ["HOPFRING", "L4"],
   "INPUTS": [
-    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.38, "MIN": 0.0, "MAX": 2.0 },
-    { "NAME": "uScale", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.6, "MAX": 1.6 },
-    { "NAME": "uCenterGap", "TYPE": "float", "DEFAULT": 0.44, "MIN": 0.35, "MAX": 0.72 },
-    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 0.88, "MIN": 0.0, "MAX": 1.5 },
-    { "NAME": "uAudioGain", "TYPE": "float", "DEFAULT": 0.7, "MIN": 0.0, "MAX": 2.0 }
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 1.05, "MIN": 0.0, "MAX": 3.0 },
+    { "NAME": "uRings", "TYPE": "float", "DEFAULT": 12.0, "MIN": 6.0, "MAX": 20.0 },
+    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.32, "MIN": 0.3, "MAX": 2.2 },
+    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.38, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uColorA", "TYPE": "color", "DEFAULT": [0.05, 0.96, 1.0, 1.0] },
+    { "NAME": "uColorB", "TYPE": "color", "DEFAULT": [0.84, 0.16, 1.0, 1.0] },
+    { "NAME": "uColorGold", "TYPE": "color", "DEFAULT": [1.0, 0.84, 0.30, 1.0] }
   ]
 }*/
-vec3 acesApprox(vec3 x) {
-    return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
-}
 
 void main() {
-    vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-    float r = length(uv);
-    
-    // Enforce strictly transparent central logo zone
-    if (r < uCenterGap * 0.85) {
-        gl_FragColor = vec4(0.0);
-        return;
-    }
+  vec2 res = max(RENDERSIZE.xy, vec2(1.0));
+  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / min(res.x, res.y);
+  float t = TIME * uSpeed;
 
-    float bass = pow(clamp(max(audioBass, 0.0), 0.0, 1.0), 2.5) * uAudioGain;
-    float med = pow(clamp(max(audioMed, 0.0), 0.0, 1.0), 2.5) * uAudioGain;
-    float high = pow(clamp(max(audioHigh, 0.0), 0.0, 1.0), 2.5) * uAudioGain;
+  vec3 col = vec3(0.0);
+  int count = 12;
+  float beat = 1.0 + 0.16 * uAudioLow;
 
-    float t = mod(TIME * uSpeed, 8.0) * 0.78539816 + med * 0.4;
-    vec2 p = uv / uScale;
+  // Linked orbiting Hopf-projected circle family
+  for (int i = 0; i < 12; i++) {
+    float fi = float(i);
+    float theta = fi * (6.2831853 / float(count)) + t * 0.38;
+    float orbitR = (0.28 + 0.08 * sin(t * 0.65 + fi * 0.5)) * beat;
+    vec2 center = vec2(cos(theta), sin(theta)) * orbitR;
+    float ringR = 0.34 + 0.05 * cos(t * 0.9 - fi * 0.8);
+    float d = abs(length(uv - center) - ringR);
+    float core = exp(-d * 46.0);
+    float halo = exp(-d * 10.5) * 0.28;
+    float pulse = 0.55 + 0.45 * sin(theta * 2.0 - t * 2.6);
+    vec3 rCol = mix(uColorA.rgb, uColorB.rgb, 0.5 + 0.5 * sin(theta + t * 0.7));
+    col += rCol * (core * 0.92 + halo) * pulse;
+  }
 
-    vec3 col = vec3(0.0);
-    const int FIBERS = 16;
-    for (int i = 0; i < FIBERS; i++) {
-        float phi = float(i) * (6.2831853 / float(FIBERS));
-        // Hopf circle parameterization projected to 2D
-        float torusPhase = phi + t;
-        float cR = 0.52 + 0.08 * cos(torusPhase * 2.0 + t) + bass * 0.08;
-        vec2 cCenter = vec2(cos(torusPhase), sin(torusPhase)) * (0.28 + 0.06 * sin(torusPhase * 3.0));
+  float innerCore = exp(-length(uv) * 5.8) * (0.75 + 0.55 * uAudioHigh);
+  col += mix(uColorGold.rgb, vec3(1.0), 0.5) * innerCore * 0.85;
 
-        float distRing = abs(length(p - cCenter) - cR);
-        float lineW = 0.003 / (distRing + 0.002);
-        lineW *= smoothstep(0.0, 0.03, distRing);
-
-        // Spectral phase tint (cyan, violet, electric magenta)
-        vec3 fiberCol = 0.5 + 0.5 * cos(phi * 2.0 + vec3(0.0, 1.2, 2.4) + high * 1.5);
-        col += fiberCol * lineW * 0.12;
-    }
-
-    // Outer rim halo glow
-    float haloDist = abs(r - uCenterGap - 0.22);
-    col += vec3(0.1, 0.4, 0.8) * (0.006 / (haloDist + 0.006)) * uGlow;
-
-    // Logo protection smooth mask
-    col *= smoothstep(uCenterGap * 0.85, uCenterGap + 0.04, r);
-    col *= smoothstep(1.2, 0.6, r);
-
-    // Tonemap and Layer 3 Black Floor alpha
-    col = acesApprox(col);
-    float luma = dot(col, vec3(0.299, 0.587, 0.114));
-    col *= smoothstep(0.02, 0.08, luma);
-
-    float alpha = clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);
-    gl_FragColor = vec4(col, alpha);
+  col *= uGlow * (0.94 + 0.30 * uAudioLow);
+  vec3 finalCol = 1.0 - exp(-col * 1.28);
+  float peak = max(finalCol.r, max(finalCol.g, finalCol.b));
+  float alpha = smoothstep(0.02, 0.35, peak);
+  gl_FragColor = vec4(finalCol, alpha);
 }

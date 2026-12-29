@@ -1,66 +1,48 @@
 /*{
+  "DESCRIPTION": "Chrome_001 - Full-bleed liquid mercury chrome wave reflections v3 with sharp neon horizon specular (clean replacement for broken Chrome)",
+  "CREDIT": "manabirds / Kiwami VJ-Deck",
   "ISFVSN": "2.0",
-  "TYPE": "FF_SOURCE",
+  "CATEGORIES": ["Chrome", "L4"],
   "INPUTS": [
-    { "NAME": "speed", "TYPE": "float", "DEFAULT": 0.6, "MIN": 0.0, "MAX": 3.0 },
-    { "NAME": "hueShift", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "scale", "TYPE": "float", "DEFAULT": 2.0, "MIN": 0.5, "MAX": 5.0 },
-    { "NAME": "chromaIridescence", "TYPE": "float", "DEFAULT": 1.2, "MIN": 0.0, "MAX": 3.0 },
-    { "NAME": "glossiness", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.2, "MAX": 2.0 },
-    { "NAME": "tintColor", "TYPE": "color", "DEFAULT": [0.8, 0.9, 1.0, 1.0] }
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 1.05, "MIN": 0.0, "MAX": 3.0 },
+    { "NAME": "uScale", "TYPE": "float", "DEFAULT": 3.2, "MIN": 1.5, "MAX": 6.0 },
+    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.32, "MIN": 0.3, "MAX": 2.2 },
+    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.38, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uColorRimA", "TYPE": "color", "DEFAULT": [0.18, 0.94, 1.0, 1.0] },
+    { "NAME": "uColorRimB", "TYPE": "color", "DEFAULT": [0.96, 0.24, 0.86, 1.0] },
+    { "NAME": "uColorSpec", "TYPE": "color", "DEFAULT": [1.0, 0.92, 0.72, 1.0] }
   ]
 }*/
-vec3 palette(float t) {
-  vec3 a = vec3(0.5, 0.5, 0.5);
-  vec3 b = vec3(0.5, 0.5, 0.5);
-  vec3 c = vec3(1.0, 1.0, 1.0);
-  vec3 d = vec3(0.0, 0.33, 0.67);
-  return a + b * cos(6.28318 * (c * t + d + hueShift));
-}
-
-float heightMap(vec2 p) {
-  float t = TIME * speed * 0.5;
-  float h = sin(p.x * 2.0 + t) * cos(p.y * 2.0 + t);
-  h += 0.5 * sin(p.x * 4.0 - t * 1.3 + p.y * 2.0);
-  h += 0.25 * cos(length(p) * 6.0 - t * 2.0);
-  return h;
-}
 
 void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-  uv *= scale;
-  
-  float beat = pow(0.5 + 0.5 * cos(phase * 6.2831853), 4.0) * (1.0 + audioBass * 0.5);
-  
-  // Analytical normals from heightmap
-  vec2 e = vec2(0.01, 0.0);
-  float h = heightMap(uv);
-  vec3 normal = normalize(vec3(
-    (heightMap(uv + e.xy) - heightMap(uv - e.xy)) / (2.0 * e.x),
-    (heightMap(uv + e.yx) - heightMap(uv - e.yx)) / (2.0 * e.x),
-    -0.5 / (glossiness + beat * 0.3)
-  ));
-  
-  // Lighting vectors
-  vec3 lightDir = normalize(vec3(sin(TIME * speed), cos(TIME * speed * 0.7), -1.0));
-  vec3 viewDir = vec3(0.0, 0.0, -1.0);
-  vec3 reflDir = reflect(-viewDir, normal);
-  
-  // Specular reflection & Fresnel
-  float spec = pow(max(dot(reflDir, lightDir), 0.0), 32.0);
-  float fresnel = pow(1.0 - max(dot(-viewDir, normal), 0.0), 3.0);
-  
-  // Iridescent metallic surface color
-  vec3 iri = palette(h * 0.5 + fresnel * chromaIridescence + TIME * speed * 0.1);
-  
-  vec3 baseChrome = mix(vec3(0.05), tintColor.rgb, 0.3);
-  vec3 col = mix(baseChrome, iri, 0.75);
-  col += vec3(spec * 1.5);
-  col += vec3(fresnel * 0.8) * iri;
-  
-  // Subtle vignette
-  float r = length(gl_FragCoord.xy / RENDERSIZE.xy - 0.5);
-  col *= smoothstep(0.8, 0.2, r * 0.8);
-  
-  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+  vec2 res = max(RENDERSIZE.xy, vec2(1.0));
+  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / min(res.x, res.y);
+  float t = TIME * uSpeed;
+  vec2 p = uv * uScale;
+
+  // Liquid metallic warp layers
+  for (int i = 1; i <= 3; i++) {
+    float fi = float(i);
+    p.x += 0.48 / fi * sin(fi * p.y * 1.15 + t * 0.9 + fi);
+    p.y += 0.48 / fi * cos(fi * p.x * 1.05 - t * 0.82 - fi * 0.6);
+  }
+
+  float wave = sin(p.x * 1.8 + p.y * 1.4 - t * 1.2);
+  float crest = exp(-abs(wave) * 9.5);
+  float spec = pow(max(0.0, cos(p.y * 2.6 - p.x * 1.3 + t * 1.5)), 12.0);
+  float chromeBand = 0.5 + 0.5 * sin(p.y * 4.5 + wave * 3.0);
+  float edgeSheen = exp(-abs(sin(p.x * 2.4 - p.y * 1.9)) * 12.0);
+
+  vec3 metalBase = mix(vec3(0.28, 0.34, 0.46), vec3(0.92, 0.96, 1.0), smoothstep(0.25, 0.85, chromeBand));
+  vec3 col = metalBase * (0.28 + 0.65 * crest);
+  col += uColorRimA.rgb * edgeSheen * 0.92;
+  col += uColorRimB.rgb * pow(1.0 - chromeBand, 3.0) * 0.68;
+  col += uColorSpec.rgb * spec * (0.95 + 0.65 * uAudioHigh);
+
+  col *= uGlow * (0.94 + 0.30 * uAudioLow);
+  vec3 finalCol = 1.0 - exp(-col * 1.28);
+  float peak = max(finalCol.r, max(finalCol.g, finalCol.b));
+  float alpha = smoothstep(0.02, 0.35, peak);
+  gl_FragColor = vec4(finalCol, alpha);
 }

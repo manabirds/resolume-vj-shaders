@@ -1,37 +1,48 @@
-/*{ "ISFVSN": "2.0", "TYPE": "SOURCE", "DESCRIPTION": "[Layer3 / Blend: Add or Screen] An envelope-triggered vector oscilloscope trace smoothly morphs between a pure circle and a curved multipoint star around a guaranteed pitch-black center safe zone with lingering CRT phosphor persistence.", "INPUTS": [ { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.4, "MIN": 0.0, "MAX": 2.0 }, { "NAME": "uPoints", "TYPE": "float", "DEFAULT": 5.0, "MIN": 3.0, "MAX": 9.0 }, { "NAME": "uMorph", "TYPE": "float", "DEFAULT": 0.55, "MIN": 0.0, "MAX": 1.0 }, { "NAME": "uCenterGap", "TYPE": "float", "DEFAULT": 0.44, "MIN": 0.35, "MAX": 0.72 }, { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 0.9, "MIN": 0.0, "MAX": 1.5 }, { "NAME": "uAudioGain", "TYPE": "float", "DEFAULT": 0.75, "MIN": 0.0, "MAX": 2.0 } ] }*/
-vec3 acesApprox(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
-float shapedFft(float rawFft, float timeVal, float freqHz) { float idleLfo = 0.22 + 0.14 * sin(timeVal * freqHz * 6.2831853); return clamp(max(rawFft, idleLfo), 0.0, 1.0); }
+/*{
+  "DESCRIPTION": "MORPHSCOPE_001 - Full-bleed morphing neon kaleidoscope mirror v3 with dynamic petal folds and glowing prisms (no center gap)",
+  "CREDIT": "manabirds / Kiwami VJ-Deck",
+  "ISFVSN": "2.0",
+  "CATEGORIES": ["MORPHSCOPE", "L4"],
+  "INPUTS": [
+    { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 1.05, "MIN": 0.0, "MAX": 3.0 },
+    { "NAME": "uFolds", "TYPE": "float", "DEFAULT": 8.0, "MIN": 4.0, "MAX": 16.0 },
+    { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.32, "MIN": 0.3, "MAX": 2.2 },
+    { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.38, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "uColorA", "TYPE": "color", "DEFAULT": [0.05, 0.96, 1.0, 1.0] },
+    { "NAME": "uColorB", "TYPE": "color", "DEFAULT": [0.96, 0.18, 0.82, 1.0] },
+    { "NAME": "uColorGold", "TYPE": "color", "DEFAULT": [1.0, 0.86, 0.32, 1.0] }
+  ]
+}*/
 
 void main() {
-    vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-    float t = mod(TIME * uSpeed, 8.0) * 0.78539816;
-    float audioEnv = shapedFft(audioBass + audioMed, TIME, 1.5) * uAudioGain;
-    float morphVal = clamp(uMorph + audioEnv * 0.3, 0.0, 1.0);
-    
-    float r = length(uv);
-    float theta = atan(uv.y, uv.x);
-    
-    float n = floor(uPoints);
-    float starWave = cos(n * theta + t) * 0.25;
-    float circleShape = 0.35;
-    float targetRadius = mix(circleShape, circleShape + starWave, morphVal);
-    
-    vec3 col = vec3(0.0);
-    for(int i = 0; i < 4; i++) {
-        float offset = float(i) * 0.015;
-        float d = abs(r - (targetRadius - offset));
-        float persistence = 1.0 - float(i) * 0.22;
-        float lineIntensity = 0.003 / max(d, 0.0005);
-        
-        vec3 phosphorColor = mix(vec3(1.0, 0.7, 0.28), vec3(0.13, 0.83, 0.93), float(i) / 3.0);
-        col += phosphorColor * lineIntensity * uGlow * persistence;
-    }
-    
-    float safeMask = smoothstep(uCenterGap - 0.05, uCenterGap + 0.02, r);
-    col *= safeMask;
-    col = acesApprox(col);
-    
-    float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-    float alpha = smoothstep(0.02, 0.08, lum);
-    gl_FragColor = vec4(col, alpha);
+  vec2 res = max(RENDERSIZE.xy, vec2(1.0));
+  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / min(res.x, res.y);
+  float t = TIME * uSpeed;
+
+  float r = length(uv);
+  float ang = atan(uv.y, uv.x) + t * 0.22;
+  float seg = 6.2831853 / max(uFolds, 3.0);
+  ang = abs(mod(ang + seg * 0.5, seg) - seg * 0.5);
+
+  vec2 p = vec2(cos(ang), sin(ang)) * r;
+  p += vec2(sin(t * 0.45) * 0.18, cos(t * 0.38) * 0.14);
+
+  // Morphing sacred geometric fold ribs
+  float d1 = abs(sin(p.x * 9.0 + cos(p.y * 7.0 - t * 1.4) + t * 1.1));
+  float d2 = abs(cos(length(p) * 11.0 - t * 2.2) - 0.35 * sin(ang * uFolds * 0.5));
+  float rib1 = exp(-d1 * 18.0);
+  float rib2 = exp(-d2 * 22.0);
+  float halo = exp(-d1 * 4.8) * 0.36 + exp(-d2 * 6.0) * 0.32;
+  float core = exp(-r * 6.5) * (0.75 + 0.55 * uAudioLow);
+
+  vec3 col = mix(uColorA.rgb, uColorB.rgb, 0.5 + 0.5 * sin(r * 4.5 - t * 1.3 + ang * 2.0)) * (rib1 + halo);
+  col += mix(uColorB.rgb, uColorA.rgb, 0.5 + 0.5 * cos(r * 5.0 + t * 0.9)) * rib2 * 0.95;
+  col += mix(uColorGold.rgb, vec3(1.0), 0.48) * (core + rib1 * rib2 * 1.2) * (0.8 + 0.5 * uAudioHigh);
+
+  col *= uGlow * (0.94 + 0.30 * uAudioLow);
+  vec3 finalCol = 1.0 - exp(-col * 1.28);
+  float peak = max(finalCol.r, max(finalCol.g, finalCol.b));
+  float alpha = smoothstep(0.02, 0.35, peak);
+  gl_FragColor = vec4(finalCol, alpha);
 }
