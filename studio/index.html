@@ -813,9 +813,18 @@
     border-color: rgba(255,255,255,0.06); color: #64748b;
   }
   .cat-pager-page {
-    font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums;
-    color: #f8fafc; min-width: 48px; text-align: center; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
+    color: #f8fafc; min-width: 48px; justify-content: center; white-space: nowrap;
   }
+  .cat-page-jump {
+    height: 28px; min-height: 28px; padding: 0 4px; border-radius: 5px;
+    background: #172033; border: 1px solid rgba(255,255,255,0.18); color: #f8fafc;
+    font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  .cat-page-jump:focus { outline: none; border-color: var(--cyan); }
+  .cat-pager-total { color: #94a3b8; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .sh-info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
   .sh-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; }
   .sh-name { flex: 1; min-width: 0; font-weight: 700; font-size: 12px; line-height: 1.25; color: #f1f5f9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -840,12 +849,12 @@
 
   /* Top-of-Monitor BPM · AUDIO FFT · AUTO-VJ Bar + Lightweight PV Monitor */
   .bpm-top-bar {
-    padding: 7px 10px 6px;
+    padding: 6px 10px;
     background: #0b101b;
     border-bottom: 1px solid var(--border);
     display: flex;
     flex-direction: row;
-    align-items: stretch;
+    align-items: flex-start;
     gap: 10px;
     flex-shrink: 0;
   }
@@ -854,8 +863,13 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    justify-content: flex-start;
+    align-self: flex-start;
     gap: 6px;
+    padding: 7px 10px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 7px;
   }
   .bpm-top-row {
     display: flex;
@@ -874,10 +888,10 @@
   }
   .bpm-bar-left button,
   .bpm-bar-left select {
-    height: 36px;
-    min-height: 36px;
-    padding: 0 11px;
-    font-size: 13.5px;
+    height: 30px;
+    min-height: 30px;
+    padding: 0 10px;
+    font-size: 12.5px;
     font-weight: 600;
     border-radius: 6px;
     display: inline-flex;
@@ -886,16 +900,16 @@
     gap: 5px;
   }
   .bpm-bar-left #btnTapBpm {
-    padding: 0 14px;
+    padding: 0 12px;
     font-weight: 700;
     letter-spacing: 0.03em;
   }
   .bpm-bar-left #bpmInput {
-    height: 36px;
-    width: 72px;
+    height: 30px;
+    width: 66px;
     padding: 0 6px;
     text-align: center;
-    font-size: 17px;
+    font-size: 15.5px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     color: #f8fafc;
@@ -1062,6 +1076,7 @@
   .pv-viewport {
     position: relative;
     width: 100%;
+    min-height: 90px;
     aspect-ratio: 16 / 9;
     background: #02040a;
     border-radius: 4px;
@@ -1276,9 +1291,27 @@
     --fx-ui-accent: var(--amber);
     margin-top: 4px; padding: 6px 8px; border-radius: 6px;
     background: rgba(11, 16, 28, 0.96); border: 1px solid rgba(245, 158, 11, 0.35);
-    display: flex; flex-direction: column; gap: 5px;
+    display: flex; flex-direction: column; gap: 6px;
+    max-height: 320px; overflow-y: auto;
   }
   .pv-fx-drawer[hidden] { display: none; }
+  .pv-material-params {
+    display: flex; flex-direction: column; gap: 4px;
+    padding-bottom: 6px; border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  }
+  .pv-material-params[hidden] { display: none; }
+  .pv-material-params-hdr {
+    display: flex; justify-content: space-between; align-items: center; gap: 4px;
+    font-size: 10px; font-weight: 700; color: var(--cyan);
+  }
+  .pv-material-params-grid { display: flex; flex-direction: column; gap: 4px; }
+  .pv-param-row {
+    display: grid; grid-template-columns: minmax(62px, 84px) 1fr 40px; align-items: center; gap: 5px;
+    font-size: 10px; color: #cbd5e1;
+  }
+  .pv-param-lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+  .pv-param-val { text-align: right; font-variant-numeric: tabular-nums; font-size: 10px; color: #e2e8f0; }
+  .pv-param-color { width: 28px; height: 18px; padding: 0; border: 1px solid rgba(148,163,184,0.35); border-radius: 3px; background: transparent; cursor: pointer; }
   .pv-fx-grid { display: flex; flex-direction: column; gap: 5px; }
   .pv-fx-grid.is-knob-mode {
     display: grid;
@@ -4019,6 +4052,15 @@
             <option value="2">L2 BG</option>
             <option value="1">L1 FX</option>
           </select>
+          <select id="catalogSortSel" style="width:102px" aria-label="Sort shaders" title="並び替え (Sort)">
+            <option value="default">推奨順</option>
+            <option value="date_desc">生成日: 新しい順</option>
+            <option value="date_asc">生成日: 古い順</option>
+            <option value="density_desc">密度: 高い順</option>
+            <option value="density_asc">密度: 低い順</option>
+            <option value="name_asc">名前: A→Z</option>
+            <option value="name_desc">名前: Z→A</option>
+          </select>
         </div>
         <button id="genreTriggerBtn" class="genre-trigger" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="genreBrowserDrawer" title="Open Genre Browser (/ or Ctrl+K)">
           <span class="genre-trigger-left">
@@ -4060,7 +4102,10 @@
         <span class="cat-pager-info" id="catalogPagerTopInfo">1–30 / 0</span>
         <div class="cat-pager-btns">
           <button type="button" id="btnCatPrevTop" aria-label="Previous page">‹ Prev</button>
-          <span class="cat-pager-page" id="catalogPagerTopPage">1 / 1</span>
+          <span class="cat-pager-page" id="catalogPagerTopPage">
+            <select id="catalogPageJumpTop" class="cat-page-jump" aria-label="Jump to page"></select>
+            <span class="cat-pager-total" id="catalogPagerTopTotal">/ 1</span>
+          </span>
           <button type="button" id="btnCatNextTop" aria-label="Next page">Next ›</button>
         </div>
       </div>
@@ -4069,7 +4114,10 @@
         <span class="cat-pager-info" id="catalogPagerBottomInfo">1–30 / 0</span>
         <div class="cat-pager-btns">
           <button type="button" id="btnCatPrevBottom" aria-label="Previous page">‹ Prev</button>
-          <span class="cat-pager-page" id="catalogPagerBottomPage">1 / 1</span>
+          <span class="cat-pager-page" id="catalogPagerBottomPage">
+            <select id="catalogPageJumpBottom" class="cat-page-jump" aria-label="Jump to page"></select>
+            <span class="cat-pager-total" id="catalogPagerBottomTotal">/ 1</span>
+          </span>
           <button type="button" id="btnCatNextBottom" aria-label="Next page">Next ›</button>
         </div>
       </div>
@@ -4276,6 +4324,13 @@
           <button type="button" class="sm pv-act" id="btnPvClear" title="PVをクリア">✕</button>
         </div>
         <div class="pv-fx-drawer" id="pvFxDrawer" hidden>
+          <div id="pvMaterialParamsWrap" class="pv-material-params" hidden>
+            <div class="pv-material-params-hdr">
+              <span>素材パラメータ (PV)</span>
+              <button type="button" class="sm" id="btnPvParamsReset" style="height:18px;min-height:18px;padding:0 5px;font-size:9.5px;" title="素材パラメータを初期値に戻す">↺</button>
+            </div>
+            <div class="pv-material-params-grid" id="pvMaterialParamsControls"></div>
+          </div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:10px;font-weight:700;color:var(--amber);">
             <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">PV確認FX (非本番)</span>
             <div style="display:flex;align-items:center;gap:3px;flex-shrink:0;">
@@ -11289,9 +11344,50 @@ YUGEN</textarea>
     }
   }
 
+  const STORAGE_CATALOG_SORT = 'kiwami_vj_deck_catalog_sort_v1';
+  const VALID_CATALOG_SORTS = ['default', 'date_desc', 'date_asc', 'density_desc', 'density_asc', 'name_asc', 'name_desc'];
+  let catalogSortMode = 'default';
+  try {
+    const savedSort = localStorage.getItem(STORAGE_CATALOG_SORT);
+    if (savedSort && VALID_CATALOG_SORTS.includes(savedSort)) catalogSortMode = savedSort;
+  } catch (_) {}
+  const catalogSortSelEl = document.getElementById('catalogSortSel');
+  if (catalogSortSelEl) catalogSortSelEl.value = catalogSortMode;
+
+  let _filteredItemsCacheKey = '';
+  let _filteredItemsCacheVal = [];
+
+  function extractItemSortDate(it) {
+    if (it._sortDate !== undefined) return it._sortDate;
+    const raw = it.date || it.createdAt || it.created || '';
+    if (raw) {
+      const t = Date.parse(raw);
+      if (Number.isFinite(t)) return (it._sortDate = t);
+    }
+    const src = `${it.file || ''} ${it.id || ''}`;
+    const m = src.match(/(\d{4})(\d{2})(\d{2})(?:_(\d{2})(\d{2}))?/);
+    if (m) {
+      const iso = `${m[1]}-${m[2]}-${m[3]}T${m[4] || '00'}:${m[5] || '00'}:00`;
+      const t = Date.parse(iso);
+      if (Number.isFinite(t)) return (it._sortDate = t);
+    }
+    return (it._sortDate = 0);
+  }
+
+  function extractItemDensity(it) {
+    if (it._sortDensity !== undefined) return it._sortDensity;
+    // Priority: explicit density -> complexity -> params.length -> byteSize/size tie-breaker
+    const base = Number(it.density ?? it.complexity ?? (Array.isArray(it.params) ? it.params.length : 0)) || 0;
+    const sz = Number(it.byteSize ?? it.size ?? 0) || 0;
+    return (it._sortDensity = base * 1e6 + sz);
+  }
+
   function getFilteredItems() {
     const q = document.getElementById('searchInput').value.trim().toLowerCase();
     const lyr = document.getElementById('layerFilter').value;
+    const cacheKey = `${catalog.items.length}|${catalogSortMode}|${activeCategory}|${lyr}|${q}|${favOnly ? 1 : 0}|${hideErr ? 1 : 0}|${brokenShadersMap.size}|${favorites.size}`;
+    if (cacheKey === _filteredItemsCacheKey) return _filteredItemsCacheVal;
+
     const out = [];
     const items = catalog.items;
     for (let i = 0; i < items.length; i++) {
@@ -11303,6 +11399,21 @@ YUGEN</textarea>
       if (q && !(it._search || '').includes(q)) continue;
       out.push(it);
     }
+    if (catalogSortMode === 'date_desc') {
+      out.sort((a, b) => extractItemSortDate(b) - extractItemSortDate(a) || String(a.id).localeCompare(String(b.id)));
+    } else if (catalogSortMode === 'date_asc') {
+      out.sort((a, b) => extractItemSortDate(a) - extractItemSortDate(b) || String(a.id).localeCompare(String(b.id)));
+    } else if (catalogSortMode === 'density_desc') {
+      out.sort((a, b) => extractItemDensity(b) - extractItemDensity(a) || String(a.id).localeCompare(String(b.id)));
+    } else if (catalogSortMode === 'density_asc') {
+      out.sort((a, b) => extractItemDensity(a) - extractItemDensity(b) || String(a.id).localeCompare(String(b.id)));
+    } else if (catalogSortMode === 'name_asc') {
+      out.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    } else if (catalogSortMode === 'name_desc') {
+      out.sort((a, b) => String(b.id).localeCompare(String(a.id)));
+    }
+    _filteredItemsCacheKey = cacheKey;
+    _filteredItemsCacheVal = out;
     return out;
   }
 
@@ -11732,18 +11843,34 @@ YUGEN</textarea>
     const prevDisabled = catalogPage <= 1;
     const nextDisabled = catalogPage >= totalPages;
     const pagerConfigs = [
-      { root: 'catalogPagerTop', info: 'catalogPagerTopInfo', page: 'catalogPagerTopPage', prev: 'btnCatPrevTop', next: 'btnCatNextTop' },
-      { root: 'catalogPagerBottom', info: 'catalogPagerBottomInfo', page: 'catalogPagerBottomPage', prev: 'btnCatPrevBottom', next: 'btnCatNextBottom' },
+      { root: 'catalogPagerTop', info: 'catalogPagerTopInfo', jump: 'catalogPageJumpTop', total: 'catalogPagerTopTotal', prev: 'btnCatPrevTop', next: 'btnCatNextTop' },
+      { root: 'catalogPagerBottom', info: 'catalogPagerBottomInfo', jump: 'catalogPageJumpBottom', total: 'catalogPagerBottomTotal', prev: 'btnCatPrevBottom', next: 'btnCatNextBottom' },
     ];
     for (const cfg of pagerConfigs) {
       const rootEl = document.getElementById(cfg.root);
       const infoEl = document.getElementById(cfg.info);
-      const pageEl = document.getElementById(cfg.page);
+      const jumpEl = document.getElementById(cfg.jump);
+      const totalEl = document.getElementById(cfg.total);
       const prevEl = document.getElementById(cfg.prev);
       const nextEl = document.getElementById(cfg.next);
       if (rootEl) rootEl.classList.toggle('is-single-page', isSinglePage);
       if (infoEl) infoEl.textContent = rangeText;
-      if (pageEl) pageEl.textContent = `${catalogPage} / ${totalPages}`;
+      if (totalEl) totalEl.textContent = `/ ${totalPages}`;
+      if (jumpEl) {
+        if (jumpEl.options.length !== totalPages) {
+          jumpEl.innerHTML = '';
+          const optFrag = document.createDocumentFragment();
+          for (let p = 1; p <= totalPages; p++) {
+            const opt = document.createElement('option');
+            opt.value = String(p);
+            opt.textContent = String(p);
+            optFrag.appendChild(opt);
+          }
+          jumpEl.appendChild(optFrag);
+        }
+        jumpEl.value = String(catalogPage);
+        jumpEl.disabled = isSinglePage;
+      }
       if (prevEl) prevEl.disabled = isSinglePage || prevDisabled;
       if (nextEl) nextEl.disabled = isSinglePage || nextDisabled;
     }
@@ -11892,6 +12019,10 @@ YUGEN</textarea>
   for (const nextId of ['btnCatNextTop', 'btnCatNextBottom']) {
     const el = document.getElementById(nextId);
     if (el) el.onclick = () => renderCatalogPage(catalogPage + 1);
+  }
+  for (const jumpId of ['catalogPageJumpTop', 'catalogPageJumpBottom']) {
+    const el = document.getElementById(jumpId);
+    if (el) el.onchange = () => renderCatalogPage(el.value);
   }
 
   document.getElementById('btnThumbs').onclick = (e) => {
@@ -16730,6 +16861,18 @@ YUGEN</textarea>
 
   document.getElementById('searchInput').oninput = () => { catalogPage = 1; renderCatalogList({ resetScroll: true }); };
   document.getElementById('layerFilter').onchange = () => { catalogPage = 1; renderCatalogList({ resetScroll: true }); };
+  if (catalogSortSelEl) {
+    catalogSortSelEl.onchange = () => {
+      const next = catalogSortSelEl.value;
+      catalogSortMode = VALID_CATALOG_SORTS.includes(next) ? next : 'default';
+      try {
+        if (catalogSortMode === 'default') localStorage.removeItem(STORAGE_CATALOG_SORT);
+        else localStorage.setItem(STORAGE_CATALOG_SORT, catalogSortMode);
+      } catch (_) {}
+      catalogPage = 1;
+      renderCatalogList({ resetScroll: true });
+    };
+  }
   document.getElementById('btnReloadCat').onclick = loadCatalog;
   document.getElementById('btnFavOnly').onclick = (e) => { favOnly = !favOnly; e.currentTarget.classList.toggle('amber', favOnly); e.currentTarget.setAttribute('aria-pressed', String(favOnly)); catalogPage = 1; renderCatalogList({ resetScroll: true }); };
   const btnHideErrEl = document.getElementById('btnHideErr');
@@ -17514,7 +17657,8 @@ YUGEN</textarea>
     gl.uniform1f(u('bpm'), engine.state.bpm || 138);
     gl.uniform1f(u('phase'), beatsTotal % 1.0);
     const au = engine.state.audio;
-    au.bpmPulse = Math.pow(Math.max(0, 1.0 - beatPhase * 2.4), 2.0);
+    const pvBeatPhase = beatsTotal % 1.0;
+    au.bpmPulse = Math.pow(Math.max(0, 1.0 - pvBeatPhase * 2.4), 2.0);
     gl.uniform1f(u('audioVolume'), au.volume || 0);
     gl.uniform1f(u('audioBass'), au.bass || 0);
     gl.uniform1f(u('audioMed'), au.mid || 0);
@@ -18024,6 +18168,9 @@ YUGEN</textarea>
     const btnPvFxToggle = document.getElementById('btnPvFxToggle');
     const pvFxDrawer = document.getElementById('pvFxDrawer');
     const pvFxControls = document.getElementById('pvFxControls');
+    const pvMaterialParamsWrap = document.getElementById('pvMaterialParamsWrap');
+    const pvMaterialParamsControls = document.getElementById('pvMaterialParamsControls');
+    const btnPvParamsReset = document.getElementById('btnPvParamsReset');
     const btnPvFxReset = document.getElementById('btnPvFxReset');
     const btnPvFxUiMode = document.getElementById('btnPvFxUiMode');
     const btnPvFxPopout = document.getElementById('btnPvFxPopout');
@@ -18050,13 +18197,107 @@ YUGEN</textarea>
     const syncPvFxBtn = () => {
       const isAct = window.VJShaderEngine && window.VJShaderEngine.isLayerFxActive;
       const active = Boolean(isAct && isAct(pvLayerFx));
+      const hasMatParams = Array.isArray(pvGlParams) && pvGlParams.length > 0;
       if (btnPvFxToggle) {
         btnPvFxToggle.classList.toggle('is-open', pvFxOpen);
         btnPvFxToggle.classList.toggle('amber', active);
         btnPvFxToggle.setAttribute('aria-pressed', String(pvFxOpen));
       }
-      if (pvFxDrawer) pvFxDrawer.hidden = !pvFxOpen;
-      if (pvMonitorBox) pvMonitorBox.classList.toggle('is-fx-open', pvFxOpen);
+      if (pvMaterialParamsWrap) pvMaterialParamsWrap.hidden = !hasMatParams;
+      if (pvFxDrawer) pvFxDrawer.hidden = !(pvFxOpen || (hasMatParams && pvSource && pvSettings.size !== 'OFF'));
+      if (pvMonitorBox) pvMonitorBox.classList.toggle('is-fx-open', pvFxOpen || (hasMatParams && pvSource && pvSettings.size !== 'OFF'));
+    };
+
+    const renderPvMaterialParams = () => {
+      if (!pvMaterialParamsControls || !pvMaterialParamsWrap) return;
+      pvMaterialParamsControls.innerHTML = '';
+      const params = Array.isArray(pvGlParams) ? pvGlParams : [];
+      pvMaterialParamsWrap.hidden = params.length === 0;
+      if (params.length === 0) return;
+
+      const persistPvParams = () => {
+        if (pvSource && pvSource.item && typeof saveAssetFxSparse === 'function' && typeof getAssetFxKey === 'function') {
+          const map = {};
+          for (const prm of pvGlParams) {
+            map[prm.name] = Array.isArray(prm.value) ? prm.value.slice() : prm.value;
+          }
+          saveAssetFxSparse(getAssetFxKey(pvSource.item), { shaderParams: map, fx: pvLayerFx });
+        }
+      };
+
+      params.forEach((p) => {
+        const row = document.createElement('div');
+        row.className = 'pv-param-row';
+        const lbl = document.createElement('span');
+        lbl.className = 'pv-param-lbl';
+        lbl.textContent = p.label || p.name;
+        lbl.title = p.name;
+        row.appendChild(lbl);
+
+        if (p.type === 'bool') {
+          const chk = document.createElement('input');
+          chk.type = 'checkbox';
+          chk.checked = Boolean(p.value);
+          chk.onchange = () => {
+            p.value = chk.checked;
+            valSpan.textContent = chk.checked ? 'ON' : 'OFF';
+            pvLastDrawTs = 0;
+            persistPvParams();
+          };
+          const valSpan = document.createElement('span');
+          valSpan.className = 'pv-param-val';
+          valSpan.textContent = chk.checked ? 'ON' : 'OFF';
+          row.appendChild(chk);
+          row.appendChild(valSpan);
+        } else if (p.type === 'color') {
+          const cArr = Array.isArray(p.value) ? p.value : [0, 0.9, 1, 1];
+          const toHex = (v) => Math.max(0, Math.min(255, Math.round((v ?? 0) * 255))).toString(16).padStart(2, '0');
+          const inp = document.createElement('input');
+          inp.type = 'color';
+          inp.className = 'pv-param-color';
+          inp.value = `#${toHex(cArr[0])}${toHex(cArr[1])}${toHex(cArr[2])}`;
+          const valSpan = document.createElement('span');
+          valSpan.className = 'pv-param-val';
+          valSpan.textContent = inp.value;
+          inp.oninput = () => {
+            const hex = inp.value;
+            p.value = [
+              parseInt(hex.slice(1, 3), 16) / 255,
+              parseInt(hex.slice(3, 5), 16) / 255,
+              parseInt(hex.slice(5, 7), 16) / 255,
+              cArr[3] ?? 1,
+            ];
+            valSpan.textContent = hex;
+            pvLastDrawTs = 0;
+            persistPvParams();
+          };
+          row.appendChild(inp);
+          row.appendChild(valSpan);
+        } else {
+          const min = Number.isFinite(Number(p.min)) ? Number(p.min) : 0;
+          const max = Number.isFinite(Number(p.max)) ? Number(p.max) : 1;
+          const step = (max - min) <= 2 ? 0.01 : ((max - min) <= 20 ? 0.1 : 1);
+          const rng = document.createElement('input');
+          rng.type = 'range';
+          rng.min = String(min);
+          rng.max = String(max);
+          rng.step = String(step);
+          rng.value = String(p.value ?? p.default ?? min);
+          const valSpan = document.createElement('span');
+          valSpan.className = 'pv-param-val';
+          const fmt = (v) => step < 0.1 ? Number(v).toFixed(2) : (step < 1 ? Number(v).toFixed(1) : String(Math.round(v)));
+          valSpan.textContent = fmt(rng.value);
+          rng.oninput = () => {
+            p.value = Number(rng.value);
+            valSpan.textContent = fmt(p.value);
+            pvLastDrawTs = 0;
+            persistPvParams();
+          };
+          row.appendChild(rng);
+          row.appendChild(valSpan);
+        }
+        pvMaterialParamsControls.appendChild(row);
+      });
     };
 
     const formatFxVal = (val, step) => {
@@ -18222,8 +18463,31 @@ YUGEN</textarea>
 
     window._vjSyncPvFxViewMode = () => {
       syncPvFxUiModeBtn();
+      renderPvMaterialParams();
+      syncPvFxBtn();
       if (pvFxOpen) renderPvFxControls();
     };
+
+    const pvViewportNode = document.getElementById('pvViewport');
+    if (typeof ResizeObserver !== 'undefined' && pvViewportNode) {
+      const pvRo = new ResizeObserver(() => {
+        pvLastDrawTs = 0;
+      });
+      pvRo.observe(pvViewportNode);
+    }
+
+    if (btnPvParamsReset) {
+      btnPvParamsReset.onclick = () => {
+        if (!Array.isArray(pvGlParams)) return;
+        for (const p of pvGlParams) {
+          if (p.default !== undefined) {
+            p.value = Array.isArray(p.default) ? p.default.slice() : p.default;
+          }
+        }
+        renderPvMaterialParams();
+        pvLastDrawTs = 0;
+      };
+    }
 
     if (btnPvFxUiMode) {
       btnPvFxUiMode.onclick = () => {
@@ -18402,7 +18666,8 @@ YUGEN</textarea>
     tickTextLogoListPlay(now);
 
     const au = engine.state.audio;
-    au.bpmPulse = Math.pow(Math.max(0, 1.0 - beatPhase * 2.4), 2.0);
+    const pvBeatPhase = beatsTotal % 1.0;
+    au.bpmPulse = Math.pow(Math.max(0, 1.0 - pvBeatPhase * 2.4), 2.0);
     if (audioMode === 'live' && analyser && freqData) {
       analyser.getByteFrequencyData(freqData);
       if (timeData) analyser.getFloatTimeDomainData(timeData);
