@@ -249,6 +249,7 @@
         <span class="tab" data-filter="JAPAN">和風・日本語</span>
         <span class="tab" data-filter="L3">Layer 3 透過</span>
         <span class="tab" data-filter="L4">Layer 4 空間</span>
+        <span class="tab" data-filter="SEASONAL">季節オーバーレイ</span>
       </div>
       <div class="shortcut-hint">
         <kbd>H</kbd> HUD / <kbd>←</kbd><kbd>→</kbd> 切替 / <kbd>C</kbd> 即Cut / <kbd>S</kbd> Strobe / <kbd>B</kbd> Blackout / <kbd>L</kbd> 透過 / <kbd>A</kbd> オート
@@ -538,14 +539,16 @@
       }
       const isRichText = /RICHTEXT|TYPO3D|KANJI3D|NEONTEXT|JPTEXT/.test(upper);
       const isJapan = isRichText || /SAKURA|TORII|KUMIKO|SUMI|KANJI|WA_|JAPAN|UKIYOE|KINTSUGI/.test(upper);
-      return { name: fileName, layer, theme, title, isRichText, isJapan, defaultAlpha: layer === 'L3' };
+      const isSeasonal = item.category === 'SEASONAL' || /COUNTDOWN|NEWYEAR|CHRISTMAS|DONTOSAI|WINTER_SNOW/.test(upper);
+      return { name: fileName, path: item.path || '', layer, theme, title, isRichText, isJapan, isSeasonal, defaultAlpha: layer === 'L3' };
     }
 
     function resolveAssetPath(item) {
+      const rel = item.path ? item.path : `${TARGET_PATH}/${item.name}`;
       const isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
       return isLocal
-        ? `./${TARGET_PATH}/${item.name}`
-        : `https://${REPO_OWNER}.github.io/${REPO_NAME}/${TARGET_PATH}/${item.name}`;
+        ? `./${rel}`
+        : `https://${REPO_OWNER}.github.io/${REPO_NAME}/${rel}`;
     }
 
     function buildCurrentPayload() {
@@ -636,6 +639,7 @@
         if (activeFilter === 'JAPAN' && !a.isJapan) continue;
         if (activeFilter === 'L3' && a.layer !== 'L3') continue;
         if (activeFilter === 'L4' && a.layer !== 'L4') continue;
+        if (activeFilter === 'SEASONAL' && !a.isSeasonal) continue;
         if (qStr && !(a._search || '').includes(qStr)) continue;
         out.push(a);
       }
@@ -693,6 +697,15 @@
           }
         } catch (e) {}
       }
+      const SEASONAL_OVERLAYS = [
+        { name: 'countdown_2027_layer3.html', path: 'overlays/seasonal/countdown_2027_layer3.html', layer: 'L3', category: 'SEASONAL', title: '年越しカウントダウン 2026→2027 (L3透過)' },
+        { name: 'newyear_greeting_brush_layer3.html', path: 'overlays/seasonal/newyear_greeting_brush_layer3.html', layer: 'L3', category: 'SEASONAL', title: '謹賀新年 毛筆＆金粉 (L3透過)' },
+        { name: 'merry_christmas_calligraphy_layer3.html', path: 'overlays/seasonal/merry_christmas_calligraphy_layer3.html', layer: 'L3', category: 'SEASONAL', title: 'Merry Christmas 筆記体 (L3透過)' },
+      ];
+      const existingNames = new Set(rawList.map((x) => (typeof x === 'string' ? x : x.name)));
+      SEASONAL_OVERLAYS.forEach((s) => {
+        if (!existingNames.has(s.name)) rawList.unshift(s);
+      });
       allAssets = rawList
         .map((item) => {
           const m = parseAssetMeta(item);

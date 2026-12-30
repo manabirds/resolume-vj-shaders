@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Merry Christmas Calligraphy - Layer 3 Overlay</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: transparent !important;
+      font-family: "Georgia", "Times New Roman", serif;
+      user-select: none;
+    }
+    :root {
+      --c-stroke: #ffd76a;
+      --c-glow: rgba(255, 200, 65, 0.85);
+    }
+    body.theme-ruby {
+      --c-stroke: #fb7185;
+      --c-glow: rgba(244, 63, 94, 0.85);
+    }
+    body.theme-ice {
+      --c-stroke: #67e8f9;
+      --c-glow: rgba(34, 211, 238, 0.85);
+    }
+    #sparkCanvas {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 1;
+    }
+    .stage {
+      position: fixed; inset: 0; z-index: 2; pointer-events: none;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 4vw;
+    }
+    svg.calligraphy {
+      width: min(86vw, 960px);
+      height: auto;
+      overflow: visible;
+      filter: drop-shadow(0 0 18px var(--c-glow)) drop-shadow(0 4px 14px rgba(0,0,0,0.9));
+    }
+    .stroke-text {
+      font-family: "Brush Script MT", "Segoe Script", "Georgia", cursive, serif;
+      font-style: italic;
+      font-size: 92px;
+      fill: transparent;
+      stroke: var(--c-stroke);
+      stroke-width: 2.2;
+      stroke-dasharray: 1200;
+      stroke-dashoffset: 1200;
+    }
+    .stroke-text.play {
+      animation: drawStroke 2.2s ease forwards, fillGlow 0.9s ease 1.7s forwards;
+    }
+    @keyframes drawStroke {
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes fillGlow {
+      to { fill: var(--c-stroke); }
+    }
+    .hud {
+      position: fixed; right: 16px; bottom: 16px; z-index: 10;
+      display: flex; gap: 6px; padding: 6px 10px; border-radius: 999px;
+      background: rgba(8, 12, 24, 0.76);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+    body.hide-hud .hud { opacity: 0; pointer-events: none; }
+    .hud button {
+      border: 1px solid rgba(255,255,255,0.25);
+      background: rgba(255,255,255,0.1);
+      color: #f8fafc; font-size: 12px; font-weight: 700;
+      padding: 5px 12px; border-radius: 999px; cursor: pointer;
+    }
+    .hud button:hover { border-color: var(--c-stroke); }
+  </style>
+</head>
+<body>
+  <canvas id="sparkCanvas"></canvas>
+  <main class="stage">
+    <svg class="calligraphy" viewBox="0 0 900 220" aria-label="Merry Christmas">
+      <text x="50%" y="56%" text-anchor="middle" dominant-baseline="middle" class="stroke-text play" id="calligText">Merry Christmas</text>
+    </svg>
+  </main>
+  <div class="hud">
+    <button type="button" id="btnReplay">Replay</button>
+    <button type="button" id="btnTheme">Theme: Gold</button>
+  </div>
+  <script>
+    const calligText = document.getElementById('calligText');
+    const btnReplay = document.getElementById('btnReplay');
+    const btnTheme = document.getElementById('btnTheme');
+    const THEMES = [
+      { id: '', label: 'Gold', col: '255, 215, 106' },
+      { id: 'theme-ruby', label: 'Ruby', col: '251, 113, 133' },
+      { id: 'theme-ice', label: 'Ice', col: '103, 232, 249' },
+    ];
+    let themeIdx = 0;
+
+    btnReplay.onclick = () => {
+      calligText.classList.remove('play');
+      void calligText.offsetWidth;
+      calligText.classList.add('play');
+    };
+    btnTheme.onclick = () => {
+      themeIdx = (themeIdx + 1) % THEMES.length;
+      document.body.className = THEMES[themeIdx].id;
+      btnTheme.textContent = `Theme: ${THEMES[themeIdx].label}`;
+    };
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'h' || e.key === 'H') document.body.classList.toggle('hide-hud');
+    });
+
+    const canvas = document.getElementById('sparkCanvas');
+    const ctx = canvas.getContext('2d');
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    const stars = Array.from({ length: 50 }, () => ({
+      x: Math.random(), y: Math.random(),
+      r: 1.2 + Math.random() * 2.5,
+      phase: Math.random() * Math.PI * 2,
+    }));
+
+    function draw(ts) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const rgb = THEMES[themeIdx].col;
+      for (const s of stars) {
+        const a = 0.2 + 0.8 * Math.pow(0.5 + 0.5 * Math.sin(ts * 0.004 + s.phase), 2);
+        ctx.fillStyle = `rgba(${rgb}, ${a.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(s.x * canvas.width, s.y * canvas.height, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>

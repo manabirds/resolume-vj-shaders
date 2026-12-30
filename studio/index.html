@@ -584,6 +584,14 @@
   .pl-play-ind {
     width: 12px; font-size: 10px; color: var(--cyan); text-align: center; flex-shrink: 0;
   }
+  .pl-thumb-box {
+    display: none; width: 44px; height: 25px; border-radius: 3px; overflow: hidden;
+    background: #0f172a; border: 1px solid rgba(255, 255, 255, 0.12); flex-shrink: 0;
+  }
+  .show-thumbs .pl-thumb-box { display: block; }
+  .pl-thumb-box img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+  }
   .pl-item-badge {
     font-size: 9px; font-weight: 800; padding: 1px 4px; border-radius: 3px; flex-shrink: 0;
     background: rgba(148, 163, 184, 0.16); color: #cbd5e1; text-transform: uppercase;
@@ -594,17 +602,39 @@
     flex: 1; min-width: 0; font-size: 11px; font-weight: 600; color: #e2e8f0;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .pl-timing-pill {
-    font-size: 9.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+  .pl-item-actions {
+    display: flex; align-items: center; gap: 3px; flex-shrink: 0;
+  }
+  .pl-item-pv.sm {
+    height: 22px; min-height: 22px; padding: 0 6px; font-size: 10px; line-height: 20px;
+    border-color: rgba(56, 189, 248, 0.45); color: #7dd3fc; background: rgba(14, 116, 144, 0.18);
+  }
+  .pl-item-pv.sm:hover { background: rgba(56, 189, 248, 0.28); color: #e0f2fe; }
+  .pl-item-gear {
+    width: 24px; height: 24px; padding: 0; border-radius: 4px;
     border: 1px solid rgba(148, 163, 184, 0.28); background: rgba(15, 23, 42, 0.8);
-    color: #94a3b8; cursor: pointer; flex-shrink: 0; white-space: nowrap;
+    color: #94a3b8; cursor: pointer; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
   }
-  .pl-timing-pill.is-custom {
-    border-color: rgba(250, 204, 21, 0.6); background: rgba(250, 204, 21, 0.14); color: #fde047;
+  .pl-item-gear:hover, .pl-item-gear.is-open { border-color: var(--cyan); color: #fff; background: rgba(30, 41, 59, 0.95); }
+  .pl-item-gear.is-custom { border-color: rgba(250, 204, 21, 0.6); color: #fde047; }
+  .pl-gear-popover {
+    position: fixed; z-index: 450; min-width: 196px; max-width: 240px; padding: 5px;
+    border-radius: 8px; background: rgba(11, 16, 28, 0.98);
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.72);
+    display: none; flex-direction: column; gap: 3px;
   }
-  .pl-timing-pill:hover { border-color: var(--cyan); color: #fff; }
+  .pl-gear-popover.is-open { display: flex; }
+  .pl-gear-menu-btn {
+    width: 100%; text-align: left; padding: 5px 8px; border-radius: 5px;
+    border: 1px solid transparent; background: transparent; color: #e2e8f0;
+    font-size: 11px; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+  }
+  .pl-gear-menu-btn:hover { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.35); color: #fff; }
+  .pl-gear-menu-sep { height: 1px; background: rgba(148, 163, 184, 0.18); margin: 2px 0; }
   .pl-item-del {
-    width: 18px; height: 18px; padding: 0; border-radius: 4px; border: 1px solid transparent;
+    width: 20px; height: 20px; padding: 0; border-radius: 4px; border: 1px solid transparent;
     background: transparent; color: var(--muted); font-size: 11px; line-height: 1; flex-shrink: 0;
   }
   .pl-item-del:hover { background: rgba(239, 68, 68, 0.22); border-color: rgba(239, 68, 68, 0.6); color: #fecaca; }
@@ -1362,22 +1392,33 @@
   /* Resolume-Style Dynamic Set Bank & Transition Bar */
   .col-deck-shell {
     background: #0a0e18; border-bottom: 1px solid var(--border);
-    padding: 6px 10px; display: flex; flex-direction: column; gap: 5px;
+    padding: 5px 10px; display: flex; flex-direction: column; gap: 5px;
   }
   .col-deck-top {
-    display: flex; align-items: stretch; gap: 6px; min-width: 0;
+    display: flex; align-items: center; gap: 8px; min-width: 0;
   }
   .col-deck {
-    flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 4px;
+    flex: 1 1 auto; min-width: 0; display: flex; align-items: stretch; gap: 4px;
     overflow-x: auto; overflow-y: hidden; scrollbar-width: thin;
     padding: 0; background: transparent; border-bottom: none;
   }
   .col-btn {
-    flex: 1 0 74px; min-width: 72px; max-width: 136px;
-    padding: 5px 18px 5px 8px; font-size: 11.5px;
+    flex: 0 0 auto; min-width: 62px; max-width: 136px;
+    padding: 5px 22px 5px 8px; font-size: 11.5px;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 1px; line-height: 1.15; position: relative; overflow: hidden;
   }
+  .col-deck-shell.is-wide .col-deck-top { flex-wrap: wrap; align-items: flex-start; }
+  .col-deck-shell.is-wide .col-deck { flex: 1 1 100%; flex-wrap: wrap; overflow-x: visible; }
+  .col-deck-shell.is-wide .col-btn { flex: 1 1 108px; min-width: 88px; max-width: 160px; }
+  .col-deck-shell.is-wide .col-deck-actions { width: 100%; justify-content: flex-end; flex-wrap: wrap; }
+  .preset-auto-mixer-slot {
+    display: none; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 5px 8px; border-radius: 6px;
+    border: 1px dashed rgba(56, 189, 248, 0.28); background: rgba(15, 23, 42, 0.55);
+    font-size: 10.5px; color: var(--muted);
+  }
+  .col-deck-shell.is-wide .preset-auto-mixer-slot { display: flex; }
   .col-btn b { font-size: 12px; color: var(--cyan); font-variant-numeric: tabular-nums; }
   .col-btn span.set-name {
     max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -1411,22 +1452,17 @@
   .col-deck-actions button.pin-saved {
     background: rgba(34,197,94,0.28); border-color: var(--green); color: #bbf7d0;
   }
-  .set-transition-bar {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-    font-size: 11px; color: var(--muted);
-  }
-  .set-trans-group { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-  .set-trans-label { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: var(--muted); text-transform: uppercase; }
+  .set-trans-group { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
   .set-trans-sel {
-    height: 24px; padding: 1px 6px; font-size: 11px; border-radius: 5px;
+    height: 24px; padding: 1px 5px; font-size: 10.5px; border-radius: 5px;
     background: var(--panel2); border: 1px solid var(--border); color: var(--text);
   }
   .set-trans-offset-wrap {
-    display: inline-flex; align-items: center; gap: 4px; margin-left: 4px;
-    font-size: 10.5px; color: var(--muted);
+    display: inline-flex; align-items: center; gap: 3px;
+    font-size: 10px; color: var(--muted); white-space: nowrap;
   }
   .set-trans-offset-input {
-    width: 62px; height: 24px; padding: 1px 5px; font-size: 11px; border-radius: 5px;
+    width: 48px; height: 24px; padding: 1px 4px; font-size: 10.5px; border-radius: 5px;
     background: var(--panel2); border: 1px solid var(--border); color: var(--text);
     text-align: right; font-variant-numeric: tabular-nums;
   }
@@ -2264,13 +2300,94 @@
     background: linear-gradient(to right, rgba(6,182,212,0.85) 0%, rgba(168,85,247,0.85) var(--val, 50%), #1e293b var(--val, 50%));
   }
   .crossfader-wrap {
-    display: grid;
-    grid-template-columns: auto 56px minmax(0, 1fr) auto;
+    display: flex;
     align-items: center;
     gap: 8px;
     padding: 4px 0;
+    flex-wrap: wrap;
   }
-  .crossfader-wrap .tp-num { height: 26px; font-size: 12px; padding: 1px 5px; }
+  .ab-blend-sel {
+    width: auto;
+    min-width: 132px;
+    max-width: 185px;
+    flex-shrink: 0;
+    height: 26px;
+    font-size: 11px;
+  }
+  .ab-jump-btn {
+    height: 24px;
+    min-width: 28px;
+    padding: 0 7px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: opacity 0.15s ease, box-shadow 0.15s ease;
+  }
+  .ab-jump-btn.deck-a {
+    background: rgba(6, 182, 212, 0.16);
+    border: 1px solid rgba(6, 182, 212, 0.55);
+    color: var(--cyan);
+  }
+  .ab-jump-btn.deck-a:hover:not(:disabled) {
+    background: rgba(6, 182, 212, 0.28);
+    box-shadow: 0 0 8px rgba(6, 182, 212, 0.35);
+  }
+  .ab-jump-btn.deck-b {
+    background: rgba(255, 31, 142, 0.16);
+    border: 1px solid rgba(255, 31, 142, 0.55);
+    color: var(--magenta);
+  }
+  .ab-jump-btn.deck-b:hover:not(:disabled) {
+    background: rgba(255, 31, 142, 0.28);
+    box-shadow: 0 0 8px rgba(255, 31, 142, 0.35);
+  }
+  .crossfader-wrap.is-bpm-sync-active .ab-jump-btn,
+  .ab-jump-btn:disabled {
+    opacity: 0.4;
+    pointer-events: none;
+    cursor: not-allowed;
+  }
+  .ab-luma-chk {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10.5px;
+    cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .ab-crossfader-range {
+    flex: 1 1 140px;
+    min-width: 120px;
+    height: 26px;
+  }
+  .ab-crossfader-range::-webkit-slider-runnable-track {
+    height: 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+  }
+  .ab-crossfader-range::-webkit-slider-thumb {
+    width: 21px;
+    height: 21px;
+    margin-top: -6px;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.65), 0 2px 6px rgba(0, 0, 0, 0.6);
+  }
+  .ab-crossfader-range::-moz-range-track {
+    height: 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+  }
+  .ab-crossfader-range::-moz-range-thumb {
+    width: 21px;
+    height: 21px;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.65), 0 2px 6px rgba(0, 0, 0, 0.6);
+  }
+  .crossfader-wrap .tp-num { height: 26px; font-size: 12px; padding: 1px 5px; font-variant-numeric: tabular-nums; }
   .ab-mix-num-wrap {
     position: relative;
     display: inline-flex;
@@ -4358,55 +4475,57 @@
       </div>
     </div>
 
-    <!-- Resolume-Style Dynamic Set Bank & Transition Controls (Keys 1..8) -->
+    <!-- Resolume-Style Dynamic Set Bank & Inline Transition Controls (Keys 1..8) -->
     <div class="col-deck-shell" id="colDeckShell">
       <div class="col-deck-top">
         <div class="col-deck" id="colDeck"></div>
         <div class="col-deck-actions">
           <button type="button" id="btnAddSet" class="sm" title="現在の状態で新規セットを末尾追加">＋</button>
+          <div class="set-trans-group">
+            <select id="setTransType" class="set-trans-sel" title="セット切替 / デッキ切替トランジション種別">
+              <option value="fade" selected>Fade</option>
+              <option value="cut">Cut</option>
+              <option value="dip">Dip to Black</option>
+              <option value="zoom">Zoom / Warp</option>
+              <option value="luma">Luma Wipe</option>
+              <option value="wipe">Soft Iris Wipe</option>
+              <option value="flash">Flash / Strobe</option>
+              <option value="glitch">RGB Glitch</option>
+              <option value="twist">Radial Twist</option>
+            </select>
+            <select id="setTransDur" class="set-trans-sel" title="セット切替時間 (BPM同期可)">
+              <option value="instant">Instant</option>
+              <option value="0.4" selected>0.4s</option>
+              <option value="1.0">1.0s</option>
+              <option value="1b">1 Beat</option>
+              <option value="2b">2 Beat</option>
+              <option value="4b">4 Beat</option>
+            </select>
+            <label class="set-trans-offset-wrap" title="切替トリガー Offset (ms): 待機時間の裏で次ソースのコンパイル/デコードを先読み">
+              <span>Offset</span>
+              <input type="number" id="setTransOffsetMs" class="set-trans-offset-input" min="0" max="2000" step="10" value="0" list="setTransOffsetPresets" aria-label="Transition Trigger Offset (ms)">
+              <span>ms</span>
+              <datalist id="setTransOffsetPresets">
+                <option value="0"></option>
+                <option value="80"></option>
+                <option value="150"></option>
+                <option value="250"></option>
+                <option value="500"></option>
+              </datalist>
+            </label>
+            <span id="setTransQueueIndicator" class="set-trans-queued" aria-live="polite"><span class="set-trans-queued-dot"></span><span id="setTransQueueLabel">Queued</span></span>
+          </div>
           <button type="button" id="btnPinSet" class="sm amber" title="現在の状態をアクティブセットへ上書き保存">📌 Pin</button>
           <button type="button" id="btnToggleSetMix" class="sm set-mix-btn" aria-pressed="false" title="ハイスペック向け: 旧フレーム保持＋新セットライブ描画の手動ミックスモード（負荷注意）">
             <span>⚡ SET MIX</span>
             <span class="set-mix-badge">GPU</span>
           </button>
+          <button type="button" id="btnTogglePresetMode" class="sm" aria-pressed="false" title="プリセット表示モード切替（コンパクト / ワイド）">⤢ ワイド</button>
         </div>
       </div>
-      <div class="set-transition-bar">
-        <div class="set-trans-group">
-          <span class="set-trans-label">TRANSITION</span>
-          <select id="setTransType" class="set-trans-sel" title="セット切替 / デッキ切替トランジション種別">
-            <option value="fade" selected>Fade</option>
-            <option value="cut">Cut</option>
-            <option value="dip">Dip to Black</option>
-            <option value="zoom">Zoom / Warp</option>
-            <option value="luma">Luma Wipe</option>
-            <option value="wipe">Soft Iris Wipe</option>
-            <option value="flash">Flash / Strobe</option>
-            <option value="glitch">RGB Glitch</option>
-            <option value="twist">Radial Twist</option>
-          </select>
-          <select id="setTransDur" class="set-trans-sel" title="セット切替時間 (BPM同期可)">
-            <option value="instant">Instant</option>
-            <option value="0.4" selected>0.4s</option>
-            <option value="1.0">1.0s</option>
-            <option value="1b">1 Beat</option>
-            <option value="2b">2 Beat</option>
-            <option value="4b">4 Beat</option>
-          </select>
-          <label class="set-trans-offset-wrap" title="切替トリガー Offset (ms): 待機時間の裏で次ソースのコンパイル/デコードを先読み">
-            <span>Offset:</span>
-            <input type="number" id="setTransOffsetMs" class="set-trans-offset-input" min="0" max="2000" step="10" value="0" list="setTransOffsetPresets" aria-label="Transition Trigger Offset (ms)">
-            <span>ms</span>
-            <datalist id="setTransOffsetPresets">
-              <option value="0"></option>
-              <option value="80"></option>
-              <option value="150"></option>
-              <option value="250"></option>
-              <option value="500"></option>
-            </datalist>
-          </label>
-          <span id="setTransQueueIndicator" class="set-trans-queued" aria-live="polite"><span class="set-trans-queued-dot"></span><span id="setTransQueueLabel">Queued</span></span>
-        </div>
+      <div class="preset-auto-mixer-slot" data-slot="preset-auto-mixer">
+        <span>🎛 プリセット自動ミキサー拡張スロット（Wide Mode 専用 / 待機中）</span>
+        <span style="opacity:0.7;">Auto Set Mixer Ready</span>
       </div>
       <div class="set-mix-panel" id="setMixPanel" aria-hidden="true">
         <span class="set-mix-standby" id="setMixStandbyLabel">待機: 別セットを選択</span>
@@ -4432,20 +4551,18 @@
             <button id="btnClearFx" class="sm" title="FL: Front Layer（手前レイヤー）をクリア">✕ FL</button>
           </div>
         </h3>
-        <div class="row">
-          <select id="blendModeSel" class="grow"></select>
-          <label style="display:flex;align-items:center;gap:4px;font-size:10.5px;cursor:pointer;">
-            <input type="checkbox" id="lumaKeyB" checked> B黒透過
-          </label>
-        </div>
         <div class="crossfader-wrap accent-mix" id="crossfaderWrap">
-          <span style="color:var(--cyan);font-weight:700;font-size:11px;">DECK A</span>
+          <select id="blendModeSel" class="ab-blend-sel" aria-label="Blend Mode"></select>
+          <button type="button" id="btnJumpDeckA" class="ab-jump-btn deck-a" title="Deck A (0.00) へ移動">A</button>
           <span class="ab-mix-num-wrap" id="mixNumWrap">
             <input type="text" inputmode="decimal" class="tp-num" id="mixNum" value="0.85" aria-label="MIX">
             <span class="ab-mix-auto-badge" id="mixAutoBadge" title="連動表示OFF中もBPM SYNCによるA⇔B自動フェードが稼働中">AUTO</span>
           </span>
-          <input type="range" class="tp-range" id="mixSlider" min="0" max="1" step="0.01" value="0.85">
-          <span style="color:var(--magenta);font-weight:700;font-size:11px;text-align:right;">B / MIX</span>
+          <input type="range" class="tp-range ab-crossfader-range" id="mixSlider" min="0" max="1" step="0.01" value="0.85">
+          <button type="button" id="btnJumpDeckB" class="ab-jump-btn deck-b" title="Deck B (1.00) へ移動">B</button>
+          <label class="ab-luma-chk">
+            <input type="checkbox" id="lumaKeyB" checked> B黒透過
+          </label>
         </div>
         <div class="ab-bpm-sync-bar" id="abBpmSyncBar">
           <button type="button" id="btnMixBpmSync" class="ab-sync-btn" aria-pressed="false" title="BPMクロック同期で A⇔B クロスフェードを自動往復">
@@ -5401,14 +5518,14 @@ YUGEN</textarea>
 
   // 8 Default Curated Festival Scene Columns (Keys 1..8 & Mobile Remote!)
   const DEFAULT_COLUMNS = [
-    { label: 'HERO',   idA: 'CosmicTrance_ManabirdsHeroNeon', catA: 'CosmicTrance', catB: 'SAKURAFLOW', blend: 1, mix: 0.85, kaleido: 0, text: { enabled: false } },
-    { label: 'DRIVE',  catA: 'HYPERTUNNEL',  catB: 'PULSAR',     blend: 1, mix: 0.90, kaleido: 0, text: { enabled: false } },
-    { label: 'PULSE',  catA: 'CYBERJAPAN',   catB: 'KINETICBAR', blend: 1, mix: 0.95, kaleido: 0, text: { enabled: true, text: '電脳\nTOKYO', style: 10, motion: 4 } },
-    { label: 'PEAK',   catA: 'COMPOSITE',    catB: 'LASERFAN',   blend: 1, mix: 1.00, kaleido: 0, text: { enabled: true, text: '轟音\nBASS DROP', style: 50, motion: 10 } },
-    { label: 'BREAK',  catA: 'LIQUIDCHROME', catB: 'SAKURAFLOW', blend: 2, mix: 0.90, kaleido: 0, text: { enabled: true, text: '幽玄\nYUGEN', style: 3, motion: 1 } },
-    { label: 'BUILD',  catA: 'THERMAL',      catB: 'SHOCKRING',  blend: 8, mix: 0.80, kaleido: 6, text: { enabled: false } },
-    { label: 'RUSH',   catA: 'CAUSTICS',     catB: 'CHLADNI',    blend: 8, mix: 0.85, kaleido: 4, text: { enabled: false } },
-    { label: 'FINALE', catA: 'AURORA',       catB: 'LASERFAN',   blend: 1, mix: 0.95, kaleido: 8, text: { enabled: true, text: '無限\nINFINITY', style: 51, motion: 5 } },
+    { label: 'SET1', idA: 'CosmicTrance_ManabirdsHeroNeon', catA: 'CosmicTrance', catB: 'SAKURAFLOW', blend: 1, mix: 0.85, kaleido: 0, text: { enabled: false } },
+    { label: 'SET2', catA: 'HYPERTUNNEL',  catB: 'PULSAR',     blend: 1, mix: 0.90, kaleido: 0, text: { enabled: false } },
+    { label: 'SET3', catA: 'CYBERJAPAN',   catB: 'KINETICBAR', blend: 1, mix: 0.95, kaleido: 0, text: { enabled: true, text: '電脳\nTOKYO', style: 10, motion: 4 } },
+    { label: 'SET4', catA: 'COMPOSITE',    catB: 'LASERFAN',   blend: 1, mix: 1.00, kaleido: 0, text: { enabled: true, text: '轟音\nBASS DROP', style: 50, motion: 10 } },
+    { label: 'SET5', catA: 'LIQUIDCHROME', catB: 'SAKURAFLOW', blend: 2, mix: 0.90, kaleido: 0, text: { enabled: true, text: '幽玄\nYUGEN', style: 3, motion: 1 } },
+    { label: 'SET6', catA: 'THERMAL',      catB: 'SHOCKRING',  blend: 8, mix: 0.80, kaleido: 6, text: { enabled: false } },
+    { label: 'SET7', catA: 'CAUSTICS',     catB: 'CHLADNI',    blend: 8, mix: 0.85, kaleido: 4, text: { enabled: false } },
+    { label: 'SET8', catA: 'AURORA',       catB: 'LASERFAN',   blend: 1, mix: 0.95, kaleido: 8, text: { enabled: true, text: '無限\nINFINITY', style: 51, motion: 5 } },
   ];
 
   // ---------------- Sync Channels (BroadcastChannel + WebSocket) ----------------
@@ -5742,14 +5859,14 @@ YUGEN</textarea>
           if (valid.length > 0) {
             valid.sort((a, b) => a.order - b.order);
             const legacyMigrations = [
-              { id: 'default_0', oldNames: ['Ambient'], newName: 'HERO' },
-              { id: 'default_1', oldNames: ['Trance'],  newName: 'DRIVE' },
-              { id: 'default_2', oldNames: ['Cyber'],   newName: 'PULSE' },
-              { id: 'default_3', oldNames: ['DROP!'],   newName: 'PEAK' },
-              { id: 'default_4', oldNames: ['Mystic', '和・幽玄'], newName: 'BREAK' },
-              { id: 'default_5', oldNames: ['Acid'],    newName: 'BUILD' },
-              { id: 'default_6', oldNames: ['Warp'],    newName: 'RUSH' },
-              { id: 'default_7', oldNames: ['Finale'],  newName: 'FINALE' },
+              { id: 'default_0', oldNames: ['Ambient', 'HERO'], newName: 'SET1' },
+              { id: 'default_1', oldNames: ['Trance', 'DRIVE'],  newName: 'SET2' },
+              { id: 'default_2', oldNames: ['Cyber', 'PULSE'],   newName: 'SET3' },
+              { id: 'default_3', oldNames: ['DROP!', 'PEAK'],   newName: 'SET4' },
+              { id: 'default_4', oldNames: ['Mystic', '和・幽玄', 'BREAK'], newName: 'SET5' },
+              { id: 'default_5', oldNames: ['Acid', 'BUILD'],    newName: 'SET6' },
+              { id: 'default_6', oldNames: ['Warp', 'RUSH'],    newName: 'SET7' },
+              { id: 'default_7', oldNames: ['Finale', 'FINALE'],  newName: 'SET8' },
             ];
             let migrated = false;
             legacyMigrations.forEach((m, i) => {
@@ -5945,11 +6062,42 @@ YUGEN</textarea>
     });
   }
 
+  const STORAGE_PRESET_MODE = 'kiwami_vj_deck_preset_mode';
+  const colDeckShellEl = document.getElementById('colDeckShell');
+  const btnTogglePresetMode = document.getElementById('btnTogglePresetMode');
+  let presetDisplayMode = 'compact';
+  try {
+    if (localStorage.getItem(STORAGE_PRESET_MODE) === 'wide') presetDisplayMode = 'wide';
+  } catch (_) {}
+
+  function applyPresetDisplayMode(mode, persist = true) {
+    presetDisplayMode = mode === 'wide' ? 'wide' : 'compact';
+    if (colDeckShellEl) colDeckShellEl.classList.toggle('is-wide', presetDisplayMode === 'wide');
+    if (btnTogglePresetMode) {
+      const isWide = presetDisplayMode === 'wide';
+      btnTogglePresetMode.classList.toggle('active', isWide);
+      btnTogglePresetMode.setAttribute('aria-pressed', String(isWide));
+      btnTogglePresetMode.textContent = isWide ? '⤡ コンパクト' : '⤢ ワイド';
+    }
+    if (persist) {
+      try {
+        if (presetDisplayMode === 'wide') localStorage.setItem(STORAGE_PRESET_MODE, 'wide');
+        else localStorage.removeItem(STORAGE_PRESET_MODE);
+      } catch (_) {}
+    }
+  }
+  applyPresetDisplayMode(presetDisplayMode, false);
+  if (btnTogglePresetMode) {
+    btnTogglePresetMode.onclick = () => {
+      applyPresetDisplayMode(presetDisplayMode === 'wide' ? 'compact' : 'wide', true);
+    };
+  }
+
   btnAddSet.onclick = () => {
     const payload = captureCurrentSetPayload();
     const newSet = normalizeDeckSet({
       id: makeSetId(),
-      name: `Set ${deckSets.length + 1}`,
+      name: `SET${deckSets.length + 1}`,
       order: deckSets.length,
       ...payload,
     }, deckSets.length);
@@ -9101,12 +9249,162 @@ YUGEN</textarea>
     }
   }
 
+  let plGearPopoverEl = null;
+  let plGearAnchorBtn = null;
+
+  function closePlaylistGearMenu() {
+    if (plGearPopoverEl) plGearPopoverEl.classList.remove('is-open');
+    if (plGearAnchorBtn) plGearAnchorBtn.classList.remove('is-open');
+    plGearAnchorBtn = null;
+  }
+
+  function ensurePlaylistGearPopover() {
+    if (plGearPopoverEl) return plGearPopoverEl;
+    plGearPopoverEl = document.createElement('div');
+    plGearPopoverEl.className = 'pl-gear-popover';
+    plGearPopoverEl.setAttribute('role', 'menu');
+    document.body.appendChild(plGearPopoverEl);
+    document.addEventListener('click', (e) => {
+      if (!plGearPopoverEl || !plGearPopoverEl.classList.contains('is-open')) return;
+      if (plGearPopoverEl.contains(e.target) || (plGearAnchorBtn && plGearAnchorBtn.contains(e.target))) return;
+      closePlaylistGearMenu();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closePlaylistGearMenu();
+    });
+    return plGearPopoverEl;
+  }
+
+  function sendPlaylistItemToPv(pl, it) {
+    if (!it) return;
+    const ctx = pl ? { kind: 'playlist', plId: pl.id, plName: pl.name } : undefined;
+    if (it.kind === 'shader') {
+      const found = (catalog && Array.isArray(catalog.items))
+        ? (catalog.items.find((x) => x.id === it.id) || (it.file ? catalog.items.find((x) => x.file === it.file) : null))
+        : null;
+      if (!found) { showSetToast(`シェーダー「${it.name}」が見つかりません`); return; }
+      if (typeof sendShaderToPv === 'function') sendShaderToPv(found, ctx);
+    } else {
+      const entries = typeof getAllMediaEntries === 'function' ? getAllMediaEntries() : [];
+      const hitEntry = entries.find((e) => e.id === it.id) || { id: it.id, name: it.name, kind: it.mediaKind || 'media' };
+      const mediaObj = typeof mediaItems !== 'undefined' ? (mediaItems.find((m) => m.id === it.id) || null) : null;
+      if (typeof sendMediaToPv === 'function') sendMediaToPv(hitEntry, mediaObj, ctx);
+    }
+  }
+
+  function openPlaylistGearMenu(btn, pl, it, idx) {
+    const pop = ensurePlaylistGearPopover();
+    if (plGearAnchorBtn === btn && pop.classList.contains('is-open')) {
+      closePlaylistGearMenu();
+      return;
+    }
+    closePlaylistGearMenu();
+    plGearAnchorBtn = btn;
+    btn.classList.add('is-open');
+
+    const hasCustomTiming = (it.timingMode === 'beat' || it.timingMode === 'sec') && Number(it.timingValue) > 0;
+    const menuItems = [
+      {
+        label: hasCustomTiming ? `⏱ 個別タイミング (${it.timingValue}${it.timingMode === 'sec' ? 's' : 'b'})` : '⏱ 切替タイミング設定',
+        action: () => {
+          plInlineTimingUid = plInlineTimingUid === it.uid ? null : it.uid;
+          renderPlaylistItems();
+        },
+      },
+      {
+        label: '📄 このアイテムを複製',
+        action: () => {
+          const clone = { ...it, uid: `plitem_${Date.now()}_${Math.random().toString(36).slice(2, 6)}` };
+          pl.items.splice(idx + 1, 0, clone);
+          savePlaylistsToStorage();
+          renderPlaylistUI();
+        },
+      },
+      { sep: true },
+      {
+        label: '⬆ 上へ移動',
+        disabled: idx === 0,
+        action: () => {
+          if (idx <= 0) return;
+          const [moved] = pl.items.splice(idx, 1);
+          pl.items.splice(idx - 1, 0, moved);
+          savePlaylistsToStorage();
+          renderPlaylistUI();
+        },
+      },
+      {
+        label: '⬇ 下へ移動',
+        disabled: idx >= pl.items.length - 1,
+        action: () => {
+          if (idx >= pl.items.length - 1) return;
+          const [moved] = pl.items.splice(idx, 1);
+          pl.items.splice(idx + 1, 0, moved);
+          savePlaylistsToStorage();
+          renderPlaylistUI();
+        },
+      },
+    ];
+
+    const data = ensurePlaylistsInitialized();
+    const otherPls = (data.playlists || []).filter((p) => p.id !== pl.id);
+    if (otherPls.length) {
+      menuItems.push({ sep: true });
+      otherPls.slice(0, 5).forEach((targetPl) => {
+        menuItems.push({
+          label: `➕ 「${targetPl.name}」へコピー`,
+          action: () => {
+            targetPl.items.push({ ...it, uid: `plitem_${Date.now()}_${Math.random().toString(36).slice(2, 6)}` });
+            savePlaylistsToStorage();
+            renderPlaylistUI();
+            showSetToast(`「${targetPl.name}」へ追加しました`);
+          },
+        });
+      });
+    }
+
+    pop.innerHTML = '';
+    menuItems.forEach((m) => {
+      if (m.sep) {
+        const sep = document.createElement('div');
+        sep.className = 'pl-gear-menu-sep';
+        pop.appendChild(sep);
+        return;
+      }
+      const itemBtn = document.createElement('button');
+      itemBtn.type = 'button';
+      itemBtn.className = 'pl-gear-menu-btn';
+      itemBtn.textContent = m.label;
+      if (m.disabled) {
+        itemBtn.disabled = true;
+        itemBtn.style.opacity = '0.4';
+        itemBtn.style.cursor = 'not-allowed';
+      }
+      itemBtn.onclick = (e) => {
+        e.stopPropagation();
+        closePlaylistGearMenu();
+        if (!m.disabled && m.action) m.action();
+      };
+      pop.appendChild(itemBtn);
+    });
+
+    const rect = btn.getBoundingClientRect();
+    pop.classList.add('is-open');
+    const popRect = pop.getBoundingClientRect();
+    const left = Math.min(window.innerWidth - popRect.width - 8, Math.max(8, rect.right - popRect.width));
+    const top = (rect.bottom + popRect.height + 6 <= window.innerHeight)
+      ? rect.bottom + 4
+      : Math.max(8, rect.top - popRect.height - 4);
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+  }
+
   function renderPlaylistItems() {
     const data = ensurePlaylistsInitialized();
     const pl = getSelectedPlaylist();
     syncPlaylistTimingControls(pl);
     const listEl = document.getElementById('playlistItemsEl');
     if (!listEl) return;
+    listEl.classList.toggle('show-thumbs', Boolean(showThumbs));
     listEl.innerHTML = '';
 
     if (!pl) {
@@ -9134,6 +9432,10 @@ YUGEN</textarea>
       row.dataset.plIdx = String(idx);
 
       row.ondragstart = (e) => {
+        if (e.target && e.target.closest('button, [data-no-drag]')) {
+          e.preventDefault();
+          return;
+        }
         plDragIndex = idx;
         row.classList.add('is-dragging');
         if (e.dataTransfer) {
@@ -9202,6 +9504,39 @@ YUGEN</textarea>
       playInd.className = 'pl-play-ind';
       playInd.textContent = isCurrentItem ? playingSlots.map(plSlotDisplay).join('+') : String(idx + 1);
 
+      const thumbBox = document.createElement('span');
+      thumbBox.className = 'pl-thumb-box';
+      if (showThumbs) {
+        const thumbImg = document.createElement('img');
+        thumbImg.loading = 'lazy';
+        thumbImg.decoding = 'async';
+        thumbImg.alt = '';
+        thumbImg.onerror = () => { thumbBox.style.display = 'none'; };
+        if (it.kind === 'shader' && typeof thumbRenderer !== 'undefined') {
+          const cached = thumbRenderer.cache.get(it.id);
+          if (cached) {
+            thumbImg.src = cached;
+          } else {
+            const catItem = (catalog && Array.isArray(catalog.items))
+              ? (catalog.items.find((x) => x.id === it.id) || (it.file ? catalog.items.find((x) => x.file === it.file) : null))
+              : null;
+            if (catItem && typeof thumbRenderer.getCached === 'function') {
+              thumbRenderer.getCached(catItem).then((dbUrl) => {
+                if (dbUrl && thumbImg.isConnected) thumbImg.src = dbUrl;
+                else if (thumbImg.isConnected) thumbBox.style.display = 'none';
+              });
+            } else {
+              thumbBox.style.display = 'none';
+            }
+          }
+        } else {
+          const mediaObj = typeof mediaItems !== 'undefined' ? mediaItems.find((m) => m.id === it.id) : null;
+          if (mediaObj && mediaObj.thumbUrl) thumbImg.src = mediaObj.thumbUrl;
+          else thumbBox.style.display = 'none';
+        }
+        thumbBox.appendChild(thumbImg);
+      }
+
       const badge = document.createElement('span');
       const isMed = it.kind === 'media';
       badge.className = `pl-item-badge ${isMed ? 'med' : 'shd'}`;
@@ -9217,18 +9552,30 @@ YUGEN</textarea>
       name.textContent = it.name;
       name.title = it.name;
 
-      const hasCustomTiming = (it.timingMode === 'beat' || it.timingMode === 'sec') && Number(it.timingValue) > 0;
-      const pill = document.createElement('button');
-      pill.type = 'button';
-      pill.className = `pl-timing-pill${hasCustomTiming ? ' is-custom' : ''}`;
-      pill.textContent = hasCustomTiming
-        ? `${it.timingValue}${it.timingMode === 'sec' ? 's' : 'b'}`
-        : `リスト`;
-      pill.title = hasCustomTiming ? 'クリックで個別タイミング設定 (空欄でリスト設定に従う)' : 'プレイリスト共通設定に従う';
-      pill.onclick = (e) => {
+      const actionsWrap = document.createElement('div');
+      actionsWrap.className = 'pl-item-actions';
+      actionsWrap.dataset.noDrag = '1';
+
+      const pvBtn = document.createElement('button');
+      pvBtn.type = 'button';
+      pvBtn.className = 'sm pv-btn pl-item-pv';
+      pvBtn.textContent = 'PV';
+      pvBtn.title = 'PVモニターで事前確認（本番出力には影響しません）';
+      pvBtn.onclick = (e) => {
         e.stopPropagation();
-        plInlineTimingUid = plInlineTimingUid === it.uid ? null : it.uid;
-        renderPlaylistItems();
+        sendPlaylistItemToPv(pl, it);
+      };
+
+      const hasCustomTiming = (it.timingMode === 'beat' || it.timingMode === 'sec') && Number(it.timingValue) > 0;
+      const gearBtn = document.createElement('button');
+      gearBtn.type = 'button';
+      gearBtn.className = `pl-item-gear${hasCustomTiming ? ' is-custom' : ''}`;
+      gearBtn.title = 'アイテムメニュー';
+      gearBtn.setAttribute('aria-label', 'アイテムメニュー');
+      gearBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>';
+      gearBtn.onclick = (e) => {
+        e.stopPropagation();
+        openPlaylistGearMenu(gearBtn, pl, it, idx);
       };
 
       const delBtn = document.createElement('button');
@@ -9249,12 +9596,16 @@ YUGEN</textarea>
         renderPlaylistUI();
       };
 
+      actionsWrap.appendChild(pvBtn);
+      actionsWrap.appendChild(gearBtn);
+      actionsWrap.appendChild(delBtn);
+
       row.appendChild(handle);
       row.appendChild(playInd);
+      row.appendChild(thumbBox);
       row.appendChild(badge);
       row.appendChild(name);
-      row.appendChild(pill);
-      row.appendChild(delBtn);
+      row.appendChild(actionsWrap);
       wrap.appendChild(row);
 
       if (plInlineTimingUid === it.uid) {
@@ -12032,6 +12383,7 @@ YUGEN</textarea>
     if (!showThumbs) cancelCatalogThumbs();
     renderCatalogList();
     if (typeof renderMediaFileList === 'function') renderMediaFileList();
+    if (typeof renderPlaylistItems === 'function') renderPlaylistItems();
   };
 
   (() => {
@@ -12056,6 +12408,7 @@ YUGEN</textarea>
           }
           renderCatalogList();
           if (typeof renderMediaFileList === 'function') renderMediaFileList();
+          if (typeof renderPlaylistItems === 'function') renderPlaylistItems();
         } else if (thumbPriorityMode && showThumbs) {
           pumpCatalogThumbQueue();
         }
@@ -13401,12 +13754,45 @@ YUGEN</textarea>
     } catch (_) {}
   }
 
+  const btnJumpDeckA = document.getElementById('btnJumpDeckA');
+  const btnJumpDeckB = document.getElementById('btnJumpDeckB');
+
   function updateMixAutoIndicator() {
     const autoLocked = mixBpmSync && !mixFaderFollow;
-    if (crossfaderWrapEl) crossfaderWrapEl.classList.toggle('is-auto-locked', autoLocked);
+    if (crossfaderWrapEl) {
+      crossfaderWrapEl.classList.toggle('is-auto-locked', autoLocked);
+      crossfaderWrapEl.classList.toggle('is-bpm-sync-active', mixBpmSync);
+    }
+    if (btnJumpDeckA) {
+      btnJumpDeckA.disabled = mixBpmSync;
+      btnJumpDeckA.setAttribute('aria-disabled', String(mixBpmSync));
+    }
+    if (btnJumpDeckB) {
+      btnJumpDeckB.disabled = mixBpmSync;
+      btnJumpDeckB.setAttribute('aria-disabled', String(mixBpmSync));
+    }
     if ((!mixBpmSync || !mixFaderFollow) && mixBpmSyncDot) {
       mixBpmSyncDot.style.transform = '';
     }
+  }
+
+  if (btnJumpDeckA) {
+    btnJumpDeckA.onclick = () => {
+      if (mixBpmSync) return;
+      engine.state.mix = 0;
+      syncMasterSlidersUI();
+      if (typeof markSetDirty === 'function') markSetDirty();
+      broadcastFullSnapshot();
+    };
+  }
+  if (btnJumpDeckB) {
+    btnJumpDeckB.onclick = () => {
+      if (mixBpmSync) return;
+      engine.state.mix = 1;
+      syncMasterSlidersUI();
+      if (typeof markSetDirty === 'function') markSetDirty();
+      broadcastFullSnapshot();
+    };
   }
 
   function setMixFaderFollow(enabled, save = true) {
