@@ -66,7 +66,7 @@
     .glsl-badge { font-size: 9px; padding: 1px 4px; border-radius: 3px; background: rgba(255,255,255,0.09); color: #94a3b8; }
     .glsl-badge.uhue { background: rgba(0,240,255,0.18); color: #67e8f9; }
     .glsl-badge.css { background: rgba(250,204,21,0.16); color: #fde047; }
-    .glsl-pager { display: flex; align-items: center; justify-content: space-between; padding: 6px 14px 10px; border-top: 1px solid rgba(255,255,255,0.08); font-size: 10px; color: #94a3b8; }
+    .glsl-pager, .asset-pager { display: flex; align-items: center; justify-content: space-between; padding: 6px 14px 10px; border-top: 1px solid rgba(255,255,255,0.08); font-size: 10px; color: #94a3b8; }
     #ops-pane { flex: 1; display: none; flex-direction: column; min-height: 0; }
     #ops-pane.active { display: flex; }
     #ops-frame { flex: 1; width: 100%; border: none; background: #0a0f1c; }
@@ -110,7 +110,8 @@
     .tab.active { background: rgba(0, 240, 255, 0.24); border-color: #00f0ff; color: #fff; }
     .shortcut-hint { font-size: 10px; color: #94a3b8; line-height: 1.4; }
     .shortcut-hint kbd { background: rgba(255,255,255,0.12); padding: 1px 4px; border-radius: 3px; font-family: monospace; color: #e2e8f0; }
-    #asset-list { flex: 1; overflow-y: auto; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
+    #asset-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-content: start; }
+    #asset-list .status-msg { grid-column: 1 / -1; }
     #cuePanel {
       padding: 6px 10px; border-bottom: 1px solid rgba(250, 204, 21, 0.35);
       background: rgba(250, 204, 21, 0.08); display: none; flex-direction: column; gap: 5px;
@@ -121,19 +122,23 @@
     .cue-btn { margin-left: auto; font-size: 9px; padding: 1px 6px; border-radius: 3px; background: rgba(250, 204, 21, 0.2); border: 1px solid rgba(250, 204, 21, 0.5); color: #fde047; cursor: pointer; }
     .cue-btn:hover { background: rgba(250, 204, 21, 0.4); }
     .asset-item {
-      padding: 7px 9px; border-radius: 6px;
-      background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.06);
-      cursor: pointer; transition: all 0.12s;
+      border-radius: 6px; overflow: hidden;
+      background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.12);
+      cursor: pointer; transition: border-color 0.15s, background 0.15s;
+      display: flex; flex-direction: column;
     }
-    .asset-item:hover { background: rgba(0, 240, 255, 0.12); border-color: rgba(0, 240, 255, 0.35); }
-    .asset-item.selected { background: rgba(0, 240, 255, 0.22); border-color: #00f0ff; }
-    .asset-meta { display: flex; align-items: center; gap: 5px; margin-bottom: 2px; flex-wrap: wrap; }
-    .badge { font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 3px; text-transform: uppercase; }
+    .asset-item:hover { background: rgba(0, 240, 255, 0.10); border-color: rgba(0, 240, 255, 0.55); }
+    .asset-item.selected { background: rgba(0, 240, 255, 0.16); border-color: #00f0ff; box-shadow: 0 0 0 1px rgba(0, 240, 255, 0.45); }
+    .asset-thumb { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: #0b1120; }
+    .asset-thumb-ph { width: 100%; aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; letter-spacing: 0.06em; color: rgba(248, 250, 252, 0.72); text-transform: uppercase; }
+    .asset-body { padding: 4px 6px; display: flex; flex-direction: column; gap: 3px; }
+    .asset-meta { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .badge { font-size: 9px; font-weight: 800; padding: 1px 4px; border-radius: 3px; text-transform: uppercase; }
     .badge-l3 { background: rgba(255, 0, 170, 0.3); color: #ff80d5; border: 1px solid rgba(255, 0, 170, 0.5); }
     .badge-l4 { background: rgba(0, 240, 255, 0.22); color: #67e8f9; border: 1px solid rgba(0, 240, 255, 0.4); }
     .badge-jp { background: rgba(250, 204, 21, 0.25); color: #fde047; border: 1px solid rgba(250, 204, 21, 0.5); }
     .badge-theme { background: rgba(139, 92, 246, 0.25); color: #c4b5fd; }
-    .asset-name { font-size: 12px; font-weight: 600; color: #f1f5f9; word-break: break-all; }
+    .asset-name { font-size: 10px; font-weight: 700; color: #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .status-msg { padding: 18px 10px; font-size: 12px; color: #94a3b8; text-align: center; line-height: 1.6; }
     #authBanner {
       position: fixed; top: 14px; right: 14px; z-index: 9999; max-width: 420px;
@@ -272,6 +277,11 @@
     <div id="asset-list">
       <div class="status-msg">カタログを読み込み中...</div>
     </div>
+    <div class="asset-pager" id="assetPager">
+      <button class="btn" id="assetPrevPage">◀ 前へ</button>
+      <span id="assetPageInfo">1 / 1 (0)</span>
+      <button class="btn" id="assetNextPage">次へ ▶</button>
+    </div>
     </div>
 
     <div id="glsl-pane">
@@ -296,12 +306,20 @@
   </aside>
 
   <script src="./threejs/quality-logic.js"></script>
+  <script src="./threejs/thumb-logic.js"></script>
   <script>
   (() => {
     'use strict';
     const REPO_OWNER = 'manabirds';
     const REPO_NAME = 'resolume-vj-shaders';
     const TARGET_PATH = 'threejs/inbox';
+
+    const ASSET_PAGE_SIZE = 24;
+    let assetPage = 0;
+    let thumbIndex = null;
+    const assetPrevPage = document.getElementById('assetPrevPage');
+    const assetNextPage = document.getElementById('assetNextPage');
+    const assetPageInfo = document.getElementById('assetPageInfo');
 
     const stageEl = document.getElementById('stage');
     const hudEl = document.getElementById('hud');
@@ -602,13 +620,19 @@
         sendSync({ type: 'threejs-control', payload });
       };
 
-      if (selectedAssetEl) selectedAssetEl.classList.remove('selected');
-      const nextEl = listEl.children[currentIndex];
-      if (nextEl && nextEl.classList.contains('asset-item')) {
-        nextEl.classList.add('selected');
-        selectedAssetEl = nextEl;
+      const targetPage = Math.floor(currentIndex / ASSET_PAGE_SIZE);
+      if (targetPage !== assetPage) {
+        assetPage = targetPage;
+        renderList();
       } else {
-        selectedAssetEl = null;
+        if (selectedAssetEl) selectedAssetEl.classList.remove('selected');
+        const nextEl = listEl.querySelector(`.asset-item[data-idx="${currentIndex}"]`);
+        if (nextEl) {
+          nextEl.classList.add('selected');
+          selectedAssetEl = nextEl;
+        } else {
+          selectedAssetEl = null;
+        }
       }
       broadcastSnapshot();
     }
@@ -642,6 +666,7 @@
       filteredAssets = out;
       countBadge.textContent = `(${filteredAssets.length}/${allAssets.length})`;
       currentIndex = 0;
+      assetPage = 0;
       renderList();
       if (filteredAssets.length) loadAsset(0);
     }
@@ -649,22 +674,96 @@
     function renderList() {
       listEl.innerHTML = '';
       selectedAssetEl = null;
+      const totalPages = Math.max(1, Math.ceil(filteredAssets.length / ASSET_PAGE_SIZE));
+      if (assetPage >= totalPages) assetPage = totalPages - 1;
+      if (assetPage < 0) assetPage = 0;
+      if (assetPageInfo) assetPageInfo.textContent = `${assetPage + 1} / ${totalPages} (${filteredAssets.length})`;
+      if (assetPrevPage) assetPrevPage.disabled = assetPage <= 0;
+      if (assetNextPage) assetNextPage.disabled = assetPage >= totalPages - 1;
       if (!filteredAssets.length) {
         listEl.innerHTML = '<div class="status-msg">該当する Three.js 映像がありません。</div>';
         return;
       }
+      const startIdx = assetPage * ASSET_PAGE_SIZE;
+      const endIdx = Math.min(filteredAssets.length, startIdx + ASSET_PAGE_SIZE);
       const frag = document.createDocumentFragment();
-      for (let idx = 0; idx < filteredAssets.length; idx++) {
+      const thumbApi = window.VjThumbLogic;
+      for (let idx = startIdx; idx < endIdx; idx++) {
         const meta = filteredAssets[idx];
         const div = document.createElement('div');
         div.className = idx === currentIndex ? 'asset-item selected' : 'asset-item';
         div.dataset.idx = String(idx);
         if (idx === currentIndex) selectedAssetEl = div;
+
+        const tv = thumbApi ? thumbApi.thumbIndexView(meta.name, thumbIndex) : { kind: 'placeholder', src: null };
+        if (tv.kind === 'image' && tv.src) {
+          const img = document.createElement('img');
+          img.className = 'asset-thumb';
+          img.loading = 'lazy';
+          img.alt = meta.title;
+          img.src = `./threejs/${tv.src}`;
+          div.appendChild(img);
+        } else {
+          const ph = document.createElement('div');
+          ph.className = 'asset-thumb-ph';
+          const hue = thumbApi ? thumbApi.placeholderHue(meta.theme) : 195;
+          ph.style.background = `linear-gradient(135deg, hsla(${hue}, 65%, 24%, 0.9), hsla(${(hue + 45) % 360}, 70%, 14%, 0.95))`;
+          ph.textContent = meta.theme || '3D';
+          div.appendChild(ph);
+        }
+
+        const body = document.createElement('div');
+        body.className = 'asset-body';
+        const metaRow = document.createElement('div');
+        metaRow.className = 'asset-meta';
         const badgeClass = meta.layer === 'L3' ? 'badge-l3' : 'badge-l4';
-        div.innerHTML = `<div class="asset-meta"><span class="badge ${badgeClass}">${meta.layer}</span><span class="badge badge-theme">${meta.theme}</span>${meta.isRichText ? '<span class="badge badge-jp">3D TEXT</span>' : (meta.isJapan ? '<span class="badge badge-jp">和風</span>' : '')}<button type="button" class="cue-btn" title="送出中と別に事前確認キューへセット">CUE</button></div><div class="asset-name">${meta.title}</div>`;
+        const bLayer = document.createElement('span');
+        bLayer.className = `badge ${badgeClass}`;
+        bLayer.textContent = meta.layer;
+        metaRow.appendChild(bLayer);
+        const bTheme = document.createElement('span');
+        bTheme.className = 'badge badge-theme';
+        bTheme.textContent = meta.theme;
+        metaRow.appendChild(bTheme);
+        if (meta.isRichText || meta.isJapan) {
+          const bJp = document.createElement('span');
+          bJp.className = 'badge badge-jp';
+          bJp.textContent = meta.isRichText ? '3D TEXT' : '和風';
+          metaRow.appendChild(bJp);
+        }
+        const cueBtn = document.createElement('button');
+        cueBtn.type = 'button';
+        cueBtn.className = 'cue-btn';
+        cueBtn.title = '送出中と別に事前確認キューへセット';
+        cueBtn.textContent = 'CUE';
+        metaRow.appendChild(cueBtn);
+
+        const nameEl = document.createElement('div');
+        nameEl.className = 'asset-name';
+        nameEl.title = meta.title;
+        nameEl.textContent = meta.title;
+
+        body.appendChild(metaRow);
+        body.appendChild(nameEl);
+        div.appendChild(body);
         frag.appendChild(div);
       }
       listEl.appendChild(frag);
+    }
+
+    async function ensureThumbIndex() {
+      if (Array.isArray(thumbIndex)) return;
+      const thumbApi = window.VjThumbLogic;
+      if (!thumbApi) return;
+      try {
+        const r = await fetch(`./threejs/${thumbApi.THUMB_INDEX}?t=${Date.now()}`);
+        if (!r.ok) return;
+        const parsed = thumbApi.parseThumbIndex(await r.json());
+        if (parsed) {
+          thumbIndex = parsed;
+          if (filteredAssets.length) renderList();
+        }
+      } catch (e) {}
     }
 
     async function fetchAssets() {
@@ -700,6 +799,7 @@
           return m;
         })
         .sort((a, b) => b.name.localeCompare(a.name));
+      ensureThumbIndex();
       applyFilter();
     }
 
@@ -876,6 +976,17 @@
         activeFilter = tab.dataset.filter;
         applyFilter();
       });
+    });
+
+    if (assetPrevPage) assetPrevPage.addEventListener('click', () => {
+      if (assetPage > 0) {
+        assetPage--;
+        renderList();
+      }
+    });
+    if (assetNextPage) assetNextPage.addEventListener('click', () => {
+      assetPage++;
+      renderList();
     });
 
     fetchAssets();
