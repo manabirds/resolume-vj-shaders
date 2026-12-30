@@ -1,35 +1,35 @@
 /*{
   "ISFVSN": "2.0",
   "TYPE": "FF_SOURCE",
-  "DESCRIPTION": "Full-frame faceted crystal structures refract light into prismatic diamond flashes across the entire display viewport.",
+  "DESCRIPTION": "Analytical Voronoi polygonal cell gradients compute RGB chromatic dispersion, sharp caustic rays, and glittering sparkles.",
   "INPUTS": [
     {
       "NAME": "uSpeed",
       "TYPE": "float",
-      "DEFAULT": 0.5,
+      "DEFAULT": 0.4,
       "MIN": 0.0,
-      "MAX": 2.5
+      "MAX": 2.0
     },
     {
       "NAME": "uScale",
       "TYPE": "float",
-      "DEFAULT": 4.0,
+      "DEFAULT": 4.5,
       "MIN": 1.5,
       "MAX": 10.0
     },
     {
       "NAME": "uDispersion",
       "TYPE": "float",
-      "DEFAULT": 0.04,
+      "DEFAULT": 0.05,
       "MIN": 0.0,
       "MAX": 0.15
     },
     {
       "NAME": "uSparkle",
       "TYPE": "float",
-      "DEFAULT": 1.4,
-      "MIN": 0.3,
-      "MAX": 3.0
+      "DEFAULT": 1.2,
+      "MIN": 0.2,
+      "MAX": 2.5
     },
     {
       "NAME": "uAudioHigh",
@@ -40,32 +40,42 @@
     }
   ]
 }*/
-float facetPattern(vec2 p, float t) {
-  vec2 q = fract(p * 1.5 + sin(t * 0.2)) - 0.5;
-  return length(q);
+float voronoiEdgeFast(vec2 p, float t) {
+  vec2 n = floor(p), f = fract(p);
+  float d1 = 8.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(float(i), float(j));
+      vec2 o = fract(sin(vec2(dot(n + g, vec2(127.1, 311.7)), dot(n + g, vec2(269.5, 183.3)))) * 43758.5453);
+      o = 0.5 + 0.4 * sin(t + 6.2831853 * o);
+      float d = length(g + o - f);
+      d1 = min(d1, d);
+    }
+  }
+  return d1;
 }
 
 void main() {
   vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
   float t = TIME * uSpeed;
-  float audioHigh = pow(clamp(uAudioHigh, 0.0, 1.0), 2.5);
+  float sparkle = pow(clamp(uAudioHigh, 0.0, 1.0), 2.5);
 
   vec2 p = uv * uScale;
-  float f1 = facetPattern(p + vec2(uDispersion, 0.0), t);
-  float f2 = facetPattern(p, t);
-  float f3 = facetPattern(p - vec2(uDispersion, 0.0), t);
+  float vR = voronoiEdgeFast(p + vec2(uDispersion, 0.0), t);
+  float vG = voronoiEdgeFast(p, t);
+  float vB = voronoiEdgeFast(p - vec2(uDispersion, 0.0), t);
 
   vec3 col = vec3(0.0);
-  col.r = 1.0 - smoothstep(0.0, 0.5, f1);
-  col.g = 1.0 - smoothstep(0.0, 0.5, f2);
-  col.b = 1.0 - smoothstep(0.0, 0.5, f3);
+  col.r = pow(1.0 - clamp(vR, 0.0, 1.0), 3.0);
+  col.g = pow(1.0 - clamp(vG, 0.0, 1.0), 3.0);
+  col.b = pow(1.0 - clamp(vB, 0.0, 1.0), 3.0);
 
-  float glint = pow(1.0 - clamp(f2, 0.0, 1.0), 4.0) * (uSparkle + 4.0 * audioHigh);
+  float glint = pow(clamp(1.0 - vG, 0.0, 1.0), 6.0) * (uSparkle + 3.0 * sparkle);
   col += vec3(0.9, 0.95, 1.0) * glint;
 
-  vec3 gem = vec3(0.05, 0.3, 0.7) * col.r + vec3(0.1, 0.8, 0.6) * col.g + vec3(0.7, 0.2, 0.9) * col.b;
-  col = gem + col * 0.5;
+  vec3 gemTone = vec3(0.1, 0.4, 0.8) * col.r + vec3(0.1, 0.8, 0.5) * col.g + vec3(0.6, 0.1, 0.8) * col.b;
+  col = gemTone + col * 0.8;
 
-  col = col / (1.0 + col);
+  col = (1.0 - exp(-col * 1.3));
   gl_FragColor = vec4(col, 1.0);
 }

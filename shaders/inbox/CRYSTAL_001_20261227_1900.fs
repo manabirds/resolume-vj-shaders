@@ -1,30 +1,50 @@
-/*{ "ISFVSN": "2.0", "DESCRIPTION": "A sprawling crystalline matrix of razor-sharp triangular facets splits ambient white light into intense rainbow caustic rays and glittering diamond glints.", "INPUTS": [ { "NAME": "speed", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.0, "MAX": 2.5 }, { "NAME": "uScale", "TYPE": "float", "DEFAULT": 4.0, "MIN": 1.5, "MAX": 10.0 }, { "NAME": "uDispersion", "TYPE": "float", "DEFAULT": 0.04, "MIN": 0.0, "MAX": 0.15 }, { "NAME": "uSparkle", "TYPE": "float", "DEFAULT": 1.4, "MIN": 0.3, "MAX": 3.0 }, { "NAME": "uAudioHigh", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 } ] }*/
+/*{
+  "ISFVSN": "2.0",
+  "TYPE": "FF_SOURCE",
+  "DESCRIPTION": "Interlocking crystalline shards refract background light into brilliant prismatic dispersion bands, casting dancing caustic web patterns across the geometry. [Layer3 / Blend: Add or Screen]",
+  "INPUTS": [
+    { "NAME": "speed", "TYPE": "float", "DEFAULT": 0.8, "MIN": 0.0, "MAX": 3.0 },
+    { "NAME": "uScale", "TYPE": "float", "DEFAULT": 6.0, "MIN": 2.0, "MAX": 12.0 },
+    { "NAME": "uDispersion", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.0, "MAX": 1.5 },
+    { "NAME": "hueShift", "TYPE": "float", "DEFAULT": 0.6, "MIN": 0.0, "MAX": 1.0 }
+  ]
+}*/
+const float PI = 3.14159265359;
+
+float voronoiEdge(vec2 p, float t) {
+  vec2 n = floor(p), f = fract(p);
+  float d1 = 8.0, d2 = 8.0;
+  for(int j = -1; j <= 1; j++) {
+    for(int i = -1; i <= 1; i++) {
+      vec2 g = vec2(float(i), float(j));
+      vec2 o = 0.5 + 0.4 * sin(t + 6.28 * fract(sin(vec2(dot(n + g, vec2(127.1, 311.7)), dot(n + g, vec2(269.5, 183.3)))) * 43758.5453));
+      float d = length(g + o - f);
+      if(d < d1) { d2 = d1; d1 = d; } else if(d < d2) { d2 = d; }
+    }
+  }
+  return d2 - d1;
+}
+
 void main() {
-    vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
-    float t = mod(TIME * speed, 8.0) * 0.785398;
-    
-    uv *= uScale;
-    mat2 rot = mat2(cos(t * 0.2), -sin(t * 0.2), sin(t * 0.2), cos(t * 0.2));
-    uv = rot * uv;
-    
-    vec2 gv = fract(uv) - 0.5;
-    vec2 id = floor(uv);
-    
-    float n = sin(id.x * 12.9898 + id.y * 78.233) * 43758.5453;
-    float facetVal = fract(n);
-    
-    float d = length(gv - vec2(facetVal - 0.5));
-    float sparkle = pow(clamp(uAudioHigh, 0.0, 1.0), 2.5) * 1.5;
-    
-    vec3 col = vec3(0.05, 0.1, 0.2);
-    vec3 prism = vec3(
-        sin(d * 20.0 - t * 4.0 + uDispersion),
-        sin(d * 20.0 - t * 4.0),
-        sin(d * 20.0 - t * 4.0 - uDispersion)
-    ) * 0.5 + 0.5;
-    
-    float edge = smoothstep(0.05, 0.0, abs(d - 0.2));
-    col += prism * edge * uSparkle * (1.0 + sparkle);
-    
-    gl_FragColor = vec4(col, 1.0);
+  vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.xy.x, RENDERSIZE.xy.y);
+  float loopProgress = mod(TIME * speed * 0.1, 1.0);
+  float t = loopProgress * 2.0 * PI;
+  
+  uv *= uScale;
+  float edge = voronoiEdge(uv, t);
+  float caustic = pow(clamp(1.0 - edge, 0.0, 1.0), 3.0);
+  
+  vec3 col = vec3(
+    sin(edge * 10.0 - t + hueShift * 6.28),
+    sin(edge * 10.0 - t + hueShift * 6.28 + 2.09),
+    sin(edge * 10.0 - t + hueShift * 6.28 + 4.18)
+  ) * 0.5 + 0.5;
+  
+  col *= caustic * 2.0;
+  
+  col = (1.0 - exp(-col * 1.3));
+  float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  float alpha = clamp(max(col.r, max(col.g, col.b)) * 1.3, 0.0, 1.0);
+  
+  gl_FragColor = vec4(col * alpha, alpha);
 }

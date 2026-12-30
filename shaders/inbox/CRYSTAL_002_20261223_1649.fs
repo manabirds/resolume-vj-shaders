@@ -35,6 +35,6 @@ void main() {
     col.b = sin(facet * 12.0 + t + 4.188) * 0.5 + 0.5;
     col *= (1.0 - facet) * (1.2 + audio * 1.5);
     col += vec3(pow(1.0 - sqrt(mDist), 4.0)) * vec3(0.8, 0.9, 1.0);
-    col = col / (1.0 + col);
+    col = (1.0 - exp(-col * 1.3));
     gl_FragColor = vec4(col, 1.0);
 }
