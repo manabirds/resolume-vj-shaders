@@ -11,7 +11,8 @@
 <meta name="copyright" content="Copyright (c) DJ/VJ Manabirds. All rights reserved. No AI training or unauthorized scraping.">
 <title>Kiwami VJ-Deck</title>
 <style>
-  :root {
+  :root,
+  [data-theme="default"] {
     --bg: #090d14; --panel: #0f1623; --panel2: #141c2c; --border: rgba(255,255,255,0.08);
     --text: #e6edf7; --muted: #8b9bb8;
     --cyan: #06b6d4; --magenta: #ff1f8e; --amber: #ffb703; --green: #22c55e; --violet: #a855f7; --red: #ef4444;
@@ -20,6 +21,9 @@
     --ui-font-btn: 12.5px;
     --ui-font-head: 12.5px;
     --ui-icon-size: 15px;
+    /* Theme-ready icon variables (inline SVG / CSS icons inherit --icon-color; --icon-sheet reserved for sprite sheets) */
+    --icon-color: currentColor;
+    --icon-sheet: none;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100dvh; overflow: hidden; background: var(--bg); color: var(--text); font: var(--ui-font-base)/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -60,10 +64,10 @@
   button.amber:hover, button.amber.active { background: rgba(255,183,3,0.32); color: #fff; }
   button.sm { padding: 4px 8px; font-size: 12px; }
 
-  .layout { display: grid; grid-template-columns: 376px 1fr 404px; height: calc(100dvh - 48px); }
-  @media (max-width: 1180px) { .layout { grid-template-columns: 320px 1fr 350px; } }
-  @media (max-width: 980px) { .layout { grid-template-columns: 290px 1fr 310px; } }
-  .col { display: flex; flex-direction: column; overflow: hidden; border-right: 1px solid var(--border); background: var(--panel); }
+  .layout { display: grid; grid-template-columns: 376px minmax(0, 1fr) 404px; height: calc(100dvh - 48px); }
+  @media (max-width: 1180px) { .layout { grid-template-columns: 320px minmax(0, 1fr) 350px; } }
+  @media (max-width: 980px) { .layout { grid-template-columns: 290px minmax(0, 1fr) 310px; } }
+  .col { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-right: 1px solid var(--border); background: var(--panel); }
   .col:first-child { container-type: inline-size; }
   .col:last-child { border-right: none; }
   .col-center { background: #06080d; position: relative; }
@@ -377,10 +381,36 @@
     font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; flex-shrink: 0;
   }
   .pl-row-btns {
-    display: flex; align-items: center; gap: 3px; flex-wrap: wrap; justify-content: space-between;
+    display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; justify-content: space-between;
   }
-  .pl-deck-btns, .pl-crud-btns { display: flex; align-items: center; gap: 3px; }
-  .pl-row-btns button.sm { height: 20px; min-height: 20px; padding: 0 5px; font-size: 10px; line-height: 18px; }
+  .pl-deck-btns, .pl-crud-btns { display: flex; align-items: center; gap: 4px; }
+  .pl-row-btns button.sm { height: 22px; min-height: 22px; padding: 0 5px; font-size: 10px; line-height: 20px; }
+  .pl-deck-btns button.sm {
+    height: 32px; min-height: 32px; min-width: 32px;
+    padding: 0 9px; font-size: 12px; font-weight: 700; line-height: 30px;
+  }
+  .deck-next-badge {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 58px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 10.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    color: #7dd3fc;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .deck-next-badge.is-active { display: inline-flex; }
+  .deck-next-badge.is-imminent {
+    border-color: rgba(245, 158, 11, 0.88);
+    background: rgba(245, 158, 11, 0.24);
+    color: #fde68a;
+  }
   .pl-inline-form {
     display: flex; align-items: center; gap: 4px; padding: 4px 5px;
     border-radius: 6px; border: 1px solid rgba(56, 189, 248, 0.45);
@@ -816,6 +846,67 @@
   }
   .sh-thumb { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity 150ms ease; position: relative; z-index: 1; }
   .sh-thumb.is-ready { opacity: 1; }
+  .thumb-sprite {
+    width: 100%; height: 100%;
+    aspect-ratio: 16 / 9;
+    background-repeat: no-repeat;
+    background-size: 1000% 1200%;
+    display: block;
+    position: relative;
+    z-index: 2;
+  }
+  .pv-dock-unit {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+    padding: 6px 8px;
+    background: #0a0f1a;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    min-width: 0;
+    flex-shrink: 0;
+    contain: layout style;
+  }
+  .pv-dock-unit .pv-fx-drawer {
+    margin-top: 0;
+    max-height: 230px;
+    overflow-y: auto;
+  }
+  @media (max-width: 980px) {
+    .pv-dock-unit {
+      grid-template-columns: 1fr;
+    }
+  }
+  .text-layer-status-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 48px; padding: 2px 7px; border-radius: 999px;
+    font-size: 10px; font-weight: 800; letter-spacing: 0.04em;
+    background: rgba(148, 163, 184, 0.16); border: 1px solid rgba(148, 163, 184, 0.35); color: #94a3b8;
+  }
+  .text-layer-status-badge.is-play { background: rgba(6, 182, 212, 0.2); border-color: var(--cyan); color: #67e8f9; }
+  .text-layer-status-badge.is-hold { background: rgba(168, 85, 247, 0.2); border-color: var(--violet); color: #d8b4fe; }
+  .text-layer-status-badge.is-rest { background: rgba(245, 158, 11, 0.22); border-color: var(--amber); color: #fde68a; }
+  .text-layer-status-badge.is-off { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
+  .text-controls-body { display: flex; flex-direction: column; gap: 6px; transition: opacity 150ms ease; }
+  .text-controls-body.is-off { opacity: 0.45; }
+  .text-group-details {
+    border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 6px;
+    padding: 4px 6px; background: rgba(15, 23, 42, 0.45);
+  }
+  .text-group-details > summary {
+    cursor: pointer; font-size: 11px; font-weight: 700; color: var(--amber);
+    user-select: none; padding: 2px 0; list-style: none;
+  }
+  .text-group-details[open] > summary { margin-bottom: 5px; }
+  .export-queue-hud {
+    position: fixed; right: 12px; bottom: 12px; z-index: 1200;
+    display: none; align-items: center; gap: 8px;
+    padding: 6px 10px; border-radius: 8px;
+    background: rgba(9, 13, 20, 0.94); border: 1px solid rgba(6, 182, 212, 0.55);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55); font-size: 11px; color: #e2e8f0;
+  }
+  .export-queue-hud.is-active { display: flex; }
   .cat-pager {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     padding: 4px 8px; background: #0b101d;
@@ -1058,7 +1149,7 @@
     box-shadow: 0 0 10px rgba(0, 229, 255, 0.22);
   }
   .bpm-top-bar.has-pv-l {
-    padding-right: 196px;
+    padding-right: calc(min(480px, 48vw) + 20px);
   }
   .pv-monitor-box.size-s { width: 176px; }
   .pv-monitor-box.size-m { width: 240px; }
@@ -1077,8 +1168,6 @@
     box-shadow: 0 14px 36px rgba(0, 0, 0, 0.88), 0 0 16px rgba(0, 229, 255, 0.35);
   }
   .pv-monitor-box.is-fx-open:not(.size-off):not(.size-l) {
-    width: clamp(280px, 24vw, 340px);
-    min-width: 280px;
     flex-shrink: 0;
   }
   .pv-monitor-box.size-l.is-fx-open {
@@ -1271,6 +1360,15 @@
     box-shadow: inset 0 0 0 2px #f59e0b, 0 0 14px rgba(245, 158, 11, 0.28);
     border-bottom-color: #f59e0b;
   }
+  .stage-wrap.has-pv-l {
+    justify-content: flex-start;
+    padding-left: 8px;
+  }
+  .stage-wrap.has-pv-l #previewCanvas,
+  .stage-wrap.has-pv-l #stagePvCanvas {
+    object-position: left center;
+    margin-left: 0;
+  }
   #previewCanvas { width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
   #stagePvCanvas {
     position: absolute; inset: 0; margin: auto; width: 100%; height: 100%;
@@ -1319,15 +1417,19 @@
   .pl-transport-slot-tag.slot-FX { color: var(--amber); border: 1px solid rgba(255,183,3,0.4); }
   .pv-fx-drawer {
     --fx-ui-accent: var(--amber);
-    margin-top: 4px; padding: 6px 8px; border-radius: 6px;
+    margin-top: 2px; padding: 6px 8px; border-radius: 6px;
     background: rgba(11, 16, 28, 0.96); border: 1px solid rgba(245, 158, 11, 0.35);
-    display: flex; flex-direction: column; gap: 6px;
-    max-height: 320px; overflow-y: auto;
+    display: flex; flex-direction: row; align-items: flex-start; flex-wrap: wrap; gap: 10px;
+    max-height: 220px; overflow-y: auto;
   }
   .pv-fx-drawer[hidden] { display: none; }
+  .pv-fx-drawer-col {
+    flex: 1 1 240px; min-width: 220px; display: flex; flex-direction: column; gap: 4px;
+  }
   .pv-material-params {
+    flex: 1 1 240px; min-width: 220px;
     display: flex; flex-direction: column; gap: 4px;
-    padding-bottom: 6px; border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+    padding-right: 10px; border-right: 1px solid rgba(148, 163, 184, 0.2);
   }
   .pv-material-params[hidden] { display: none; }
   .pv-material-params-hdr {
@@ -1819,7 +1921,7 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .tab-btn.active { color: var(--cyan); border-bottom-color: var(--cyan); background: rgba(0,229,255,0.06); }
-  .tab-pane { display: none; flex: 1; overflow-y: auto; padding: 10px 12px; flex-direction: column; gap: 9px; }
+  .tab-pane { display: none; flex: 1; min-width: 0; overflow-x: hidden; overflow-y: auto; padding: 10px 12px; flex-direction: column; gap: 9px; }
   .tab-pane.active { display: flex; }
 
   #txtInput {
@@ -4049,6 +4151,24 @@
           <div class="rec-pop-actions">
             <button id="btnOfflineExport" type="button" class="ok" title="書き出し設定モーダルを開く (単体素材 / 120fps Offline 対応)">🎬 Export Modal...</button>
           </div>
+          <div style="border-top:1px solid rgba(148,163,184,0.2);margin-top:6px;padding-top:6px;display:flex;flex-direction:column;gap:5px;">
+            <div style="font-size:10px;font-weight:700;color:#67e8f9;">Resolume FFGL DLL 設置</div>
+            <input id="resDllDirInput" type="text" placeholder="Extra Effects フォルダパス" style="width:100%;font-size:10.5px;padding:3px 6px;" title="ローカル自動設置先の Resolume Extra Effects パス" />
+            <div style="display:flex;gap:4px;">
+              <button id="btnInstallDllLocal" type="button" class="sm" style="flex:1;" title="現在の Deck A シェーダー DLL を上記パスへ自動設置 (ローカル版)">📂 Local設置</button>
+              <button id="btnInstallDllPicker" type="button" class="sm" style="flex:1;" title="フォルダを選択して DLL を直接保存 (ブラウザ版 Chrome/Edge 対応)">🗂 フォルダ選択</button>
+            </div>
+            <div style="font-size:10px;font-weight:700;color:#f472b6;margin-top:2px;">WebM → MP4 / MOV 変換</div>
+            <div style="display:flex;gap:4px;align-items:center;">
+              <select id="vidConvFmtSel" style="flex:1;font-size:10.5px;padding:2px 4px;">
+                <option value="mp4">MP4 (H.264)</option>
+                <option value="mov">MOV (ProRes 422)</option>
+                <option value="mov_alpha">MOV (ProRes 4444 透過)</option>
+              </select>
+              <button id="btnConvertWebm" type="button" class="sm" title="録画済み WebM を選んで MP4 / MOV へ変換ダウンロード">変換</button>
+            </div>
+            <input id="vidConvFileInput" type="file" accept="video/webm,.webm" style="display:none;" />
+          </div>
           <div class="rec-pop-fmt" id="recFmtHint">形式: 検出中...</div>
         </div>
       </div>
@@ -4338,8 +4458,22 @@
               <option value="sec">秒</option>
             </select>
             <select id="plDefaultPresetSel" style="width:70px;" title="プリセット値"></select>
-            <input type="number" id="plDefaultCustomInput" min="1" max="3600" step="1" style="width:54px;" title="任意数値" />
+            <input type="number" id="plDefaultCustomInput" min="1" max="3600" step="1" style="width:46px;" title="最小値（または固定値）" />
+            <span style="opacity:0.7;">〜</span>
+            <input type="number" id="plDefaultMaxInput" min="1" max="3600" step="1" style="width:46px;" placeholder="固定" title="最大値（空欄で固定）" />
             <span id="plDefaultUnitLabel">Beat</span>
+          </div>
+          <div class="pl-timing-row" id="playlistSubTimingRow" style="margin-top:4px;gap:6px;">
+            <span style="opacity:0.8;">刻み:</span>
+            <input type="number" id="plDefaultStepInput" min="1" max="128" step="1" style="width:44px;" title="ランダム範囲の刻み単位（例: 4 Beat）" />
+            <span style="opacity:0.8;margin-left:6px;">遷移(FL):</span>
+            <select id="plTransitionSel" style="width:94px;" title="FrontLayer (FL) 切替時のトランジション（メイン A/B を巻き込まない）">
+              <option value="inherit">共通</option>
+              <option value="cut">Cut (即切替)</option>
+              <option value="fade300">Fade 0.3s</option>
+              <option value="fade600">Fade 0.6s</option>
+              <option value="fade1000">Fade 1.0s</option>
+            </select>
           </div>
         </div>
         <div class="pl-items-list" id="playlistItemsEl">
@@ -4388,7 +4522,24 @@
           <span id="autoCountdown" style="margin-left:auto;"></span>
         </div>
       </div>
+    </div>
 
+    <div class="stage-wrap" id="stageDropZone" title="動画(MP4/WebM)や画像(PNG)をここにドラッグ＆ドロップ可能">
+      <canvas id="previewCanvas"></canvas>
+      <canvas id="stagePvCanvas" aria-hidden="true"></canvas>
+      <canvas id="setTransitionCanvas" class="stage-transition-overlay" aria-hidden="true"></canvas>
+      <div id="setDipOverlay" class="stage-dip-overlay" aria-hidden="true"></div>
+      <div class="stage-overlay">
+        <div class="stage-overlay-left">
+          <button type="button" class="stage-pv-banner" id="stagePvBanner" title="クリックして通常表示（LIVE OUTPUT）へ復帰">⚠ PV VIEWING — LIVE送出中</button>
+          <div class="stage-badge" id="activeBadge">A: - | B: - | FL: OFF</div>
+        </div>
+        <div class="stage-badge" id="fpsBadge">60 FPS</div>
+      </div>
+    </div>
+
+    <!-- PV Monitor + Preview Params / FX Unit (Below Main PGM Monitor) -->
+    <div class="pv-dock-unit" id="pvDockUnit" aria-label="プレビューモニター＆パラメータ">
       <!-- Lightweight PV Monitor -->
       <div class="pv-monitor-box size-s" id="pvMonitorBox" aria-label="PVプレビューモニター">
         <div class="pv-off-bar">
@@ -4440,14 +4591,17 @@
           <button type="button" class="sm cyan pv-act" id="btnPvApplyLive" style="display:none;" title="PVのTEXT/LOGO/VIZを本番レイヤーへ適用">LIVE反映</button>
           <button type="button" class="sm pv-act" id="btnPvClear" title="PVをクリア">✕</button>
         </div>
-        <div class="pv-fx-drawer" id="pvFxDrawer" hidden>
-          <div id="pvMaterialParamsWrap" class="pv-material-params" hidden>
-            <div class="pv-material-params-hdr">
-              <span>素材パラメータ (PV)</span>
-              <button type="button" class="sm" id="btnPvParamsReset" style="height:18px;min-height:18px;padding:0 5px;font-size:9.5px;" title="素材パラメータを初期値に戻す">↺</button>
-            </div>
-            <div class="pv-material-params-grid" id="pvMaterialParamsControls"></div>
+      </div>
+
+      <div class="pv-fx-drawer" id="pvFxDrawer" hidden>
+        <div id="pvMaterialParamsWrap" class="pv-material-params" hidden>
+          <div class="pv-material-params-hdr">
+            <span>素材パラメータ (PV)</span>
+            <button type="button" class="sm" id="btnPvParamsReset" style="height:18px;min-height:18px;padding:0 5px;font-size:9.5px;" title="素材パラメータを初期値に戻す">↺</button>
           </div>
+          <div class="pv-material-params-grid" id="pvMaterialParamsControls"></div>
+        </div>
+        <div class="pv-fx-drawer-col">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:10px;font-weight:700;color:var(--amber);">
             <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">PV確認FX (非本番)</span>
             <div style="display:flex;align-items:center;gap:3px;flex-shrink:0;">
@@ -4458,20 +4612,6 @@
           </div>
           <div class="pv-fx-grid" id="pvFxControls"></div>
         </div>
-      </div>
-    </div>
-
-    <div class="stage-wrap" id="stageDropZone" title="動画(MP4/WebM)や画像(PNG)をここにドラッグ＆ドロップ可能">
-      <canvas id="previewCanvas"></canvas>
-      <canvas id="stagePvCanvas" aria-hidden="true"></canvas>
-      <canvas id="setTransitionCanvas" class="stage-transition-overlay" aria-hidden="true"></canvas>
-      <div id="setDipOverlay" class="stage-dip-overlay" aria-hidden="true"></div>
-      <div class="stage-overlay">
-        <div class="stage-overlay-left">
-          <button type="button" class="stage-pv-banner" id="stagePvBanner" title="クリックして通常表示（LIVE OUTPUT）へ復帰">⚠ PV VIEWING — LIVE送出中</button>
-          <div class="stage-badge" id="activeBadge">A: - | B: - | FL: OFF</div>
-        </div>
-        <div class="stage-badge" id="fpsBadge">60 FPS</div>
       </div>
     </div>
 
@@ -4715,9 +4855,12 @@
     <!-- TAB 1: 52-Style Hyper Typography -->
     <div class="tab-pane active" id="tabText">
       <div class="row" style="justify-content:space-between;padding-right:2px;flex-wrap:wrap;gap:4px;">
-        <label style="display:flex;align-items:center;gap:5px;font-weight:700;color:var(--cyan);cursor:pointer;">
-          <input type="checkbox" id="txtEnabled"> TEXT LAYER
-        </label>
+        <div class="row" style="gap:6px;">
+          <label style="display:flex;align-items:center;gap:5px;font-weight:700;color:var(--cyan);cursor:pointer;">
+            <input type="checkbox" id="txtEnabled"> TEXT LAYER
+          </label>
+          <span class="text-layer-status-badge is-off" id="txtStatusBadge">OFF</span>
+        </div>
         <div class="row" id="txtModeBtns" style="gap:3px;" role="group" aria-label="Text layer mode">
           <button type="button" class="sm txt-mode-btn" data-txtmode="off">OFF</button>
           <button type="button" class="sm txt-mode-btn" data-txtmode="2d">2D</button>
@@ -4727,6 +4870,7 @@
           <input type="checkbox" id="txtVertical"> 縦書き
         </label>
       </div>
+      <div class="text-controls-body" id="textControlsBody">
       <div id="textAutoMount"></div>
       <textarea id="txtInput" rows="2" placeholder="日本語・英語テキスト入力">幽玄
 YUGEN</textarea>
@@ -4743,6 +4887,8 @@ YUGEN</textarea>
           <button type="button" class="sm preset-pager-btn" id="phraseNextBtn" aria-label="Next preset page">›</button>
         </div>
       </div>
+      <details class="text-group-details" open>
+        <summary>🎨 表示スタイル (フォント / 色 / スタイル)</summary>
       <div class="row">
         <select id="txtFontSel" class="grow">
           <option value='"Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif'>明朝体 (Yu Mincho)</option>
@@ -4754,7 +4900,7 @@ YUGEN</textarea>
         <input type="color" id="txtMainColor" value="#ffd75e" style="width:32px;padding:1px;height:26px;">
         <input type="color" id="txtAccentColor" value="#ff1f8e" style="width:32px;padding:1px;height:26px;">
       </div>
-      <div class="row" style="justify-content:space-between;gap:6px;">
+      <div class="row" style="justify-content:space-between;gap:6px;margin-top:4px;">
         <strong style="font-size:11px;color:var(--amber);white-space:nowrap;">TEXT STYLE</strong>
         <select id="styleGroupSel" style="width:146px;font-size:11px;padding:3px 6px;">
           <option value="ALL">ALL CATEGORY</option>
@@ -4769,6 +4915,9 @@ YUGEN</textarea>
         <input type="search" id="styleFilterInput" class="grow" placeholder="Style filter... (例: Gold, Neon, Glitch)" style="font-size:11px;padding:4px 8px;" />
       </div>
       <div class="style-grid" id="styleGrid"></div>
+      </details>
+      <details class="text-group-details">
+        <summary>✨ 演出・詳細設定 (モーション / パラメータ)</summary>
       <div class="text-effects-row">
         <label class="text-effects-label" for="txtMotionSel">TEXT EFFECTS</label>
         <select id="txtMotionSel" class="grow"></select>
@@ -4793,6 +4942,8 @@ YUGEN</textarea>
           <div class="text-param-row"><span class="tp-label" title="ダブルクリックでデフォルト値に戻す">Motion Amp</span><input type="text" inputmode="decimal" class="tp-num" id="txtAmpVal" value="0.65" aria-label="Motion Amp value"><input type="range" class="tp-range" id="txtAmp" min="0" max="1.2" step="0.02" value="0.65"></div>
           <div class="text-param-row"><span class="tp-label" title="ダブルクリックでデフォルト値に戻す">Audio React</span><input type="text" inputmode="decimal" class="tp-num" id="txtAudioVal" value="0.85" aria-label="Audio React value"><input type="range" class="tp-range" id="txtAudio" min="0" max="1.5" step="0.05" value="0.85"></div>
         </div>
+      </div>
+      </details>
       </div>
     </div>
 
@@ -5235,6 +5386,23 @@ YUGEN</textarea>
           </select>
         </label>
         <label class="export-cfg-row">
+          <span>ループ回数 (Loops)</span>
+          <select id="expCfgLoops">
+            <option value="1" selected>1 ループ</option>
+            <option value="2">2 ループ</option>
+            <option value="4">4 ループ</option>
+          </select>
+        </label>
+        <label class="export-cfg-row">
+          <span>出力形式 (Format)</span>
+          <select id="expCfgFormat">
+            <option value="webm">WebM (そのまま・高速)</option>
+            <option value="mp4" selected>MP4 (H.264 / Resolume対応)</option>
+            <option value="mov">MOV (ProRes 422 / 編集・VJ向け)</option>
+            <option value="mov_alpha">MOV (ProRes 4444 透過)</option>
+          </select>
+        </label>
+        <label class="export-cfg-row">
           <span>画質 (Bitrate)</span>
           <select id="expCfgBitrate">
             <option value="6000000">Std (6 Mbps)</option>
@@ -5250,6 +5418,11 @@ YUGEN</textarea>
         <label class="export-toggle-item"><input type="checkbox" id="expOptUniforms" checked /> Include Deck Uniforms</label>
         <label class="export-toggle-item"><input type="checkbox" id="expOptMasterFx" /> Include Master Post-FX</label>
         <label class="export-toggle-item" id="expOptAlphaLabel"><input type="checkbox" id="expOptAlpha" /> Include Alpha (WebM VP9)</label>
+      </div>
+
+      <div class="row" style="justify-content:space-between;gap:8px;padding:4px 6px;border-radius:6px;background:rgba(15,23,42,0.7);border:1px solid var(--border);">
+        <button id="btnPickExportDir" type="button" class="sm cyan" title="出力先フォルダを選択（File System Access API 対応ブラウザでストリーム保存）">📁 出力先フォルダ選択</button>
+        <span id="exportDirLabel" style="font-size:10.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;text-align:right;">未選択（通常ダウンロード）</span>
       </div>
 
       <div id="exportCompatWarn" class="export-guide-warn"></div>
@@ -5273,6 +5446,11 @@ YUGEN</textarea>
       </div>
     </div>
   </div>
+</div>
+
+<div id="exportQueueHud" class="export-queue-hud" role="status" aria-live="polite">
+  <span id="exportQueueText">Export Queue: 0</span>
+  <button id="btnExportQueueCancel" type="button" class="sm mag" style="height:20px;min-height:20px;padding:0 6px;font-size:10px;">Cancel</button>
 </div>
 
 <script src="qr.js"></script>
@@ -5393,6 +5571,18 @@ YUGEN</textarea>
   window.addEventListener('resize', fitPreview);
 
   let catalog = { items: [], categories: {}, total: 0 };
+  let catalogAtlasData = null;
+  (function loadCatalogAtlasMeta() {
+    fetch('../atlas/catalog_atlas.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && d.meta && d.items) {
+          catalogAtlasData = d;
+          if (typeof renderCatalogList === 'function') renderCatalogList();
+        }
+      })
+      .catch(() => {});
+  })();
   let activeCategory = 'ALL';
   let favOnly = false;
   const STORAGE_HIDE_ERR = 'kiwami_vj_deck_hide_err';
@@ -6868,6 +7058,30 @@ YUGEN</textarea>
     return Number(fixed) === 0 ? (0).toFixed(decimals) : fixed;
   }
 
+  function syncTextStatusBadge() {
+    const badge = document.getElementById('txtStatusBadge');
+    const body = document.getElementById('textControlsBody');
+    const enabled = Boolean(engine && engine.state && engine.state.text && engine.state.text.enabled);
+    if (body) body.classList.toggle('is-off', !enabled);
+    if (!badge) return;
+    const isRest = typeof textAutoPhase !== 'undefined' && textAutoPhase.phase === 'rest' && typeof textAutoState !== 'undefined' && textAutoState.mode !== 'hold' && textAutoState.restEnabled;
+    const isHold = typeof textAutoState !== 'undefined' && textAutoState.mode === 'hold';
+    badge.classList.remove('is-play', 'is-hold', 'is-rest', 'is-off');
+    if (isRest) {
+      badge.textContent = `REST ${textAutoPhase.remBeats}b`;
+      badge.classList.add('is-rest');
+    } else if (!enabled) {
+      badge.textContent = 'OFF';
+      badge.classList.add('is-off');
+    } else if (isHold) {
+      badge.textContent = 'HOLD';
+      badge.classList.add('is-hold');
+    } else {
+      badge.textContent = 'PLAY';
+      badge.classList.add('is-play');
+    }
+  }
+
   function syncTextUIFromState() {
     const tc = engine.state.text;
     document.getElementById('txtEnabled').checked = tc.enabled;
@@ -6886,6 +7100,7 @@ YUGEN</textarea>
         numEl.value = formatParamValue(v, 2);
       }
     }
+    syncTextStatusBadge();
     renderStyleGrid();
     renderPhraseBank();
   }
@@ -7065,11 +7280,15 @@ YUGEN</textarea>
     else if (m === '3d_rich' && (!engine.state.text.depth || engine.state.text.depth < 0.2)) {
       engine.state.text.depth = 0.65;
     }
+    if (!engine.state.text.enabled && typeof stopTextPlaybackAndRest === 'function') {
+      stopTextPlaybackAndRest();
+    }
     if (!wasEnabled && engine.state.text.enabled) {
       triggerTextInFx();
     } else if (wasEnabled && !engine.state.text.enabled) {
       triggerTextOutFx();
     }
+    syncTextStatusBadge();
     document.getElementById('txtEnabled').checked = engine.state.text.enabled;
     syncTextModeButtons(m);
     try { localStorage.setItem('kiwami_vj_deck_text_mode', m); } catch (e) {}
@@ -8325,6 +8544,9 @@ YUGEN</textarea>
       name: String(pl.name || `Playlist ${idx + 1}`),
       timingMode: pl.timingMode === 'sec' ? 'sec' : 'beat',
       timingValue: Math.max(1, Number(pl.timingValue) || (pl.timingMode === 'sec' ? 10 : 16)),
+      timingMax: (Number(pl.timingMax) > 0) ? Math.max(1, Number(pl.timingMax)) : 0,
+      timingStep: Math.max(1, Number(pl.timingStep) || (pl.timingMode === 'sec' ? 1 : 4)),
+      flTransition: typeof pl.flTransition === 'string' ? pl.flTransition : 'inherit',
       items: Array.isArray(pl.items) ? pl.items.map((it) => ({
         uid: it.uid || makePlId('PLI'),
         kind: it.kind === 'media' ? 'media' : 'shader',
@@ -8861,6 +9083,9 @@ YUGEN</textarea>
     if (runner.playing) {
       resetPlaybackTimerMarkers(slotName);
       prefetchNextPlaylistItem(slotName);
+    } else {
+      const deckBadge = document.getElementById(`deckNextBadge_${slotName}`);
+      if (deckBadge) deckBadge.classList.remove('is-active', 'is-imminent');
     }
     renderPlaylistUI();
   }
@@ -8871,6 +9096,11 @@ YUGEN</textarea>
     runner.playlistId = null;
     runner.playing = false;
     runner.remainStr = '';
+    const deckBadge = document.getElementById(`deckNextBadge_${slotName}`);
+    if (deckBadge) {
+      deckBadge.classList.remove('is-active', 'is-imminent');
+      deckBadge.textContent = '';
+    }
     savePlaylistsToStorage();
     renderPlaylistUI();
   }
@@ -8888,18 +9118,35 @@ YUGEN</textarea>
       if (runner.index >= pl.items.length) runner.index = 0;
       const item = pl.items[runner.index];
       const mode = (item && (item.timingMode === 'beat' || item.timingMode === 'sec')) ? item.timingMode : pl.timingMode;
-      const val = (item && item.timingMode && Number(item.timingValue) > 0) ? Number(item.timingValue) : Math.max(1, Number(pl.timingValue) || 16);
+      const baseVal = (item && item.timingMode && Number(item.timingValue) > 0) ? Number(item.timingValue) : Math.max(1, Number(pl.timingValue) || 16);
+      const hasRange = !(item && item.timingMode && Number(item.timingValue) > 0) && Number(pl.timingMax) > baseVal;
+      let val = baseVal;
+      if (hasRange) {
+        const key = `${runner.index}:${runner.lastSwitchBeat}:${runner.lastSwitchNow}`;
+        if (runner._rangeKey !== key || !Number.isFinite(runner._rangeVal)) {
+          const step = Math.max(1, Number(pl.timingStep) || (mode === 'beat' ? 4 : 1));
+          const steps = Math.max(0, Math.floor((Number(pl.timingMax) - baseVal) / step));
+          runner._rangeVal = baseVal + Math.floor(Math.random() * (steps + 1)) * step;
+          runner._rangeKey = key;
+        }
+        val = runner._rangeVal;
+      }
 
       let remainStr = '';
+      let isImminent = false;
       let due = false;
       if (mode === 'sec') {
         const elapsedSec = (now - runner.lastSwitchNow) * 0.001;
+        const remSec = Math.max(0, val - elapsedSec);
         if (elapsedSec >= val) due = true;
-        remainStr = `${Math.max(0, val - elapsedSec).toFixed(1)}s`;
+        remainStr = `${remSec.toFixed(1)}s`;
+        isImminent = remSec > 0 && remSec < 3.0;
       } else {
         const elapsedBeat = beatsTotal - runner.lastSwitchBeat;
+        const remBeat = Math.max(0, Math.ceil(val - elapsedBeat));
         if (elapsedBeat >= val) due = true;
-        remainStr = `${Math.max(0, Math.ceil(val - elapsedBeat))}b`;
+        remainStr = `${remBeat}b`;
+        isImminent = remBeat > 0 && remBeat < 4;
       }
 
       if (due) {
@@ -8911,6 +9158,11 @@ YUGEN</textarea>
               runner.remainStr = 'WAIT';
               const cdEl = document.getElementById(`plActiveCountdown_${s}`);
               if (cdEl) cdEl.textContent = 'WAIT';
+              const deckBadge = document.getElementById(`deckNextBadge_${s}`);
+              if (deckBadge) {
+                deckBadge.textContent = 'NEXT WAIT';
+                deckBadge.classList.add('is-active', 'is-imminent');
+              }
             }
             continue;
           }
@@ -8923,6 +9175,12 @@ YUGEN</textarea>
         runner.remainStr = remainStr;
         const cdEl = document.getElementById(`plActiveCountdown_${s}`);
         if (cdEl) cdEl.textContent = remainStr;
+        const deckBadge = document.getElementById(`deckNextBadge_${s}`);
+        if (deckBadge) {
+          deckBadge.textContent = `NEXT ${remainStr}`;
+          deckBadge.classList.add('is-active');
+          deckBadge.classList.toggle('is-imminent', isImminent);
+        }
       }
     }
   }
@@ -9246,6 +9504,12 @@ YUGEN</textarea>
     }
     if (customIn && document.activeElement !== customIn) {
       customIn.value = String(pl.timingValue);
+      const maxInEl = document.getElementById('plDefaultMaxInput');
+      const stepInEl = document.getElementById('plDefaultStepInput');
+      const trSelEl = document.getElementById('plTransitionSel');
+      if (maxInEl) maxInEl.value = (Number(pl.timingMax) > 0) ? String(pl.timingMax) : '';
+      if (stepInEl) stepInEl.value = String(Math.max(1, Number(pl.timingStep) || (pl.timingMode === 'sec' ? 1 : 4)));
+      if (trSelEl) trSelEl.value = pl.flTransition || 'inherit';
     }
   }
 
@@ -9731,6 +9995,37 @@ YUGEN</textarea>
         if (!pl) return;
         const v = Math.max(1, Number(customIn.value) || 1);
         pl.timingValue = v;
+        savePlaylistsToStorage();
+        renderPlaylistUI();
+      };
+    }
+    const maxIn = document.getElementById('plDefaultMaxInput');
+    const stepIn = document.getElementById('plDefaultStepInput');
+    const trSel = document.getElementById('plTransitionSel');
+    if (trSel) {
+      trSel.onchange = () => {
+        const pl = getSelectedPlaylist();
+        if (!pl) return;
+        pl.flTransition = trSel.value || 'inherit';
+        savePlaylistsToStorage();
+        renderPlaylistUI();
+      };
+    }
+    if (maxIn) {
+      maxIn.onchange = () => {
+        const pl = getSelectedPlaylist();
+        if (!pl) return;
+        const raw = Number(maxIn.value);
+        pl.timingMax = (Number.isFinite(raw) && raw > 0) ? Math.max(1, raw) : 0;
+        savePlaylistsToStorage();
+        renderPlaylistUI();
+      };
+    }
+    if (stepIn) {
+      stepIn.onchange = () => {
+        const pl = getSelectedPlaylist();
+        if (!pl) return;
+        pl.timingStep = Math.max(1, Number(stepIn.value) || (pl.timingMode === 'sec' ? 1 : 4));
         savePlaylistsToStorage();
         renderPlaylistUI();
       };
@@ -11921,12 +12216,32 @@ YUGEN</textarea>
         const id = ent.target.dataset.id;
         if (!id) continue;
         if (ent.isIntersecting) {
+          const atlasEntry = catalogAtlasData && catalogAtlasData.items && catalogAtlasData.items[id];
+          const boxEl = ent.target.querySelector('.sh-thumb-box');
+          if (atlasEntry && boxEl) {
+            const meta = catalogAtlasData.meta || { cols: 10, rows: 12 };
+            const cols = Math.max(2, Number(meta.cols) || 10);
+            const rows = Math.max(2, Number(meta.rows) || 12);
+            let sprite = boxEl.querySelector('.thumb-sprite');
+            if (!sprite) {
+              sprite = document.createElement('div');
+              sprite.className = 'thumb-sprite';
+              boxEl.innerHTML = '';
+              boxEl.appendChild(sprite);
+            }
+            const xPct = (atlasEntry.c / (cols - 1)) * 100;
+            const yPct = (atlasEntry.r / (rows - 1)) * 100;
+            sprite.style.backgroundImage = `url('../atlas/${atlasEntry.a}')`;
+            sprite.style.backgroundPosition = `${xPct}% ${yPct}%`;
+            boxEl.classList.remove('is-loading', 'is-error');
+            continue;
+          }
           enqueueCatalogThumb(id, true);
         } else {
           dequeueCatalogThumb(id);
         }
       }
-    }, { root: list, rootMargin: '120px 0px' });
+    }, { root: list, rootMargin: '200px 0px' });
     return catalogThumbObserver;
   }
 
@@ -12485,10 +12800,31 @@ YUGEN</textarea>
     }
     if (typeof pauseUnusedVideos === 'function') pauseUnusedVideos();
     if (loadOk && hasSnap && durMs > 0) {
-      commitDeckTransition(durMs);
+      const flPl = (slotName === 'FX' && typeof playlistRunners !== 'undefined' && playlistRunners.FX && typeof getPlaylistById === 'function')
+        ? getPlaylistById(playlistRunners.FX.playlistId)
+        : null;
+      const flTr = flPl ? (flPl.flTransition || 'inherit') : 'inherit';
+      if (slotName === 'FX' && flTr === 'cut') {
+        // Instant cut on FL only (keep main A/B untouched)
+      } else if (slotName === 'FX' && flTr.startsWith('fade')) {
+        const fadeMs = Number(flTr.slice(4)) || 600;
+        const targetMix = engine.slots.FX.mix;
+        const t0 = performance.now();
+        if (window._flFadeRaf) cancelAnimationFrame(window._flFadeRaf);
+        const stepFade = (now) => {
+          const p = Math.min(1, (now - t0) / Math.max(1, fadeMs));
+          engine.slots.FX.mix = targetMix * p;
+          if (typeof syncMasterSlidersUI === 'function') syncMasterSlidersUI();
+          if (p < 1) window._flFadeRaf = requestAnimationFrame(stepFade);
+          else window._flFadeRaf = 0;
+        };
+        engine.slots.FX.mix = 0;
+        window._flFadeRaf = requestAnimationFrame(stepFade);
+      } else {
+        commitDeckTransition(durMs);
+      }
     }
     if (slotName === 'FX' && item) {
-      engine.slots.FX.mix = Math.max(engine.slots.FX.mix, 0.65);
       if (typeof syncMasterSlidersUI === 'function') syncMasterSlidersUI();
     }
     updateActiveBadges();
@@ -12740,7 +13076,6 @@ YUGEN</textarea>
       sl.hueShift = Number.isFinite(b.hueShift) ? b.hueShift : 0.0;
       sl.blackCut = Number.isFinite(b.blackCut) ? b.blackCut : defCut;
       sl.gain = Number.isFinite(b.gain) ? b.gain : 1.0;
-      sl.speed = Number.isFinite(b.speed) ? b.speed : 1.0;
       if (sl.mediaEl && Number.isFinite(sl.speed)) {
         try { sl.mediaEl.playbackRate = sl.speed; } catch (_) {}
       }
@@ -13302,8 +13637,17 @@ YUGEN</textarea>
     nameEl.className = 'deck-param-name';
     nameEl.textContent = displayName || 'Empty';
     nameEl.title = displayName || `${slotLabel} (No shader loaded)`;
+    const nextBadge = document.createElement('span');
+    nextBadge.className = 'deck-next-badge';
+    nextBadge.id = `deckNextBadge_${slotName}`;
+    const activeRunner = typeof playlistRunners !== 'undefined' ? playlistRunners[slotName] : null;
+    if (activeRunner && activeRunner.playing && activeRunner.remainStr) {
+      nextBadge.textContent = `NEXT ${activeRunner.remainStr}`;
+      nextBadge.classList.add('is-active');
+    }
     titleRow.appendChild(slotTag);
     titleRow.appendChild(nameEl);
+    titleRow.appendChild(nextBadge);
 
     const badgeEl = document.createElement('span');
     badgeEl.className = 'deck-param-badge' + (s.error ? ' is-err' : '');
@@ -13918,13 +14262,38 @@ YUGEN</textarea>
     onUpdate: () => { if (mixBpmSync) setMixBpmSync(false); },
   });
 
+  const STORAGE_MIXER_BASIC = 'kiwami_vj_deck_mixer_basic';
+  const saveMixerBasic = () => {
+    try {
+      localStorage.setItem(STORAGE_MIXER_BASIC, JSON.stringify({
+        opA: engine.slots.A.opacity,
+        opB: engine.slots.B.opacity,
+        spdA: engine.slots.A.speed,
+        spdB: engine.slots.B.speed,
+        fxMix: engine.slots.FX.mix,
+        fbQuick: engine.state.masterFx.feedback,
+      }));
+    } catch (_) {}
+  };
+  try {
+    const mb = JSON.parse(localStorage.getItem(STORAGE_MIXER_BASIC) || 'null');
+    if (mb && typeof mb === 'object') {
+      if (Number.isFinite(Number(mb.opA))) engine.slots.A.opacity = Number(mb.opA);
+      if (Number.isFinite(Number(mb.opB))) engine.slots.B.opacity = Number(mb.opB);
+      if (Number.isFinite(Number(mb.spdA))) engine.slots.A.speed = Number(mb.spdA);
+      if (Number.isFinite(Number(mb.spdB))) engine.slots.B.speed = Number(mb.spdB);
+      if (Number.isFinite(Number(mb.fxMix))) engine.slots.FX.mix = Number(mb.fxMix);
+      if (Number.isFinite(Number(mb.fbQuick))) engine.state.masterFx.feedback = Number(mb.fbQuick);
+    }
+  } catch (_) {}
+
   [
-    { id: 'opA',  numId: 'opAVal',  min: 0, max: 1,    step: 0.01, def: 1.00, get: () => engine.slots.A.opacity, set: (v) => { engine.slots.A.opacity = v; } },
-    { id: 'opB',  numId: 'opBVal',  min: 0, max: 1,    step: 0.01, def: 1.00, get: () => engine.slots.B.opacity, set: (v) => { engine.slots.B.opacity = v; } },
-    { id: 'spdA', numId: 'spdAVal', min: 0, max: 3,    step: 0.05, def: 1.00, get: () => engine.slots.A.speed,   set: (v) => { engine.slots.A.speed = v; saveCurrentSlotAssetFx('A'); } },
-    { id: 'spdB', numId: 'spdBVal', min: 0, max: 3,    step: 0.05, def: 1.00, get: () => engine.slots.B.speed,   set: (v) => { engine.slots.B.speed = v; saveCurrentSlotAssetFx('B'); } },
-    { id: 'fxMix',numId: 'fxMixVal',min: 0, max: 1,    step: 0.01, def: 0.00, get: () => engine.slots.FX.mix,    set: (v) => { engine.slots.FX.mix = v; } },
-    { id: 'fbQuick', numId: 'fbQuickVal', min: 0, max: 0.92, step: 0.02, def: 0.00, get: () => engine.state.masterFx.feedback, set: (v) => { engine.state.masterFx.feedback = v; }, onUpdate: () => syncMfxUI() },
+    { id: 'opA',  numId: 'opAVal',  min: 0, max: 1,    step: 0.01, def: 1.00, get: () => engine.slots.A.opacity, set: (v) => { engine.slots.A.opacity = v; saveMixerBasic(); } },
+    { id: 'opB',  numId: 'opBVal',  min: 0, max: 1,    step: 0.01, def: 1.00, get: () => engine.slots.B.opacity, set: (v) => { engine.slots.B.opacity = v; saveMixerBasic(); } },
+    { id: 'spdA', numId: 'spdAVal', min: 0, max: 3,    step: 0.05, def: 1.00, get: () => engine.slots.A.speed,   set: (v) => { engine.slots.A.speed = v; saveMixerBasic(); } },
+    { id: 'spdB', numId: 'spdBVal', min: 0, max: 3,    step: 0.05, def: 1.00, get: () => engine.slots.B.speed,   set: (v) => { engine.slots.B.speed = v; saveMixerBasic(); } },
+    { id: 'fxMix',numId: 'fxMixVal',min: 0, max: 1,    step: 0.01, def: 0.00, get: () => engine.slots.FX.mix,    set: (v) => { engine.slots.FX.mix = v; saveMixerBasic(); } },
+    { id: 'fbQuick', numId: 'fbQuickVal', min: 0, max: 0.92, step: 0.02, def: 0.00, get: () => engine.state.masterFx.feedback, set: (v) => { engine.state.masterFx.feedback = v; saveMixerBasic(); }, onUpdate: () => syncMfxUI() },
   ].forEach((cfg) => {
     const rangeEl = document.getElementById(cfg.id);
     const numEl = document.getElementById(cfg.numId);
@@ -14709,7 +15078,16 @@ YUGEN</textarea>
   };
 
   window.addEventListener('blur', releaseAllHolds);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAllHolds(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      releaseAllHolds();
+    } else {
+      const now = performance.now();
+      lastRenderTs = now;
+      prevFrameNow = now;
+      if (engine) engine._lastNow = now;
+    }
+  });
   renderFxPads();
 
   document.getElementById('btnAllFxOff').onclick = clearAllPerformanceFx;
@@ -15111,6 +15489,9 @@ YUGEN</textarea>
 
     if (targetMode === 'asset' && item) {
       await engine.loadShader('A', item);
+      if (typeof applyAssetFxToSlot === 'function' && typeof getAssetFxKey === 'function') {
+        applyAssetFxToSlot('A', getAssetFxKey(item));
+      }
       engine.slots.A.opacity = 1;
       engine.slots.B.opacity = 0;
       engine.state.mix = 0;
@@ -15383,18 +15764,43 @@ YUGEN</textarea>
   }
 
   function triggerBlobDownload(blob, filename) {
-    const url = URL.createObjectURL(blob);
-    try {
-      const a = document.createElement('a');
-      a.style.display = 'none';
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-    } finally {
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    const fmtEl = document.getElementById('expCfgFormat');
+    const desiredFmt = fmtEl ? fmtEl.value : 'webm';
+    const isWebm = /\.webm$/i.test(String(filename || ''));
+    const doDownload = (b, fn) => {
+      const url = URL.createObjectURL(b);
+      try {
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = url;
+        a.download = fn;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+      }
+    };
+    if (isWebm && (desiredFmt === 'mp4' || desiredFmt === 'mov' || desiredFmt === 'mov_alpha')) {
+      const base = String(filename).replace(/\.webm$/i, '') || 'export';
+      const ext = desiredFmt === 'mp4' ? 'mp4' : 'mov';
+      if (typeof showSetToast === 'function') showSetToast(`変換中 (${desiredFmt.toUpperCase()}): ${base}.${ext}...`);
+      blob.arrayBuffer().then((buf) => fetch(`/api/convert-video?format=${encodeURIComponent(desiredFmt)}&name=${encodeURIComponent(base)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'video/webm' },
+        body: buf,
+      })).then(async (resp) => {
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const outBlob = await resp.blob();
+        doDownload(outBlob, `${base}.${ext}`);
+        if (typeof showSetToast === 'function') showSetToast(`書き出し完了: ${base}.${ext}`);
+      }).catch((err) => {
+        if (typeof showSetToast === 'function') showSetToast(`変換スキップ (WebMで保存): ${err}`);
+        doDownload(blob, filename);
+      });
+      return;
     }
+    doDownload(blob, filename);
   }
 
   function updateExportModalProgress(done, total, startedAtMs) {
@@ -15504,6 +15910,11 @@ YUGEN</textarea>
       const resVal = expCfgRes.value;
       const fps = parseInt(expCfgFps.value, 10) || 60;
       const rawDur = expCfgDur.value;
+      const loopEl = document.getElementById('expCfgLoops');
+      const loopMul = Math.max(1, parseInt(loopEl ? loopEl.value : '1', 10) || 1);
+      const effectiveDur = (rawDur && rawDur !== '0' && /^(\d+(?:\.\d+)?)(s|b)$/.test(rawDur))
+        ? `${Number(RegExp.$1) * loopMul}${RegExp.$2}`
+        : rawDur;
       const bitrate = parseInt(expCfgBitrate.value, 10) || 12000000;
       const cleanOpts = {
         includeColor: expOptColor ? expOptColor.checked : true,
@@ -15517,8 +15928,9 @@ YUGEN</textarea>
       if (recFpsSel) recFpsSel.value = String(fps);
       if (recBitrateSel) recBitrateSel.value = String(bitrate);
       if (recTimerSel) recTimerSel.value = rawDur;
+      const startDur = effectiveDur;
 
-      const durSpec = resolveDurationSpec(rawDur, engine.state.bpm);
+      const durSpec = resolveDurationSpec(startDur, engine.state.bpm);
       const webCodecsOk = Boolean(window.VJVideoExporter && window.VJVideoExporter.isWebCodecsSupported());
 
       if (fps < 120 && durSpec.isManual) {
@@ -15529,7 +15941,7 @@ YUGEN</textarea>
           label: exportModalState.label,
           resVal,
           fps,
-          rawDur,
+          rawDur: startDur,
           bitrate,
           cleanOpts,
         });
@@ -15544,24 +15956,127 @@ YUGEN</textarea>
           label: exportModalState.label,
           resVal,
           fps,
-          rawDur,
+          rawDur: startDur,
           bitrate,
           cleanOpts,
         });
         return;
       }
 
-      runOfflineVideoExport({
+      runOfflineExportJob({
         targetMode,
         item: exportModalState.item,
         label: exportModalState.label,
         resVal,
         fps,
-        rawDur,
+        rawDur: startDur,
         bitrate,
         cleanOpts,
       });
     };
+  }
+
+  let exportDirHandle = null;
+  const exportQueue = [];
+  let exportQueueRunning = false;
+  const btnPickExportDir = document.getElementById('btnPickExportDir');
+  const exportDirLabel = document.getElementById('exportDirLabel');
+  const exportQueueHud = document.getElementById('exportQueueHud');
+  const exportQueueText = document.getElementById('exportQueueText');
+  const btnExportQueueCancel = document.getElementById('btnExportQueueCancel');
+
+  function updateExportQueueHud(activeLabel = '') {
+    if (!exportQueueHud || !exportQueueText) return;
+    const totalPending = exportQueue.length + (exportQueueRunning ? 1 : 0);
+    if (totalPending <= 0) {
+      exportQueueHud.classList.remove('is-active');
+      return;
+    }
+    exportQueueHud.classList.add('is-active');
+    exportQueueText.textContent = activeLabel
+      ? `Exporting: ${activeLabel} (待機: ${exportQueue.length}件)`
+      : `Export Queue: ${totalPending}件`;
+  }
+
+  if (btnPickExportDir) {
+    btnPickExportDir.onclick = async () => {
+      if (typeof window.showDirectoryPicker !== 'function') {
+        if (typeof showSetToast === 'function') showSetToast('このブラウザはフォルダ指定保存非対応のため、通常ダウンロードを使用します');
+        return;
+      }
+      try {
+        const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+        if (handle) {
+          exportDirHandle = handle;
+          if (exportDirLabel) exportDirLabel.textContent = `📁 ${handle.name}`;
+        }
+      } catch (err) {
+        if (err && err.name !== 'AbortError' && typeof showSetToast === 'function') {
+          showSetToast(`フォルダ選択に失敗しました: ${err.message || err}`);
+        }
+      }
+    };
+  }
+
+  if (btnExportQueueCancel) {
+    btnExportQueueCancel.onclick = () => {
+      exportQueue.length = 0;
+      if (exportActive) exportAbortRequested = true;
+      updateExportQueueHud();
+    };
+  }
+
+  async function saveExportBlobOrStream(blob, filename) {
+    if (exportDirHandle) {
+      let writable = null;
+      try {
+        const fileHandle = await exportDirHandle.getFileHandle(filename, { create: true });
+        writable = await fileHandle.createWritable();
+        const chunkSize = 1024 * 1024;
+        for (let offset = 0; offset < blob.size; offset += chunkSize) {
+          const slice = blob.slice(offset, Math.min(blob.size, offset + chunkSize));
+          await writable.write(slice);
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+        await writable.close();
+        if (typeof showSetToast === 'function') showSetToast(`📁 保存完了: ${exportDirHandle.name}/${filename}`);
+        return;
+      } catch (err) {
+        if (writable) {
+          try { await writable.abort(); } catch (_) {}
+        }
+        console.warn('Directory stream write failed, falling back to download:', err);
+      }
+    }
+    triggerBlobDownload(blob, filename);
+  }
+
+  function runOfflineExportJob(job) {
+    exportQueue.push(job);
+    updateExportQueueHud();
+    if (!exportQueueRunning) {
+      processExportQueue();
+    } else if (typeof showSetToast === 'function') {
+      exportModalOverlay.classList.remove('open');
+      showSetToast(`バックグラウンドキューに追加しました (待機: ${exportQueue.length}件)`);
+    }
+  }
+
+  async function processExportQueue() {
+    if (exportQueueRunning) return;
+    exportQueueRunning = true;
+    try {
+      while (exportQueue.length > 0) {
+        const job = exportQueue.shift();
+        const label = getTargetAssetLabel(job.targetMode, job.item, job.label);
+        updateExportQueueHud(label);
+        await runOfflineVideoExport(job);
+        await new Promise((resolve) => setTimeout(resolve, 60));
+      }
+    } finally {
+      exportQueueRunning = false;
+      updateExportQueueHud();
+    }
   }
 
   btnExportCancel.onclick = () => {
@@ -15649,7 +16164,7 @@ YUGEN</textarea>
       });
 
       if (!res.aborted && res.blob) {
-        triggerBlobDownload(
+        await saveExportBlobOrStream(
           res.blob,
           buildExportFilename({ assetName, width, height, fps, durationTag, ext: res.ext })
         );
@@ -15803,6 +16318,7 @@ YUGEN</textarea>
         : (VALID_AUTO_MODES.includes(raw.mode) ? raw.mode : defaults.mode);
       const beats = VALID_AUTO_BEATS.includes(Number(raw.beats)) ? Number(raw.beats) : defaults.beats;
       const restBeats = VALID_AUTO_RESTS.includes(Number(raw.restBeats)) ? Number(raw.restBeats) : defaults.restBeats;
+      const restEnabled = raw.restEnabled !== undefined ? Boolean(raw.restEnabled) : (restBeats > 0);
       const restMin = clampRestMult(raw.restMin, defaults.restMin);
       let restMax = clampRestMult(raw.restMax, defaults.restMax);
       if (restMin > restMax) restMax = restMin;
@@ -15817,7 +16333,7 @@ YUGEN</textarea>
       const outFx = VALID_FX_PRESETS.includes(raw.outFx) ? raw.outFx : defaults.outFx;
       const fxSpeed = VALID_FX_SPEEDS.includes(raw.fxSpeed) ? raw.fxSpeed : defaults.fxSpeed;
 
-      const out = { mode, beats, restBeats, restMin, restMax, listOrder, listItems, cueSync, cueText, cueFileName, inFx, outFx, fxSpeed };
+      const out = { mode, beats, restEnabled, restBeats, restMin, restMax, listOrder, listItems, cueSync, cueText, cueFileName, inFx, outFx, fxSpeed };
       if (hasTarget) {
         out.target = VALID_TEXT_TARGETS.includes(raw.target) ? raw.target : defaults.target;
       }
@@ -15835,7 +16351,7 @@ YUGEN</textarea>
   }
 
   const DEFAULT_LAYER_AUTO = {
-    mode: 'hold', beats: 16, restBeats: 0, restMin: 1, restMax: 1,
+    mode: 'hold', beats: 16, restEnabled: false, restBeats: 0, restMin: 1, restMax: 1,
     listOrder: 'seq', listItems: [],
     cueSync: 'manual', cueText: '', cueFileName: '',
     inFx: 'FADE', outFx: 'FADE', fxSpeed: 'mid',
@@ -16036,6 +16552,7 @@ YUGEN</textarea>
       bar: `${p}AutoBar`,
       row2: `${p}AutoRow2`,
       beatsSel: `${p}AutoBeatsSel`,
+      restEnabledChk: `${p}AutoRestEnabledChk`,
       restSel: `${p}AutoRestSel`,
       restMultWrap: `${p}AutoRestMultWrap`,
       restMinSel: `${p}AutoRestMinSel`,
@@ -16103,6 +16620,7 @@ YUGEN</textarea>
               <select id="${ids.beatsSel}" aria-label="${cfg.label}表示Beat数" title="表示するBeat数">${beatOptions}</select>
             </label>
             <label class="layer-auto-group">
+              <input type="checkbox" id="${ids.restEnabledChk}" aria-label="${cfg.label}休符有効" style="margin:0;">
               <span>休符:</span>
               <select id="${ids.restSel}" aria-label="${cfg.label}休符Beat数" title="表示後に非表示にする基準Beat数 (0=常時表示)">${restOptions}</select>
               <span class="layer-auto-rest-mult" id="${ids.restMultWrap}">
@@ -16257,15 +16775,21 @@ YUGEN</textarea>
 
     const beatsSel = document.getElementById(ids.beatsSel);
     if (beatsSel) beatsSel.value = String(state.beats);
+    const restEnabledChk = document.getElementById(ids.restEnabledChk);
+    if (restEnabledChk) restEnabledChk.checked = Boolean(state.restEnabled);
     const restSel = document.getElementById(ids.restSel);
-    if (restSel) restSel.value = String(state.restBeats);
-    const restDisabled = state.restBeats === 0;
+    if (restSel) {
+      restSel.value = String(state.restBeats);
+      restSel.disabled = !state.restEnabled;
+    }
+    const restDisabled = !state.restEnabled || state.restBeats === 0;
     const restMultWrap = document.getElementById(ids.restMultWrap);
     if (restMultWrap) restMultWrap.classList.toggle('is-disabled', restDisabled);
     const restMinSel = document.getElementById(ids.restMinSel);
     if (restMinSel) { restMinSel.value = String(state.restMin); restMinSel.disabled = restDisabled; }
     const restMaxSel = document.getElementById(ids.restMaxSel);
     if (restMaxSel) { restMaxSel.value = String(state.restMax); restMaxSel.disabled = restDisabled; }
+    if (kind === 'text' && typeof syncTextStatusBadge === 'function') syncTextStatusBadge();
 
     if (cfg.hasTarget) {
       const targetWrap = document.getElementById(`${kind}AutoTargetWrap`);
@@ -16485,10 +17009,19 @@ YUGEN</textarea>
     }
   }
 
+  function stopTextPlaybackAndRest() {
+    textAutoPhase.phase = 'on';
+    textAutoPhase.remBeats = textAutoState.beats;
+    textAutoPhase.lastBeatIdx = -1;
+    textAutoPhase.preRestOutFired = false;
+    if (typeof syncTextStatusBadge === 'function') syncTextStatusBadge();
+  }
+
   function stepLayerAutoPhase(beatIdx, cfg, onShowStep, onHide) {
     const state = cfg.state;
     const phaseState = cfg.phase;
-    if (state.mode === 'cue' || (state.mode === 'hold' && state.restBeats === 0)) return;
+    if (state.mode === 'cue' || state.mode === 'hold') return;
+    if (cfg.kind === 'text' && !engine.state.text.enabled && phaseState.phase !== 'rest') return;
 
     if (phaseState.lastBeatIdx === -1) {
       phaseState.lastBeatIdx = beatIdx;
@@ -16499,7 +17032,7 @@ YUGEN</textarea>
       phaseState.remBeats -= 1;
       if (phaseState.remBeats <= 0) {
         if (phaseState.phase === 'on') {
-          if (state.restBeats > 0 && state.restMax > 0) {
+          if (state.restEnabled && state.restBeats > 0 && state.restMax > 0) {
             const minM = Math.max(1, state.restMin);
             const maxM = Math.max(minM, state.restMax);
             const mult = minM + Math.floor(Math.random() * (maxM - minM + 1));
@@ -16512,12 +17045,14 @@ YUGEN</textarea>
             onShowStep();
           }
         } else {
+          if (state.mode === 'hold' || !state.restEnabled) return;
           phaseState.phase = 'on';
           phaseState.remBeats = state.beats;
           onShowStep();
         }
       }
     }
+    if (cfg.kind === 'text' && typeof syncTextStatusBadge === 'function') syncTextStatusBadge();
 
     const isRest = phaseState.phase === 'rest';
     const badgeTxt = isRest ? `REST ${phaseState.remBeats}b` : `ON ${phaseState.remBeats}b`;
@@ -16876,6 +17411,23 @@ YUGEN</textarea>
         };
       }
 
+      const restEnabledChk = document.getElementById(ids.restEnabledChk);
+      if (restEnabledChk) {
+        restEnabledChk.onchange = () => {
+          cfg.state.restEnabled = Boolean(restEnabledChk.checked);
+          if (cfg.state.restEnabled && cfg.state.restBeats === 0) {
+            cfg.state.restBeats = 16;
+          }
+          if (!cfg.state.restEnabled && cfg.phase.phase === 'rest') {
+            cfg.phase.phase = 'on';
+            cfg.phase.remBeats = cfg.state.beats;
+            cfg.phase.preRestOutFired = false;
+          }
+          saveLayerAutoState(cfg.storageKey, cfg.state);
+          syncLayerAutoUI(kind);
+        };
+      }
+
       const restSel = document.getElementById(ids.restSel);
       if (restSel) {
         restSel.onchange = () => {
@@ -17062,7 +17614,10 @@ YUGEN</textarea>
       bindSlider('opB', 'Deck B Opacity', (v) => { engine.slots.B.opacity = v; }, 0, 1),
       bindSlider('spdA', 'Deck A Speed', (v) => { engine.slots.A.speed = v; saveCurrentSlotAssetFx('A'); }, 0, 3),
       bindSlider('spdB', 'Deck B Speed', (v) => { engine.slots.B.speed = v; saveCurrentSlotAssetFx('B'); }, 0, 3),
-      bindSlider('fxMix', 'FX Dry-Wet', (v) => { engine.slots.FX.mix = v; }, 0, 1),
+      bindSlider('fxMix', 'FX Dry-Wet', (v) => {
+        engine.slots.FX.mix = v;
+        try { localStorage.setItem('kiwami_vj_deck_fl_mix', String(v)); } catch (_) {}
+      }, 0, 1),
       bindSlider('mfxFb', 'Master Feedback', (v) => { engine.state.masterFx.feedback = v; }, 0, 0.92),
       bindSlider('mfxFbZoom', 'Master FB Zoom', (v) => { engine.state.masterFx.fbZoom = v; }, -0.05, 0.05),
       bindSlider('mfxFbRot', 'Master FB Rotate', (v) => { engine.state.masterFx.fbRot = v; }, -0.08, 0.08),
@@ -17639,6 +18194,7 @@ YUGEN</textarea>
     }
     if (stageWrapEl) {
       stageWrapEl.classList.toggle('is-pv-swapped', pvSwapped);
+      stageWrapEl.classList.toggle('has-pv-l', pvSettings.size === 'L');
     }
     if (btnPvSwitch) {
       btnPvSwitch.classList.toggle('active', pvSwapped);
@@ -18049,7 +18605,7 @@ YUGEN</textarea>
     gl.uniform1f(u('audioBass'), au.bass || 0);
     gl.uniform1f(u('audioMed'), au.mid || 0);
     gl.uniform1f(u('audioHigh'), au.high || 0);
-    gl.uniform1f(u('u_blackCut'), 0.01);
+    gl.uniform1f(u('u_blackCut'), Number.isFinite(window._pvBlackCut) ? window._pvBlackCut : 0.01);
     gl.uniform1f(u('u_gain'), 1.0);
     gl.uniform1f(u('u_hueShift'), 0.0);
     const inputTex = (pvSource && pvSource.item && pvSource.item.fx && pvGlFxTestTex) ? pvGlFxTestTex : pvGlDummyTex;
@@ -18597,6 +19153,8 @@ YUGEN</textarea>
     const renderPvMaterialParams = () => {
       if (!pvMaterialParamsControls || !pvMaterialParamsWrap) return;
       pvMaterialParamsControls.innerHTML = '';
+      const useKnobMat = typeof shouldUseKnobMode === 'function' ? shouldUseKnobMode() : false;
+      pvMaterialParamsControls.classList.toggle('is-knob-mode', useKnobMat);
       const params = Array.isArray(pvGlParams) ? pvGlParams : [];
       pvMaterialParamsWrap.hidden = params.length === 0;
       if (params.length === 0) return;
@@ -18607,9 +19165,44 @@ YUGEN</textarea>
           for (const prm of pvGlParams) {
             map[prm.name] = Array.isArray(prm.value) ? prm.value.slice() : prm.value;
           }
-          saveAssetFxSparse(getAssetFxKey(pvSource.item), { shaderParams: map, fx: pvLayerFx });
+          const bCut = Number.isFinite(window._pvBlackCut) ? window._pvBlackCut : 0.02;
+          saveAssetFxSparse(getAssetFxKey(pvSource.item), { shaderParams: map, fx: pvLayerFx, deckBasic: { blackCut: bCut } });
         }
       };
+
+      // Always show Cut (blackCut) slider in PV Material Parameters
+      if (pvSource && pvSource.item && typeof loadAssetFxSparse === 'function' && typeof getAssetFxKey === 'function') {
+        const saved = loadAssetFxSparse(getAssetFxKey(pvSource.item));
+        const bCutInit = (saved && saved.deckBasic && Number.isFinite(saved.deckBasic.blackCut)) ? saved.deckBasic.blackCut : 0.02;
+        window._pvBlackCut = bCutInit;
+      }
+      {
+        const row = document.createElement('div');
+        row.className = 'pv-param-row';
+        const lbl = document.createElement('span');
+        lbl.className = 'pv-param-lbl';
+        lbl.textContent = 'Cut';
+        lbl.title = 'BlackCut (黒透過しきい値)';
+        const rng = document.createElement('input');
+        rng.type = 'range';
+        rng.min = '0';
+        rng.max = '1';
+        rng.step = '0.01';
+        rng.value = String(Number.isFinite(window._pvBlackCut) ? window._pvBlackCut : 0.02);
+        const valSpan = document.createElement('span');
+        valSpan.className = 'pv-param-val';
+        valSpan.textContent = Number(rng.value).toFixed(2);
+        rng.oninput = () => {
+          window._pvBlackCut = Number(rng.value);
+          valSpan.textContent = window._pvBlackCut.toFixed(2);
+          pvLastDrawTs = 0;
+          persistPvParams();
+        };
+        row.appendChild(lbl);
+        row.appendChild(rng);
+        row.appendChild(valSpan);
+        pvMaterialParamsControls.appendChild(row);
+      }
 
       params.forEach((p) => {
         const row = document.createElement('div');
@@ -18764,9 +19357,20 @@ YUGEN</textarea>
         const snapped = Math.round(next / step) * step;
         const clamped = Math.max(min, Math.min(max, Number(snapped.toFixed(4))));
         pvLayerFx[key] = clamped;
+        if (key === 'videoWall') {
+          pvLayerFx.wallCols = clamped;
+          pvLayerFx.wallRows = clamped;
+        }
         applyVisual(clamped);
-        pvLastDrawTs = 0;
         syncPvFxBtn();
+        if (pvSource && pvSource.item && typeof saveAssetFxSparse === 'function' && typeof getAssetFxKey === 'function') {
+          const map = {};
+          for (const prm of (Array.isArray(pvGlParams) ? pvGlParams : [])) {
+            map[prm.name] = Array.isArray(prm.value) ? prm.value.slice() : prm.value;
+          }
+          const bCut = Number.isFinite(window._pvBlackCut) ? window._pvBlackCut : 0.02;
+          saveAssetFxSparse(getAssetFxKey(pvSource.item), { shaderParams: map, fx: pvLayerFx, deckBasic: { blackCut: bCut } });
+        }
       };
 
       applyVisual(Number(pvLayerFx[key] ?? defVal));
@@ -18881,6 +19485,7 @@ YUGEN</textarea>
         pvFxUiPref = currentlyKnob ? 'slider' : 'knob';
         try { localStorage.setItem(STORAGE_PV_FX_UI_MODE, pvFxUiPref); } catch (_) {}
         renderPvFxControls();
+        renderPvMaterialParams();
       };
     }
     if (btnPvFxPopout) {
@@ -18985,6 +19590,11 @@ YUGEN</textarea>
       return;
     }
     mainRafId = requestAnimationFrame(loop);
+    if (document.hidden) {
+      prevFrameNow = 0;
+      lastRenderTs = 0;
+      return;
+    }
     if (prevFrameNow > 0) {
       const frameDeltaMs = now - prevFrameNow;
       if (switchPerfState.active) {
@@ -19742,7 +20352,10 @@ YUGEN</textarea>
       wrap.setAttribute('aria-valuenow', String(val));
     }
 
-    function applyValue(next, fine = false) {
+    let knobInputRafPending = false;
+    let knobChangeTimer = null;
+
+    function applyValue(next, fine = false, isDragMove = false) {
       const effectiveStep = (fine && step > 0) ? Math.min(step / 10, 0.001) : step;
       const clamped = clampAndStep(next, min, max, effectiveStep);
       if (fine && range.step !== 'any') {
@@ -19753,9 +20366,23 @@ YUGEN</textarea>
       }
       if (String(clamped) === range.value && Number(range.value) === clamped) return;
       range.value = String(clamped);
-      range.dispatchEvent(new Event('input', { bubbles: true }));
-      range.dispatchEvent(new Event('change', { bubbles: true }));
       syncVisual(true);
+      if (isDragMove) {
+        if (!knobInputRafPending) {
+          knobInputRafPending = true;
+          requestAnimationFrame(() => {
+            knobInputRafPending = false;
+            range.dispatchEvent(new Event('input', { bubbles: true }));
+          });
+        }
+        clearTimeout(knobChangeTimer);
+        knobChangeTimer = setTimeout(() => {
+          range.dispatchEvent(new Event('change', { bubbles: true }));
+        }, 150);
+      } else {
+        range.dispatchEvent(new Event('input', { bubbles: true }));
+        range.dispatchEvent(new Event('change', { bubbles: true }));
+      }
     }
 
     function showTooltip(val, fine = false) {
@@ -19863,7 +20490,7 @@ YUGEN</textarea>
       const sensitivity = fine ? 0.1 : 1.0;
       const rangeSpan = max - min;
       accumVal = Math.max(min, Math.min(max, accumVal + (deltaPx / 140) * rangeSpan * sensitivity));
-      applyValue(accumVal, fine);
+      applyValue(accumVal, fine, true);
       showTooltip(Number(range.value), fine);
     });
     const stopDrag = (e) => {
@@ -19872,6 +20499,10 @@ YUGEN</textarea>
       row.classList.remove('is-knob-dragging');
       try { wrap.releasePointerCapture(e.pointerId); } catch {}
       hideTooltip();
+      clearTimeout(knobChangeTimer);
+      knobChangeTimer = null;
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+      range.dispatchEvent(new Event('change', { bubbles: true }));
     };
     wrap.addEventListener('pointerup', stopDrag);
     wrap.addEventListener('pointercancel', stopDrag);
@@ -20092,4 +20723,122 @@ YUGEN</textarea>
 })();
 </script>
 </body>
+<script>
+(() => {
+  const DEFAULT_DLL_DIR = 'C:\\Users\\manab\\Documents\\Resolume Arena\\Extra Effects';
+  const STORAGE_DLL_DIR = 'kiwami_vj_resolume_dll_dir';
+  const dirInput = document.getElementById('resDllDirInput');
+  const btnLocal = document.getElementById('btnInstallDllLocal');
+  const btnPicker = document.getElementById('btnInstallDllPicker');
+  const btnConv = document.getElementById('btnConvertWebm');
+  const fileIn = document.getElementById('vidConvFileInput');
+  const fmtSel = document.getElementById('vidConvFmtSel');
+
+  if (dirInput) {
+    try { dirInput.value = localStorage.getItem(STORAGE_DLL_DIR) || DEFAULT_DLL_DIR; } catch (_) { dirInput.value = DEFAULT_DLL_DIR; }
+    dirInput.addEventListener('change', () => {
+      try { localStorage.setItem(STORAGE_DLL_DIR, dirInput.value.trim()); } catch (_) {}
+    });
+  }
+
+  const getActiveShaderId = () => {
+    try {
+      if (window.engine && window.engine.slots && window.engine.slots.A && window.engine.slots.A.id) {
+        return String(window.engine.slots.A.id);
+      }
+      const badge = document.getElementById('activeBadge');
+      const m = badge && badge.textContent && badge.textContent.match(/A:\s*([^|\s]+)/);
+      if (m && m[1] && m[1] !== '-') return m[1];
+    } catch (_) {}
+    return '';
+  };
+
+  const notify = (msg) => {
+    if (typeof window.showSetToast === 'function') window.showSetToast(msg);
+    else console.log('[ExportTools]', msg);
+  };
+
+  if (btnLocal) {
+    btnLocal.addEventListener('click', async () => {
+      const id = getActiveShaderId();
+      const targetDir = (dirInput && dirInput.value.trim()) || DEFAULT_DLL_DIR;
+      if (!id) { notify('Deck A にシェーダーが読み込まれていません'); return; }
+      try {
+        const resp = await fetch('/api/install-dll', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, targetDir }),
+        });
+        const data = await resp.json();
+        if (data && data.ok) notify(`DLL設置完了: ${id}.dll`);
+        else notify(`DLL設置失敗: ${(data && (data.error || (data.missing && data.missing.join(',')))) || resp.status}`);
+      } catch (err) {
+        notify(`DLL設置エラー (ローカルサーバー接続確認): ${err}`);
+      }
+    });
+  }
+
+  if (btnPicker) {
+    btnPicker.addEventListener('click', async () => {
+      const id = getActiveShaderId();
+      if (!id) { notify('Deck A にシェーダーが読み込まれていません'); return; }
+      const dllUrl = `../dist/dll/${encodeURIComponent(id)}.dll`;
+      try {
+        const resp = await fetch(dllUrl);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const blob = await resp.blob();
+        if (typeof window.showDirectoryPicker === 'function') {
+          const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+          const fh = await dirHandle.getFileHandle(`${id}.dll`, { create: true });
+          const writable = await fh.createWritable();
+          await writable.write(blob);
+          await writable.close();
+          notify(`フォルダへ保存完了: ${id}.dll`);
+        } else {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `${id}.dll`;
+          a.click();
+          notify(`ダウンロード開始: ${id}.dll`);
+        }
+      } catch (err) {
+        notify(`DLL保存エラー: ${err}`);
+      }
+    });
+  }
+
+  if (btnConv && fileIn) {
+    btnConv.addEventListener('click', () => fileIn.click());
+    fileIn.addEventListener('change', async () => {
+      const f = fileIn.files && fileIn.files[0];
+      fileIn.value = '';
+      if (!f) return;
+      const fmt = (fmtSel && fmtSel.value) || 'mp4';
+      const base = f.name.replace(/\.[^.]+$/, '') || 'export';
+      notify(`変換中 (${fmt.toUpperCase()}): ${f.name}...`);
+      try {
+        const resp = await fetch(`/api/convert-video?format=${encodeURIComponent(fmt)}&name=${encodeURIComponent(base)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'video/webm' },
+          body: await f.arrayBuffer(),
+        });
+        if (!resp.ok) {
+          const errTxt = await resp.text();
+          notify(`変換失敗: ${errTxt.slice(0, 120)}`);
+          return;
+        }
+        const blob = await resp.blob();
+        const ext = fmt === 'mp4' ? 'mp4' : 'mov';
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${base}.${ext}`;
+        a.click();
+        notify(`変換完了: ${base}.${ext}`);
+      } catch (err) {
+        notify(`変換エラー (ローカルサーバー接続確認): ${err}`);
+      }
+    });
+  }
+})();
+</script>
 </html>
