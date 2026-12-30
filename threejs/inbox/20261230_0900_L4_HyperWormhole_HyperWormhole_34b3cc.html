@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HyperWormhole_34b3cc</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000000;
+      user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+    #vj-hud {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 20;
+      padding: 5px 9px;
+      border-radius: 4px;
+      background: rgba(2, 6, 14, 0.68);
+      border: 1px solid rgba(90, 210, 255, 0.25);
+      color: rgba(215, 242, 255, 0.88);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+    #vj-hud.visible {
+      opacity: 1;
+    }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="vj-hud"></div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    const DEFAULT_IS_LAYER_3 = false;
+    const LOOP_BEATS = 16;
+    const LOOP_SECONDS = LOOP_BEATS * 60 / 138;
+
+    const params = new URLSearchParams(window.location.search);
+    const IS_LAYER_3 = params.get('layer') === '3' || DEFAULT_IS_LAYER_3;
+    const HUD_ALWAYS = params.get('hud') === '1';
+    const IS_SPOUT = params.get('spout') === '1';
+
+    const initialBpm = THREE.MathUtils.clamp(parseFloat(params.get('bpm')) || 138, 60, 200);
+    const initialSpeed = THREE.MathUtils.clamp(parseFloat(params.get('speed')) || 1, 0.125, 8);
+
+    let bpm = initialBpm;
+    let speedMul = initialSpeed;
+    let beatTime = 0;
+    let simTime = 0;
+    let boostActive = false;
+    let boostFactor = 1.0;
+
+    const PALETTES = [
+      { c1: new THREE.Color('#00e8ff'), c2: new THREE.Color('#ff1c90') },
+      { c1: new THREE.Color('#9c4dff'), c2: new THREE.Color('#00ffa2') },
+      { c1: new THREE.Color('#ffbe38'), c2: new THREE.Color('#1e6bff') }
+    ];
+    let activePaletteIdx = 0;
+    const currentColor1 = PALETTES[0].c1.clone();
+    const currentColor2 = PALETTES[0].c2.clone();
+    const targetColor1 = PALETTES[0].c1.clone();
+    const targetColor2 = PALETTES[0].c2.clone();
+
+    const hudEl = document.getElementById('vj-hud');
+    let hudTimer = null;
+    function updateHud(showBriefly = false) {
+      if (IS_SPOUT) {
+        hudEl.classList.remove('visible');
+        return;
+      }
+      hudEl.textContent = `BPM ${Math.round(bpm)}  |  SPD ${speedMul}x${boostActive ? '  |  OD' : ''}`;
+      if (HUD_ALWAYS) {
+        hudEl.classList.add('visible');
+        return;
+      }
+      if (showBriefly) {
+        hudEl.classList.add('visible');
+        if (hudTimer) clearTimeout(hudTimer);
+        hudTimer = setTimeout(() => {
+          if (!HUD_ALWAYS) hudEl.classList.remove('visible');
+        }, 2500);
+      }
+    }
+    updateHud(false);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: IS_LAYER_3,
+      powerPreference: 'high-performance'
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.92;
+    renderer.setClearColor(IS_LAYER_3 ? 0x000000 : 0x02040a, IS_LAYER_3 ? 0 : 1);
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x02040a, 0.036);
+
+    const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 140);
+    function syncCameraFov() {
+      const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+      camera.aspect = aspect;
+      camera.fov = aspect < 1.0 ? Math.min(92, 68 / Math.pow(aspect, 0.45)) : 68;
+      camera.updateProjectionMatrix();
+    }
+    syncCameraFov();
+
+    let composer = null;
+    let bloomPass = null;
+    let afterimagePass = null;
+    if (!IS_LAYER_3) {
+      composer = new EffectComposer(renderer);
+      composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      composer.setSize(window.innerWidth, window.innerHeight);
+      const renderPass = new RenderPass(scene, camera);
+      bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(window.innerWidth, window.innerHeight),
+        0.42,
+        0.40,
+        0.82
+      );
+      afterimagePass = new AfterimagePass(0.38);
+      afterimagePass.enabled = false;
+      const outputPass = new OutputPass();
+      composer.addPass(renderPass);
+      composer.addPass(bloomPass);
+      composer.addPass(afterimagePass);
+      composer.addPass(outputPass);
+    }
+
+    const TUNNEL_RADIUS = 3.7;
+    const MAJOR_RADIUS = 42.0;
+
+    function sampleSplinePos(t, out = new THREE.Vector3()) {
+      const a = t * Math.PI * 2.0;
+      const r = MAJOR_RADIUS + 3.8 * Math.sin(4.0 * a) + 1.45 * Math.cos(8.0 * a);
+      const y = 3.1 * Math.cos(4.0 * a) + 1.05 * Math.sin(8.0 * a);
+      out.set(Math.cos(a) * r, y, Math.sin(a) * r);
+      return out;
+    }
+
+    const _pPrev = new THREE.Vector3();
+    const _pNext = new THREE.Vector3();
+    const _tPrev = new THREE.Vector3();
+    const _tNext = new THREE.Vector3();
+    const _upHint = new THREE.Vector3(0, 1, 0);
+
+    function sampleSplineFrame(t, outPos, outT, outN, outB) {
+      const eps = 0.0008;
+      sampleSplinePos(t, outPos);
+      sampleSplinePos(t - eps, _pPrev);
+      sampleSplinePos(t + eps, _pNext);
+      outT.subVectors(_pNext, _pPrev).normalize();
+
+      const eps2 = 0.0022;
+      sampleSplinePos(t - eps2, _tPrev);
+      sampleSplinePos(t, _tNext);
+      const v1 = _tNext.clone().sub(_tPrev).normalize();
+      sampleSplinePos(t + eps2, _tNext);
+      const v2 = _tNext.clone().sub(outPos).normalize();
+      const dT = v2.sub(v1);
+
+      outB.crossVectors(outT, _upHint).normalize();
+      outN.crossVectors(outB, outT).normalize();
+
+      const signedTurn = dT.dot(outB);
+      const bankAngle = THREE.MathUtils.clamp(signedTurn * 11.5, -0.52, 0.52);
+      const cosA = Math.cos(bankAngle);
+      const sinA = Math.sin(bankAngle);
+      const nBank = outN.clone().multiplyScalar(cosA).addScaledVector(outB, sinA);
+      const bBank = outB.clone().multiplyScalar(cosA).addScaledVector(outN, -sinA);
+      outN.copy(nBank).normalize();
+      outB.copy(bBank).normalize();
+
+      return THREE.MathUtils.clamp(dT.length() * 34.0, 0.0, 1.0);
+    }
+
+    function buildCurvilinearShroudGeometry(uSegs = 384, vSegs = 42) {
+      const vertexCount = (uSegs + 1) * (vSegs + 1);
+      const positions = new Float32Array(vertexCount * 3);
+      const normals = new Float32Array(vertexCount * 3);
+      const uvs = new Float32Array(vertexCount * 2);
+      const curvatures = new Float32Array(vertexCount);
+      const indices = [];
+
+      const p = new THREE.Vector3();
+      const T = new THREE.Vector3();
+      const N = new THREE.Vector3();
+      const B = new THREE.Vector3();
+      const radial = new THREE.Vector3();
+
+      let ptr3 = 0;
+      let ptr2 = 0;
+      let ptr1 = 0;
+      for (let i = 0; i <= uSegs; i++) {
+        const u = i / uSegs;
+        const curv = sampleSplineFrame(u, p, T, N, B);
+        const lobeScale = 1.0 + 0.055 * Math.cos(u * Math.PI * 2.0 * 4.0);
+
+        for (let j = 0; j <= vSegs; j++) {
+          const v = j / vSegs;
+          const theta = v * Math.PI * 2.0;
+          const hexSculpt = 1.0 + 0.025 * Math.cos(theta * 6.0);
+          const rLocal = TUNNEL_RADIUS * lobeScale * hexSculpt;
+
+          radial.copy(N).multiplyScalar(Math.cos(theta)).addScaledVector(B, Math.sin(theta));
+          positions[ptr3] = p.x + radial.x * rLocal;
+          positions[ptr3 + 1] = p.y + radial.y * rLocal;
+          positions[ptr3 + 2] = p.z + radial.z * rLocal;
+
+          normals[ptr3] = -radial.x;
+          normals[ptr3 + 1] = -radial.y;
+          normals[ptr3 + 2] = -radial.z;
+
+          uvs[ptr2] = u;
+          uvs[ptr2 + 1] = v;
+          curvatures[ptr1] = curv;
+
+          ptr3 += 3;
+          ptr2 += 2;
+          ptr1 += 1;
+        }
+      }
+
+      for (let i = 0; i < uSegs; i++) {
+        for (let j = 0; j < vSegs; j++) {
+          const a = i * (vSegs + 1) + j;
+          const b = (i + 1) * (vSegs + 1) + j;
+          const c = (i + 1) * (vSegs + 1) + (j + 1);
+          const d = i * (vSegs + 1) + (j + 1);
+          indices.push(a, d, b, b, d, c);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setIndex(indices);
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      geo.setAttribute('aCurvature', new THREE.BufferAttribute(curvatures, 1));
+      return geo;
+    }
+
+    const shroudUniforms = {
+      uLoopPhase: { value: 0 },
+      uKick: { value: 0 },
+      uHihat: { value: 0 },
+      uColor1: { value: currentColor1.clone() },
+      uColor2: { value: currentColor2.clone() },
+      uAlphaMode: { value: IS_LAYER_3 ? 1.0 : 0.0 }
+    };
+
+    const shroudMaterial = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      transparent: IS_LAYER_3,
+      depthWrite: !IS_LAYER_3,
+      uniforms: shroudUniforms,
+      vertexShader: `
+        attribute float aCurvature;
+        varying vec2 vUv;
+        varying float vCurv;
+        varying float vViewDist;
+        varying vec3 vNormalDir;
+        varying vec3 vViewDir;
+        void main() {
+          vUv = uv;
+          vCurv = aCurvature;
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vViewDist = length(mvPos.xyz);
+          vViewDir = normalize(-mvPos.xyz);
+          vNormalDir = normalize(normalMatrix * normal);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform float uLoopPhase;
+        uniform float uKick;
+        uniform float uHihat;
+        uniform vec3 uColor1;
+        uniform vec3 uColor2;
+        uniform float uAlphaMode;
+        varying vec2 vUv;
+        varying float vCurv;
+        varying float vViewDist;
+        varying vec3 vNormalDir;
+        varying vec3 vViewDir;
+
+        vec2 hexLattice(vec2 p) {
+          vec2 r = vec2(1.0, 1.7320508);
+          vec2 h = r * 0.5;
+          vec2 a = mod(p, r) - h;
+          vec2 b = mod(p - h, r) - h;
+          vec2 gv = dot(a, a) < dot(b, b) ? a : b;
+          float edgeDist = 0.5 - max(abs(gv.x), dot(abs(gv), normalize(r)));
+          vec2 cellId = p - gv;
+          float rnd = fract(sin(dot(cellId, vec2(127.1, 311.7))) * 43758.5453);
+          return vec2(edgeDist, rnd);
+        }
+
+        void main() {
+          float depthFade = 1.0 - smoothstep(11.0, 31.0, vViewDist);
+          float nearFade = smoothstep(0.6, 2.2, vViewDist);
+          float mawMask = depthFade * nearFade;
+
+          vec2 hexUvMacro = vec2(vUv.x * 200.0 - uLoopPhase, vUv.y * 10.0 * 1.7320508);
+          vec2 h1 = hexLattice(hexUvMacro);
+          float macroEdge = 1.0 - smoothstep(0.012, 0.048, h1.x);
+          float macroGlow = (1.0 - smoothstep(0.0, 0.14, h1.x)) * 0.25;
+
+          vec2 hexUvMicro = hexUvMacro * 3.0;
+          vec2 h2 = hexLattice(hexUvMicro);
+          float microEdge = 1.0 - smoothstep(0.015, 0.06, h2.x);
+
+          float streamCoord = vUv.y * 6.0 + vUv.x * 8.0;
+          float slipWave = sin(streamCoord * 6.2831853 + uLoopPhase * 6.2831853);
+          float streamRibbon = pow(max(0.0, slipWave), 5.0);
+          float longitudinalPulse = 0.5 + 0.5 * sin((vUv.x * 16.0 - uLoopPhase) * 6.2831853);
+
+          float bendBoost = 0.55 + vCurv * 1.35;
+          float fresnel = pow(1.0 - clamp(abs(dot(normalize(vNormalDir), normalize(vViewDir))), 0.0, 1.0), 2.2);
+
+          vec3 darkWall = mix(uColor1, uColor2, 0.5) * 0.025;
+          vec3 cellPulse = mix(uColor1, uColor2, h1.y) * step(0.86, h1.y) * 0.08 * (0.4 + uKick * 0.7);
+
+          vec3 macroCol = uColor1 * (macroEdge * (0.65 + uKick * 0.75) + macroGlow) * bendBoost;
+          vec3 microCol = uColor2 * microEdge * (0.18 + 0.28 * vCurv + uHihat * 0.35);
+          vec3 streamCol = mix(uColor2, uColor1, 0.35) * streamRibbon * longitudinalPulse * (0.28 + vCurv * 0.7 + uKick * 0.65);
+          vec3 rimCol = mix(uColor1, uColor2, 0.4) * fresnel * 0.14 * bendBoost;
+
+          vec3 col = (darkWall + cellPulse + macroCol + microCol + streamCol + rimCol) * mawMask;
+          float alpha = uAlphaMode > 0.5
+            ? clamp((macroEdge * 0.9 + microEdge * 0.45 + streamRibbon * 0.55 + rimCol.r) * mawMask, 0.0, 1.0)
+            : 1.0;
+
+          gl_FragColor = vec4(clamp(col, 0.0, 1.0), alpha);
+        }
+      `
+    });
+
+    const shroudMesh = new THREE.Mesh(buildCurvilinearShroudGeometry(), shroudMaterial);
+    scene.add(shroudMesh);
+
+    function buildHelicalRibbon(phaseAngle, twistsPerLoop = 4) {
+      const uSegs = 384;
+      const halfW = 0.065;
+      const positions = new Float32Array((uSegs + 1) * 2 * 3);
+      const uvs = new Float32Array((uSegs + 1) * 2 * 2);
+      const curvAttr = new Float32Array((uSegs + 1) * 2);
+      const indices = [];
+
+      const p = new THREE.Vector3();
+      const T = new THREE.Vector3();
+      const N = new THREE.Vector3();
+      const B = new THREE.Vector3();
+      const radial = new THREE.Vector3();
+      const tangentCircle = new THREE.Vector3();
+
+      for (let i = 0; i <= uSegs; i++) {
+        const u = i / uSegs;
+        const curv = sampleSplineFrame(u, p, T, N, B);
+        const theta = phaseAngle + u * Math.PI * 2.0 * twistsPerLoop;
+        const rRail = TUNNEL_RADIUS * 0.91;
+
+        radial.copy(N).multiplyScalar(Math.cos(theta)).addScaledVector(B, Math.sin(theta));
+        tangentCircle.copy(N).multiplyScalar(-Math.sin(theta)).addScaledVector(B, Math.cos(theta));
+
+        const center = p.clone().addScaledVector(radial, rRail);
+        const pA = center.clone().addScaledVector(tangentCircle, -halfW);
+        const pB = center.clone().addScaledVector(tangentCircle, halfW);
+
+        const base3 = i * 6;
+        positions[base3] = pA.x;
+        positions[base3 + 1] = pA.y;
+        positions[base3 + 2] = pA.z;
+        positions[base3 + 3] = pB.x;
+        positions[base3 + 4] = pB.y;
+        positions[base3 + 5] = pB.z;
+
+        const base2 = i * 4;
+        uvs[base2] = u;
+        uvs[base2 + 1] = 0;
+        uvs[base2 + 2] = u;
+        uvs[base2 + 3] = 1;
+
+        curvAttr[i * 2] = curv;
+        curvAttr[i * 2 + 1] = curv;
+
+        if (i < uSegs) {
+          const a = i * 2;
+          const b = a + 1;
+          const c = a + 2;
+          const d = a + 3;
+          indices.push(a, b, c, b, d, c);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setIndex(indices);
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      geo.setAttribute('aCurvature', new THREE.BufferAttribute(curvAttr, 1));
+      return geo;
+    }
+
+    const ribbonMaterial = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uLoopPhase: shroudUniforms.uLoopPhase,
+        uKick: shroudUniforms.uKick,
+        uColor1: shroudUniforms.uColor1,
+        uColor2: shroudUniforms.uColor2
+      },
+      vertexShader: `
+        attribute float aCurvature;
+        varying vec2 vUv;
+        varying float vCurv;
+        varying float vViewDist;
+        void main() {
+          vUv = uv;
+          vCurv = aCurvature;
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vViewDist = length(mvPos.xyz);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform float uLoopPhase;
+        uniform float uKick;
+        uniform vec3 uColor1;
+        uniform vec3 uColor2;
+        varying vec2 vUv;
+        varying float vCurv;
+        varying float vViewDist;
+        void main() {
+          float mawFade = (1.0 - smoothstep(10.0, 29.0, vViewDist)) * smoothstep(0.5, 2.0, vViewDist);
+          float core = 1.0 - smoothstep(0.0, 0.5, abs(vUv.y - 0.5));
+          float pulse = 0.45 + 0.55 * sin((vUv.x * 16.0 - uLoopPhase) * 6.2831853);
+          float surge = 0.45 + vCurv * 0.95 + uKick * 0.7;
+          vec3 col = mix(uColor2, uColor1, core) * pow(core, 1.8) * pulse * surge * mawFade;
+          col += vec3(0.28) * pow(core, 4.0) * uKick * mawFade;
+          float alpha = clamp(core * pulse * mawFade * 0.85, 0.0, 1.0);
+          gl_FragColor = vec4(clamp(col, 0.0, 1.0), alpha);
+        }
+      `
+    });
+
+    for (let k = 0; k < 4; k++) {
+      const ribbonMesh = new THREE.Mesh(buildHelicalRibbon((k / 4) * Math.PI * 2, 4), ribbonMaterial);
+      scene.add(ribbonMesh);
+    }
+
+    const RING_COUNT = 80;
+    const ringGeo = new THREE.TorusGeometry(TUNNEL_RADIUS * 0.92, 0.046, 6, 6);
+    const ringPhaseAttr = new Float32Array(RING_COUNT);
+    const ringCurvAttr = new Float32Array(RING_COUNT);
+
+    const ringMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uLoopPhase: shroudUniforms.uLoopPhase,
+        uKick: shroudUniforms.uKick,
+        uColor1: shroudUniforms.uColor1,
+        uColor2: shroudUniforms.uColor2
+      },
+      vertexShader: `
+        attribute float aRingPhase;
+        attribute float aRingCurv;
+        varying float vPhase;
+        varying float vCurv;
+        varying float vViewDist;
+        varying vec3 vNormalDir;
+        varying vec3 vViewDir;
+        void main() {
+          vPhase = aRingPhase;
+          vCurv = aRingCurv;
+          vec4 worldPos = instanceMatrix * vec4(position, 1.0);
+          vec4 mvPos = viewMatrix * worldPos;
+          vViewDist = length(mvPos.xyz);
+          vViewDir = normalize(-mvPos.xyz);
+          mat3 instRot = mat3(instanceMatrix);
+          vNormalDir = normalize(normalMatrix * (instRot * normal));
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform float uLoopPhase;
+        uniform float uKick;
+        uniform vec3 uColor1;
+        uniform vec3 uColor2;
+        varying float vPhase;
+        varying float vCurv;
+        varying float vViewDist;
+        varying vec3 vNormalDir;
+        varying vec3 vViewDir;
+        void main() {
+          float mawFade = (1.0 - smoothstep(10.0, 29.0, vViewDist)) * smoothstep(0.6, 2.2, vViewDist);
+          float rim = 1.0 - clamp(abs(dot(normalize(vNormalDir), normalize(vViewDir))), 0.0, 1.0);
+          float wave = 0.35 + 0.65 * pow(0.5 + 0.5 * sin((vPhase * 4.0 - uLoopPhase) * 6.2831853), 2.0);
+          float intensity = (0.35 + vCurv * 0.6 + uKick * 0.75) * wave * mawFade;
+          vec3 col = mix(uColor2, uColor1, 0.7) * (0.45 + pow(rim, 1.5) * 0.8) * intensity;
+          float alpha = clamp(intensity * 0.85, 0.0, 1.0);
+          gl_FragColor = vec4(clamp(col, 0.0, 1.0), alpha);
+        }
+      `
+    });
+
+    const ringInstanced = new THREE.InstancedMesh(ringGeo, ringMat, RING_COUNT);
+    ringInstanced.frustumCulled = false;
+    const dummyMatrix = new THREE.Matrix4();
+    const basisMat = new THREE.Matrix4();
+    const rPos = new THREE.Vector3();
+    const rT = new THREE.Vector3();
+    const rN = new THREE.Vector3();
+    const rB = new THREE.Vector3();
+
+    for (let i = 0; i < RING_COUNT; i++) {
+      const u = i / RING_COUNT;
+      const curv = sampleSplineFrame(u, rPos, rT, rN, rB);
+      basisMat.makeBasis(rN, rB, rT);
+      dummyMatrix.copy(basisMat);
+      dummyMatrix.setPosition(rPos);
+      ringInstanced.setMatrixAt(i, dummyMatrix);
+      ringPhaseAttr[i] = u;
+      ringCurvAttr[i] = curv;
+    }
+    ringInstanced.instanceMatrix.needsUpdate = true;
+    ringGeo.setAttribute('aRingPhase', new THREE.InstancedBufferAttribute(ringPhaseAttr, 1));
+    ringGeo.setAttribute('aRingCurv', new THREE.InstancedBufferAttribute(ringCurvAttr, 1));
+    scene.add(ringInstanced);
+
+    const STREAK_COUNT = 240;
+    const streakGeo = new THREE.BoxGeometry(0.022, 0.022, 1.65);
+    const streakColorAttr = new Float32Array(STREAK_COUNT);
+    const streakData = [];
+
+    for (let q = 0; q < 4; q++) {
+      const perQ = STREAK_COUNT / 4;
+      for (let j = 0; j < perQ; j++) {
+        const frac = j / perQ;
+        const angle = ((j * 2.3999632) % (Math.PI * 2));
+        const radius = 1.65 + ((j * 0.6180339) % 1.0) * 1.45;
+        const hueMix = (j % 7) / 6;
+        streakData.push({
+          baseU: (q * 0.25) + frac * 0.25,
+          angle,
+          radius,
+          speedScale: 1
+        });
+        streakColorAttr[q * perQ + j] = hueMix;
+      }
+    }
+
+    const streakMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uKick: shroudUniforms.uKick,
+        uColor1: shroudUniforms.uColor1,
+        uColor2: shroudUniforms.uColor2
+      },
+      vertexShader: `
+        attribute float aStreakMix;
+        varying float vMix;
+        varying float vViewDist;
+        varying vec2 vLocalUv;
+        void main() {
+          vMix = aStreakMix;
+          vLocalUv = uv;
+          vec4 worldPos = instanceMatrix * vec4(position, 1.0);
+          vec4 mvPos = viewMatrix * worldPos;
+          vViewDist = length(mvPos.xyz);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform float uKick;
+        uniform vec3 uColor1;
+        uniform vec3 uColor2;
+        varying float vMix;
+        varying float vViewDist;
+        varying vec2 vLocalUv;
+        void main() {
+          float mawFade = (1.0 - smoothstep(10.0, 27.0, vViewDist)) * smoothstep(0.6, 2.2, vViewDist);
+          float tipFade = sin(vLocalUv.y * 3.1415926);
+          vec3 baseCol = mix(uColor1, uColor2, vMix);
+          vec3 col = baseCol * (0.65 + uKick * 0.95) * mawFade;
+          if (vMix > 0.92) col += vec3(0.25) * uKick * mawFade;
+          float alpha = clamp(tipFade * mawFade * (0.55 + uKick * 0.4), 0.0, 1.0);
+          gl_FragColor = vec4(clamp(col, 0.0, 1.0), alpha);
+        }
+      `
+    });
+
+    streakGeo.setAttribute('aStreakMix', new THREE.InstancedBufferAttribute(streakColorAttr, 1));
+    const streakInstanced = new THREE.InstancedMesh(streakGeo, streakMat, STREAK_COUNT);
+    streakInstanced.frustumCulled = false;
+    scene.add(streakInstanced);
+
+    const DUST_COUNT = 1200;
+    const dustPositions = new Float32Array(DUST_COUNT * 3);
+    const dustMix = new Float32Array(DUST_COUNT);
+    const dPos = new THREE.Vector3();
+    const dT = new THREE.Vector3();
+    const dN = new THREE.Vector3();
+    const dB = new THREE.Vector3();
+
+    for (let i = 0; i < DUST_COUNT; i++) {
+      const u = (i / DUST_COUNT) % 1.0;
+      sampleSplineFrame(u, dPos, dT, dN, dB);
+      const ang = (i * 2.3999632) % (Math.PI * 2);
+      const rad = 1.6 + ((i * 0.381966) % 1.0) * 1.65;
+      dustPositions[i * 3] = dPos.x + (dN.x * Math.cos(ang) + dB.x * Math.sin(ang)) * rad;
+      dustPositions[i * 3 + 1] = dPos.y + (dN.y * Math.cos(ang) + dB.y * Math.sin(ang)) * rad;
+      dustPositions[i * 3 + 2] = dPos.z + (dN.z * Math.cos(ang) + dB.z * Math.sin(ang)) * rad;
+      dustMix[i] = (i % 13 === 0) ? 1.0 : ((i % 5) / 4.0) * 0.85;
+    }
+
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+    dustGeo.setAttribute('aDustMix', new THREE.BufferAttribute(dustMix, 1));
+    const dustMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uKick: shroudUniforms.uKick,
+        uColor1: shroudUniforms.uColor1,
+        uColor2: shroudUniforms.uColor2
+      },
+      vertexShader: `
+        attribute float aDustMix;
+        varying float vMix;
+        varying float vViewDist;
+        void main() {
+          vMix = aDustMix;
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vViewDist = length(mvPos.xyz);
+          gl_PointSize = clamp(24.0 / max(vViewDist, 1.0), 1.0, 4.0);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform float uKick;
+        uniform vec3 uColor1;
+        uniform vec3 uColor2;
+        varying float vMix;
+        varying float vViewDist;
+        void main() {
+          float d = length(gl_PointCoord - 0.5);
+          if (d > 0.5) discard;
+          float soft = 1.0 - smoothstep(0.05, 0.5, d);
+          float mawFade = (1.0 - smoothstep(9.0, 26.0, vViewDist)) * smoothstep(0.8, 2.5, vViewDist);
+          vec3 col = vMix > 0.9 ? mix(uColor1, vec3(0.85), 0.35) : mix(uColor1, uColor2, vMix);
+          float alpha = soft * mawFade * (vMix > 0.9 ? 0.35 : 0.45) * (0.7 + uKick * 0.45);
+          gl_FragColor = vec4(clamp(col * alpha, 0.0, 1.0), alpha);
+        }
+      `
+    });
+    const dustPoints = new THREE.Points(dustGeo, dustMat);
+    scene.add(dustPoints);
+
+    let audioAnalyser = null;
+    let audioData = null;
+    let audioInitTried = false;
+    function tryInitAudio() {
+      if (audioInitTried) return;
+      audioInitTried = true;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+        navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+          const ctx = new AudioCtx();
+          const src = ctx.createMediaStreamSource(stream);
+          audioAnalyser = ctx.createAnalyser();
+          audioAnalyser.fftSize = 256;
+          src.connect(audioAnalyser);
+          audioData = new Uint8Array(audioAnalyser.frequencyBinCount);
+        }).catch(() => {});
+      } catch (_) {}
+    }
+    window.addEventListener('pointerdown', tryInitAudio, { once: true });
+
+    const camControl = {
+      yaw: 0,
+      pitch: 0,
+      zoom: 1,
+      anchorX: 0,
+      anchorY: 0,
+      anchorZ: 0,
+      dragging: false,
+      lastX: 0,
+      lastY: 0
+    };
+
+    function resetCameraControl() {
+      camControl.yaw = 0;
+      camControl.pitch = 0;
+      camControl.zoom = 1;
+      camControl.anchorX = 0;
+      camControl.anchorY = 0;
+      camControl.anchorZ = 0;
+    }
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      camControl.dragging = true;
+      camControl.lastX = e.clientX;
+      camControl.lastY = e.clientY;
+    });
+    window.addEventListener('pointerup', () => { camControl.dragging = false; });
+    window.addEventListener('pointermove', (e) => {
+      if (!camControl.dragging) return;
+      const dx = e.clientX - camControl.lastX;
+      const dy = e.clientY - camControl.lastY;
+      camControl.lastX = e.clientX;
+      camControl.lastY = e.clientY;
+      camControl.yaw = THREE.MathUtils.clamp(camControl.yaw - dx * 0.005, -1.25, 1.25);
+      camControl.pitch = THREE.MathUtils.clamp(camControl.pitch - dy * 0.005, -1.0, 1.0);
+    });
+    window.addEventListener('wheel', (e) => {
+      camControl.zoom = THREE.MathUtils.clamp(camControl.zoom + e.deltaY * 0.001, 0.5, 2.5);
+    }, { passive: true });
+
+    window.addEventListener('keydown', (e) => {
+      const k = e.key;
+      if (k === ' ' || e.code === 'Space') {
+        e.preventDefault();
+        boostActive = !boostActive;
+        boostFactor = boostActive ? 1.85 : 1.0;
+        updateHud(true);
+        return;
+      }
+      if (k === '1') { activePaletteIdx = 0; targetColor1.copy(PALETTES[0].c1); targetColor2.copy(PALETTES[0].c2); }
+      else if (k === '2') { activePaletteIdx = 1; targetColor1.copy(PALETTES[1].c1); targetColor2.copy(PALETTES[1].c2); }
+      else if (k === '3') { activePaletteIdx = 2; targetColor1.copy(PALETTES[2].c1); targetColor2.copy(PALETTES[2].c2); }
+      else if (k === 'b' || k === 'B') {
+        if (afterimagePass && !IS_LAYER_3) afterimagePass.enabled = !afterimagePass.enabled;
+      }
+      else if (k === '[' && !e.shiftKey) { bpm = Math.max(60, bpm - 1); updateHud(true); }
+      else if (k === ']' && !e.shiftKey) { bpm = Math.min(200, bpm + 1); updateHud(true); }
+      else if (k === '{' || (k === '[' && e.shiftKey)) { bpm = Math.max(60, bpm - 10); updateHud(true); }
+      else if (k === '}' || (k === ']' && e.shiftKey)) { bpm = Math.min(200, bpm + 10); updateHud(true); }
+      else if (k === 'x' || k === 'X') { speedMul = Math.min(8, speedMul * 2); updateHud(true); }
+      else if (k === 'z' || k === 'Z') { speedMul = Math.max(0.125, speedMul / 2); updateHud(true); }
+      else if (k === 'r' || k === 'R') {
+        bpm = initialBpm;
+        speedMul = initialSpeed;
+        boostActive = false;
+        boostFactor = 1.0;
+        resetCameraControl();
+        updateHud(true);
+      }
+      else if (k === '0') {
+        resetCameraControl();
+      }
+      else if (k === 'ArrowLeft') { camControl.anchorX = THREE.MathUtils.clamp(camControl.anchorX - 0.18, -1.6, 1.6); }
+      else if (k === 'ArrowRight') { camControl.anchorX = THREE.MathUtils.clamp(camControl.anchorX + 0.18, -1.6, 1.6); }
+      else if (k === 'ArrowUp' && !e.shiftKey) { camControl.anchorY = THREE.MathUtils.clamp(camControl.anchorY + 0.18, -1.6, 1.6); }
+      else if (k === 'ArrowDown' && !e.shiftKey) { camControl.anchorY = THREE.MathUtils.clamp(camControl.anchorY - 0.18, -1.6, 1.6); }
+      else if (k === 'ArrowUp' && e.shiftKey) { camControl.anchorZ = THREE.MathUtils.clamp(camControl.anchorZ + 0.25, -2.5, 2.5); }
+      else if (k === 'ArrowDown' && e.shiftKey) { camControl.anchorZ = THREE.MathUtils.clamp(camControl.anchorZ - 0.25, -2.5, 2.5); }
+    });
+
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth;
+      const h = Math.max(window.innerHeight, 1);
+      syncCameraFov();
+      renderer.setSize(w, h);
+      if (composer) composer.setSize(w, h);
+      if (bloomPass) bloomPass.resolution.set(w, h);
+    });
+
+    const clock = new THREE.Clock();
+    const cPos = new THREE.Vector3();
+    const cT = new THREE.Vector3();
+    const cN = new THREE.Vector3();
+    const cB = new THREE.Vector3();
+    const lPos = new THREE.Vector3();
+    const lT = new THREE.Vector3();
+    const lN = new THREE.Vector3();
+    const lB = new THREE.Vector3();
+
+    const sPos = new THREE.Vector3();
+    const sT = new THREE.Vector3();
+    const sN = new THREE.Vector3();
+    const sB = new THREE.Vector3();
+    const sMatrix = new THREE.Matrix4();
+    const sBasis = new THREE.Matrix4();
+    const sScale = new THREE.Vector3();
+
+    const anchorVec = new THREE.Vector3();
+    const offsetVec = new THREE.Vector3();
+    const lookFinal = new THREE.Vector3();
+    const qYaw = new THREE.Quaternion();
+    const qPitch = new THREE.Quaternion();
+    const qOrbit = new THREE.Quaternion();
+
+    function applyCameraOffset(themeCamPos, themeLookTarget, rightAxis, upAxis, forwardAxis) {
+      anchorVec.copy(themeLookTarget)
+        .addScaledVector(rightAxis, camControl.anchorX)
+        .addScaledVector(upAxis, camControl.anchorY)
+        .addScaledVector(forwardAxis, camControl.anchorZ);
+
+      offsetVec.subVectors(themeCamPos, themeLookTarget);
+      qYaw.setFromAxisAngle(upAxis, camControl.yaw);
+      qPitch.setFromAxisAngle(rightAxis, camControl.pitch);
+      qOrbit.multiplyQuaternions(qYaw, qPitch);
+
+      offsetVec.applyQuaternion(qOrbit).multiplyScalar(camControl.zoom);
+      camera.position.copy(anchorVec).add(offsetVec);
+      camera.up.copy(upAxis).applyQuaternion(qOrbit).normalize();
+      lookFinal.copy(anchorVec).addScaledVector(forwardAxis, 5.5);
+      camera.lookAt(lookFinal);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const delta = Math.min(clock.getDelta(), 0.1);
+      beatTime += delta * speedMul * boostFactor;
+      simTime += delta * speedMul * boostFactor * (bpm / 138);
+
+      const loopPhase = ((beatTime * bpm / 60) % LOOP_BEATS) / LOOP_BEATS;
+      const beatPhase = (beatTime * bpm / 60) % 1;
+
+      let kickVal = Math.pow(Math.max(0.0, 1.0 - beatPhase * 3.6), 2.2);
+      let hihatVal = Math.pow(Math.max(0.0, Math.sin(beatPhase * Math.PI * 4.0)), 6.0) * 0.5;
+
+      if (audioAnalyser && audioData) {
+        audioAnalyser.getByteFrequencyData(audioData);
+        let bassSum = 0;
+        for (let i = 0; i < 6; i++) bassSum += audioData[i];
+        const liveKick = bassSum / (6 * 255);
+        let highSum = 0;
+        for (let i = 24; i < 48; i++) highSum += audioData[i];
+        const liveHigh = highSum / (24 * 255);
+        if (liveKick > 0.04) kickVal = Math.max(kickVal * 0.45, liveKick * 1.15);
+        if (liveHigh > 0.03) hihatVal = Math.max(hihatVal * 0.45, liveHigh * 1.1);
+      }
+
+      currentColor1.lerp(targetColor1, Math.min(1, delta * 4.0));
+      currentColor2.lerp(targetColor2, Math.min(1, delta * 4.0));
+      shroudUniforms.uColor1.value.copy(currentColor1);
+      shroudUniforms.uColor2.value.copy(currentColor2);
+      shroudUniforms.uLoopPhase.value = loopPhase;
+      shroudUniforms.uKick.value = kickVal;
+      shroudUniforms.uHihat.value = hihatVal;
+
+      const uCam = loopPhase * 0.25;
+      const uPivot = (uCam + 0.0075) % 1.0;
+      const uAhead = (uCam + 0.042) % 1.0;
+
+      sampleSplineFrame(uCam, cPos, cT, cN, cB);
+      sampleSplineFrame(uPivot, lPos, lT, lN, lB);
+
+      const swayAngle = loopPhase * Math.PI * 2.0;
+      const swayX = Math.sin(swayAngle) * 0.22;
+      const swayY = Math.cos(swayAngle * 2.0) * 0.16;
+      cPos.addScaledVector(cB, swayX).addScaledVector(cN, swayY);
+
+      const rollWave = Math.sin(swayAngle) * 0.18;
+      const camUp = cN.clone().multiplyScalar(Math.cos(rollWave)).addScaledVector(cB, Math.sin(rollWave)).normalize();
+      const camRight = new THREE.Vector3().crossVectors(cT, camUp).normalize();
+
+      sampleSplineFrame(uAhead, sPos, sT, sN, sB);
+      const themeFocus = lPos.clone();
+      applyCameraOffset(cPos, themeFocus, camRight, camUp, cT);
+
+      const surgeOffset = Math.sin(beatPhase * Math.PI * 2.0) * 0.0022;
+      const streakLenScale = 1.0 + kickVal * 1.45;
+      sScale.set(1.0, 1.0, streakLenScale);
+
+      for (let i = 0; i < STREAK_COUNT; i++) {
+        const item = streakData[i];
+        const uS = (item.baseU + loopPhase * 0.5 + surgeOffset) % 1.0;
+        sampleSplineFrame(uS, sPos, sT, sN, sB);
+        const radialX = Math.cos(item.angle) * item.radius;
+        const radialY = Math.sin(item.angle) * item.radius;
+        sPos.addScaledVector(sN, radialX).addScaledVector(sB, radialY);
+        sBasis.makeBasis(sN, sB, sT);
+        sMatrix.copy(sBasis);
+        sMatrix.scale(sScale);
+        sMatrix.setPosition(sPos);
+        streakInstanced.setMatrixAt(i, sMatrix);
+      }
+      streakInstanced.instanceMatrix.needsUpdate = true;
+
+      if (composer && !IS_LAYER_3) {
+        composer.render();
+      } else {
+        renderer.render(scene, camera);
+      }
+    }
+
+    window.addEventListener('pagehide', () => {
+      scene.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach((m) => m && m.dispose && m.dispose());
+        }
+      });
+      if (composer) composer.dispose();
+      renderer.dispose();
+    }, { once: true });
+
+    animate();
+  </script>
+<script>
+(function () {
+  if (window.__VJ_COMMON_RUNTIME_FALLBACK__) return;
+  window.__VJ_COMMON_RUNTIME_FALLBACK__ = true;
+  const LOOP_BEATS = 16;
+  const params = new URLSearchParams(window.location.search);
+  let bpm = parseFloat(params.get('bpm')) || 138;
+  let speedMul = parseFloat(params.get('speed')) || 1.0;
+  let loopPhase = 0;
+  window.addEventListener('keydown', function (e) {
+    if (e.key === '[') bpm = Math.max(40, bpm - 1);
+    else if (e.key === ']') bpm = Math.min(240, bpm + 1);
+    else if (e.key === 'x' || e.key === 'X') speedMul = Math.min(8, speedMul * 2);
+    else if (e.key === 'z' || e.key === 'Z') speedMul = Math.max(0.125, speedMul / 2);
+    else if (e.key === 'r' || e.key === 'R') { bpm = 138; speedMul = 1.0; }
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      window.__vjAnchorOffset = window.__vjAnchorOffset || { x: 0, y: 0 };
+      if (e.key === 'ArrowUp') window.__vjAnchorOffset.y += 0.1;
+      if (e.key === 'ArrowDown') window.__vjAnchorOffset.y -= 0.1;
+      if (e.key === 'ArrowLeft') window.__vjAnchorOffset.x -= 0.1;
+      if (e.key === 'ArrowRight') window.__vjAnchorOffset.x += 0.1;
+    }
+  });
+  window.addEventListener('pointerdown', function () {});
+  window.addEventListener('wheel', function () {}, { passive: true });
+  void loopPhase;
+  void LOOP_BEATS;
+})();
+</script>
+<!-- VJ_CONTROL_RUNTIME: popup control window support (BroadcastChannel). Do not remove. -->
+<script>
+(function () {
+  if (window.__vjControlRuntime) return;
+  window.__vjControlRuntime = true;
+  var q = new URLSearchParams(location.search);
+  var spout = q.get('spout') === '1';
+  var state = {
+    bpm: parseFloat(q.get('bpm')) || 138,
+    speed: parseFloat(q.get('speed')) || 1,
+    hud: !spout, // HUD allowed to flash; ?spout=1 or the control window turns it off
+  };
+  var file = decodeURIComponent(location.pathname.split('/').pop() || '');
+
+  // HUD visibility: a style override wins over each asset's own show/hide logic,
+  // so the HUD never appears on the Spout output while hud is off.
+  var hudStyle = document.createElement('style');
+  hudStyle.id = 'vj-control-hud-style';
+  function applyHud() {
+    hudStyle.textContent = state.hud ? '' :
+      '#hud,#vj-hud,#hud-overlay,[id*="hud" i]{display:none !important;}';
+  }
+  (document.head || document.documentElement).appendChild(hudStyle);
+  applyHud();
+
+  function pressKey(key, shift) {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: key, shiftKey: !!shift, bubbles: true }));
+  }
+  // Mirror manual key operation into the reported state.
+  window.addEventListener('keydown', function (e) {
+    if (!e.isTrusted) return;
+    if (e.key === '[') state.bpm = Math.max(40, state.bpm - 1);
+    else if (e.key === ']') state.bpm = Math.min(300, state.bpm + 1);
+    else if (e.key === '{') state.bpm = Math.max(40, state.bpm - 10);
+    else if (e.key === '}') state.bpm = Math.min(300, state.bpm + 10);
+    else if (e.key === 'x' || e.key === 'X') state.speed = Math.min(8, state.speed * 2);
+    else if (e.key === 'z' || e.key === 'Z') state.speed = Math.max(0.125, state.speed / 2);
+    else if (e.key === 'r' || e.key === 'R') { state.bpm = 138; state.speed = 1; }
+    else if (e.key === 'c' || e.key === 'C') openControl();
+    if (e.key === '[' || e.key === ']' || e.key === '{' || e.key === '}' ||
+        e.key === 'x' || e.key === 'X' || e.key === 'z' || e.key === 'Z' ||
+        e.key === 'r' || e.key === 'R') sendState();
+  });
+
+  function openControl() {
+    window.open(new URL('../control.html', location.href).href, 'vj-control',
+      'popup,width=420,height=760');
+  }
+  // Small launcher button: visible briefly after load / when the pointer is in
+  // the bottom-left corner, otherwise fully transparent so it stays off Spout.
+  if (!spout) {
+    var btn = document.createElement('button');
+    btn.textContent = 'CONTROL (C)';
+    btn.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9999;' +
+      'background:rgba(10,10,24,.72);color:#9df;border:1px solid #356;' +
+      'border-radius:6px;padding:6px 10px;font:12px monospace;cursor:pointer;' +
+      'opacity:0;transition:opacity .4s;pointer-events:none';
+    var hideTimer = 0;
+    function showBtn() {
+      btn.style.opacity = '1'; btn.style.pointerEvents = 'auto';
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(function () {
+        btn.style.opacity = '0'; btn.style.pointerEvents = 'none';
+      }, 3000);
+    }
+    btn.addEventListener('click', openControl);
+    window.addEventListener('pointermove', function (e) {
+      if (e.clientX < 180 && e.clientY > window.innerHeight - 90) showBtn();
+    });
+    (document.body || document.documentElement).appendChild(btn);
+    showBtn();
+  }
+
+  var bc = null;
+  try { bc = new BroadcastChannel('vj-control'); } catch (e) { bc = null; }
+  function sendState() {
+    if (bc) bc.postMessage({ type: 'state', file: file, title: document.title,
+      bpm: state.bpm, speed: state.speed, hud: state.hud, spout: spout, ts: Date.now() });
+  }
+  if (bc) {
+    bc.onmessage = function (ev) {
+      var m = ev.data || {};
+      if (m.type !== 'cmd') return;
+      if (m.cmd === 'ping') { sendState(); return; }
+      if (m.cmd === 'key' && typeof m.key === 'string') {
+        // Update mirrored state first, then let the asset's own handler run.
+        if (m.key === '[') state.bpm = Math.max(40, state.bpm - 1);
+        else if (m.key === ']') state.bpm = Math.min(300, state.bpm + 1);
+        else if (m.key === '{') state.bpm = Math.max(40, state.bpm - 10);
+        else if (m.key === '}') state.bpm = Math.min(300, state.bpm + 10);
+        else if (m.key === 'x') state.speed = Math.min(8, state.speed * 2);
+        else if (m.key === 'z') state.speed = Math.max(0.125, state.speed / 2);
+        else if (m.key === 'r') { state.bpm = 138; state.speed = 1; }
+        pressKey(m.key, m.shift);
+        sendState();
+      } else if (m.cmd === 'bpmSet' && isFinite(m.value)) {
+        var target = Math.max(60, Math.min(200, Math.round(m.value)));
+        var diff = target - state.bpm, guard = 0;
+        while (diff !== 0 && guard++ < 40) {
+          if (diff >= 10) { pressKey('}'); diff -= 10; }
+          else if (diff <= -10) { pressKey('{'); diff += 10; }
+          else if (diff > 0) { pressKey(']'); diff -= 1; }
+          else { pressKey('['); diff += 1; }
+        }
+        state.bpm = target;
+        sendState();
+      } else if (m.cmd === 'hud') {
+        state.hud = !!m.value && !spout;
+        applyHud();
+        sendState();
+      } else if (m.cmd === 'navigate' && typeof m.file === 'string' &&
+                 /^[A-Za-z0-9_.-]+.html$/.test(m.file)) {
+        var p = new URLSearchParams();
+        p.set('bpm', String(state.bpm));
+        p.set('speed', String(state.speed));
+        if (q.get('layer')) p.set('layer', q.get('layer'));
+        if (spout) p.set('spout', '1');
+        if (q.get('hud') === '1' && state.hud) p.set('hud', '1');
+        location.href = m.file + '?' + p.toString();
+      }
+    };
+    sendState();
+    setInterval(sendState, 2000);
+  }
+})();
+</script></body>
+</html>
