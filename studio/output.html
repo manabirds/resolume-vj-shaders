@@ -98,10 +98,19 @@
     }
   }
 
+  const spoutPort = Number(q.get('spoutPort') || 0);
+  const spoutMaxW = Number(q.get('spoutW') || 1920);
+  const spoutMaxH = Number(q.get('spoutH') || 1080);
+
   function fitCanvas() {
     const dpr = Math.min(window.devicePixelRatio || 1, qualityProf.pixelRatioCap || 2);
-    const w = Number(q.get('w')) || Math.round(window.innerWidth * dpr);
-    const h = Number(q.get('h')) || Math.round(window.innerHeight * dpr);
+    let w = Number(q.get('w')) || Math.round(window.innerWidth * dpr);
+    let h = Number(q.get('h')) || Math.round(window.innerHeight * dpr);
+    if (spoutPort > 0 && !q.get('w') && !q.get('h')) {
+      // Lock Spout direct-transfer buffer to 1920x1080 (or ?spoutW/&spoutH) so DPI 125% never bloats to 2400x1350
+      w = Math.max(1, spoutMaxW);
+      h = Math.max(1, spoutMaxH);
+    }
     engine.resize(w, h);
     applyMapping();
   }
@@ -131,6 +140,16 @@
       if (msg.bins) engine.freqBins = msg.bins;
     } else if (msg.type === 'perf') {
       if (msg.perf) Object.assign(engine.state.perf, msg.perf);
+    } else if (msg.type === 'mix') {
+      if (typeof msg.mix === 'number' && Number.isFinite(msg.mix)) {
+        engine.state.mix = Math.max(0, Math.min(1, msg.mix));
+      }
+      if (typeof msg.blendMode === 'number' && Number.isFinite(msg.blendMode)) {
+        engine.state.blendMode = msg.blendMode;
+      }
+      if (typeof msg.lumaKeyB === 'boolean') {
+        engine.state.lumaKeyB = msg.lumaKeyB;
+      }
     } else if (msg.type === 'text') {
       if (msg.text) Object.assign(engine.state.text, msg.text);
     } else if (msg.type === 'mapping') {
@@ -205,12 +224,40 @@
     if (e.code === 'Space') engine.state.perf.flash = 0.95;
   });
 
+  let spoutInFlight = false;
+  let spoutBuf = null;
+  let spoutGl = null;
+
+  function pumpSpoutFrame() {
+    if (!spoutPort || spoutInFlight) return;
+    if (!spoutGl) spoutGl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+    if (!spoutGl) return;
+    const w = canvas.width | 0;
+    const h = canvas.height | 0;
+    if (w <= 0 || h <= 0) return;
+    const need = w * h * 4;
+    if (!spoutBuf || spoutBuf.length !== need) spoutBuf = new Uint8Array(need);
+    spoutGl.bindFramebuffer(spoutGl.FRAMEBUFFER, null);
+    spoutGl.readPixels(0, 0, w, h, spoutGl.RGBA, spoutGl.UNSIGNED_BYTE, spoutBuf);
+    // When opaque mode is active, force alpha=255 so Spout receivers never see transparent pixels
+    if (!engine.state.transparent) {
+      for (let i = 3; i < need; i += 4) spoutBuf[i] = 255;
+    }
+    spoutInFlight = true;
+    fetch(`http://127.0.0.1:${spoutPort}/frame`, {
+      method: 'POST',
+      headers: { 'X-W': String(w), 'X-H': String(h), 'Content-Type': 'application/octet-stream' },
+      body: spoutBuf,
+    }).catch(() => {}).finally(() => { spoutInFlight = false; });
+  }
+
   let lastTickAt = 0;
   function tick(now) {
     requestAnimationFrame(tick);
     if (qualityProf.minFrameMs > 0 && (now - lastTickAt) < (qualityProf.minFrameMs - 1)) return;
     lastTickAt = now;
     engine.render(now);
+    if (spoutPort) pumpSpoutFrame();
     if ((engine._frame & 15) === 0) fpsLabel.textContent = `${engine.fps} FPS (${engine.width}x${engine.height})`;
   }
   requestAnimationFrame(tick);

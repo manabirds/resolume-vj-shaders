@@ -14077,6 +14077,39 @@ YUGEN</textarea>
   let lastSyncedMix = -1;
   let lastMixUiSyncTs = 0;
   let lastMixCurveDotTs = 0;
+  let lastMixOutputSyncTs = 0;
+  let lastMixOutputSyncVal = -1;
+  let mixHiddenSyncTimer = null;
+
+  function sendMixSync(mixVal, force = false) {
+    const now = performance.now();
+    if (!force) {
+      if ((now - lastMixOutputSyncTs) < 33) return;
+      if (Math.abs(mixVal - lastMixOutputSyncVal) < 0.005) return;
+    }
+    lastMixOutputSyncTs = now;
+    lastMixOutputSyncVal = mixVal;
+    sendSync({ type: 'mix', mix: mixVal, auto: mixBpmSync });
+  }
+
+  function updateMixHiddenSyncTimer() {
+    if (mixBpmSync) {
+      if (!mixHiddenSyncTimer) {
+        mixHiddenSyncTimer = setInterval(() => {
+          if (!document.hidden || !mixBpmSync) return;
+          const now = performance.now();
+          const beatsTotal = (now * 0.001) * (engine.state.bpm / 60);
+          const p = ((beatsTotal / mixBpmInterval) % 1.0 + 1.0) % 1.0;
+          const mixVal = computeMixBpmCurve(p, mixBpmCurve);
+          engine.state.mix = mixVal;
+          sendMixSync(mixVal, false);
+        }, 50);
+      }
+    } else if (mixHiddenSyncTimer) {
+      clearInterval(mixHiddenSyncTimer);
+      mixHiddenSyncTimer = null;
+    }
+  }
 
   function computeMixBpmCurve(p, curve) {
     if (curve === 'cut') return p < 0.5 ? 0.0 : 1.0;
@@ -14198,7 +14231,11 @@ YUGEN</textarea>
     lastSyncedMix = -1;
     lastMixUiSyncTs = 0;
     lastMixCurveDotTs = 0;
+    lastMixOutputSyncTs = 0;
+    lastMixOutputSyncVal = -1;
+    updateMixHiddenSyncTimer();
     updateMixAutoIndicator();
+    sendMixSync(engine.state.mix, true);
   }
 
   (() => {
@@ -14276,7 +14313,10 @@ YUGEN</textarea>
     min: 0, max: 1, step: 0.01, decimals: 2, defaultVal: 0.50,
     getValue: () => engine.state.mix,
     setValue: (v) => { engine.state.mix = v; },
-    onUpdate: () => { if (mixBpmSync) setMixBpmSync(false); },
+    onUpdate: () => {
+      if (mixBpmSync) setMixBpmSync(false);
+      else sendMixSync(engine.state.mix, false);
+    },
   });
 
   const STORAGE_MIXER_BASIC = 'kiwami_vj_deck_mixer_basic';
@@ -19742,6 +19782,7 @@ YUGEN</textarea>
       const p = ((beatsTotal / mixBpmInterval) % 1.0 + 1.0) % 1.0;
       const mixVal = computeMixBpmCurve(p, mixBpmCurve);
       engine.state.mix = mixVal;
+      sendMixSync(mixVal, false);
       if (mixFaderFollow) {
         if ((now - lastMixUiSyncTs) >= 60 && Math.abs(mixVal - lastSyncedMix) >= 0.01) {
           lastMixUiSyncTs = now;
