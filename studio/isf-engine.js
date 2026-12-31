@@ -560,6 +560,7 @@ window.VJShaderEngine = (function () {
     uniform float u_textFxFlash;
     uniform float u_textFxGlitch;
     uniform float u_textFxBlur;
+    uniform float u_commonGlitch;
 
     mat2 rot2(float a) {
       float c = cos(a), s = sin(a);
@@ -956,6 +957,13 @@ window.VJShaderEngine = (function () {
 
         float aa, glow, edge;
         vec2 grad;
+        float cgShift = 0.0;
+        if (u_commonGlitch > 0.001) {
+          float cgSl = floor(uv.y * 32.0);
+          float cgTr = step(1.0 - min(0.92, u_commonGlitch * 0.62), hash21(vec2(cgSl, floor(u_time * 16.0))));
+          cgShift = (hash21(vec2(cgSl, floor(u_time * 24.0) + 19.3)) - 0.5) * 0.12 * u_commonGlitch * cgTr;
+          tUV.x += cgShift;
+        }
         sampleTextMetrics(tUV, aa, glow, edge, grad);
         if (u_textFxBlur > 0.005) {
           float txtResScale = max(1.0, u_resolution.y) / 720.0;
@@ -1031,7 +1039,7 @@ window.VJShaderEngine = (function () {
         // 4. Chromatic RGB Shockwave Blast
         vec3 chrC = vec3(0.0);
         float chrA = 0.0;
-        float fxChr = u_textChroma + u_textFxGlitch * 0.85 + u_textFxBlur * 0.35;
+        float fxChr = u_textChroma + u_textFxGlitch * 0.85 + u_textFxBlur * 0.35 + u_commonGlitch * 0.75;
         float chrAmt = fxChr * 0.028 + bass * 0.016 * u_textAudio + high * 0.012 * u_textAudio;
         if (chrAmt > 0.0005 || u_textStyle == 10 || u_textStyle == 46) {
           float ca = max(chrAmt, (u_textStyle == 10 || u_textStyle == 46) ? 0.012 : 0.0);
@@ -1595,6 +1603,13 @@ void main() {
           amp: 0.65,
           outline: 0.25,
           audioReact: 0.85,
+          unit: 'ALL',
+          stagger: 0.25,
+          commonGlow: 0.0,
+          commonShadow: 0.0,
+          commonExtrude: 0.0,
+          commonStroke: 0.0,
+          commonGlitch: 0.0,
         },
       };
 
@@ -2190,10 +2205,67 @@ void main() {
       }
     }
 
+    _drawStyledTextUnit(ctx, text, px, cg, cs, ce, ck) {
+      if (ce > 0.001) {
+        const steps = Math.max(2, Math.round(ce * 8));
+        const maxOff = ce * px * 0.14;
+        ctx.save();
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 0;
+        for (let k = steps; k >= 1; k--) {
+          const f = k / steps;
+          ctx.globalAlpha *= 0.92;
+          ctx.fillStyle = `rgba(255,255,255,${(0.22 + 0.45 * (1 - f)).toFixed(2)})`;
+          ctx.fillText(text, maxOff * f, maxOff * f);
+        }
+        ctx.restore();
+      }
+      if (cs > 0.001) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.92)';
+        ctx.shadowOffsetX = cs * px * 0.10;
+        ctx.shadowOffsetY = cs * px * 0.12;
+        ctx.shadowBlur = cs * px * 0.16;
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.fillText(text, 0, 0);
+        ctx.restore();
+      }
+      if (ck > 0.001) {
+        ctx.save();
+        ctx.lineWidth = Math.max(1.5, ck * px * 0.14);
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgba(255,255,255,0.96)';
+        ctx.strokeText(text, 0, 0);
+        ctx.restore();
+      }
+      if (cg > 0.001) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(255,255,255,0.95)';
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.shadowBlur = cg * px * 0.36;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(text, 0, 0);
+        ctx.restore();
+        return;
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(text, 0, 0);
+    }
+
     _updateTextTextureIfNeeded() {
       const tc = this.state.text;
       if (!tc.enabled && !(this._textFx && this._textFx.forceVisible)) return;
-      const key = `${tc.text}|${tc.font}|${tc.weight}|${tc.size}|${tc.lineHeight}|${tc.letterSpacing}|${tc.vertical}|${tc.posX}|${tc.posY}`;
+      const unit = tc.unit || 'ALL';
+      const stagger = Number.isFinite(Number(tc.stagger)) ? Number(tc.stagger) : 0.25;
+      const cg = Math.max(0, Number(tc.commonGlow) || 0);
+      const cs = Math.max(0, Number(tc.commonShadow) || 0);
+      const ce = Math.max(0, Number(tc.commonExtrude) || 0);
+      const ck = Math.max(0, Number(tc.commonStroke) || 0);
+      const animateUnit = unit !== 'ALL' && (tc.motion | 0) >= 0;
+      const tQuant = animateUnit ? Math.floor((this._masterTime || 0) * 60) : 0;
+      const key = `${tc.text}|${tc.font}|${tc.weight}|${tc.size}|${tc.lineHeight}|${tc.letterSpacing}|${tc.vertical}|${tc.posX}|${tc.posY}|${unit}|${stagger.toFixed(2)}|${cg.toFixed(2)}|${cs.toFixed(2)}|${ce.toFixed(2)}|${ck.toFixed(2)}|${tc.motion}|${tQuant}`;
       if (key === this._lastTextKey) return;
       this._lastTextKey = key;
 
@@ -2212,34 +2284,92 @@ void main() {
       const cy = H * (0.5 - (tc.posY || 0) * 0.45);
       const lh = px * (tc.lineHeight || 1.15);
       const ls = Number(tc.letterSpacing || 0);
+      const speed = Number.isFinite(Number(tc.speed)) ? Number(tc.speed) : 1.0;
+      const amp = Number.isFinite(Number(tc.amp)) ? Number(tc.amp) : 0.65;
+      const tSec = this._masterTime || 0;
+      const hasCommon = cg > 0.001 || cs > 0.001 || ce > 0.001 || ck > 0.001;
 
+      const drawAt = (text, x, y, unitIdx) => {
+        if (animateUnit) {
+          const phase = tSec * speed - unitIdx * stagger * 2.2;
+          const dy = Math.sin(phase * 3.0) * px * 0.16 * amp;
+          const rot = Math.sin(phase * 2.1) * 0.08 * amp;
+          const sc = 1.0 + Math.sin(phase * 3.0 + 0.6) * 0.10 * amp;
+          const a = Math.max(0.18, Math.min(1.0, 0.72 + 0.28 * Math.cos(phase * 2.4)));
+          ctx.save();
+          ctx.translate(x, y + dy);
+          ctx.rotate(rot);
+          ctx.scale(sc, sc);
+          ctx.globalAlpha = a;
+          if (hasCommon) this._drawStyledTextUnit(ctx, text, px, cg, cs, ce, ck);
+          else ctx.fillText(text, 0, 0);
+          ctx.restore();
+        } else if (hasCommon) {
+          ctx.save();
+          ctx.translate(x, y);
+          this._drawStyledTextUnit(ctx, text, px, cg, cs, ce, ck);
+          ctx.restore();
+        } else {
+          ctx.fillText(text, x, y);
+        }
+      };
+
+      let uIdx = 0;
       if (tc.vertical) {
         const colStep = lh;
         const startX = cx + ((lines.length - 1) * colStep) * 0.5;
         lines.forEach((line, li) => {
-          const chars = Array.from(line);
           const colX = startX - li * colStep;
-          const stepY = px * 1.04 + ls;
-          const startY = cy - ((chars.length - 1) * stepY) * 0.5;
-          chars.forEach((ch, ci) => {
-            ctx.fillText(ch, colX, startY + ci * stepY);
-          });
+          if (unit === 'LINE') {
+            const chars = Array.from(line);
+            const stepY = px * 1.04 + ls;
+            const startY = cy - ((chars.length - 1) * stepY) * 0.5;
+            const lineIdx = uIdx++;
+            chars.forEach((ch, ci) => drawAt(ch, colX, startY + ci * stepY, lineIdx));
+          } else if (unit === 'WORD') {
+            const chars = Array.from(line);
+            const stepY = px * 1.04 + ls;
+            const startY = cy - ((chars.length - 1) * stepY) * 0.5;
+            let inWord = false;
+            let wordIdx = uIdx;
+            chars.forEach((ch, ci) => {
+              if (/\s/.test(ch)) { inWord = false; return; }
+              if (!inWord) { inWord = true; wordIdx = uIdx++; }
+              drawAt(ch, colX, startY + ci * stepY, wordIdx);
+            });
+          } else {
+            const chars = Array.from(line);
+            const stepY = px * 1.04 + ls;
+            const startY = cy - ((chars.length - 1) * stepY) * 0.5;
+            chars.forEach((ch, ci) => {
+              drawAt(ch, colX, startY + ci * stepY, unit === 'CHAR' ? uIdx++ : 0);
+            });
+          }
         });
       } else {
         const startY = cy - ((lines.length - 1) * lh) * 0.5;
         lines.forEach((line, li) => {
           const y = startY + li * lh;
-          if (Math.abs(ls) < 0.5) {
-            ctx.fillText(line, cx, y);
-          } else {
+          if (unit === 'WORD') {
+            const tokens = line.split(/(\s+)/);
+            const widths = tokens.map((tk) => ctx.measureText(tk).width);
+            const totalW = widths.reduce((a, b) => a + b, 0);
+            let x = cx - totalW * 0.5;
+            tokens.forEach((tk, ti) => {
+              if (tk.trim().length > 0) drawAt(tk, x + widths[ti] * 0.5, y, uIdx++);
+              x += widths[ti];
+            });
+          } else if (unit === 'CHAR' || Math.abs(ls) >= 0.5) {
             const chars = Array.from(line);
             const widths = chars.map((c) => ctx.measureText(c).width);
             const totalW = widths.reduce((a, b) => a + b, 0) + ls * Math.max(0, chars.length - 1);
             let x = cx - totalW * 0.5;
             chars.forEach((ch, ci) => {
-              ctx.fillText(ch, x + widths[ci] * 0.5, y);
+              drawAt(ch, x + widths[ci] * 0.5, y, unit === 'CHAR' ? uIdx++ : 0);
               x += widths[ci] + ls;
             });
+          } else {
+            drawAt(line, cx, y, unit === 'LINE' ? uIdx++ : 0);
           }
         });
       }
@@ -2640,6 +2770,7 @@ void main() {
       gl.uniform1f(um('u_textFxFlash'), textFxVal.flash);
       gl.uniform1f(um('u_textFxGlitch'), textFxVal.glitch);
       gl.uniform1f(um('u_textFxBlur'), textFxVal.blur);
+      gl.uniform1f(um('u_commonGlitch'), Math.max(0, Number(tc.commonGlitch) || 0));
 
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 

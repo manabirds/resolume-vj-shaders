@@ -4615,6 +4615,7 @@
             <option value="1">1.0x</option>
           </select>
           <button type="button" class="sm pv-act" id="btnPvFxToggle" aria-pressed="false" title="PV用確認FXを開閉">FX</button>
+          <button type="button" class="sm pv-act" id="btnPvTextFxMode" aria-pressed="false" style="display:none;" title="テキストPVの 素 / FX適用後 表示を切替">素</button>
           <label class="sm pv-act" style="display:inline-flex;align-items:center;gap:2px;font-size:10px;cursor:pointer;" title="→A/B/FL 投入時にPV FXを引き継ぐ">
             <input type="checkbox" id="chkPvFxInherit" checked style="margin:0;">引継
           </label>
@@ -4969,6 +4970,26 @@ YUGEN</textarea>
         <label class="text-effects-label" for="txtMotionSel">TEXT EFFECTS</label>
         <select id="txtMotionSel" class="grow"></select>
       </div>
+      <div class="text-effects-row" style="margin-top:4px;">
+        <label class="text-effects-label" for="txtUnitSel">Unit</label>
+        <select id="txtUnitSel" class="grow">
+          <option value="ALL">ALL (全体)</option>
+          <option value="LINE">LINE (行単位)</option>
+          <option value="WORD">WORD (ワード単位)</option>
+          <option value="CHAR">CHAR (文字単位)</option>
+        </select>
+      </div>
+      <div class="text-param-row" style="margin-top:3px;"><span class="tp-label" title="ダブルクリックでデフォルト値に戻す">Stagger</span><input type="text" inputmode="decimal" class="tp-num" id="txtStaggerVal" value="0.25" aria-label="Stagger value"><input type="range" class="tp-range" id="txtStagger" min="0" max="1" step="0.01" value="0.25"></div>
+      <details class="text-group-details" style="margin-top:4px;" open>
+        <summary aria-expanded="true"><span>⚡ 共通演出FX (全エフェクト重ね掛け)</span><span class="text-group-chevron" aria-hidden="true">▸</span></summary>
+        <div class="text-param-list" style="margin-top:3px;">
+          <div class="text-param-row"><span class="tp-label" title="ダブルクリックでデフォルト値に戻す">Glow</span><input type="text" inputmode="decimal" class="tp-num" id="txtCmnGlowVal" value="0.00" aria-label="Common Glow value"><input type="range" class="tp-range" id="txtCmnGlow" min="0" max="1" step="0.02" value="0"></div>
+          <div class="text-param-row"><span class="tp-label" title="ダブルクリックでデフォルト値に戻す">Shadow</span><input type="text" inputmode="decimal" class="tp-num" id="txtCmnShadowVal" value="0.00" aria-label="Common Shadow value"><input type="range" class="tp-range" id="txtCmnShadow" min="0" max="1" step="0.02" value="0"></div>
+          <div class="text-param-row"><span class="tp-label" title="ダブルクリックでデフォルト値に戻す">Extrude</span><input type="text" inputmode="decimal" class="tp-num" id="txtCmnExtrudeVal" value="0.00" aria-label="Common Extrude value"><input type="range" class="tp-range" id="txtCmnExtrude" min="0" max="1" step="0.02" value="0"></div>
+          <div class="text-param-row"><span class="tp-label" title="ダブルクリックでデフォルト値に戻す">Stroke</span><input type="text" inputmode="decimal" class="tp-num" id="txtCmnStrokeVal" value="0.00" aria-label="Common Stroke value"><input type="range" class="tp-range" id="txtCmnStroke" min="0" max="1" step="0.02" value="0"></div>
+          <div class="text-param-row"><span class="tp-label" title="ダブルクリックでデフォルト値に戻す">Glitch</span><input type="text" inputmode="decimal" class="tp-num" id="txtCmnGlitchVal" value="0.00" aria-label="Common Glitch value"><input type="range" class="tp-range" id="txtCmnGlitch" min="0" max="1" step="0.02" value="0"></div>
+        </div>
+      </details>
       <div class="card-box text-param-card">
         <div class="text-param-head">
           <span class="text-param-title">TEXT PARAMETER</span>
@@ -6883,6 +6904,7 @@ YUGEN</textarea>
         if (tc[key] !== undefined) fxParams[key] = tc[key];
       }
     }
+    fxParams.unit = tc.unit || 'ALL';
     return fxParams;
   }
 
@@ -6896,6 +6918,7 @@ YUGEN</textarea>
     cur.font = tc.font;
     cur.mainColor = tc.mainColor;
     cur.accentColor = tc.accentColor;
+    cur.unit = tc.unit || 'ALL';
     cur.fxParams = captureCurrentTextFxParams();
     saveTextPresets();
   }
@@ -6999,6 +7022,7 @@ YUGEN</textarea>
             for (const [, key] of TEXT_PARAM_FIELDS) {
               patch[key] = Number.isFinite(Number(baseParams[key])) ? Number(baseParams[key]) : TEXT_PARAM_DEFAULTS[key];
             }
+            patch.unit = baseParams.unit || ph.unit || 'ALL';
           }
           Object.assign(engine.state.text, patch);
           if (ph.mainColor) {
@@ -7184,6 +7208,12 @@ YUGEN</textarea>
     speed: 1.00,
     amp: 0.65,
     audioReact: 0.85,
+    stagger: 0.25,
+    commonGlow: 0.00,
+    commonShadow: 0.00,
+    commonExtrude: 0.00,
+    commonStroke: 0.00,
+    commonGlitch: 0.00,
   });
 
   const TEXT_PARAM_FIELDS = [
@@ -7191,6 +7221,10 @@ YUGEN</textarea>
     ['txtChroma', 'chroma'], ['txtBloom', 'bloom'], ['txtGlitch', 'glitch'],
     ['txtOutline', 'outline'], ['txtTiltX', 'tiltX'], ['txtTiltY', 'tiltY'],
     ['txtSpeed', 'speed'], ['txtAmp', 'amp'], ['txtAudio', 'audioReact'],
+    ['txtStagger', 'stagger'],
+    ['txtCmnGlow', 'commonGlow'], ['txtCmnShadow', 'commonShadow'],
+    ['txtCmnExtrude', 'commonExtrude'], ['txtCmnStroke', 'commonStroke'],
+    ['txtCmnGlitch', 'commonGlitch'],
   ];
 
   function formatParamValue(val, decimals) {
@@ -7231,6 +7265,15 @@ YUGEN</textarea>
     document.getElementById('txtMainColor').value = tc.mainColor;
     document.getElementById('txtAccentColor').value = tc.accentColor;
     document.getElementById('txtMotionSel').value = tc.motion;
+    const unitSelEl = document.getElementById('txtUnitSel');
+    if (unitSelEl) {
+      unitSelEl.value = tc.unit || 'ALL';
+      const staggerEl = document.getElementById('txtStagger');
+      const staggerValEl = document.getElementById('txtStaggerVal');
+      const isAll = unitSelEl.value === 'ALL';
+      if (staggerEl) staggerEl.disabled = isAll;
+      if (staggerValEl) staggerValEl.disabled = isAll;
+    }
     for (const [id, key] of TEXT_PARAM_FIELDS) {
       const rangeEl = document.getElementById(id);
       const numEl = document.getElementById(id + 'Val');
@@ -7471,6 +7514,19 @@ YUGEN</textarea>
   document.getElementById('txtMainColor').oninput = (e) => { engine.state.text.mainColor = e.target.value; saveCurrentParamsToActivePreset(); broadcastFullSnapshot(); };
   document.getElementById('txtAccentColor').oninput = (e) => { engine.state.text.accentColor = e.target.value; saveCurrentParamsToActivePreset(); broadcastFullSnapshot(); };
   document.getElementById('txtMotionSel').onchange = (e) => { engine.state.text.motion = parseInt(e.target.value, 10); saveCurrentParamsToActivePreset(); broadcastFullSnapshot(); };
+  const txtUnitSelEl = document.getElementById('txtUnitSel');
+  if (txtUnitSelEl) {
+    txtUnitSelEl.onchange = (e) => {
+      engine.state.text.unit = e.target.value || 'ALL';
+      const isAll = engine.state.text.unit === 'ALL';
+      const stEl = document.getElementById('txtStagger');
+      const stVEl = document.getElementById('txtStaggerVal');
+      if (stEl) stEl.disabled = isAll;
+      if (stVEl) stVEl.disabled = isAll;
+      saveCurrentParamsToActivePreset();
+      broadcastFullSnapshot();
+    };
+  }
   document.getElementById('styleGroupSel').onchange = renderStyleGrid;
   document.getElementById('styleFilterInput').oninput = renderStyleGrid;
   document.getElementById('btnHyperMax').onclick = () => {
@@ -18402,6 +18458,7 @@ YUGEN</textarea>
     if (btnPvB) btnPvB.style.display = isOverlayPv ? 'none' : '';
     if (btnPvFL) btnPvFL.style.display = isOverlayPv ? 'none' : '';
     if (btnPvApplyLive) btnPvApplyLive.style.display = isOverlayPv ? '' : 'none';
+    if (btnPvTextFxMode) btnPvTextFxMode.style.display = (pvSource && pvSource.kind === 'text') ? 'inline-flex' : 'none';
 
     const show2dInSmall = pvSwapped || hasSrc;
     if (pv2dCanvas) pv2dCanvas.classList.toggle('is-active', show2dInSmall);
@@ -18901,9 +18958,22 @@ YUGEN</textarea>
     }
   }
 
+  let pvTextFxPreview = false;
+  const btnPvTextFxMode = document.getElementById('btnPvTextFxMode');
+  if (btnPvTextFxMode) {
+    btnPvTextFxMode.addEventListener('click', () => {
+      pvTextFxPreview = !pvTextFxPreview;
+      btnPvTextFxMode.textContent = pvTextFxPreview ? 'FX' : '素';
+      btnPvTextFxMode.classList.toggle('amber', pvTextFxPreview);
+      btnPvTextFxMode.setAttribute('aria-pressed', String(pvTextFxPreview));
+      pvLastDrawTs = 0;
+    });
+  }
+
   function drawPvTextPreview(ctx, w, h, src, now) {
     drawPvDarkCheckerBg(ctx, w, h);
     const s = src.styleObj || {};
+    const tc = engine.state.text;
     const txtInputEl = document.getElementById('txtInput');
     const rawText = (txtInputEl ? txtInputEl.value : '') || 'VJ 極楽鳥';
     const lines = rawText.split(/\r?\n/).filter((l) => l.length > 0);
@@ -18911,9 +18981,82 @@ YUGEN</textarea>
     const fontSel = document.getElementById('txtFontSel');
     const fontFamily = (fontSel && fontSel.value) || 'sans-serif';
     const isVert = Boolean(document.getElementById('txtVertical')?.checked);
-    const mainCol = s.main || '#00e5ff';
-    const accentCol = s.accent || '#ff1f8e';
-    const pulse = 1 + 0.04 * (engine.state.audio.bass || 0);
+    const mainCol = (pvTextFxPreview && tc.mainColor) || s.main || '#00e5ff';
+    const accentCol = (pvTextFxPreview && tc.accentColor) || s.accent || '#ff1f8e';
+    const pulse = (pvTextFxPreview && (tc.motion | 0) < 0) ? 1 : (1 + 0.04 * (engine.state.audio.bass || 0));
+
+    // When FX PV is ON, apply Unit/Stagger + common overlay FX (Glow/Shadow/Extrude/Stroke/Glitch)
+    const fxUnit = pvTextFxPreview ? (tc.unit || 'ALL') : 'ALL';
+    const fxStagger = pvTextFxPreview ? (Number(tc.stagger) || 0) : 0;
+    const fxGlow = pvTextFxPreview ? Math.max(0, Number(tc.commonGlow) || 0) : 0;
+    const fxShadow = pvTextFxPreview ? Math.max(0, Number(tc.commonShadow) || 0) : 0;
+    const fxExtrude = pvTextFxPreview ? Math.max(0, Number(tc.commonExtrude) || 0) : 0;
+    const fxStroke = pvTextFxPreview ? Math.max(0, Number(tc.commonStroke) || 0) : 0;
+    const fxGlitch = pvTextFxPreview ? Math.max(0, Number(tc.commonGlitch) || 0) : 0;
+    const fxAnimate = pvTextFxPreview && fxUnit !== 'ALL' && (tc.motion | 0) >= 0;
+    const tSec = (now || performance.now()) * 0.001;
+    const speed = Number.isFinite(Number(tc.speed)) ? Number(tc.speed) : 1.0;
+    const amp = Number.isFinite(Number(tc.amp)) ? Number(tc.amp) : 0.65;
+
+    const renderUnit = (text, x, y, fSize, maxW, grad, unitIdx) => {
+      ctx.save();
+      let dy = 0, rot = 0, sc = 1, alpha = 1;
+      if (fxAnimate) {
+        const ph = tSec * speed - unitIdx * fxStagger * 2.2;
+        dy = Math.sin(ph * 3.0) * fSize * 0.16 * amp;
+        rot = Math.sin(ph * 2.1) * 0.08 * amp;
+        sc = 1 + Math.sin(ph * 3.0 + 0.6) * 0.10 * amp;
+        alpha = Math.max(0.22, Math.min(1, 0.72 + 0.28 * Math.cos(ph * 2.4)));
+      }
+      ctx.translate(x, y + dy);
+      if (rot) ctx.rotate(rot);
+      if (sc !== 1) ctx.scale(sc, sc);
+      ctx.globalAlpha = alpha;
+      if (fxExtrude > 0.001) {
+        const steps = Math.max(2, Math.round(fxExtrude * 6));
+        const off = fxExtrude * fSize * 0.14;
+        ctx.fillStyle = accentCol;
+        ctx.shadowBlur = 0;
+        for (let k = steps; k >= 1; k--) {
+          const f = k / steps;
+          ctx.globalAlpha = alpha * (0.25 + 0.45 * (1 - f));
+          ctx.fillText(text, off * f, off * f, maxW);
+        }
+        ctx.globalAlpha = alpha;
+      } else if (!pvTextFxPreview) {
+        ctx.shadowColor = 'rgba(0,0,0,0.85)';
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = accentCol;
+        ctx.globalAlpha = 0.45;
+        ctx.fillText(text, 2, 2, maxW);
+        ctx.globalAlpha = alpha;
+      }
+      if (fxShadow > 0.001) {
+        ctx.shadowColor = 'rgba(0,0,0,0.92)';
+        ctx.shadowOffsetX = fxShadow * fSize * 0.10;
+        ctx.shadowOffsetY = fxShadow * fSize * 0.12;
+        ctx.shadowBlur = fxShadow * fSize * 0.18;
+      } else {
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.shadowColor = accentCol;
+        ctx.shadowBlur = pvTextFxPreview ? (fxGlow > 0.001 ? 8 + fxGlow * fSize * 0.45 : 6) : 14;
+      }
+      ctx.lineWidth = pvTextFxPreview
+        ? (fxStroke > 0.001 ? Math.max(2, fxStroke * fSize * 0.16) : Math.max(1.5, fSize * 0.05))
+        : Math.max(2, fSize * 0.08);
+      ctx.strokeStyle = fxStroke > 0.001 ? mainCol : 'rgba(4, 7, 15, 0.92)';
+      ctx.strokeText(text, 0, 0, maxW);
+      if (fxGlow > 0.001) {
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.shadowColor = accentCol;
+        ctx.shadowBlur = fxGlow * fSize * 0.5;
+      }
+      ctx.fillStyle = grad || mainCol;
+      ctx.fillText(text, 0, 0, maxW);
+      ctx.restore();
+    };
 
     ctx.save();
     ctx.translate(w * 0.5, h * 0.5);
@@ -18921,6 +19064,7 @@ YUGEN</textarea>
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
+    let uIdx = 0;
     if (isVert) {
       const chars = lines.join('').slice(0, 10).split('');
       const fSize = Math.max(14, Math.min(Math.round(h * 0.16), Math.round((h * 0.82) / Math.max(1, chars.length))));
@@ -18928,13 +19072,7 @@ YUGEN</textarea>
       const startY = -((chars.length - 1) * fSize * 1.05) * 0.5;
       chars.forEach((ch, idx) => {
         const cy = startY + idx * fSize * 1.05;
-        ctx.shadowColor = accentCol;
-        ctx.shadowBlur = 12;
-        ctx.lineWidth = Math.max(2, fSize * 0.08);
-        ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-        ctx.strokeText(ch, 0, cy);
-        ctx.fillStyle = mainCol;
-        ctx.fillText(ch, 0, cy);
+        renderUnit(ch, 0, cy, fSize, undefined, mainCol, fxUnit === 'CHAR' ? uIdx++ : 0);
       });
     } else {
       const maxLen = Math.max(...lines.map((l) => l.length), 1);
@@ -18948,24 +19086,44 @@ YUGEN</textarea>
         const grad = ctx.createLinearGradient(-w * 0.35, cy - fSize * 0.5, w * 0.35, cy + fSize * 0.5);
         grad.addColorStop(0, mainCol);
         grad.addColorStop(1, accentCol);
-        // 3D extrude shadow
-        ctx.shadowColor = 'rgba(0,0,0,0.85)';
-        ctx.shadowBlur = 0;
-        ctx.fillStyle = accentCol;
-        ctx.globalAlpha = 0.45;
-        ctx.fillText(line, 2, cy + 2, w * 0.9);
-        ctx.globalAlpha = 1;
-        // Glow + outline + fill
-        ctx.shadowColor = accentCol;
-        ctx.shadowBlur = 14;
-        ctx.lineWidth = Math.max(2, fSize * 0.08);
-        ctx.strokeStyle = 'rgba(4, 7, 15, 0.92)';
-        ctx.strokeText(line, 0, cy, w * 0.9);
-        ctx.fillStyle = grad;
-        ctx.fillText(line, 0, cy, w * 0.9);
+        if (fxUnit === 'WORD') {
+          const tokens = line.split(/(\s+)/);
+          const widths = tokens.map((tk) => ctx.measureText(tk).width);
+          const totalW = widths.reduce((a, b) => a + b, 0);
+          let x = -totalW * 0.5;
+          tokens.forEach((tk, ti) => {
+            if (tk.trim().length > 0) renderUnit(tk, x + widths[ti] * 0.5, cy, fSize, undefined, grad, uIdx++);
+            x += widths[ti];
+          });
+        } else if (fxUnit === 'CHAR') {
+          const chars = Array.from(line);
+          const widths = chars.map((c) => ctx.measureText(c).width);
+          const totalW = widths.reduce((a, b) => a + b, 0);
+          let x = -totalW * 0.5;
+          chars.forEach((ch, ci) => {
+            renderUnit(ch, x + widths[ci] * 0.5, cy, fSize, undefined, grad, uIdx++);
+            x += widths[ci];
+          });
+        } else {
+          renderUnit(line, 0, cy, fSize, w * 0.9, grad, fxUnit === 'LINE' ? uIdx++ : 0);
+        }
       });
     }
     ctx.restore();
+
+    if (fxGlitch > 0.001) {
+      const bands = Math.max(2, Math.round(fxGlitch * 6));
+      for (let b = 0; b < bands; b++) {
+        const seed = Math.sin(Math.floor(tSec * 16) * 12.9898 + b * 78.233) * 43758.5453;
+        const r = seed - Math.floor(seed);
+        if (r > 0.45) {
+          const sy = Math.floor(((b + r * 0.6) / bands) * h);
+          const sh = Math.max(4, Math.floor(h * (0.04 + fxGlitch * 0.08)));
+          const dx = Math.round((r - 0.72) * w * 0.14 * fxGlitch);
+          try { ctx.drawImage(ctx.canvas, 0, sy, w, sh, dx, sy, w, sh); } catch (_) {}
+        }
+      }
+    }
   }
 
   const pvLogoKeyCache = {
@@ -19236,10 +19394,13 @@ YUGEN</textarea>
         targetCtx.drawImage(pvGlCanvas, 0, 0, dstW, dstH);
       }
     } else if (pvSource.kind === 'text') {
+      if (btnPvTextFxMode) btnPvTextFxMode.style.display = 'inline-flex';
       drawPvTextPreview(targetCtx, dstW, dstH, pvSource, now);
     } else if (pvSource.kind === 'logo') {
+      if (btnPvTextFxMode) btnPvTextFxMode.style.display = 'none';
       drawPvLogoPreview(targetCtx, dstW, dstH, now);
     } else if (pvSource.kind === 'viz') {
+      if (btnPvTextFxMode) btnPvTextFxMode.style.display = 'none';
       drawPvVizPreview(targetCtx, dstW, dstH, pvSource, now);
     } else if (pvSource.mode === '2d' && pvMediaEl) {
       const isVid = pvMediaEl.tagName === 'VIDEO';
