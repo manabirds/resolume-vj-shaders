@@ -613,8 +613,12 @@ window.VJShaderEngine = (function () {
       float sR = sampleText(uv + vec2(px.x * r1, 0.0));
       float sD = sampleText(uv - vec2(0.0, px.y * r1));
       float sU = sampleText(uv + vec2(0.0, px.y * r1));
-      grad = normalize(vec2(sL - sR, sD - sU) + vec2(1e-5));
-      float ring1 = (sL + sR + sD + sU) * 0.25;
+      float sDL = sampleText(uv + vec2(-px.x * r1, -px.y * r1));
+      float sDR = sampleText(uv + vec2( px.x * r1, -px.y * r1));
+      float sUL = sampleText(uv + vec2(-px.x * r1,  px.y * r1));
+      float sUR = sampleText(uv + vec2( px.x * r1,  px.y * r1));
+      grad = normalize(vec2((sL - sR) + 0.5 * (sDL + sUL - sDR - sUR), (sD - sU) + 0.5 * (sDL + sDR - sUL - sUR)) + vec2(1e-5));
+      float ring1 = (sL + sR + sD + sU) * 0.16 + (sDL + sDR + sUL + sUR) * 0.09;
       float ring2 = (
         sampleText(uv + vec2( px.x * r2,  px.y * r2)) +
         sampleText(uv + vec2(-px.x * r2,  px.y * r2)) +
@@ -627,7 +631,7 @@ window.VJShaderEngine = (function () {
         sampleText(uv + vec2(0.0,  px.y * 22.0)) +
         sampleText(uv + vec2(0.0, -px.y * 22.0))
       ) * 0.25;
-      edge = clamp(abs(ring1 - aa) * 2.8 + max(0.0, ring1 - aa) * 1.5, 0.0, 1.0);
+      edge = smoothstep(0.03, 0.72, abs(ring1 - aa) * 2.4 + max(0.0, ring1 - aa) * 1.35);
       glow = clamp(ring1 * 0.55 + ring2 * 0.45 + ring3 * 0.35, 0.0, 1.0);
     }
 
@@ -962,13 +966,14 @@ window.VJShaderEngine = (function () {
           glow = max(glow, bAa * 0.75 * u_textFxBlur);
         }
 
-        // 1. 3D Extruded Sidewalls (12-layer GPU march)
+        // 1. 3D Extruded Sidewalls (24-layer smooth GPU march)
         vec3 extCol = vec3(0.0);
         float extA = 0.0;
         if (u_textExtrude > 0.01) {
           vec2 extDir = (tUV - 0.5) * (0.06 * u_textExtrude) + vec2(0.012, -0.018) * u_textExtrude;
-          for (int k = 1; k <= 12; k++) {
-            float fk = float(k) / 12.0;
+          float extJit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          for (int k = 1; k <= 24; k++) {
+            float fk = (float(k) - extJit) / 24.0;
             float sm = sampleText(tUV + extDir * fk);
             if (sm > 0.01 && extA < 0.99) {
               vec3 sideC = mix(u_textAccent, u_textMain * 0.25, fk);
@@ -997,21 +1002,22 @@ window.VJShaderEngine = (function () {
           }
         }
 
-        // 3. Volumetric Radial God-Rays (16 centered taps to prevent streaking at high res)
+        // 3. Volumetric Radial God-Rays (24 taps + interleaved gradient noise jitter to eliminate banding)
         vec3 rayC = vec3(0.0);
         float rayA = 0.0;
         if (u_textGodRays > 0.01) {
           vec2 rayVec = (tUV - 0.5) * (0.042 * (0.35 + u_textGodRays * 1.2 + bass * 0.8 * u_textAudio));
+          float rayJit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
           float rSum = 0.0;
           float rW = 0.0;
-          for (int r = 1; r <= 16; r++) {
-            float fr = (float(r) - 0.5) / 16.0;
-            float w = 1.0 - fr * 0.82;
-            rSum += sampleText(tUV - rayVec * fr * 4.2) * w;
+          for (int r = 1; r <= 24; r++) {
+            float fr = (float(r) - 1.0 + rayJit) / 24.0;
+            float w = pow(1.0 - fr, 1.35);
+            rSum += sampleText(tUV - rayVec * fr * 3.4) * w;
             rW += w;
           }
           rSum /= max(1e-4, rW);
-          rSum *= 1.34;
+          rSum *= 1.32;
           vec3 tint = mix(u_textMain, u_textAccent, 0.5 + 0.5 * sin(atan(centerUV.y, centerUV.x) * 4.0 - t * 2.0));
           if (u_textStyle >= 50 || u_textStyle == 11 || u_textStyle == 43)
             tint = cosPal(length(centerUV) * 1.5 - t * 0.6, vec3(0.6), vec3(0.4), vec3(1.0), vec3(0.0, 0.33, 0.67));
