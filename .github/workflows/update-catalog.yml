@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - chore/v3-zerotoken-restore
     paths:
       - 'shaders/inbox/**'
       - 'threejs/inbox/**'
@@ -48,18 +49,18 @@ jobs:
             git add studio/catalog.json threejs/catalog.json
             git commit -m "chore(catalog): auto-rebuild catalog.json [skip ci]"
 
-            if git pull --rebase origin main; then
-              if git push origin HEAD:main; then
+            if git pull --rebase origin "${GITHUB_REF_NAME}"; then
+              if git push origin HEAD:"${GITHUB_REF_NAME}"; then
                 echo "Successfully pushed catalog update on attempt $attempt"
                 exit 0
               fi
             else
-              echo "Rebase conflict detected on attempt $attempt; aborting rebase and resetting to origin/main"
+              echo "Rebase conflict detected on attempt $attempt; aborting rebase and resetting to origin/${GITHUB_REF_NAME}"
               git rebase --abort || true
             fi
 
-            git fetch origin main
-            git reset --hard origin/main
+            git fetch origin "${GITHUB_REF_NAME}"
+            git reset --hard "origin/${GITHUB_REF_NAME}"
             sleep 3
           done
 
