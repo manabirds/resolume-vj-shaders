@@ -916,9 +916,18 @@
     padding: 4px 6px; background: rgba(15, 23, 42, 0.45);
   }
   .text-group-details > summary {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
     cursor: pointer; font-size: 11px; font-weight: 700; color: var(--amber);
-    user-select: none; padding: 2px 0; list-style: none;
+    user-select: none; padding: 3px 4px; border-radius: 4px; list-style: none;
+    transition: background-color 120ms ease, color 120ms ease;
   }
+  .text-group-details > summary::-webkit-details-marker { display: none; }
+  .text-group-details > summary:hover { background: rgba(245, 158, 11, 0.12); color: #fde68a; }
+  .text-group-chevron {
+    font-size: 11px; line-height: 1; display: inline-block; flex-shrink: 0;
+    transition: transform 140ms ease;
+  }
+  .text-group-details[open] > summary .text-group-chevron { transform: rotate(90deg); }
   .text-group-details[open] > summary { margin-bottom: 5px; }
   .export-queue-hud {
     position: fixed; right: 12px; bottom: 12px; z-index: 1200;
@@ -1959,24 +1968,17 @@
     resize: vertical;
   }
   .preset-bank-wrap { display: flex; flex-direction: column; gap: 6px; }
-  .preset-add-bar { display: flex; align-items: center; gap: 5px; min-width: 0; }
+  .preset-add-bar { display: flex; align-items: center; gap: 4px; min-width: 0; flex-wrap: nowrap; }
   #presetNewInput {
     flex: 1; min-width: 0; height: 28px; font-size: 11px; padding: 4px 8px;
   }
   #btnAddPreset {
-    height: 28px; padding: 0 9px; font-size: 11px; font-weight: 700;
+    height: 28px; padding: 0 8px; font-size: 11px; font-weight: 700;
     color: #cffafe; background: rgba(6, 182, 212, 0.14);
     border: 1px solid rgba(6, 182, 212, 0.45); border-radius: 6px;
     white-space: nowrap; flex-shrink: 0;
   }
   #btnAddPreset:hover { background: rgba(6, 182, 212, 0.24); border-color: var(--cyan); }
-  #btnResetPresets {
-    height: 28px; padding: 0 7px; font-size: 10px; font-weight: 600;
-    color: var(--muted); background: transparent;
-    border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px;
-    white-space: nowrap; flex-shrink: 0;
-  }
-  #btnResetPresets:hover { color: #e2e8f0; border-color: rgba(255, 255, 255, 0.22); }
   .preset-grid {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, 40px); gap: 8px;
   }
@@ -2001,24 +2003,39 @@
     font-size: 12.5px; font-weight: 600; color: #f1f5f9;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left;
   }
+  .preset-tag-dup,
   .preset-tag-del {
-    width: 24px; height: 24px; padding: 0; border: none; border-radius: 6px;
-    background: transparent; color: #64748b; font-size: 14px; line-height: 1;
+    width: 22px; height: 22px; padding: 0; border: none; border-radius: 5px;
+    background: transparent; color: #64748b; font-size: 12px; line-height: 1;
     display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
     cursor: pointer;
   }
+  .preset-tag-del { font-size: 14px; }
+  .preset-tag-dup:hover { background: rgba(6, 182, 212, 0.16); color: #67e8f9; }
   .preset-tag-del:hover { background: rgba(244, 63, 94, 0.16); color: #fda4af; }
   .preset-pager {
-    display: flex; align-items: center; justify-content: center; gap: 8px; padding-top: 2px; min-height: 26px;
+    display: flex; align-items: center; justify-content: center; gap: 3px; flex-shrink: 0;
   }
-  .preset-pager.is-hidden { visibility: hidden; pointer-events: none; }
+  .preset-pager.is-hidden { display: none; }
   .preset-pager-btn {
-    min-width: 26px; height: 24px; padding: 0 7px; border-radius: 6px; font-size: 12px; line-height: 1;
+    min-width: 22px; height: 26px; padding: 0 5px; border-radius: 5px; font-size: 12px; line-height: 1;
   }
   .preset-pager-info {
-    font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted);
-    min-width: 40px; text-align: center;
+    font-size: 10.5px; font-variant-numeric: tabular-nums; color: var(--muted);
+    min-width: 32px; text-align: center; white-space: nowrap;
   }
+  .tp-label-mod-wrap {
+    display: inline-flex; align-items: center; justify-content: space-between; gap: 3px; min-width: 0;
+  }
+  .tp-slider-mod-btn {
+    width: 16px; height: 16px; padding: 0; border: none; border-radius: 3px;
+    background: transparent; color: #64748b; font-size: 10px; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    cursor: pointer; opacity: 0.72;
+  }
+  .tp-slider-mod-btn:hover { background: rgba(6, 182, 212, 0.18); color: #67e8f9; opacity: 1; }
+  .tp-slider-mod-btn.is-active { color: var(--amber); opacity: 1; }
+  body.vj-knob-mode .tp-slider-mod-btn { display: none; }
 
   .style-filter-row { display: flex; align-items: center; gap: 6px; }
   .style-grid {
@@ -4909,17 +4926,16 @@ YUGEN</textarea>
         <div class="preset-add-bar">
           <input type="text" id="presetNewInput" placeholder="New tag... (or + ADD from text)" aria-label="New text preset" />
           <button type="button" id="btnAddPreset" title="入力欄またはテキストエリアの内容をプリセットに追加">+ ADD</button>
-          <button type="button" id="btnResetPresets" title="初期8件のプリセットに戻す">RESET</button>
+          <div class="preset-pager is-hidden" id="phrasePager">
+            <button type="button" class="sm preset-pager-btn" id="phrasePrevBtn" aria-label="Previous preset page">‹</button>
+            <span class="preset-pager-info" id="phrasePageInfo">1 / 1</span>
+            <button type="button" class="sm preset-pager-btn" id="phraseNextBtn" aria-label="Next preset page">›</button>
+          </div>
         </div>
         <div class="preset-grid" id="phraseBank"></div>
-        <div class="preset-pager is-hidden" id="phrasePager">
-          <button type="button" class="sm preset-pager-btn" id="phrasePrevBtn" aria-label="Previous preset page">‹</button>
-          <span class="preset-pager-info" id="phrasePageInfo">1 / 1</span>
-          <button type="button" class="sm preset-pager-btn" id="phraseNextBtn" aria-label="Next preset page">›</button>
-        </div>
       </div>
       <details class="text-group-details" open>
-        <summary>🎨 表示スタイル (フォント / 色 / スタイル)</summary>
+        <summary aria-expanded="true"><span>🎨 表示スタイル (フォント / 色 / スタイル)</span><span class="text-group-chevron" aria-hidden="true">▸</span></summary>
       <div class="row">
         <select id="txtFontSel" class="grow">
           <option value='"Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif'>明朝体 (Yu Mincho)</option>
@@ -4948,7 +4964,7 @@ YUGEN</textarea>
       <div class="style-grid" id="styleGrid"></div>
       </details>
       <details class="text-group-details">
-        <summary>✨ 演出・詳細設定 (モーション / パラメータ)</summary>
+        <summary aria-expanded="false"><span>✨ 演出・詳細設定 (モーション / パラメータ)</span><span class="text-group-chevron" aria-hidden="true">▸</span></summary>
       <div class="text-effects-row">
         <label class="text-effects-label" for="txtMotionSel">TEXT EFFECTS</label>
         <select id="txtMotionSel" class="grow"></select>
@@ -6853,12 +6869,49 @@ YUGEN</textarea>
 
   let textPresets = loadTextPresets();
   let phrasePage = 1;
+  let activePresetIdx = -1;
 
   function saveTextPresets() {
     try { localStorage.setItem(STORAGE_TEXT_PRESETS, JSON.stringify(textPresets)); } catch (_) {}
   }
 
-  function isPresetActive(ph) {
+  function captureCurrentTextFxParams() {
+    const tc = engine.state.text;
+    const fxParams = {};
+    if (typeof TEXT_PARAM_FIELDS !== 'undefined') {
+      for (const [, key] of TEXT_PARAM_FIELDS) {
+        if (tc[key] !== undefined) fxParams[key] = tc[key];
+      }
+    }
+    return fxParams;
+  }
+
+  function saveCurrentParamsToActivePreset() {
+    if (activePresetIdx < 0 || !textPresets[activePresetIdx]) return;
+    const cur = textPresets[activePresetIdx];
+    const tc = engine.state.text;
+    cur.style = tc.style;
+    cur.motion = tc.motion;
+    cur.vertical = tc.vertical;
+    cur.font = tc.font;
+    cur.mainColor = tc.mainColor;
+    cur.accentColor = tc.accentColor;
+    cur.fxParams = captureCurrentTextFxParams();
+    saveTextPresets();
+  }
+
+  function cloneTextPreset(ph) {
+    const copy = { ...ph };
+    if (ph.fxParams && typeof ph.fxParams === 'object') {
+      copy.fxParams = JSON.parse(JSON.stringify(ph.fxParams));
+    }
+    return copy;
+  }
+
+  function isPresetActive(ph, idx) {
+    if (activePresetIdx >= 0 && typeof idx === 'number') {
+      return idx === activePresetIdx;
+    }
     const tc = engine.state.text;
     if (tc.text !== ph.text) return false;
     if (ph.style !== undefined) return tc.style === ph.style;
@@ -6877,13 +6930,13 @@ YUGEN</textarea>
     if (!pageItems.length) {
       const empty = document.createElement('div');
       empty.style.cssText = 'grid-column:1/-1;padding:10px;text-align:center;color:var(--muted);font-size:11px;border:1px dashed rgba(255,255,255,0.1);border-radius:8px;';
-      empty.textContent = 'プリセットがありません（+ ADD または RESET）';
+      empty.textContent = 'プリセットがありません（+ ADD から追加）';
       frag.appendChild(empty);
     } else {
       pageItems.forEach((ph, offset) => {
         const idx = start + offset;
         const card = document.createElement('div');
-        card.className = 'preset-tag-card' + (isPresetActive(ph) ? ' active' : '');
+        card.className = 'preset-tag-card' + (isPresetActive(ph, idx) ? ' active' : '');
         card.setAttribute('role', 'button');
         card.tabIndex = 0;
         card.title = ph.text;
@@ -6891,6 +6944,28 @@ YUGEN</textarea>
         const label = document.createElement('span');
         label.className = 'preset-tag-label';
         label.textContent = ph.label || ph.text.replace(/\r?\n/g, ' / ').trim();
+
+        const dupBtn = document.createElement('button');
+        dupBtn.type = 'button';
+        dupBtn.className = 'preset-tag-dup';
+        dupBtn.textContent = '⧉';
+        dupBtn.title = '複製';
+        dupBtn.setAttribute('aria-label', `${label.textContent} を複製`);
+        dupBtn.onclick = (e) => {
+          e.stopPropagation();
+          if (idx === activePresetIdx) saveCurrentParamsToActivePreset();
+          const cloned = cloneTextPreset(ph);
+          if (!cloned.fxParams) cloned.fxParams = captureCurrentTextFxParams();
+          if (cloned.style === undefined) cloned.style = engine.state.text.style;
+          if (cloned.motion === undefined) cloned.motion = engine.state.text.motion;
+          if (cloned.vertical === undefined) cloned.vertical = engine.state.text.vertical;
+          const insertIdx = idx + 1;
+          textPresets.splice(insertIdx, 0, cloned);
+          activePresetIdx = insertIdx;
+          saveTextPresets();
+          phrasePage = Math.floor(insertIdx / TEXT_PRESETS_PER_PAGE) + 1;
+          renderPhraseBank();
+        };
 
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
@@ -6901,6 +6976,8 @@ YUGEN</textarea>
         delBtn.onclick = (e) => {
           e.stopPropagation();
           textPresets.splice(idx, 1);
+          if (activePresetIdx === idx) activePresetIdx = -1;
+          else if (activePresetIdx > idx) activePresetIdx--;
           saveTextPresets();
           const nextTotal = Math.max(1, Math.ceil(textPresets.length / TEXT_PRESETS_PER_PAGE));
           if (phrasePage > nextTotal) phrasePage = nextTotal;
@@ -6908,14 +6985,31 @@ YUGEN</textarea>
         };
 
         const applyPreset = () => {
+          if (activePresetIdx >= 0 && activePresetIdx !== idx) {
+            saveCurrentParamsToActivePreset();
+          }
+          activePresetIdx = idx;
           const patch = { enabled: true, text: ph.text };
           if (ph.style !== undefined) patch.style = ph.style;
           if (ph.motion !== undefined) patch.motion = ph.motion;
           if (ph.vertical !== undefined) patch.vertical = ph.vertical;
+          if (ph.font !== undefined) patch.font = ph.font;
+          if (typeof TEXT_PARAM_DEFAULTS !== 'undefined') {
+            const baseParams = (ph.fxParams && typeof ph.fxParams === 'object') ? ph.fxParams : {};
+            for (const [, key] of TEXT_PARAM_FIELDS) {
+              patch[key] = Number.isFinite(Number(baseParams[key])) ? Number(baseParams[key]) : TEXT_PARAM_DEFAULTS[key];
+            }
+          }
           Object.assign(engine.state.text, patch);
-          if (ph.style !== undefined) {
-            const st = TC.STYLES[ph.style];
-            if (st) { engine.state.text.mainColor = st.main; engine.state.text.accentColor = st.accent; }
+          if (ph.mainColor) {
+            engine.state.text.mainColor = ph.mainColor;
+          } else if (ph.style !== undefined && TC.STYLES[ph.style]) {
+            engine.state.text.mainColor = TC.STYLES[ph.style].main;
+          }
+          if (ph.accentColor) {
+            engine.state.text.accentColor = ph.accentColor;
+          } else if (ph.style !== undefined && TC.STYLES[ph.style]) {
+            engine.state.text.accentColor = TC.STYLES[ph.style].accent;
           }
           triggerTextInFx();
           syncTextUIFromState();
@@ -6931,6 +7025,7 @@ YUGEN</textarea>
         };
 
         card.appendChild(label);
+        card.appendChild(dupBtn);
         card.appendChild(delBtn);
         frag.appendChild(card);
       });
@@ -6958,7 +7053,18 @@ YUGEN</textarea>
       if (presetNewInput && inlineVal.trim()) presetNewInput.value = '';
       return;
     }
-    textPresets.push({ label, text: raw });
+    textPresets.push({
+      label,
+      text: raw,
+      style: engine.state.text.style,
+      motion: engine.state.text.motion,
+      vertical: engine.state.text.vertical,
+      font: engine.state.text.font,
+      mainColor: engine.state.text.mainColor,
+      accentColor: engine.state.text.accentColor,
+      fxParams: captureCurrentTextFxParams(),
+    });
+    activePresetIdx = textPresets.length - 1;
     saveTextPresets();
     if (presetNewInput && inlineVal.trim()) presetNewInput.value = '';
     phrasePage = Math.ceil(textPresets.length / TEXT_PRESETS_PER_PAGE);
@@ -6974,12 +7080,15 @@ YUGEN</textarea>
       }
     });
   }
-  document.getElementById('btnResetPresets').onclick = () => {
-    textPresets = getDefaultTextPresets();
-    saveTextPresets();
-    phrasePage = 1;
-    renderPhraseBank();
-  };
+  document.querySelectorAll('.text-group-details').forEach((det) => {
+    const sum = det.querySelector('summary');
+    if (sum) {
+      sum.setAttribute('aria-expanded', String(det.open));
+      det.addEventListener('toggle', () => {
+        sum.setAttribute('aria-expanded', String(det.open));
+      });
+    }
+  });
   phrasePrevBtn.onclick = () => {
     if (phrasePage > 1) { phrasePage--; renderPhraseBank(); }
   };
@@ -7288,7 +7397,18 @@ YUGEN</textarea>
       decimals: 2,
       defaultVal: TEXT_PARAM_DEFAULTS[key],
       getValue: () => engine.state.text[key],
-      setValue: (v) => { engine.state.text[key] = v; },
+      setValue: (v) => {
+        engine.state.text[key] = v;
+        if (activePresetIdx >= 0 && textPresets[activePresetIdx]) {
+          if (!textPresets[activePresetIdx].fxParams || typeof textPresets[activePresetIdx].fxParams !== 'object') {
+            textPresets[activePresetIdx].fxParams = captureCurrentTextFxParams();
+          } else {
+            textPresets[activePresetIdx].fxParams[key] = v;
+          }
+          clearTimeout(bindTextParamControl._saveTimer);
+          bindTextParamControl._saveTimer = setTimeout(() => saveTextPresets(), 160);
+        }
+      },
     });
   }
 
@@ -7340,20 +7460,22 @@ YUGEN</textarea>
   document.getElementById('txtEnabled').onchange = (e) => {
     setTextLayerMode(e.target.checked ? (engine.state.text.mode === '2d' ? '2d' : '3d_rich') : 'off');
   };
-  document.getElementById('txtVertical').onchange = (e) => { engine.state.text.vertical = e.target.checked; broadcastFullSnapshot(); };
+  document.getElementById('txtVertical').onchange = (e) => { engine.state.text.vertical = e.target.checked; saveCurrentParamsToActivePreset(); broadcastFullSnapshot(); };
   document.getElementById('txtInput').oninput = (e) => { engine.state.text.text = e.target.value; renderPhraseBank(); broadcastFullSnapshot(); };
   document.getElementById('txtFontSel').onchange = (e) => {
     engine.state.text.font = e.target.value;
     document.getElementById('styleGrid').style.setProperty('--vj-preview-font', e.target.value);
+    saveCurrentParamsToActivePreset();
     broadcastFullSnapshot();
   };
-  document.getElementById('txtMainColor').oninput = (e) => { engine.state.text.mainColor = e.target.value; broadcastFullSnapshot(); };
-  document.getElementById('txtAccentColor').oninput = (e) => { engine.state.text.accentColor = e.target.value; broadcastFullSnapshot(); };
-  document.getElementById('txtMotionSel').onchange = (e) => { engine.state.text.motion = parseInt(e.target.value, 10); broadcastFullSnapshot(); };
+  document.getElementById('txtMainColor').oninput = (e) => { engine.state.text.mainColor = e.target.value; saveCurrentParamsToActivePreset(); broadcastFullSnapshot(); };
+  document.getElementById('txtAccentColor').oninput = (e) => { engine.state.text.accentColor = e.target.value; saveCurrentParamsToActivePreset(); broadcastFullSnapshot(); };
+  document.getElementById('txtMotionSel').onchange = (e) => { engine.state.text.motion = parseInt(e.target.value, 10); saveCurrentParamsToActivePreset(); broadcastFullSnapshot(); };
   document.getElementById('styleGroupSel').onchange = renderStyleGrid;
   document.getElementById('styleFilterInput').oninput = renderStyleGrid;
   document.getElementById('btnHyperMax').onclick = () => {
     Object.assign(engine.state.text, TEXT_PARAM_DEFAULTS);
+    saveCurrentParamsToActivePreset();
     syncTextUIFromState();
     broadcastFullSnapshot();
   };
@@ -20388,6 +20510,41 @@ YUGEN</textarea>
         window._vjOpenKnobModPopover(wrap, modEntry, applyModState);
       }
     });
+    if (labelEl) {
+      let sliderModBtn = labelEl.querySelector('.tp-slider-mod-btn');
+      if (!sliderModBtn) {
+        labelEl.classList.add('tp-label-mod-wrap');
+        sliderModBtn = document.createElement('button');
+        sliderModBtn.type = 'button';
+        sliderModBtn.className = 'tp-slider-mod-btn';
+        sliderModBtn.textContent = '⚙';
+        sliderModBtn.title = 'Audio / BPM 同期設定（右クリックでも開けます）';
+        sliderModBtn.setAttribute('aria-label', `${labelText} Audio / BPM 同期設定`);
+        labelEl.appendChild(sliderModBtn);
+      }
+      const syncSliderBtn = () => sliderModBtn.classList.toggle('is-active', modEntry.band !== 'OFF');
+      syncSliderBtn();
+      const origApplyMod = applyModState;
+      modEntryAppliers.set(modEntry, (b, d) => { origApplyMod(b, d); syncSliderBtn(); });
+      sliderModBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (activeModPopoverClose && activeModPopoverClose._anchor === sliderModBtn) {
+          activeModPopoverClose();
+          return;
+        }
+        if (typeof window._vjOpenKnobModPopover === 'function') {
+          window._vjOpenKnobModPopover(sliderModBtn, modEntry, (b, d) => { origApplyMod(b, d); syncSliderBtn(); });
+        }
+      });
+      labelEl.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof window._vjOpenKnobModPopover === 'function') {
+          window._vjOpenKnobModPopover(labelEl, modEntry, (b, d) => { origApplyMod(b, d); syncSliderBtn(); });
+        }
+      });
+    }
     if (modEntry.band !== 'OFF') {
       applyModState(modEntry.band, modEntry.depth);
     }

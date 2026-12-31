@@ -72,6 +72,7 @@ window.VJTextCatalog = (function () {
   ];
 
   const MOTION_MODES = [
+    { id: -1, key: 'fx.off',            name: 'OFF (エフェクトなし)' },
     { id: 0,  key: 'fx.beat_pump',      name: '00 Beat Pump' },
     { id: 1,  key: 'fx.orbit_tilt',     name: '01 3D Orbit Tilt' },
     { id: 2,  key: 'fx.shockwave_zoom', name: '02 Shockwave Zoom' },

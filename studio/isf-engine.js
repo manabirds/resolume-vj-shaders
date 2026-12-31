@@ -637,6 +637,9 @@ window.VJShaderEngine = (function () {
 
     vec2 warpTextUV(vec2 uv, float t, float bass, float high) {
       vec2 p = (uv - u_textFxOffset) - 0.5;
+      if (u_textMotion < 0) {
+        return (p / max(0.05, u_textFxScale)) + 0.5;
+      }
       float amp = u_textAmp;
       float tx = u_textTiltX, ty = u_textTiltY;
       if (u_textMotion == 1) { tx += sin(t * 1.4) * 0.45 * amp; ty += cos(t * 1.1) * 0.30 * amp; }
