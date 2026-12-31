@@ -603,9 +603,10 @@ window.VJShaderEngine = (function () {
       return texture(u_textTex, vec2(uv.x, 1.0 - uv.y)).a;
     }
 
-    // Fast GPU edge + soft glow approximation from text alpha texture
+    // Fast GPU edge + soft glow approximation from text alpha texture (normalized to 720p height)
     void sampleTextMetrics(vec2 uv, out float aa, out float glow, out float edge, out vec2 grad) {
-      vec2 px = 1.0 / max(u_resolution, vec2(1.0));
+      float resScale = max(1.0, u_resolution.y) / 720.0;
+      vec2 px = resScale / max(u_resolution, vec2(1.0));
       aa = sampleText(uv);
       float r1 = 3.0, r2 = 10.0;
       float sL = sampleText(uv - vec2(px.x * r1, 0.0));
@@ -711,14 +712,15 @@ window.VJShaderEngine = (function () {
         return mix(vec3(0.0, 0.65, 0.22), vec3(0.85, 1.0, 0.92), rn) * (0.35 + 1.4 * rn);
       }
       if (st == 14) {
-        float dm = smoothstep(0.46, 0.15, length(fract(uv * u_resolution / 7.0) - 0.5));
+        float resScale = max(1.0, u_resolution.y) / 720.0;
+        float dm = smoothstep(0.46, 0.15, length(fract(uv * (u_resolution / max(1.0, resScale)) / 7.0) - 0.5));
         return mix(M, A, 0.5 + 0.5 * sin(aspectUV.x * 8.0 - t * 4.0)) * dm * 1.55;
       }
       if (st == 15) {
         float arc = pow(ridged(aspectUV * 12.0 + vec2(t * 2.0, -t * 1.4)), 2.8);
         return mix(vec3(0.2, 0.45, 1.0), vec3(0.92, 0.98, 1.0), clamp(arc * 1.6, 0.0, 1.0)) * 1.35;
       }
-      if (st == 16) return mix(M, vec3(0.5, 1.0, 0.8), 0.4) * (0.65 + 0.35 * cos(uv.y * u_resolution.y * 1.6));
+      if (st == 16) return mix(M, vec3(0.5, 1.0, 0.8), 0.4) * (0.65 + 0.35 * cos(uv.y * 720.0 * 1.6));
       if (st == 17) {
         float s = (uv.y - 0.48) * 5.0;
         vec3 sky = mix(vec3(1.0, 0.25, 0.68), vec3(0.05, 0.15, 0.65), clamp(s, 0.0, 1.0));
@@ -881,7 +883,8 @@ window.VJShaderEngine = (function () {
         if (luv.x >= 0.0 && luv.x <= 1.0 && luv.y >= 0.0 && luv.y <= 1.0) {
           vec4 lg = texture(u_logoTex, luv);
           if (u_logoFxBlur > 0.005) {
-            vec2 bpx = (min(10.0, u_logoFxBlur * 10.0) / max(u_resolution, vec2(1.0))) * vec2(asp / max(0.001, boxW), 1.0 / max(0.001, boxH));
+            float logoResScale = max(1.0, u_resolution.y) / 720.0;
+            vec2 bpx = (min(10.0, u_logoFxBlur * 10.0) * logoResScale / max(u_resolution, vec2(1.0))) * vec2(asp / max(0.001, boxW), 1.0 / max(0.001, boxH));
             vec4 bSum = lg;
             bSum += texture(u_logoTex, clamp(luv + vec2( bpx.x,  bpx.y), 0.0, 1.0));
             bSum += texture(u_logoTex, clamp(luv + vec2(-bpx.x,  bpx.y), 0.0, 1.0));
@@ -948,7 +951,8 @@ window.VJShaderEngine = (function () {
         vec2 grad;
         sampleTextMetrics(tUV, aa, glow, edge, grad);
         if (u_textFxBlur > 0.005) {
-          vec2 bpx = min(8.0, u_textFxBlur * 8.0) / max(u_resolution, vec2(1.0));
+          float txtResScale = max(1.0, u_resolution.y) / 720.0;
+          vec2 bpx = min(8.0, u_textFxBlur * 8.0) * txtResScale / max(u_resolution, vec2(1.0));
           float bAa = (aa
             + sampleText(tUV + vec2( bpx.x,  bpx.y))
             + sampleText(tUV + vec2(-bpx.x,  bpx.y))
@@ -993,17 +997,21 @@ window.VJShaderEngine = (function () {
           }
         }
 
-        // 3. Volumetric Radial God-Rays (10 taps)
+        // 3. Volumetric Radial God-Rays (16 centered taps to prevent streaking at high res)
         vec3 rayC = vec3(0.0);
         float rayA = 0.0;
         if (u_textGodRays > 0.01) {
           vec2 rayVec = (tUV - 0.5) * (0.042 * (0.35 + u_textGodRays * 1.2 + bass * 0.8 * u_textAudio));
           float rSum = 0.0;
-          for (int r = 1; r <= 10; r++) {
-            float fr = float(r) / 10.0;
-            rSum += sampleText(tUV - rayVec * fr * 4.2) * (1.0 - fr * 0.82);
+          float rW = 0.0;
+          for (int r = 1; r <= 16; r++) {
+            float fr = (float(r) - 0.5) / 16.0;
+            float w = 1.0 - fr * 0.82;
+            rSum += sampleText(tUV - rayVec * fr * 4.2) * w;
+            rW += w;
           }
-          rSum /= 4.4;
+          rSum /= max(1e-4, rW);
+          rSum *= 1.34;
           vec3 tint = mix(u_textMain, u_textAccent, 0.5 + 0.5 * sin(atan(centerUV.y, centerUV.x) * 4.0 - t * 2.0));
           if (u_textStyle >= 50 || u_textStyle == 11 || u_textStyle == 43)
             tint = cosPal(length(centerUV) * 1.5 - t * 0.6, vec3(0.6), vec3(0.4), vec3(1.0), vec3(0.0, 0.33, 0.67));
@@ -2618,7 +2626,8 @@ void main() {
       gl.uniform1f(um('u_textAudio'), tc.audioReact);
       gl.uniform1f(um('u_textFxAlpha'), textFxVal.alpha);
       gl.uniform1f(um('u_textFxScale'), textFxVal.scale);
-      gl.uniform2f(um('u_textFxOffset'), textFxVal.offsetPxX / Math.max(1, this.width), textFxVal.offsetPxY / Math.max(1, this.height));
+      const textRefScale = Math.max(1, this.height) / 720.0;
+      gl.uniform2f(um('u_textFxOffset'), (textFxVal.offsetPxX * textRefScale) / Math.max(1, this.width), (textFxVal.offsetPxY * textRefScale) / Math.max(1, this.height));
       gl.uniform1f(um('u_textFxFlash'), textFxVal.flash);
       gl.uniform1f(um('u_textFxGlitch'), textFxVal.glitch);
       gl.uniform1f(um('u_textFxBlur'), textFxVal.blur);
@@ -2823,7 +2832,7 @@ void main() {
   class ThumbnailRenderer {
     constructor() {
       this.cache = new Map(); // id -> ObjectURL (or dataURL fallback)
-      this.maxMemoryUrls = 320;
+      this.maxMemoryUrls = 1500;
       this.db = new ThumbCacheDB();
       this.failed = new Set();
       this.retries = new Map();
@@ -2854,11 +2863,7 @@ void main() {
       this.cache.set(id, url);
       while (this.cache.size > this.maxMemoryUrls) {
         const oldestKey = this.cache.keys().next().value;
-        const oldestUrl = this.cache.get(oldestKey);
         this.cache.delete(oldestKey);
-        if (oldestUrl && oldestUrl.startsWith('blob:')) {
-          try { URL.revokeObjectURL(oldestUrl); } catch (_) {}
-        }
       }
       return url;
     }
