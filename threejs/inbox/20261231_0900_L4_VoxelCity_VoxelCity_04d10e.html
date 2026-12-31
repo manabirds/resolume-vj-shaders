@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no">
+<title>VoxelCity_04d10e — Microgrid Spire Flyover</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100vw;height:100vh;overflow:hidden;background:#000000;touch-action:none;user-select:none}
+canvas{display:block;width:100vw;height:100vh}
+#hud{position:fixed;top:14px;left:14px;padding:5px 10px;border-radius:4px;background:rgba(2,4,10,0.72);border:1px solid rgba(0,229,255,0.28);color:rgba(220,245,255,0.9);font:600 11px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:0.06em;pointer-events:none;opacity:0;transition:opacity 0.25s ease;z-index:20}
+#hud.visible{opacity:1}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="hud"></div>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const DEFAULT_IS_LAYER_3 = false;
+const urlParams = new URLSearchParams(window.location.search);
+const IS_LAYER_3 = urlParams.get('layer') === '3' || DEFAULT_IS_LAYER_3;
+const IS_SPOUT = urlParams.get('spout') === '1';
+const ALWAYS_HUD = urlParams.get('hud') === '1' && !IS_SPOUT;
+
+const LOOP_BEATS = 16;
+const LOOP_SECONDS = LOOP_BEATS * 60 / 138;
+const TAU = Math.PI * 2;
+
+const parseNum = (val, fallback, min, max) => {
+  const n = parseFloat(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+};
+
+const DEFAULT_BPM = parseNum(urlParams.get('bpm'), 138, 60, 200);
+const DEFAULT_SPEED = parseNum(urlParams.get('speed'), 1.0, 0.125, 8.0);
+
+let bpm = DEFAULT_BPM;
+let speedMul = DEFAULT_SPEED;
+let boostActive = false;
+let boostFactor = 1.0;
+let beatTime = 0;
+let simTime = 0;
+let trailsEnabled = false;
+
+const hudEl = document.getElementById('hud');
+let hudTimer = null;
+function updateHud(forceShow = false) {
+  if (IS_SPOUT) {
+    hudEl.classList.remove('visible');
+    return;
+  }
+  const boostLabel = boostActive ? ' | BOOST' : '';
+  hudEl.textContent = `${Math.round(bpm)} BPM | ${speedMul.toFixed(speedMul < 1 ? 3 : 2).replace(/\.?0+$/, '')}x${boostLabel}`;
+  if (ALWAYS_HUD) {
+    hudEl.classList.add('visible');
+    return;
+  }
+  if (forceShow) {
+    hudEl.classList.add('visible');
+    if (hudTimer) clearTimeout(hudTimer);
+    hudTimer = setTimeout(() => hudEl.classList.remove('visible'), 2500);
+  }
+}
+if (ALWAYS_HUD) updateHud(true);
+
+const PALETTES = [
+  {
+    name: 'Cyan/Magenta',
+    c1: new THREE.Color(0x00e5ff),
+    c2: new THREE.Color(0xff1e8a),
+    haze: new THREE.Color(0xff7b1c),
+    beacon: new THREE.Color(0xff2842),
+    fog: new THREE.Color(0x02040a)
+  },
+  {
+    name: 'Violet/Emerald',
+    c1: new THREE.Color(0x9b4dff),
+    c2: new THREE.Color(0x00f0a8),
+    haze: new THREE.Color(0x3a6bff),
+    beacon: new THREE.Color(0xff42b3),
+    fog: new THREE.Color(0x04020a)
+  },
+  {
+    name: 'Gold/DeepBlue',
+    c1: new THREE.Color(0xffb424),
+    c2: new THREE.Color(0x1f7aff),
+    haze: new THREE.Color(0xff5e14),
+    beacon: new THREE.Color(0xff2e2e),
+    fog: new THREE.Color(0x020409)
+  }
+];
+
+let paletteIdx = 0;
+const curC1 = PALETTES[0].c1.clone();
+const curC2 = PALETTES[0].c2.clone();
+const curHaze = PALETTES[0].haze.clone();
+const curBeacon = PALETTES[0].beacon.clone();
+const curFog = PALETTES[0].fog.clone();
+const targetC1 = PALETTES[0].c1.clone();
+const targetC2 = PALETTES[0].c2.clone();
+const targetHaze = PALETTES[0].haze.clone();
+const targetBeacon = PALETTES[0].beacon.clone();
+const targetFog = PALETTES[0].fog.clone();
+
+function selectPalette(index) {
+  paletteIdx = ((index % PALETTES.length) + PALETTES.length) % PALETTES.length;
+  const p = PALETTES[paletteIdx];
+  targetC1.copy(p.c1);
+  targetC2.copy(p.c2);
+  targetHaze.copy(p.haze);
+  targetBeacon.copy(p.beacon);
+  targetFog.copy(p.fog);
+  updateHud(true);
+}
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  alpha: IS_LAYER_3,
+  powerPreference: 'high-performance'
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.90;
+renderer.setClearColor(IS_LAYER_3 ? 0x000000 : 0x02040a, IS_LAYER_3 ? 0 : 1);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.4, 340);
+
+const composer = new EffectComposer(renderer);
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
+const afterimagePass = new AfterimagePass(0.36);
+afterimagePass.enabled = false;
+composer.addPass(afterimagePass);
+const outputPass = new OutputPass();
+composer.addPass(outputPass);
+
+function createInverseFresnelBeamMaterial(hexColor, intensity = 0.55, edgePower = 2.2, falloff = 1.6) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uColor: { value: new THREE.Color(hexColor) },
+      uLength: { value: 12.0 },
+      uIntensity: { value: intensity },
+      uEdgePower: { value: edgePower },
+      uFalloff: { value: falloff }
+    },
+    vertexShader: `
+      varying vec3 vNormal;
+      varying vec3 vViewDir;
+      varying float vDist;
+      void main() {
+        vDist = length(position);
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vViewDir = -mvPos.xyz;
+        vNormal = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uLength;
+      uniform float uIntensity;
+      uniform float uEdgePower;
+      uniform float uFalloff;
+      varying vec3 vNormal;
+      varying vec3 vViewDir;
+      varying float vDist;
+      void main() {
+        float facing = abs(dot(normalize(vNormal), normalize(vViewDir)));
+        float sideFade = pow(clamp(facing, 0.0, 1.0), uEdgePower);
+        float distFade = pow(clamp(1.0 - vDist / uLength, 0.0, 1.0), uFalloff);
+        float alpha = sideFade * distFade * uIntensity;
+        vec3 col = clamp(uColor * alpha, 0.0, 1.0);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `
+  });
+}
+
+const CELL_Z = 8.0;
+const REPEAT_ROWS = 6;
+const TILE_COUNT = 5;
+const TOTAL_ROWS = REPEAT_ROWS * TILE_COUNT;
+const REPEAT_LEN = REPEAT_ROWS * CELL_Z;
+const TOTAL_LEN = TOTAL_ROWS * CELL_Z;
+const Z_MIN = -204.0;
+const AVENUE_CURB_X = 8.2;
+
+const sharedUniforms = {
+  uLoopPhase: { value: 0.0 },
+  uKick: { value: 0.0 },
+  uHat: { value: 0.0 },
+  uBoost: { value: 0.0 },
+  uColor1: { value: curC1 },
+  uColor2: { value: curC2 },
+  uHazeColor: { value: curHaze },
+  uBeaconColor: { value: curBeacon },
+  uFogColor: { value: curFog },
+  uFogDensity: { value: 0.0112 },
+  uIsLayer3: { value: IS_LAYER_3 ? 1.0 : 0.0 },
+  uRepeatLen: { value: REPEAT_LEN },
+  uTotalLen: { value: TOTAL_LEN },
+  uZMin: { value: Z_MIN }
+};
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function() {
+    a |= 0;
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const colDefs = [
+  { x: 12.2, minW: 5.0, maxW: 6.4, minD: 5.2, maxD: 6.8, minH: 15.0, maxH: 34.0, tier: 0 },
+  { x: 20.6, minW: 5.6, maxW: 7.4, minD: 5.4, maxD: 7.0, minH: 22.0, maxH: 48.0, tier: 1 },
+  { x: 30.2, minW: 6.2, maxW: 8.6, minD: 5.8, maxD: 7.4, minH: 28.0, maxH: 62.0, tier: 2 },
+  { x: 42.0, minW: 7.5, maxW: 10.6, minD: 6.4, maxD: 7.6, minH: 36.0, maxH: 78.0, tier: 3 }
+];
+
+const rowTemplate = [];
+for (let r = 0; r < REPEAT_ROWS; r++) {
+  const rng = mulberry32(4099 + r * 997);
+  for (let c = 0; c < colDefs.length; c++) {
+    const cd = colDefs[c];
+    for (let s = -1; s <= 1; s += 2) {
+      const w = cd.minW + rng() * (cd.maxW - cd.minW);
+      const d = cd.minD + rng() * (cd.maxD - cd.minD);
+      const h = cd.minH + rng() * (cd.maxH - cd.minH);
+      const xJitter = (rng() - 0.5) * 0.9;
+      const zJitter = (rng() - 0.5) * 0.6;
+      const bx = s * (cd.x + xJitter);
+      const innerEdge = Math.abs(bx) - w * 0.5;
+      const clampedBx = innerEdge < AVENUE_CURB_X + 0.55 ? s * (AVENUE_CURB_X + 0.55 + w * 0.5) : bx;
+      rowTemplate.push({
+        r, c, s,
+        bx: clampedBx,
+        bzOffset: r * CELL_Z + zJitter,
+        w, d, h,
+        seed: rng(),
+        tier: cd.tier,
+        hasCrown: rng() < 0.78,
+        crownW: 0.45 + rng() * 0.36,
+        crownD: 0.45 + rng() * 0.36,
+        crownH: 2.2 + rng() * 6.4,
+        crownOX: (rng() - 0.5) * 0.28,
+        crownOZ: (rng() - 0.5) * 0.28,
+        hasWing: rng() < 0.62,
+        wingW: 0.34 + rng() * 0.30,
+        wingD: 0.40 + rng() * 0.36,
+        wingH: h * (0.28 + rng() * 0.42),
+        wingSide: rng() < 0.5 ? -1 : 1,
+        hasBeacon: cd.tier <= 2 ? rng() < 0.72 : rng() < 0.88,
+        mastH: 3.2 + rng() * 7.8,
+        beaconPhase: rng(),
+        accentMix: rng()
+      });
+    }
+  }
+}
+
+const mainData = [];
+const crownData = [];
+const wingData = [];
+const mastData = [];
+const beaconData = [];
+
+for (let t = 0; t < TILE_COUNT; t++) {
+  const tileBaseZ = Z_MIN + t * REPEAT_LEN;
+  for (let i = 0; i < rowTemplate.length; i++) {
+    const b = rowTemplate[i];
+    const bz = tileBaseZ + b.bzOffset;
+    mainData.push({
+      bx: b.bx, by: 0.0, bz, w: b.w, h: b.h, d: b.d,
+      seed: b.seed, s: b.s, tier: b.tier, accentMix: b.accentMix
+    });
+    if (b.hasCrown) {
+      crownData.push({
+        bx: b.bx + b.crownOX * b.w,
+        by: b.h,
+        bz: bz + b.crownOZ * b.d,
+        w: b.w * b.crownW,
+        h: b.crownH,
+        d: b.d * b.crownD,
+        seed: (b.seed * 13.71) % 1,
+        s: b.s,
+        tier: b.tier,
+        accentMix: 1.0 - b.accentMix
+      });
+    }
+    if (b.hasWing) {
+      const ww = b.w * b.wingW;
+      wingData.push({
+        bx: b.bx + b.wingSide * (b.w * 0.36),
+        by: 0.0,
+        bz: bz,
+        w: ww,
+        h: b.wingH,
+        d: b.d * b.wingD,
+        seed: (b.seed * 27.31) % 1,
+        s: b.s,
+        tier: b.tier,
+        accentMix: b.accentMix
+      });
+    }
+    if (b.hasBeacon) {
+      const topY = b.hasCrown ? b.h + b.crownH : b.h;
+      const mx = b.hasCrown ? b.bx + b.crownOX * b.w : b.bx;
+      const mz = b.hasCrown ? bz + b.crownOZ * b.d : bz;
+      mastData.push({ bx: mx, by: topY, bz: mz, h: b.mastH, seed: b.seed });
+      beaconData.push({ bx: mx, by: topY + b.mastH, bz: mz, phase: b.beaconPhase, accentMix: b.accentMix, tier: b.tier });
+    }
+  }
+}
+
+function createTowerMaterial(isCrown) {
+  return new THREE.ShaderMaterial({
+    transparent: IS_LAYER_3,
+    depthWrite: true,
+    uniforms: {
+      uLoopPhase: sharedUniforms.uLoopPhase,
+      uKick: sharedUniforms.uKick,
+      uHat: sharedUniforms.uHat,
+      uBoost: sharedUniforms.uBoost,
+      uColor1: sharedUniforms.uColor1,
+      uColor2: sharedUniforms.uColor2,
+      uHazeColor: sharedUniforms.uHazeColor,
+      uFogColor: sharedUniforms.uFogColor,
+      uFogDensity: sharedUniforms.uFogDensity,
+      uIsLayer3: sharedUniforms.uIsLayer3,
+      uRepeatLen: sharedUniforms.uRepeatLen,
+      uTotalLen: sharedUniforms.uTotalLen,
+      uZMin: sharedUniforms.uZMin,
+      uIsCrown: { value: isCrown ? 1.0 : 0.0 }
+    },
+    vertexShader: `
+      attribute vec4 aBoxPos;
+      attribute vec4 aBoxDim;
+      attribute vec4 aMeta;
+      uniform float uLoopPhase;
+      uniform float uRepeatLen;
+      uniform float uTotalLen;
+      uniform float uZMin;
+      varying vec3 vLocalNorm;
+      varying vec3 vLocalPos;
+      varying vec3 vDim;
+      varying vec4 vMeta;
+      varying vec3 vWorldPos;
+      varying float vFogDepth;
+
+      void main() {
+        float rawZ = aBoxPos.z + uLoopPhase * uRepeatLen;
+        float wrappedZ = mod(rawZ - uZMin, uTotalLen) + uZMin;
+        vec3 scaled = position * aBoxDim.xyz;
+        vec3 worldPos = vec3(aBoxPos.x + scaled.x, aBoxPos.y + scaled.y, wrappedZ + scaled.z);
+        vLocalNorm = normal;
+        vLocalPos = scaled;
+        vDim = aBoxDim.xyz;
+        vMeta = aMeta;
+        vWorldPos = worldPos;
+        vec4 mvPos = modelViewMatrix * vec4(worldPos, 1.0);
+        vFogDepth = -mvPos.z;
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      uniform float uLoopPhase;
+      uniform float uKick;
+      uniform float uHat;
+      uniform float uBoost;
+      uniform vec3 uColor1;
+      uniform vec3 uColor2;
+      uniform vec3 uHazeColor;
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      uniform float uIsLayer3;
+      uniform float uIsCrown;
+      varying vec3 vLocalNorm;
+      varying vec3 vLocalPos;
+      varying vec3 vDim;
+      varying vec4 vMeta;
+      varying vec3 vWorldPos;
+      varying float vFogDepth;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      void main() {
+        float TAU = 6.28318530718;
+        float seed = vMeta.x;
+        float sideSign = vMeta.y;
+        float tier = vMeta.z;
+        float accentMix = vMeta.w;
+
+        vec3 primCol = mix(uColor1, uColor2, step(0.58, accentMix));
+        vec3 secCol = mix(uColor2, uColor1, step(0.58, accentMix));
+
+        vec3 baseCol = vec3(0.012, 0.016, 0.028) + primCol * 0.012;
+        vec3 col = baseCol;
+
+        bool isTop = vLocalNorm.y > 0.5;
+        bool isBottom = vLocalNorm.y < -0.5;
+        float avenueFacing = (sideSign * vLocalNorm.x < -0.5) ? 1.0 : 0.0;
+        float frontFacing = (vLocalNorm.z > 0.5) ? 1.0 : 0.0;
+        float tierFade = 1.0 - smoothstep(0.0, 3.2, tier);
+
+        if (isTop) {
+          float u = vLocalPos.x + vDim.x * 0.5;
+          float v = vLocalPos.z + vDim.z * 0.5;
+          float dEdgeX = min(u, vDim.x - u);
+          float dEdgeZ = min(v, vDim.z - v);
+          float dEdge = min(dEdgeX, dEdgeZ);
+          float rim = 1.0 - smoothstep(0.06, 0.24, dEdge);
+          float hvacX = abs(fract(u * 0.65) - 0.5);
+          float hvacZ = abs(fract(v * 0.65) - 0.5);
+          float hvacGrid = step(0.45, max(hvacX, hvacZ));
+          col += primCol * (rim * (0.58 + 0.26 * uKick + 0.2 * uBoost) * (0.5 + 0.5 * tierFade));
+          col += vec3(0.018, 0.022, 0.032) * hvacGrid;
+        } else if (!isBottom) {
+          float isZFace = step(0.5, abs(vLocalNorm.z));
+          float maxU = mix(vDim.z, vDim.x, isZFace);
+          float u = mix(vLocalPos.z + vDim.z * 0.5, vLocalPos.x + vDim.x * 0.5, isZFace);
+          float v = vLocalPos.y;
+
+          float dCorner = min(u, maxU - u);
+          float dRoof = vDim.y - v;
+          float dBase = v;
+
+          float faceId = vLocalNorm.x * 3.1 + vLocalNorm.z * 7.3;
+          float cellScaleU = 0.88 + 0.35 * fract(seed * 19.3);
+          float cellScaleV = 0.92 + 0.28 * fract(seed * 31.7);
+          vec2 cellPos = vec2(u * cellScaleU, v * cellScaleV);
+          vec2 cellId = floor(cellPos);
+          vec2 cellUv = fract(cellPos);
+
+          float floorBand = hash21(vec2(cellId.y, floor(seed * 97.0)));
+          float isMechFloor = step(0.86, fract(cellId.y * 0.1428 + seed));
+          float winHash = hash21(cellId + vec2(seed * 73.1, faceId));
+          float winDensity = mix(0.24, 0.16, uIsCrown);
+          float occupancyBoost = smoothstep(0.62, 0.98, floorBand) * 0.12;
+          float litMask = step(1.0 - (winDensity + occupancyBoost), winHash) * (1.0 - isMechFloor);
+
+          float insetX = smoothstep(0.16, 0.26, cellUv.x) * (1.0 - smoothstep(0.74, 0.84, cellUv.x));
+          float insetY = smoothstep(0.20, 0.31, cellUv.y) * (1.0 - smoothstep(0.69, 0.80, cellUv.y));
+          float winShape = insetX * insetY;
+
+          float blindGrad = 0.55 + 0.45 * cellUv.y;
+          float winPulse = 0.84 + 0.16 * sin(TAU * (uLoopPhase * 1.0 + floor(seed * 8.0) * 0.125 + winHash));
+          float warmChance = step(0.76, hash21(cellId + vec2(17.2, seed * 41.9)));
+          vec3 winColor = mix(primCol, mix(secCol, uHazeColor, 0.65), warmChance);
+          if (warmChance < 0.5) {
+            winColor = mix(winColor, vec3(0.85, 0.95, 1.0), 0.12 * step(0.95, winHash));
+          }
+
+          float faceAtten = 0.55 + 0.45 * max(avenueFacing, frontFacing);
+          col += winColor * litMask * winShape * blindGrad * winPulse * (0.48 + 0.18 * uKick + 0.18 * uBoost) * faceAtten;
+
+          float panelRibX = 1.0 - smoothstep(0.0, 0.06, abs(cellUv.x - 0.5));
+          float ribVis = step(0.92, hash21(vec2(cellId.x, floor(seed * 53.0)))) * isMechFloor;
+          col += secCol * ribVis * panelRibX * 0.12;
+
+          float mechLine = isMechFloor * (1.0 - smoothstep(0.04, 0.15, abs(cellUv.y - 0.5)));
+          float mechGlow = step(0.72, floorBand);
+          col += secCol * mechLine * mechGlow * (0.28 + 0.22 * uHat + 0.16 * uBoost) * (0.45 + 0.55 * avenueFacing);
+
+          float cornerW = mix(0.11, 0.15, avenueFacing);
+          float cornerTrim = 1.0 - smoothstep(0.03, cornerW, dCorner);
+          float trimPresence = step(0.18, seed) * max(avenueFacing, frontFacing * (1.0 - smoothstep(0.5, 1.8, tier)));
+          float normY = v / max(vDim.y, 1.0);
+          float cascade = pow(0.5 + 0.5 * sin(TAU * (uLoopPhase * 2.0 - normY * 0.75 + seed)), 6.0);
+          float trimBase = 0.42 + 0.22 * uKick + 0.58 * cascade + 0.24 * uBoost;
+          col += primCol * cornerTrim * trimPresence * trimBase * (0.4 + 0.6 * tierFade);
+
+          float roofTrim = 1.0 - smoothstep(0.03, 0.19, dRoof);
+          float roofColMix = step(0.5, fract(seed * 7.7));
+          vec3 rCol = mix(primCol, secCol, roofColMix);
+          col += rCol * roofTrim * (0.48 + 0.28 * uKick + 0.22 * uBoost) * (0.35 + 0.65 * tierFade);
+
+          float canyonHaze = exp(-vWorldPos.y * 0.16) * (0.045 + 0.08 * avenueFacing + 0.04 * frontFacing);
+          col += mix(uHazeColor, primCol, 0.35) * canyonHaze * (0.45 + 0.55 * tierFade) * (0.85 + 0.15 * uKick);
+
+          float baseRim = 1.0 - smoothstep(0.02, 0.18, dBase);
+          col += primCol * baseRim * avenueFacing * 0.28 * tierFade;
+
+          float facadeRim = 1.0 - smoothstep(0.0, 0.04, abs(dCorner - maxU * 0.5));
+          float midSpine = facadeRim * step(0.80, fract(seed * 5.9)) * avenueFacing;
+          float spinePulse = pow(0.5 + 0.5 * sin(TAU * (uLoopPhase * 1.0 + normY * 0.9 + seed)), 8.0);
+          col += secCol * midSpine * (0.18 + 0.52 * spinePulse + 0.18 * uBoost);
+        }
+
+        float fogFactor = 1.0 - exp(-pow(vFogDepth * uFogDensity, 1.55));
+        fogFactor = clamp(fogFactor, 0.0, 1.0);
+        float distMask = 1.0 - smoothstep(0.0, 1.0, fogFactor);
+        float farEdgeFade = 1.0 - smoothstep(uTotalLen * 0.80, uTotalLen * 0.96, vFogDepth);
+
+        if (uIsLayer3 > 0.5) {
+          float alpha = clamp(distMask * farEdgeFade * 0.96, 0.0, 1.0);
+          col = clamp(col, 0.0, 1.0);
+          gl_FragColor = vec4(col, alpha);
+        } else {
+          col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+          gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+        }
+      }
+    `
+  });
+}
+
+function buildTowerInstancedMesh(data, isCrown) {
+  const geom = new THREE.BoxGeometry(1, 1, 1);
+  geom.translate(0, 0.5, 0);
+  const count = data.length;
+  const boxPos = new Float32Array(count * 4);
+  const boxDim = new Float32Array(count * 4);
+  const meta = new Float32Array(count * 4);
+  for (let i = 0; i < count; i++) {
+    const d = data[i];
+    boxPos[i * 4] = d.bx;
+    boxPos[i * 4 + 1] = d.by;
+    boxPos[i * 4 + 2] = d.bz;
+    boxPos[i * 4 + 3] = 0;
+    boxDim[i * 4] = d.w;
+    boxDim[i * 4 + 1] = d.h;
+    boxDim[i * 4 + 2] = d.d;
+    boxDim[i * 4 + 3] = 0;
+    meta[i * 4] = d.seed;
+    meta[i * 4 + 1] = d.s;
+    meta[i * 4 + 2] = d.tier;
+    meta[i * 4 + 3] = d.accentMix;
+  }
+  geom.setAttribute('aBoxPos', new THREE.InstancedBufferAttribute(boxPos, 4));
+  geom.setAttribute('aBoxDim', new THREE.InstancedBufferAttribute(boxDim, 4));
+  geom.setAttribute('aMeta', new THREE.InstancedBufferAttribute(meta, 4));
+  const mesh = new THREE.InstancedMesh(geom, createTowerMaterial(isCrown), count);
+  const idMat = new THREE.Matrix4();
+  for (let i = 0; i < count; i++) mesh.setMatrixAt(i, idMat);
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+scene.add(buildTowerInstancedMesh(mainData, false));
+scene.add(buildTowerInstancedMesh(crownData, true));
+scene.add(buildTowerInstancedMesh(wingData, false));
+
+const mastGeom = new THREE.BoxGeometry(0.11, 1.0, 0.11);
+mastGeom.translate(0, 0.5, 0);
+const mastPos = new Float32Array(mastData.length * 4);
+const mastH = new Float32Array(mastData.length);
+for (let i = 0; i < mastData.length; i++) {
+  mastPos[i * 4] = mastData[i].bx;
+  mastPos[i * 4 + 1] = mastData[i].by;
+  mastPos[i * 4 + 2] = mastData[i].bz;
+  mastPos[i * 4 + 3] = mastData[i].seed;
+  mastH[i] = mastData[i].h;
+}
+mastGeom.setAttribute('aPos', new THREE.InstancedBufferAttribute(mastPos, 4));
+mastGeom.setAttribute('aHeight', new THREE.InstancedBufferAttribute(mastH, 1));
+const mastMat = new THREE.ShaderMaterial({
+  transparent: IS_LAYER_3,
+  uniforms: {
+    uLoopPhase: sharedUniforms.uLoopPhase,
+    uFogColor: sharedUniforms.uFogColor,
+    uFogDensity: sharedUniforms.uFogDensity,
+    uIsLayer3: sharedUniforms.uIsLayer3,
+    uRepeatLen: sharedUniforms.uRepeatLen,
+    uTotalLen: sharedUniforms.uTotalLen,
+    uZMin: sharedUniforms.uZMin,
+    uColor1: sharedUniforms.uColor1
+  },
+  vertexShader: `
+    attribute vec4 aPos;
+    attribute float aHeight;
+    uniform float uLoopPhase;
+    uniform float uRepeatLen;
+    uniform float uTotalLen;
+    uniform float uZMin;
+    varying float vFogDepth;
+    varying float vY;
+    void main() {
+      float wrappedZ = mod((aPos.z + uLoopPhase * uRepeatLen) - uZMin, uTotalLen) + uZMin;
+      vec3 wp = vec3(aPos.x + position.x, aPos.y + position.y * aHeight, wrappedZ + position.z);
+      vY = position.y;
+      vec4 mvPos = modelViewMatrix * vec4(wp, 1.0);
+      vFogDepth = -mvPos.z;
+      gl_Position = projectionMatrix * mvPos;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 uFogColor;
+    uniform float uFogDensity;
+    uniform float uIsLayer3;
+    uniform vec3 uColor1;
+    varying float vFogDepth;
+    varying float vY;
+    void main() {
+      vec3 col = vec3(0.03, 0.035, 0.05) + uColor1 * (0.04 + 0.14 * vY * vY);
+      float fogF = clamp(1.0 - exp(-pow(vFogDepth * uFogDensity, 1.55)), 0.0, 1.0);
+      if (uIsLayer3 > 0.5) {
+        gl_FragColor = vec4(clamp(col, 0.0, 1.0), clamp(1.0 - fogF, 0.0, 1.0));
+      } else {
+        gl_FragColor = vec4(clamp(mix(col, uFogColor, fogF), 0.0, 1.0), 1.0);
+      }
+    }
+  `
+});
+const mastMesh = new THREE.InstancedMesh(mastGeom, mastMat, mastData.length);
+const identity = new THREE.Matrix4();
+for (let i = 0; i < mastData.length; i++) mastMesh.setMatrixAt(i, identity);
+mastMesh.instanceMatrix.needsUpdate = true;
+mastMesh.frustumCulled = false;
+scene.add(mastMesh);
+
+const beaconGeom = new THREE.PlaneGeometry(1.15, 1.15);
+const bPosAttr = new Float32Array(beaconData.length * 4);
+for (let i = 0; i < beaconData.length; i++) {
+  bPosAttr[i * 4] = beaconData[i].bx;
+  bPosAttr[i * 4 + 1] = beaconData[i].by;
+  bPosAttr[i * 4 + 2] = beaconData[i].bz;
+  bPosAttr[i * 4 + 3] = beaconData[i].phase;
+}
+beaconGeom.setAttribute('aBeacon', new THREE.InstancedBufferAttribute(bPosAttr, 4));
+const beaconMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  uniforms: {
+    uLoopPhase: sharedUniforms.uLoopPhase,
+    uKick: sharedUniforms.uKick,
+    uBoost: sharedUniforms.uBoost,
+    uBeaconColor: sharedUniforms.uBeaconColor,
+    uFogDensity: sharedUniforms.uFogDensity,
+    uRepeatLen: sharedUniforms.uRepeatLen,
+    uTotalLen: sharedUniforms.uTotalLen,
+    uZMin: sharedUniforms.uZMin
+  },
+  vertexShader: `
+    attribute vec4 aBeacon;
+    uniform float uLoopPhase;
+    uniform float uRepeatLen;
+    uniform float uTotalLen;
+    uniform float uZMin;
+    varying vec2 vUv;
+    varying float vPhase;
+    varying float vFogDepth;
+    void main() {
+      vUv = uv;
+      vPhase = aBeacon.w;
+      float wrappedZ = mod((aBeacon.z + uLoopPhase * uRepeatLen) - uZMin, uTotalLen) + uZMin;
+      vec3 center = vec3(aBeacon.x, aBeacon.y, wrappedZ);
+      vec4 mvCenter = modelViewMatrix * vec4(center, 1.0);
+      vFogDepth = -mvCenter.z;
+      float sizeScale = 1.0 + clamp(vFogDepth * 0.008, 0.0, 1.6);
+      mvCenter.xy += position.xy * sizeScale;
+      gl_Position = projectionMatrix * mvCenter;
+    }
+  `,
+  fragmentShader: `
+    uniform float uLoopPhase;
+    uniform float uKick;
+    uniform float uBoost;
+    uniform vec3 uBeaconColor;
+    uniform float uFogDensity;
+    varying vec2 vUv;
+    varying float vPhase;
+    varying float vFogDepth;
+    void main() {
+      float TAU = 6.28318530718;
+      vec2 p = vUv - 0.5;
+      float d = length(p) * 2.0;
+      float core = exp(-d * d * 12.0);
+      float halo = exp(-d * 3.8) * 0.45;
+      float blink = 0.25 + 0.75 * pow(0.5 + 0.5 * sin(TAU * (uLoopPhase * 2.0 + vPhase)), 4.0);
+      float fogFade = exp(-pow(vFogDepth * uFogDensity * 0.78, 1.4));
+      float intensity = (core + halo) * blink * (0.72 + 0.28 * uKick + 0.25 * uBoost) * fogFade;
+      vec3 col = uBeaconColor * intensity + vec3(1.0, 0.85, 0.85) * core * blink * 0.35 * fogFade;
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), clamp(intensity, 0.0, 1.0));
+    }
+  `
+});
+const beaconMesh = new THREE.InstancedMesh(beaconGeom, beaconMat, beaconData.length);
+for (let i = 0; i < beaconData.length; i++) beaconMesh.setMatrixAt(i, identity);
+beaconMesh.instanceMatrix.needsUpdate = true;
+beaconMesh.frustumCulled = false;
+scene.add(beaconMesh);
+
+const groundGeom = new THREE.PlaneGeometry(130, TOTAL_LEN + 20, 1, 1);
+groundGeom.rotateX(-Math.PI / 2);
+const groundMat = new THREE.ShaderMaterial({
+  transparent: IS_LAYER_3,
+  uniforms: {
+    uLoopPhase: sharedUniforms.uLoopPhase,
+    uKick: sharedUniforms.uKick,
+    uBoost: sharedUniforms.uBoost,
+    uColor1: sharedUniforms.uColor1,
+    uColor2: sharedUniforms.uColor2,
+    uHazeColor: sharedUniforms.uHazeColor,
+    uFogColor: sharedUniforms.uFogColor,
+    uFogDensity: sharedUniforms.uFogDensity,
+    uIsLayer3: sharedUniforms.uIsLayer3,
+    uRepeatLen: sharedUniforms.uRepeatLen,
+    uCellZ: { value: CELL_Z }
+  },
+  vertexShader: `
+    varying vec3 vWorldPos;
+    varying float vFogDepth;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      vec4 mvPos = viewMatrix * wp;
+      vFogDepth = -mvPos.z;
+      gl_Position = projectionMatrix * mvPos;
+    }
+  `,
+  fragmentShader: `
+    uniform float uLoopPhase;
+    uniform float uKick;
+    uniform float uBoost;
+    uniform vec3 uColor1;
+    uniform vec3 uColor2;
+    uniform vec3 uHazeColor;
+    uniform vec3 uFogColor;
+    uniform float uFogDensity;
+    uniform float uIsLayer3;
+    uniform float uRepeatLen;
+    uniform float uCellZ;
+    varying vec3 vWorldPos;
+    varying float vFogDepth;
+
+    float hash11(float p) {
+      p = fract(p * 0.1031);
+      p *= p + 33.33;
+      p *= p + p;
+      return fract(p);
+    }
+
+    void main() {
+      float x = vWorldPos.x;
+      float ax = abs(x);
+      float cityZ = vWorldPos.z - uLoopPhase * uRepeatLen;
+      float zMod = mod(cityZ, uCellZ);
+      float crossDist = abs(zMod - uCellZ * 0.5);
+      float crossBlock = 1.0 - smoothstep(0.05, 0.24, crossDist);
+
+      vec3 col = vec3(0.008, 0.011, 0.018);
+
+      float inRoad = 1.0 - smoothstep(7.9, 8.2, ax);
+      float curbDist = abs(ax - 8.15);
+      float curbStrip = 1.0 - smoothstep(0.04, 0.22, curbDist);
+      col += uColor1 * curbStrip * (0.68 + 0.28 * uKick + 0.2 * uBoost);
+
+      float shoulderDist = abs(ax - 6.7);
+      float shoulder = (1.0 - smoothstep(0.03, 0.09, shoulderDist)) * inRoad;
+      col += uColor2 * shoulder * 0.36;
+
+      float centerDouble = (1.0 - smoothstep(0.02, 0.08, abs(ax - 0.22))) * inRoad;
+      float dashMask = step(0.42, fract(cityZ * 0.25));
+      col += mix(uHazeColor, uColor1, 0.3) * centerDouble * (0.45 + 0.22 * dashMask) * 0.45;
+
+      float laneLine = (1.0 - smoothstep(0.02, 0.06, abs(ax - 3.35))) * inRoad;
+      col += uColor1 * laneLine * dashMask * 0.28;
+
+      float crossBar = crossBlock * (1.0 - smoothstep(8.2, 42.0, ax));
+      float crossZebra = step(0.46, fract(ax * 0.85)) * inRoad;
+      col += uColor2 * crossBar * (0.20 + 0.28 * crossZebra) * (0.52 + 0.25 * uKick);
+
+      float roadReflRow = floor(cityZ / uCellZ);
+      float rSeed = hash11(roadReflRow + 11.7);
+      vec3 reflCol = mix(uColor1, uColor2, step(0.5, rSeed));
+      float wetPool = exp(-pow((ax - 7.1) * 0.42, 2.0)) * (0.3 + 0.7 * sin(cityZ * 0.78539816 + rSeed * 6.28318));
+      wetPool = max(wetPool, 0.0);
+      col += reflCol * wetPool * 0.14 * inRoad;
+
+      float centerSheen = exp(-ax * ax * 0.08) * (0.04 + 0.04 * (0.5 + 0.5 * sin(cityZ * 0.261799 + 1.5)));
+      col += mix(uColor1, uColor2, 0.5) * centerSheen;
+
+      float fogFactor = clamp(1.0 - exp(-pow(vFogDepth * uFogDensity, 1.55)), 0.0, 1.0);
+      if (uIsLayer3 > 0.5) {
+        float alpha = clamp((1.0 - fogFactor) * 0.92 * (0.15 + 0.85 * clamp(curbStrip + centerDouble + laneLine + crossBar + wetPool, 0.0, 1.0)), 0.0, 1.0);
+        gl_FragColor = vec4(clamp(col, 0.0, 1.0), alpha);
+      } else {
+        col = mix(col, uFogColor, fogFactor);
+        gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+      }
+    }
+  `
+});
+const groundMesh = new THREE.Mesh(groundGeom, groundMat);
+groundMesh.position.set(0, 0, -78);
+scene.add(groundMesh);
+
+const laneXs = [-5.8, -4.3, -2.5, -1.1, 1.1, 2.5, 4.3, 5.8];
+const TRACER_COUNT = 160;
+const tracerGeom = new THREE.BoxGeometry(0.16, 0.09, 1.0);
+const tLaneAttr = new Float32Array(TRACER_COUNT * 4);
+const tMetaAttr = new Float32Array(TRACER_COUNT * 4);
+const tRng = mulberry32(9001);
+for (let i = 0; i < TRACER_COUNT; i++) {
+  const li = i % laneXs.length;
+  const lx = laneXs[li] + (tRng() - 0.5) * 0.22;
+  const dir = lx < 0 ? 1.0 : -1.0;
+  const len = 3.2 + tRng() * 7.8;
+  const y = 0.09 + tRng() * 0.10;
+  const baseZ = Z_MIN + tRng() * TOTAL_LEN;
+  const speedMult = dir > 0 ? 2.0 : 2.0;
+  tLaneAttr[i * 4] = lx;
+  tLaneAttr[i * 4 + 1] = y;
+  tLaneAttr[i * 4 + 2] = baseZ;
+  tLaneAttr[i * 4 + 3] = len;
+  tMetaAttr[i * 4] = dir;
+  tMetaAttr[i * 4 + 1] = speedMult;
+  tMetaAttr[i * 4 + 2] = tRng();
+  tMetaAttr[i * 4 + 3] = li;
+}
+tracerGeom.setAttribute('aLane', new THREE.InstancedBufferAttribute(tLaneAttr, 4));
+tracerGeom.setAttribute('aTMeta', new THREE.InstancedBufferAttribute(tMetaAttr, 4));
+const tracerMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  uniforms: {
+    uLoopPhase: sharedUniforms.uLoopPhase,
+    uKick: sharedUniforms.uKick,
+    uBoost: sharedUniforms.uBoost,
+    uColor1: sharedUniforms.uColor1,
+    uColor2: sharedUniforms.uColor2,
+    uFogDensity: sharedUniforms.uFogDensity,
+    uRepeatLen: sharedUniforms.uRepeatLen,
+    uTotalLen: sharedUniforms.uTotalLen,
+    uZMin: sharedUniforms.uZMin
+  },
+  vertexShader: `
+    attribute vec4 aLane;
+    attribute vec4 aTMeta;
+    uniform float uLoopPhase;
+    uniform float uRepeatLen;
+    uniform float uTotalLen;
+    uniform float uZMin;
+    varying float vAlong;
+    varying float vDir;
+    varying float vSeed;
+    varying float vFogDepth;
+    void main() {
+      float dir = aTMeta.x;
+      float speedCycles = aTMeta.y;
+      vDir = dir;
+      vSeed = aTMeta.z;
+      vAlong = position.z + 0.5;
+      float travel = uLoopPhase * uRepeatLen * speedCycles * dir;
+      float wrappedZ = mod((aLane.z + travel) - uZMin, uTotalLen) + uZMin;
+      vec3 wp = vec3(aLane.x + position.x, aLane.y + position.y, wrappedZ + position.z * aLane.w);
+      vec4 mvPos = modelViewMatrix * vec4(wp, 1.0);
+      vFogDepth = -mvPos.z;
+      gl_Position = projectionMatrix * mvPos;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 uColor1;
+    uniform vec3 uColor2;
+    uniform float uKick;
+    uniform float uBoost;
+    uniform float uFogDensity;
+    varying float vAlong;
+    varying float vDir;
+    varying float vSeed;
+    varying float vFogDepth;
+    void main() {
+      float headPos = vDir > 0.0 ? vAlong : 1.0 - vAlong;
+      float tailFade = pow(clamp(headPos, 0.0, 1.0), 2.4);
+      float headHot = pow(clamp(headPos, 0.0, 1.0), 12.0);
+      vec3 laneCol = vDir > 0.0 ? mix(uColor1, vec3(0.95, 0.98, 1.0), headHot * 0.45) : mix(uColor2, vec3(1.0, 0.82, 0.92), headHot * 0.38);
+      float fogFade = exp(-pow(vFogDepth * uFogDensity * 0.85, 1.45));
+      float brightness = (0.35 + 0.65 * tailFade) * (0.72 + 0.25 * uKick + 0.3 * uBoost) * (0.65 + 0.35 * vSeed) * fogFade;
+      vec3 col = laneCol * brightness;
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), clamp(brightness, 0.0, 1.0));
+    }
+  `
+});
+const tracerMesh = new THREE.InstancedMesh(tracerGeom, tracerMat, TRACER_COUNT);
+for (let i = 0; i < TRACER_COUNT; i++) tracerMesh.setMatrixAt(i, identity);
+tracerMesh.instanceMatrix.needsUpdate = true;
+tracerMesh.frustumCulled = false;
+scene.add(tracerMesh);
+
+const pylonData = [];
+for (let r = 0; r < TOTAL_ROWS; r++) {
+  const z = Z_MIN + r * CELL_Z + CELL_Z * 0.5;
+  pylonData.push({ x: -8.05, z, side: -1 });
+  pylonData.push({ x: 8.05, z, side: 1 });
+}
+const pylonGeom = new THREE.BoxGeometry(0.14, 3.0, 0.14);
+pylonGeom.translate(0, 1.5, 0);
+const pAttr = new Float32Array(pylonData.length * 4);
+for (let i = 0; i < pylonData.length; i++) {
+  pAttr[i * 4] = pylonData[i].x;
+  pAttr[i * 4 + 1] = 0;
+  pAttr[i * 4 + 2] = pylonData[i].z;
+  pAttr[i * 4 + 3] = pylonData[i].side;
+}
+pylonGeom.setAttribute('aPylon', new THREE.InstancedBufferAttribute(pAttr, 4));
+const pylonMat = new THREE.ShaderMaterial({
+  transparent: IS_LAYER_3,
+  uniforms: {
+    uLoopPhase: sharedUniforms.uLoopPhase,
+    uKick: sharedUniforms.uKick,
+    uColor1: sharedUniforms.uColor1,
+    uColor2: sharedUniforms.uColor2,
+    uFogColor: sharedUniforms.uFogColor,
+    uFogDensity: sharedUniforms.uFogDensity,
+    uIsLayer3: sharedUniforms.uIsLayer3,
+    uRepeatLen: sharedUniforms.uRepeatLen,
+    uTotalLen: sharedUniforms.uTotalLen,
+    uZMin: sharedUniforms.uZMin
+  },
+  vertexShader: `
+    attribute vec4 aPylon;
+    uniform float uLoopPhase;
+    uniform float uRepeatLen;
+    uniform float uTotalLen;
+    uniform float uZMin;
+    varying float vY;
+    varying float vFogDepth;
+    varying float vSide;
+    void main() {
+      vY = position.y / 3.0;
+      vSide = aPylon.w;
+      float wrappedZ = mod((aPylon.z + uLoopPhase * uRepeatLen) - uZMin, uTotalLen) + uZMin;
+      vec3 wp = vec3(aPylon.x + position.x, position.y, wrappedZ + position.z);
+      vec4 mvPos = modelViewMatrix * vec4(wp, 1.0);
+      vFogDepth = -mvPos.z;
+      gl_Position = projectionMatrix * mvPos;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 uColor1;
+    uniform vec3 uColor2;
+    uniform vec3 uFogColor;
+    uniform float uFogDensity;
+    uniform float uIsLayer3;
+    uniform float uKick;
+    varying float vY;
+    varying float vFogDepth;
+    varying float vSide;
+    void main() {
+      float cap = smoothstep(0.76, 0.90, vY);
+      vec3 base = vec3(0.02, 0.025, 0.04);
+      vec3 glowCol = vSide < 0.0 ? uColor1 : uColor2;
+      vec3 col = base + glowCol * (cap * (0.72 + 0.25 * uKick) + 0.08 * vY);
+      float fogF = clamp(1.0 - exp(-pow(vFogDepth * uFogDensity, 1.55)), 0.0, 1.0);
+      if (uIsLayer3 > 0.5) {
+        gl_FragColor = vec4(clamp(col, 0.0, 1.0), clamp(1.0 - fogF, 0.0, 1.0));
+      } else {
+        gl_FragColor = vec4(clamp(mix(col, uFogColor, fogF), 0.0, 1.0), 1.0);
+      }
+    }
+  `
+});
+const pylonMesh = new THREE.InstancedMesh(pylonGeom, pylonMat, pylonData.length);
+for (let i = 0; i < pylonData.length; i++) pylonMesh.setMatrixAt(i, identity);
+pylonMesh.instanceMatrix.needsUpdate = true;
+pylonMesh.frustumCulled = false;
+scene.add(pylonMesh);
+
+const beamGroup = new THREE.Group();
+const beamMats = [];
+const beamConfigs = [
+  { x: -24, y: 26, z: -135, tiltZ: 0.22, tiltX: -0.10, isC1: true },
+  { x: 24, y: 28, z: -148, tiltZ: -0.24, tiltX: -0.08, isC1: false },
+  { x: -34, y: 32, z: -98, tiltZ: 0.26, tiltX: -0.06, isC1: false },
+  { x: 34, y: 30, z: -112, tiltZ: -0.22, tiltX: -0.12, isC1: true },
+  { x: -18, y: 20, z: -168, tiltZ: 0.16, tiltX: 0.06, isC1: true },
+  { x: 18, y: 22, z: -176, tiltZ: -0.18, tiltX: 0.04, isC1: false }
+];
+const beamConeGeom = new THREE.ConeGeometry(7.2, 54.0, 20, 1, true);
+beamConeGeom.translate(0, -27.0, 0);
+beamConeGeom.rotateX(Math.PI);
+for (let i = 0; i < beamConfigs.length; i++) {
+  const cfg = beamConfigs[i];
+  const bm = createInverseFresnelBeamMaterial(cfg.isC1 ? 0x00e5ff : 0xff1e8a, 0.14, 2.5, 1.8);
+  bm.uniforms.uLength.value = 54.0;
+  beamMats.push({ mat: bm, isC1: cfg.isC1, baseTiltZ: cfg.tiltZ, baseTiltX: cfg.tiltX, phase: i / beamConfigs.length });
+  const cone = new THREE.Mesh(beamConeGeom, bm);
+  cone.position.set(cfg.x, cfg.y, cfg.z);
+  cone.rotation.set(cfg.tiltX, 0, cfg.tiltZ);
+  beamGroup.add(cone);
+}
+scene.add(beamGroup);
+
+const horizonGeom = new THREE.PlaneGeometry(76, 38);
+const horizonMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  uniforms: {
+    uColor1: sharedUniforms.uColor1,
+    uColor2: sharedUniforms.uColor2,
+    uHazeColor: sharedUniforms.uHazeColor,
+    uKick: sharedUniforms.uKick
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 uColor1;
+    uniform vec3 uColor2;
+    uniform vec3 uHazeColor;
+    uniform float uKick;
+    varying vec2 vUv;
+    void main() {
+      vec2 p = vUv - vec2(0.5, 0.34);
+      p.x *= 0.85;
+      float d = length(p * vec2(1.4, 2.1));
+      float core = exp(-d * d * 5.2) * 0.24;
+      float outer = exp(-d * 2.4) * 0.14;
+      float vBand = exp(-pow((vUv.y - 0.18) * 5.0, 2.0)) * exp(-pow((vUv.x - 0.5) * 2.4, 2.0)) * 0.18;
+      vec3 col = mix(uHazeColor, mix(uColor1, uColor2, 0.45), smoothstep(0.15, 0.65, vUv.y));
+      float strength = (core + outer + vBand) * (0.85 + 0.15 * uKick);
+      gl_FragColor = vec4(clamp(col * strength, 0.0, 1.0), clamp(strength, 0.0, 1.0));
+    }
+  `
+});
+const horizonMesh = new THREE.Mesh(horizonGeom, horizonMat);
+horizonMesh.position.set(0, 10.5, -196);
+scene.add(horizonMesh);
+
+const DUST_COUNT = 820;
+const dustPositions = new Float32Array(DUST_COUNT * 3);
+const dustMeta = new Float32Array(DUST_COUNT * 4);
+const dRng = mulberry32(2468);
+for (let i = 0; i < DUST_COUNT; i++) {
+  const side = dRng() < 0.5 ? -1 : 1;
+  const x = side * (6.2 + dRng() * 24.0);
+  const y = 2.0 + dRng() * 44.0;
+  const z = Z_MIN + dRng() * TOTAL_LEN;
+  dustPositions[i * 3] = x;
+  dustPositions[i * 3 + 1] = y;
+  dustPositions[i * 3 + 2] = z;
+  dustMeta[i * 4] = dRng();
+  dustMeta[i * 4 + 1] = 1.0 + dRng() * 2.0;
+  dustMeta[i * 4 + 2] = dRng();
+  dustMeta[i * 4 + 3] = dRng() < 0.08 ? 1.0 : 0.0;
+}
+const dustGeom = new THREE.BufferGeometry();
+dustGeom.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+dustGeom.setAttribute('aDustMeta', new THREE.BufferAttribute(dustMeta, 4));
+const dustMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  uniforms: {
+    uLoopPhase: sharedUniforms.uLoopPhase,
+    uColor1: sharedUniforms.uColor1,
+    uColor2: sharedUniforms.uColor2,
+    uFogDensity: sharedUniforms.uFogDensity,
+    uRepeatLen: sharedUniforms.uRepeatLen,
+    uTotalLen: sharedUniforms.uTotalLen,
+    uZMin: sharedUniforms.uZMin
+  },
+  vertexShader: `
+    attribute vec4 aDustMeta;
+    uniform float uLoopPhase;
+    uniform float uRepeatLen;
+    uniform float uTotalLen;
+    uniform float uZMin;
+    varying float vColorMix;
+    varying float vWhite;
+    varying float vAlpha;
+    void main() {
+      float TAU = 6.28318530718;
+      vColorMix = aDustMeta.x;
+      vWhite = aDustMeta.w;
+      float zWrap = mod((position.z + uLoopPhase * uRepeatLen) - uZMin, uTotalLen) + uZMin;
+      float driftX = sin(TAU * (uLoopPhase + aDustMeta.z)) * 0.65;
+      float driftY = cos(TAU * (uLoopPhase + aDustMeta.z)) * 0.55;
+      vec3 wp = vec3(position.x + driftX, position.y + driftY, zWrap);
+      vec4 mvPos = modelViewMatrix * vec4(wp, 1.0);
+      float dist = -mvPos.z;
+      vAlpha = exp(-pow(dist * uFogDensity * 0.85, 1.4)) * smoothstep(2.0, 14.0, dist) * 0.36;
+      gl_PointSize = clamp(aDustMeta.y * (140.0 / max(dist, 4.0)), 1.0, 4.5);
+      gl_Position = projectionMatrix * mvPos;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 uColor1;
+    uniform vec3 uColor2;
+    varying float vColorMix;
+    varying float vWhite;
+    varying float vAlpha;
+    void main() {
+      vec2 p = gl_PointCoord - 0.5;
+      float r = length(p) * 2.0;
+      if (r > 1.0) discard;
+      float falloff = pow(1.0 - r, 2.0);
+      vec3 pCol = mix(uColor1, uColor2, vColorMix);
+      pCol = mix(pCol, vec3(0.92, 0.96, 1.0), vWhite * 0.75);
+      float a = falloff * vAlpha * mix(1.0, 0.55, vWhite);
+      gl_FragColor = vec4(clamp(pCol * a, 0.0, 1.0), a);
+    }
+  `
+});
+const dustPoints = new THREE.Points(dustGeom, dustMat);
+dustPoints.frustumCulled = false;
+scene.add(dustPoints);
+
+let audioCtx = null;
+let analyser = null;
+let audioData = null;
+let audioReady = false;
+let audioInitAttempted = false;
+
+function tryInitMic() {
+  if (audioInitAttempted) return;
+  audioInitAttempted = true;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  navigator.mediaDevices.getUserMedia({ audio: true, video: false }).then((stream) => {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    audioCtx = new AC();
+    const src = audioCtx.createMediaStreamSource(stream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.72;
+    src.connect(analyser);
+    audioData = new Uint8Array(analyser.frequencyBinCount);
+    audioReady = true;
+  }).catch(() => {});
+}
+
+let camYaw = 0;
+let camPitch = 0;
+let camZoom = 1.0;
+const camAnchor = new THREE.Vector3(0, 0, 0);
+const basePivot = new THREE.Vector3(0, 4.8, 0);
+const yAxis = new THREE.Vector3(0, 1, 0);
+const themeLookTarget = new THREE.Vector3(0, 6.2, -52.0);
+
+function resetCameraOffsets() {
+  camYaw = 0;
+  camPitch = 0;
+  camZoom = 1.0;
+  camAnchor.set(0, 0, 0);
+}
+
+function applyCameraOffset() {
+  const anchor = basePivot.clone().add(camAnchor);
+  const offset = camera.position.clone().sub(anchor);
+  offset.multiplyScalar(camZoom);
+  offset.applyAxisAngle(yAxis, camYaw);
+  const rightAxis = new THREE.Vector3(1, 0, 0).applyAxisAngle(yAxis, camYaw);
+  offset.applyAxisAngle(rightAxis, camPitch);
+  camera.position.copy(anchor).add(offset);
+  camera.lookAt(camAnchor.clone().add(themeLookTarget));
+}
+
+let isDragging = false;
+let dragMoved = false;
+let lastPtrX = 0;
+let lastPtrY = 0;
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  isDragging = true;
+  dragMoved = false;
+  lastPtrX = e.clientX;
+  lastPtrY = e.clientY;
+});
+window.addEventListener('pointermove', (e) => {
+  if (!isDragging) return;
+  const dx = e.clientX - lastPtrX;
+  const dy = e.clientY - lastPtrY;
+  if (Math.abs(dx) + Math.abs(dy) > 3) dragMoved = true;
+  lastPtrX = e.clientX;
+  lastPtrY = e.clientY;
+  camYaw -= dx * 0.0042;
+  camPitch = Math.max(-0.55, Math.min(0.62, camPitch - dy * 0.0038));
+});
+window.addEventListener('pointerup', () => {
+  if (isDragging && !dragMoved) tryInitMic();
+  isDragging = false;
+});
+renderer.domElement.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const factor = Math.exp(e.deltaY * 0.001);
+  camZoom = Math.max(0.5, Math.min(2.5, camZoom * factor));
+}, { passive: false });
+
+window.addEventListener('keydown', (e) => {
+  const k = e.key;
+  if (k === ' ') {
+    e.preventDefault();
+    boostActive = !boostActive;
+    updateHud(true);
+    return;
+  }
+  if (k === '1') { selectPalette(0); return; }
+  if (k === '2') { selectPalette(1); return; }
+  if (k === '3') { selectPalette(2); return; }
+  if (k === 'b' || k === 'B') {
+    trailsEnabled = !trailsEnabled;
+    afterimagePass.enabled = trailsEnabled && !IS_LAYER_3;
+    return;
+  }
+  if (k === '[') {
+    bpm = Math.max(60, Math.min(200, bpm - 1));
+    updateHud(true);
+    return;
+  }
+  if (k === ']') {
+    bpm = Math.max(60, Math.min(200, bpm + 1));
+    updateHud(true);
+    return;
+  }
+  if (k === '{' || (e.shiftKey && k === '[')) {
+    bpm = Math.max(60, Math.min(200, bpm - 10));
+    updateHud(true);
+    return;
+  }
+  if (k === '}' || (e.shiftKey && k === ']')) {
+    bpm = Math.max(60, Math.min(200, bpm + 10));
+    updateHud(true);
+    return;
+  }
+  if (k === 'x' || k === 'X') {
+    speedMul = Math.max(0.125, Math.min(8.0, speedMul * 2.0));
+    updateHud(true);
+    return;
+  }
+  if (k === 'z' || k === 'Z') {
+    speedMul = Math.max(0.125, Math.min(8.0, speedMul / 2.0));
+    updateHud(true);
+    return;
+  }
+  if (k === 'r' || k === 'R') {
+    bpm = DEFAULT_BPM;
+    speedMul = DEFAULT_SPEED;
+    boostActive = false;
+    resetCameraOffsets();
+    updateHud(true);
+    return;
+  }
+  if (k === '0') {
+    resetCameraOffsets();
+    return;
+  }
+  const step = 0.85;
+  if (k === 'ArrowLeft') { e.preventDefault(); camAnchor.x = Math.max(-18, camAnchor.x - step); }
+  else if (k === 'ArrowRight') { e.preventDefault(); camAnchor.x = Math.min(18, camAnchor.x + step); }
+  else if (k === 'ArrowUp' && e.shiftKey) { e.preventDefault(); camAnchor.z = Math.max(-45, camAnchor.z - step * 2); }
+  else if (k === 'ArrowDown' && e.shiftKey) { e.preventDefault(); camAnchor.z = Math.min(35, camAnchor.z + step * 2); }
+  else if (k === 'ArrowUp') { e.preventDefault(); camAnchor.y = Math.min(32, camAnchor.y + step); }
+  else if (k === 'ArrowDown') { e.preventDefault(); camAnchor.y = Math.max(-2.5, camAnchor.y - step); }
+});
+
+function handleResize() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const aspect = w / Math.max(h, 1);
+  camera.aspect = aspect;
+  camera.fov = aspect < 1.0 ? Math.min(78, 56 + (1.0 - aspect) * 32) : 56;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  composer.setSize(w, h);
+}
+window.addEventListener('resize', handleResize);
+handleResize();
+
+const clock = new THREE.Clock();
+let smoothKick = 0.0;
+let smoothHat = 0.0;
+let animId = 0;
+
+function animate() {
+  animId = requestAnimationFrame(animate);
+  const delta = Math.min(clock.getDelta(), 0.1);
+  const targetBoost = boostActive ? 2.0 : 1.0;
+  boostFactor += (targetBoost - boostFactor) * Math.min(1, delta * 5.0);
+
+  beatTime += delta * speedMul * boostFactor;
+  simTime += delta * speedMul * boostFactor * (bpm / 138);
+  const loopPhase = ((beatTime * bpm / 60) % LOOP_BEATS) / LOOP_BEATS;
+
+  const beatPhase = (beatTime * bpm / 60) % 1;
+  const fallbackKick = Math.pow(Math.max(0.0, 1.0 - beatPhase * 3.1), 2.3);
+  const hatPhase = (beatTime * bpm / 30) % 1;
+  const fallbackHat = Math.pow(Math.max(0.0, 1.0 - hatPhase * 4.8), 2.8);
+
+  let kickIn = fallbackKick;
+  let hatIn = fallbackHat;
+  if (audioReady && analyser && audioData) {
+    analyser.getByteFrequencyData(audioData);
+    const bass = (audioData[0] + audioData[1] + audioData[2] + audioData[3]) / (4 * 255);
+    const highs = (audioData[28] + audioData[34] + audioData[42] + audioData[52]) / (4 * 255);
+    if (bass > 0.02 || highs > 0.02) {
+      kickIn = Math.max(fallbackKick * 0.25, Math.min(1.0, bass * 1.45));
+      hatIn = Math.max(fallbackHat * 0.25, Math.min(1.0, highs * 1.8));
+    }
+  }
+  smoothKick += (kickIn - smoothKick) * Math.min(1, delta * 14.0);
+  smoothHat += (hatIn - smoothHat) * Math.min(1, delta * 16.0);
+
+  const lerpC = Math.min(1, delta * 3.5);
+  curC1.lerp(targetC1, lerpC);
+  curC2.lerp(targetC2, lerpC);
+  curHaze.lerp(targetHaze, lerpC);
+  curBeacon.lerp(targetBeacon, lerpC);
+  curFog.lerp(targetFog, lerpC);
+
+  if (!IS_LAYER_3) renderer.setClearColor(curFog, 1);
+
+  sharedUniforms.uLoopPhase.value = loopPhase;
+  sharedUniforms.uKick.value = smoothKick;
+  sharedUniforms.uHat.value = smoothHat;
+  sharedUniforms.uBoost.value = boostFactor - 1.0;
+
+  const swayX = Math.sin(loopPhase * TAU) * 0.42;
+  const bobY = Math.sin(loopPhase * TAU * 2.0) * 0.14;
+  camera.position.set(swayX, 4.9 + bobY, 27.0);
+  themeLookTarget.set(Math.sin(loopPhase * TAU) * 0.15, 6.2 + bobY * 0.5, -52.0);
+  applyCameraOffset();
+  camera.rotation.z += Math.sin(loopPhase * TAU) * 0.012;
+
+  for (let i = 0; i < beamMats.length; i++) {
+    const bm = beamMats[i];
+    const cone = beamGroup.children[i];
+    bm.mat.uniforms.uColor.value.copy(bm.isC1 ? curC1 : curC2);
+    bm.mat.uniforms.uIntensity.value = 0.11 + 0.06 * smoothKick + 0.05 * (boostFactor - 1.0);
+    cone.rotation.z = bm.baseTiltZ + Math.sin(TAU * (loopPhase + bm.phase)) * 0.11;
+    cone.rotation.x = bm.baseTiltX + Math.cos(TAU * (loopPhase + bm.phase)) * 0.07;
+  }
+
+  afterimagePass.enabled = trailsEnabled && !IS_LAYER_3;
+  if (IS_LAYER_3) {
+    renderer.render(scene, camera);
+  } else {
+    composer.render();
+  }
+}
+
+animate();
+
+window.addEventListener('pagehide', () => {
+  cancelAnimationFrame(animId);
+  scene.traverse((obj) => {
+    if (obj.geometry) obj.geometry.dispose();
+    if (obj.material) {
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      mats.forEach((m) => m && m.dispose && m.dispose());
+    }
+  });
+  composer.dispose();
+  renderer.dispose();
+  if (audioCtx && audioCtx.state !== 'closed') audioCtx.close().catch(() => {});
+}, { once: true });
+</script>
+<script>
+(function () {
+  if (window.__VJ_COMMON_RUNTIME_FALLBACK__) return;
+  window.__VJ_COMMON_RUNTIME_FALLBACK__ = true;
+  const LOOP_BEATS = 16;
+  const params = new URLSearchParams(window.location.search);
+  let bpm = parseFloat(params.get('bpm')) || 138;
+  let speedMul = parseFloat(params.get('speed')) || 1.0;
+  let loopPhase = 0;
+  window.addEventListener('keydown', function (e) {
+    if (e.key === '[') bpm = Math.max(40, bpm - 1);
+    else if (e.key === ']') bpm = Math.min(240, bpm + 1);
+    else if (e.key === 'x' || e.key === 'X') speedMul = Math.min(8, speedMul * 2);
+    else if (e.key === 'z' || e.key === 'Z') speedMul = Math.max(0.125, speedMul / 2);
+    else if (e.key === 'r' || e.key === 'R') { bpm = 138; speedMul = 1.0; }
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      window.__vjAnchorOffset = window.__vjAnchorOffset || { x: 0, y: 0 };
+      if (e.key === 'ArrowUp') window.__vjAnchorOffset.y += 0.1;
+      if (e.key === 'ArrowDown') window.__vjAnchorOffset.y -= 0.1;
+      if (e.key === 'ArrowLeft') window.__vjAnchorOffset.x -= 0.1;
+      if (e.key === 'ArrowRight') window.__vjAnchorOffset.x += 0.1;
+    }
+  });
+  window.addEventListener('pointerdown', function () {});
+  window.addEventListener('wheel', function () {}, { passive: true });
+  void loopPhase;
+  void LOOP_BEATS;
+})();
+</script>
+<!-- VJ_CONTROL_RUNTIME: popup control window support (BroadcastChannel). Do not remove. -->
+<script>
+(function () {
+  if (window.__vjControlRuntime) return;
+  window.__vjControlRuntime = true;
+  var q = new URLSearchParams(location.search);
+  var spout = q.get('spout') === '1';
+  var state = {
+    bpm: parseFloat(q.get('bpm')) || 138,
+    speed: parseFloat(q.get('speed')) || 1,
+    hud: !spout, // HUD allowed to flash; ?spout=1 or the control window turns it off
+  };
+  var file = decodeURIComponent(location.pathname.split('/').pop() || '');
+
+  // HUD visibility: a style override wins over each asset's own show/hide logic,
+  // so the HUD never appears on the Spout output while hud is off.
+  var hudStyle = document.createElement('style');
+  hudStyle.id = 'vj-control-hud-style';
+  function applyHud() {
+    hudStyle.textContent = state.hud ? '' :
+      '#hud,#vj-hud,#hud-overlay,[id*="hud" i]{display:none !important;}';
+  }
+  (document.head || document.documentElement).appendChild(hudStyle);
+  applyHud();
+
+  function pressKey(key, shift) {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: key, shiftKey: !!shift, bubbles: true }));
+  }
+  // Mirror manual key operation into the reported state.
+  window.addEventListener('keydown', function (e) {
+    if (!e.isTrusted) return;
+    if (e.key === '[') state.bpm = Math.max(40, state.bpm - 1);
+    else if (e.key === ']') state.bpm = Math.min(300, state.bpm + 1);
+    else if (e.key === '{') state.bpm = Math.max(40, state.bpm - 10);
+    else if (e.key === '}') state.bpm = Math.min(300, state.bpm + 10);
+    else if (e.key === 'x' || e.key === 'X') state.speed = Math.min(8, state.speed * 2);
+    else if (e.key === 'z' || e.key === 'Z') state.speed = Math.max(0.125, state.speed / 2);
+    else if (e.key === 'r' || e.key === 'R') { state.bpm = 138; state.speed = 1; }
+    else if (e.key === 'c' || e.key === 'C') openControl();
+    if (e.key === '[' || e.key === ']' || e.key === '{' || e.key === '}' ||
+        e.key === 'x' || e.key === 'X' || e.key === 'z' || e.key === 'Z' ||
+        e.key === 'r' || e.key === 'R') sendState();
+  });
+
+  function openControl() {
+    window.open(new URL('../control.html', location.href).href, 'vj-control',
+      'popup,width=420,height=760');
+  }
+  // Small launcher button: visible briefly after load / when the pointer is in
+  // the bottom-left corner, otherwise fully transparent so it stays off Spout.
+  if (!spout) {
+    var btn = document.createElement('button');
+    btn.textContent = 'CONTROL (C)';
+    btn.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9999;' +
+      'background:rgba(10,10,24,.72);color:#9df;border:1px solid #356;' +
+      'border-radius:6px;padding:6px 10px;font:12px monospace;cursor:pointer;' +
+      'opacity:0;transition:opacity .4s;pointer-events:none';
+    var hideTimer = 0;
+    function showBtn() {
+      btn.style.opacity = '1'; btn.style.pointerEvents = 'auto';
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(function () {
+        btn.style.opacity = '0'; btn.style.pointerEvents = 'none';
+      }, 3000);
+    }
+    btn.addEventListener('click', openControl);
+    window.addEventListener('pointermove', function (e) {
+      if (e.clientX < 180 && e.clientY > window.innerHeight - 90) showBtn();
+    });
+    (document.body || document.documentElement).appendChild(btn);
+    showBtn();
+  }
+
+  var bc = null;
+  try { bc = new BroadcastChannel('vj-control'); } catch (e) { bc = null; }
+  function sendState() {
+    if (bc) bc.postMessage({ type: 'state', file: file, title: document.title,
+      bpm: state.bpm, speed: state.speed, hud: state.hud, spout: spout, ts: Date.now() });
+  }
+  if (bc) {
+    bc.onmessage = function (ev) {
+      var m = ev.data || {};
+      if (m.type !== 'cmd') return;
+      if (m.cmd === 'ping') { sendState(); return; }
+      if (m.cmd === 'key' && typeof m.key === 'string') {
+        // Update mirrored state first, then let the asset's own handler run.
+        if (m.key === '[') state.bpm = Math.max(40, state.bpm - 1);
+        else if (m.key === ']') state.bpm = Math.min(300, state.bpm + 1);
+        else if (m.key === '{') state.bpm = Math.max(40, state.bpm - 10);
+        else if (m.key === '}') state.bpm = Math.min(300, state.bpm + 10);
+        else if (m.key === 'x') state.speed = Math.min(8, state.speed * 2);
+        else if (m.key === 'z') state.speed = Math.max(0.125, state.speed / 2);
+        else if (m.key === 'r') { state.bpm = 138; state.speed = 1; }
+        pressKey(m.key, m.shift);
+        sendState();
+      } else if (m.cmd === 'bpmSet' && isFinite(m.value)) {
+        var target = Math.max(60, Math.min(200, Math.round(m.value)));
+        var diff = target - state.bpm, guard = 0;
+        while (diff !== 0 && guard++ < 40) {
+          if (diff >= 10) { pressKey('}'); diff -= 10; }
+          else if (diff <= -10) { pressKey('{'); diff += 10; }
+          else if (diff > 0) { pressKey(']'); diff -= 1; }
+          else { pressKey('['); diff += 1; }
+        }
+        state.bpm = target;
+        sendState();
+      } else if (m.cmd === 'hud') {
+        state.hud = !!m.value && !spout;
+        applyHud();
+        sendState();
+      } else if (m.cmd === 'navigate' && typeof m.file === 'string' &&
+                 /^[A-Za-z0-9_.-]+.html$/.test(m.file)) {
+        var p = new URLSearchParams();
+        p.set('bpm', String(state.bpm));
+        p.set('speed', String(state.speed));
+        if (q.get('layer')) p.set('layer', q.get('layer'));
+        if (spout) p.set('spout', '1');
+        if (q.get('hud') === '1' && state.hud) p.set('hud', '1');
+        location.href = m.file + '?' + p.toString();
+      }
+    };
+    sendState();
+    setInterval(sendState, 2000);
+  }
+})();
+</script></body>
+</html>
