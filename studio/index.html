@@ -856,35 +856,47 @@
     z-index: 2;
   }
   .pv-dock-unit {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 6px;
-    align-items: start;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
     padding: 4px 8px;
-    background: #0a0f1a;
-    border-top: 1px solid var(--border);
+    background: #06080d;
+    border-top: none;
     border-bottom: 1px solid var(--border);
     min-width: 0;
     flex-shrink: 0;
     contain: layout style;
   }
+  .stage-pv-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+    width: 100%;
+  }
+  .stage-pv-row .stage-wrap {
+    border-bottom: none;
+    border-radius: 6px;
+    max-height: 36vh;
+  }
   .pv-dock-unit .pv-fx-drawer {
     margin-top: 0;
-    max-height: 156px;
+    max-height: 132px;
     overflow-y: auto;
+    width: 100%;
   }
   @media (max-width: 1480px) {
-    .pv-dock-unit:has(.pv-monitor-box.size-l) {
-      grid-template-columns: 1fr;
-    }
     .pv-dock-unit:has(.pv-monitor-box.size-l) .pv-monitor-box.size-l {
-      width: min(100%, 480px);
-      justify-self: center;
+      width: clamp(240px, 28vw, 340px);
     }
   }
   @media (max-width: 980px) {
-    .pv-dock-unit {
+    .stage-pv-row {
       grid-template-columns: 1fr;
+    }
+    .stage-pv-row .stage-wrap {
+      order: -1;
     }
   }
   .text-layer-status-badge {
@@ -4541,22 +4553,9 @@
       </div>
     </div>
 
-    <div class="stage-wrap" id="stageDropZone" title="動画(MP4/WebM)や画像(PNG)をここにドラッグ＆ドロップ可能">
-      <canvas id="previewCanvas"></canvas>
-      <canvas id="stagePvCanvas" aria-hidden="true"></canvas>
-      <canvas id="setTransitionCanvas" class="stage-transition-overlay" aria-hidden="true"></canvas>
-      <div id="setDipOverlay" class="stage-dip-overlay" aria-hidden="true"></div>
-      <div class="stage-overlay">
-        <div class="stage-overlay-left">
-          <button type="button" class="stage-pv-banner" id="stagePvBanner" title="クリックして通常表示（LIVE OUTPUT）へ復帰">⚠ PV VIEWING — LIVE送出中</button>
-          <div class="stage-badge" id="activeBadge">A: - | B: - | FL: OFF</div>
-        </div>
-        <div class="stage-badge" id="fpsBadge">60 FPS</div>
-      </div>
-    </div>
-
-    <!-- PV Monitor + Preview Params / FX Unit (Below Main PGM Monitor) -->
-    <div class="pv-dock-unit" id="pvDockUnit" aria-label="プレビューモニター＆パラメータ">
+    <!-- PV Monitor + Main PGM Monitor Side-by-Side Row + Slim FX Drawer -->
+    <div class="pv-dock-unit" id="pvDockUnit" aria-label="プレビューモニター＆メインモニター">
+      <div class="stage-pv-row">
       <!-- Lightweight PV Monitor -->
       <div class="pv-monitor-box size-s" id="pvMonitorBox" aria-label="PVプレビューモニター">
         <div class="pv-off-bar">
@@ -4608,6 +4607,21 @@
           <button type="button" class="sm cyan pv-act" id="btnPvApplyLive" style="display:none;" title="PVのTEXT/LOGO/VIZを本番レイヤーへ適用">LIVE反映</button>
           <button type="button" class="sm pv-act" id="btnPvClear" title="PVをクリア">✕</button>
         </div>
+      </div>
+
+      <div class="stage-wrap" id="stageDropZone" title="動画(MP4/WebM)や画像(PNG)をここにドラッグ＆ドロップ可能">
+        <canvas id="previewCanvas"></canvas>
+        <canvas id="stagePvCanvas" aria-hidden="true"></canvas>
+        <canvas id="setTransitionCanvas" class="stage-transition-overlay" aria-hidden="true"></canvas>
+        <div id="setDipOverlay" class="stage-dip-overlay" aria-hidden="true"></div>
+        <div class="stage-overlay">
+          <div class="stage-overlay-left">
+            <button type="button" class="stage-pv-banner" id="stagePvBanner" title="クリックして通常表示（LIVE OUTPUT）へ復帰">⚠ PV VIEWING — LIVE送出中</button>
+            <div class="stage-badge" id="activeBadge">A: - | B: - | FL: OFF</div>
+          </div>
+          <div class="stage-badge" id="fpsBadge">60 FPS</div>
+        </div>
+      </div>
       </div>
 
       <div class="pv-fx-drawer" id="pvFxDrawer" hidden>
