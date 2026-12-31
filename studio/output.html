@@ -124,6 +124,9 @@
     syncLabel.textContent = `SYNCED (${via})`;
   }
 
+  const targetAudio = { bass: 0, mid: 0, high: 0, volume: 0 };
+  let hasAudioTarget = false;
+
   async function handleMessage(msg, via) {
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'snapshot') {
@@ -135,7 +138,13 @@
       document.body.classList.toggle('opaque', !engine.state.transparent);
       applyMapping();
     } else if (msg.type === 'audio') {
-      if (msg.audio) Object.assign(engine.state.audio, msg.audio);
+      if (msg.audio) {
+        if (typeof msg.audio.bass === 'number') targetAudio.bass = msg.audio.bass;
+        if (typeof msg.audio.mid === 'number') targetAudio.mid = msg.audio.mid;
+        if (typeof msg.audio.high === 'number') targetAudio.high = msg.audio.high;
+        if (typeof msg.audio.volume === 'number') targetAudio.volume = msg.audio.volume;
+        hasAudioTarget = true;
+      }
       if (msg.bpm) engine.state.bpm = msg.bpm;
       if (msg.bins) engine.freqBins = msg.bins;
     } else if (msg.type === 'perf') {
@@ -255,7 +264,16 @@
   function tick(now) {
     requestAnimationFrame(tick);
     if (qualityProf.minFrameMs > 0 && (now - lastTickAt) < (qualityProf.minFrameMs - 1)) return;
+    const dtSec = lastTickAt > 0 ? Math.min(0.1, (now - lastTickAt) * 0.001) : 0.016;
     lastTickAt = now;
+    if (hasAudioTarget) {
+      const lerp = 1.0 - Math.exp(-dtSec * 28.0);
+      const a = engine.state.audio;
+      a.bass += (targetAudio.bass - a.bass) * lerp;
+      a.mid += (targetAudio.mid - a.mid) * lerp;
+      a.high += (targetAudio.high - a.high) * lerp;
+      a.volume += (targetAudio.volume - a.volume) * lerp;
+    }
     engine.render(now);
     if (spoutPort) pumpSpoutFrame();
     if ((engine._frame & 15) === 0) fpsLabel.textContent = `${engine.fps} FPS (${engine.width}x${engine.height})`;

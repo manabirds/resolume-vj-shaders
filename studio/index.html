@@ -19810,9 +19810,10 @@ YUGEN</textarea>
     engine.render(now);
     tickPvMonitor(now, beatsTotal);
 
-    if ((engine._frame & 3) === 0) {
-      audioSyncPayload.bpm = engine.state.bpm;
-      sendSync(audioSyncPayload);
+    audioSyncPayload.bpm = engine.state.bpm;
+    if (bc) { try { bc.postMessage(audioSyncPayload); } catch (e) {} }
+    if ((engine._frame & 3) === 0 && ws && wsConnected && ws.readyState === 1) {
+      try { ws.send(JSON.stringify(audioSyncPayload)); } catch (e) {}
     }
     if ((engine._frame & 15) === 0) {
       const nextFpsStr = `${engine.fps} FPS · ${engine.width}x${engine.height}`;
