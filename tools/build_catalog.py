@@ -45,7 +45,7 @@ def build_web_catalog() -> dict[str, Any]:
         else:
             seen_ids[clean_id] = 1
         try:
-            raw = fs_path.read_text(encoding="utf-8", errors="replace")
+            raw = fs_path.read_text(encoding="utf-8-sig", errors="replace")
         except OSError:
             continue
         if "\n" not in raw and "\\n" in raw:
@@ -68,6 +68,18 @@ def build_web_catalog() -> dict[str, Any]:
                 cat = lm.group(1) if lm else "Legacy"
             else:
                 cat = cand
+        else:
+            cats_raw = meta.get("CATEGORIES") or meta.get("categories") or []
+            if isinstance(cats_raw, list):
+                for c in cats_raw:
+                    cu = str(c).strip().upper()
+                    if cu and cu not in {"L1", "L2", "L3", "L4", "LAYER1", "LAYER2", "LAYER3", "LAYER4", "HERO", "HEROES", "SEASONAL"}:
+                        cat = cu
+                        break
+            if cat == "Other":
+                dm = re.match(r"^\d{4}-\d{2}-\d{2}_vj_(?:expand|newcat|seasonal|v4proto)_([A-Za-z0-9]+)", stem, re.IGNORECASE)
+                if dm:
+                    cat = dm.group(1).upper()
 
         inputs_raw = meta.get("INPUTS") or meta.get("inputs") or []
         is_effect = False
