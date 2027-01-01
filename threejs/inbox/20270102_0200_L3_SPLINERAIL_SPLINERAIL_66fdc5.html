@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>SPLINERAIL_66fdc5 - VJ Visual</title>
+<style>
+  body, html {
+    margin: 0;
+    padding: 0;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background-color: #000000;
+    font-family: monospace;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+  }
+  #hud {
+    position: absolute;
+    bottom: 20px;
+    left: 20px;
+    color: #66fdc5;
+    background: rgba(0, 0, 0, 0.7);
+    padding: 10px 15px;
+    border: 1px solid #66fdc5;
+    font-size: 12px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    z-index: 10;
+  }
+  #hud.visible {
+    opacity: 1;
+  }
+</style>
+<script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+    }
+  }
+</script>
+</head>
+<body>
+<div id="hud">BPM: 138 | SPEED: 1.0x | PALETTE: CYAN/GOLD/VIOLET</div>
+<script type="module">
+  import * as THREE from 'three';
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const DEFAULT_IS_LAYER_3 = true;
+  const IS_LAYER_3 = urlParams.get('layer') === '3' || DEFAULT_IS_LAYER_3;
+  const FORCE_HUD = urlParams.get('hud') === '1';
+  
+  let bpm = parseFloat(urlParams.get('bpm')) || 138;
+  let speedMul = parseFloat(urlParams.get('speed')) || 1;
+  let boostFactor = 1.0;
+  let beatTime = 0;
+  let simTime = 0;
+  let activePalette = 0;
+
+  const LOOP_BEATS = 16;
+  const LOOP_SECONDS = LOOP_BEATS * 60 / 138;
+
+  const palettes = [
+    { name: "Cyan / Gold / Violet", c1: new THREE.Color(0x22d3ee), c2: new THREE.Color(0xfacc15), c3: new THREE.Color(0xa855f7) },
+    { name: "Magenta / Emerald", c1: new THREE.Color(0xec4899), c2: new THREE.Color(0x10b981), c3: new THREE.Color(0x3b82f6) },
+    { name: "Gold / DeepBlue", c1: new THREE.Color(0xf59e0b), c2: new THREE.Color(0x6366f1), c3: new THREE.Color(0xec4899) }
+  ];
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera.position.set(0, 0, 7.5);
+
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    alpha: IS_LAYER_3,
+    powerPreference: 'high-performance'
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.95;
+  renderer.setClearColor(IS_LAYER_3 ? 0x000000 : 0x02040a, IS_LAYER_3 ? 0 : 1);
+  document.body.appendChild(renderer.domElement);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+
+  // Perimeter Rail Curves (Strictly outside central safe ellipse r >= 0.55)
+  function createPerimeterRailCurve(radiusX, radiusY, phaseOffset, lobes = 4, segments = 32) {
+    const pts = [];
+    for (let i = 0; i < segments; i++) {
+      const a = (i / segments) * Math.PI * 2;
+      const wobble = 1.0 + 0.15 * Math.sin(a * lobes + phaseOffset);
+      const zWave = 0.8 * Math.cos(a * (lobes - 1) - phaseOffset * 0.7);
+      pts.push(new THREE.Vector3(Math.cos(a) * radiusX * wobble, Math.sin(a) * radiusY * wobble, zWave));
+    }
+    return new THREE.CatmullRomCurve3(pts, true, 'centripetal', 0.5);
+  }
+
+  const railGroup = new THREE.Group();
+  scene.add(railGroup);
+
+  const rails = [];
+  const railCount = 7;
+  for (let i = 0; i < railCount; i++) {
+    const rx = 2.4 + (i * 0.25);
+    const ry = 1.8 + (i * 0.2);
+    const phase = (i / railCount) * Math.PI * 2;
+    const curve = createPerimeterRailCurve(rx, ry, phase, 4, 32);
+    rails.push(curve);
+
+    const tubeGeo = new THREE.TubeGeometry(curve, 100, 0.018, 8, true);
+    const tubeMat = new THREE.MeshBasicMaterial({
+      color: 0x66fdc5,
+      transparent: true,
+      opacity: 0.35
+    });
+    const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
+    railGroup.add(tubeMesh);
+  }
+
+  // Photon Beads InstancedMesh (64 beads)
+  const beadCount = 64;
+  const beadGeo = new THREE.SphereGeometry(0.04, 16, 16);
+  const beadMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+  const beadMesh = new THREE.InstancedMesh(beadGeo, beadMat, beadCount);
+  beadMesh.frustumCulled = false;
+  scene.add(beadMesh);
+
+  const beadData = [];
+  for (let i = 0; i < beadCount; i++) {
+    beadData.push({
+      railIndex: Math.floor(Math.random() * rails.length),
+      uOffset: Math.random(),
+      speed: 0.08 + Math.random() * 0.06,
+      colorType: Math.floor(Math.random() * 3)
+    });
+  }
+
+  const dummy = new THREE.Object3D();
+
+  // Interactive Camera State
+  let anchor = new THREE.Vector3(0, 0, 0);
+  let targetAnchor = new THREE.Vector3(0, 0, 0);
+  let yaw = 0, pitch = 0, zoom = 1.0;
+  let isDragging = false, prevMousePos = { x: 0, y: 0 };
+
+  window.addEventListener('mousedown', (e) => {
+    isDragging = true;
+    prevMousePos = { x: e.clientX, y: e.clientY };
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!isDragging) return;
+    const dx = e.clientX - prevMousePos.x;
+    const dy = e.clientY - prevMousePos.y;
+    yaw -= dx * 0.005;
+    pitch -= dy * 0.005;
+    pitch = Math.max(-Math.PI * 0.4, Math.min(Math.PI * 0.4, pitch));
+    prevMousePos = { x: e.clientX, y: e.clientY };
+  });
+  window.addEventListener('mouseup', () => { isDragging = false; });
+  window.addEventListener('wheel', (e) => {
+    zoom += e.deltaY * 0.001;
+    zoom = Math.max(0.5, Math.min(2.5, zoom));
+  }, { passive: true });
+
+  // HUD Control Helper
+  let hudTimeout = null;
+  const hudElem = document.getElementById('hud');
+  function showHud() {
+    if (FORCE_HUD) return;
+    hudElem.classList.add('visible');
+    clearTimeout(hudTimeout);
+    hudTimeout = setTimeout(() => {
+      hudElem.classList.remove('visible');
+    }, 2500);
+  }
+  if (FORCE_HUD) hudElem.classList.add('visible');
+
+  function updateHudText() {
+    hudElem.innerText = `BPM: ${Math.round(bpm)} | SPEED: ${speedMul.toFixed(2)}x | PALETTE: ${palettes[activePalette].name}`;
+    showHud();
+  }
+
+  // Keyboard Control
+  window.addEventListener('keydown', (e) => {
+    if (e.key === '[') { bpm = Math.max(60, bpm - 1); updateHudText(); }
+    if (e.key === ']') { bpm = Math.min(200, bpm + 1); updateHudText(); }
+    if (e.key === '{') { bpm = Math.max(60, bpm - 10); updateHudText(); }
+    if (e.key === '}') { bpm = Math.min(200, bpm + 10); updateHudText(); }
+    if (e.key === 'x' || e.key === 'X') { speedMul = Math.min(8, speedMul * 2); updateHudText(); }
+    if (e.key === 'z' || e.key === 'Z') { speedMul = Math.max(0.125, speedMul / 2); updateHudText(); }
+    if (e.key === 'r' || e.key === 'R') {
+      bpm = 138; speedMul = 1; yaw = 0; pitch = 0; zoom = 1.0; targetAnchor.set(0,0,0);
+      updateHudText();
+    }
+    if (e.key === '1') { activePalette = 0; updateHudText(); }
+    if (e.key === '2') { activePalette = 1; updateHudText(); }
+    if (e.key === '3') { activePalette = 2; updateHudText(); }
+    if (e.key === '0') { targetAnchor.set(0,0,0); yaw = 0; pitch = 0; zoom = 1.0; }
+    if (e.key === 'ArrowUp') { targetAnchor.y += 0.1; }
+    if (e.key === 'ArrowDown') { targetAnchor.y -= 0.1; }
+    if (e.key === 'ArrowLeft') { targetAnchor.x -= 0.1; }
+    if (e.key === 'ArrowRight') { targetAnchor.x += 0.1; }
+    if (e.code === 'Space') {
+      e.preventDefault();
+      boostFactor = 2.0;
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space') {
+      boostFactor = 1.0;
+    }
+  });
+
+  const clock = new THREE.Clock();
+
+  // Main Loop
+  function animate() {
+    requestAnimationFrame(animate);
+
+    const delta = Math.min(clock.getDelta(), 0.1);
+    beatTime += delta * speedMul * boostFactor;
+    simTime += delta * speedMul * boostFactor * (bpm / 138);
+    const loopPhase = ((beatTime * bpm / 60) % LOOP_BEATS) / LOOP_BEATS;
+
+    // Audio Reactive Kick Envelope
+    const beatPhase = (beatTime * bpm / 60) % 1.0;
+    const kickEnv = Math.max(0, 1.0 - beatPhase * 4.0) * 0.15;
+
+    // Palette application
+    const pal = palettes[activePalette];
+
+    // Rail animation and pulsation
+    railGroup.rotation.z = loopPhase * Math.PI * 2 * 0.5;
+    const scalePulse = 1.0 + kickEnv * 0.5;
+    railGroup.scale.set(scalePulse, scalePulse, 1.0);
+
+    // Update Beads
+    for (let i = 0; i < beadCount; i++) {
+      const b = beadData[i];
+      b.uOffset = (b.uOffset + delta * b.speed * speedMul * boostFactor * 0.2) % 1.0;
+      const curve = rails[b.railIndex];
+      const pos = curve.getPointAt(b.uOffset);
+      
+      dummy.position.copy(pos);
+      dummy.scale.setScalar(1.0 + kickEnv);
+      dummy.updateMatrix();
+      beadMesh.setMatrixAt(i, dummy.matrix);
+    }
+    beadMesh.instanceMatrix.needsUpdate = true;
+
+    // Smooth Anchor Interpolation
+    anchor.lerp(targetAnchor, 0.1);
+
+    // Camera Position & Transformation Matrix Application
+    const baseCamDist = 7.5 * zoom;
+    const cx = anchor.x + Math.sin(yaw) * Math.cos(pitch) * baseCamDist;
+    const cy = anchor.y + Math.sin(pitch) * baseCamDist;
+    const cz = anchor.z + Math.cos(yaw) * Math.cos(pitch) * baseCamDist;
+    camera.position.set(cx, cy, cz);
+    camera.lookAt(anchor);
+
+    renderer.render(scene, camera);
+  }
+
+  animate();
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  window.addEventListener('pagehide', () => {
+    scene.traverse((obj) => {
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((m) => m && m.dispose && m.dispose());
+      }
+    });
+    renderer.dispose();
+  }, { once: true });
+</script>
+<!-- VJ_CONTROL_RUNTIME: popup control window support (BroadcastChannel). Do not remove. -->
+<script>
+(function () {
+  if (window.__vjControlRuntime) return;
+  window.__vjControlRuntime = true;
+  var q = new URLSearchParams(location.search);
+  var spout = q.get('spout') === '1';
+  var state = {
+    bpm: parseFloat(q.get('bpm')) || 138,
+    speed: parseFloat(q.get('speed')) || 1,
+    hud: !spout, // HUD allowed to flash; ?spout=1 or the control window turns it off
+  };
+  var file = decodeURIComponent(location.pathname.split('/').pop() || '');
+
+  // HUD visibility: a style override wins over each asset's own show/hide logic,
+  // so the HUD never appears on the Spout output while hud is off.
+  var hudStyle = document.createElement('style');
+  hudStyle.id = 'vj-control-hud-style';
+  function applyHud() {
+    hudStyle.textContent = state.hud ? '' :
+      '#hud,#vj-hud,#hud-overlay,[id*="hud" i]{display:none !important;}';
+  }
+  (document.head || document.documentElement).appendChild(hudStyle);
+  applyHud();
+
+  function pressKey(key, shift) {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: key, shiftKey: !!shift, bubbles: true }));
+  }
+  // Mirror manual key operation into the reported state.
+  window.addEventListener('keydown', function (e) {
+    if (!e.isTrusted) return;
+    if (e.key === '[') state.bpm = Math.max(40, state.bpm - 1);
+    else if (e.key === ']') state.bpm = Math.min(300, state.bpm + 1);
+    else if (e.key === '{') state.bpm = Math.max(40, state.bpm - 10);
+    else if (e.key === '}') state.bpm = Math.min(300, state.bpm + 10);
+    else if (e.key === 'x' || e.key === 'X') state.speed = Math.min(8, state.speed * 2);
+    else if (e.key === 'z' || e.key === 'Z') state.speed = Math.max(0.125, state.speed / 2);
+    else if (e.key === 'r' || e.key === 'R') { state.bpm = 138; state.speed = 1; }
+    else if (e.key === 'c' || e.key === 'C') openControl();
+    if (e.key === '[' || e.key === ']' || e.key === '{' || e.key === '}' ||
+        e.key === 'x' || e.key === 'X' || e.key === 'z' || e.key === 'Z' ||
+        e.key === 'r' || e.key === 'R') sendState();
+  });
+
+  function openControl() {
+    window.open(new URL('../control.html', location.href).href, 'vj-control',
+      'popup,width=420,height=760');
+  }
+  // Small launcher button: visible briefly after load / when the pointer is in
+  // the bottom-left corner, otherwise fully transparent so it stays off Spout.
+  if (!spout) {
+    var btn = document.createElement('button');
+    btn.textContent = 'CONTROL (C)';
+    btn.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9999;' +
+      'background:rgba(10,10,24,.72);color:#9df;border:1px solid #356;' +
+      'border-radius:6px;padding:6px 10px;font:12px monospace;cursor:pointer;' +
+      'opacity:0;transition:opacity .4s;pointer-events:none';
+    var hideTimer = 0;
+    function showBtn() {
+      btn.style.opacity = '1'; btn.style.pointerEvents = 'auto';
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(function () {
+        btn.style.opacity = '0'; btn.style.pointerEvents = 'none';
+      }, 3000);
+    }
+    btn.addEventListener('click', openControl);
+    window.addEventListener('pointermove', function (e) {
+      if (e.clientX < 180 && e.clientY > window.innerHeight - 90) showBtn();
+    });
+    (document.body || document.documentElement).appendChild(btn);
+    showBtn();
+  }
+
+  var bc = null;
+  try { bc = new BroadcastChannel('vj-control'); } catch (e) { bc = null; }
+  function sendState() {
+    if (bc) bc.postMessage({ type: 'state', file: file, title: document.title,
+      bpm: state.bpm, speed: state.speed, hud: state.hud, spout: spout, ts: Date.now() });
+  }
+  if (bc) {
+    bc.onmessage = function (ev) {
+      var m = ev.data || {};
+      if (m.type !== 'cmd') return;
+      if (m.cmd === 'ping') { sendState(); return; }
+      if (m.cmd === 'key' && typeof m.key === 'string') {
+        // Update mirrored state first, then let the asset's own handler run.
+        if (m.key === '[') state.bpm = Math.max(40, state.bpm - 1);
+        else if (m.key === ']') state.bpm = Math.min(300, state.bpm + 1);
+        else if (m.key === '{') state.bpm = Math.max(40, state.bpm - 10);
+        else if (m.key === '}') state.bpm = Math.min(300, state.bpm + 10);
+        else if (m.key === 'x') state.speed = Math.min(8, state.speed * 2);
+        else if (m.key === 'z') state.speed = Math.max(0.125, state.speed / 2);
+        else if (m.key === 'r') { state.bpm = 138; state.speed = 1; }
+        pressKey(m.key, m.shift);
+        sendState();
+      } else if (m.cmd === 'bpmSet' && isFinite(m.value)) {
+        var target = Math.max(60, Math.min(200, Math.round(m.value)));
+        var diff = target - state.bpm, guard = 0;
+        while (diff !== 0 && guard++ < 40) {
+          if (diff >= 10) { pressKey('}'); diff -= 10; }
+          else if (diff <= -10) { pressKey('{'); diff += 10; }
+          else if (diff > 0) { pressKey(']'); diff -= 1; }
+          else { pressKey('['); diff += 1; }
+        }
+        state.bpm = target;
+        sendState();
+      } else if (m.cmd === 'hud') {
+        state.hud = !!m.value && !spout;
+        applyHud();
+        sendState();
+      } else if (m.cmd === 'navigate' && typeof m.file === 'string' &&
+                 /^[A-Za-z0-9_.-]+.html$/.test(m.file)) {
+        var p = new URLSearchParams();
+        p.set('bpm', String(state.bpm));
+        p.set('speed', String(state.speed));
+        if (q.get('layer')) p.set('layer', q.get('layer'));
+        if (spout) p.set('spout', '1');
+        if (q.get('hud') === '1' && state.hud) p.set('hud', '1');
+        location.href = m.file + '?' + p.toString();
+      }
+    };
+    sendState();
+    setInterval(sendState, 2000);
+  }
+})();
+</script></body>
+</html>
