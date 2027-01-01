@@ -1,0 +1,126 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>ARMILLARY_f1a1fa</title><style>body{margin:0;padding:0;overflow:hidden;background-color:#000000;font-family:monospace;}canvas{display:block;width:100vw;height:100vh;}#vj-hud{position:absolute;bottom:16px;left:16px;color:#00ffcc;background:rgba(0,0,0,0.7);padding:8px 12px;border:1px solid #00ffcc;font-size:12px;pointer-events:none;opacity:0;transition:opacity 0.3s ease;z-index:10;}</style></head><body><div id="vj-hud">BPM: 138 | SPEED: 1.0x</div><script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.169.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.169.0/examples/jsm/"}}</script><script type="module">import * as THREE from 'three';const params=new URLSearchParams(window.location.search);const IS_LAYER_3=params.get('layer')==='3'||true;const FORCE_HUD=params.get('hud')==='1';let currentBpm=parseFloat(params.get('bpm'))||138;let speedMul=parseFloat(params.get('speed'))||1.0;let boostFactor=1.0;let beatTime=0;let simTime=0;const LOOP_BEATS=16;const LOOP_SECONDS=LOOP_BEATS*60/138;const renderer=new THREE.WebGLRenderer({antialias:true,alpha:IS_LAYER_3,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.setSize(window.innerWidth,window.innerHeight);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=0.9;renderer.setClearColor(IS_LAYER_3?0x000000:0x02040a,IS_LAYER_3?0:1);document.body.appendChild(renderer.domElement);const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(45,window.innerWidth/window.innerHeight,0.1,100);camera.position.set(0,0,14);const ambientLight=new THREE.AmbientLight(0x0a1a2a,0.8);scene.add(ambientLight);const keyLight=new THREE.DirectionalLight(0x00ffff,1.5);keyLight.position.set(5,10,7);scene.add(keyLight);const fillLight=new THREE.DirectionalLight(0xffaa00,1.0);fillLight.position.set(-5,-10,-5);scene.add(fillLight);const palettes=[{c1:new THREE.Color(0x00e5ff),c2:new THREE.Color(0xffaa00),bg:new THREE.Color(0x02040a)},{c1:new THREE.Color(0x9d00ff),c2:new THREE.Color(0x00ffaa),bg:new THREE.Color(0x04020a)},{c1:new THREE.Color(0xffd700),c2:new THREE.Color(0x0044ff),bg:new THREE.Color(0x020205)}];let currentPaletteIndex=0;const ringGroup=new THREE.Group();scene.add(ringGroup);const ringRadii=[2.2,3.1,4.0,4.9];const ringGeom=new THREE.TorusGeometry(1,0.06,16,100);const ringMaterials=[];for(let i=0;i<4;i++){const mat=new THREE.MeshStandardMaterial({color:i%2===0?palettes[0].c1:palettes[0].c2,emissive:i%2===0?palettes[0].c1:palettes[0].c2,emissiveIntensity:0.4,roughness:0.3,metalness:0.8});ringMaterials.push(mat);const mesh=new THREE.Mesh(ringGeom,mat);mesh.scale.set(ringRadii[i],ringRadii[i],ringRadii[i]);ringGroup.add(mesh);}const tickCount=220;const tickGeom=new THREE.BoxGeometry(0.04,0.15,0.04);const tickMat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffaa00,emissiveIntensity:0.6,roughness:0.2,metalness:0.9});const instancedTicks=new THREE.InstancedMesh(tickGeom,tickMat,tickCount);instancedTicks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);const dummy=new THREE.Object3D();const tickRadii=[2.2,3.1,4.0,4.9];for(let i=0;i<tickCount;i++){const theta=(i/tickCount)*Math.PI*2;const ringIndex=i%4;const r=tickRadii[ringIndex];dummy.position.set(Math.cos(theta)*r,Math.sin(theta)*r,0);dummy.rotation.z=theta;dummy.scale.set(1,1,1);dummy.updateMatrix();instancedTicks.setMatrixAt(i,dummy.matrix);instancedTicks.setColorAt(i,i%2===0?palettes[0].c1:palettes[0].c2);}instancedTicks.instanceColor.needsUpdate=true;ringGroup.add(instancedTicks);const dustCount=1200;const dustGeom=new THREE.BufferGeometry();const dustPos=new Float32Array(dustCount*3);for(let i=0;i<dustCount*3;i+=3){const u=Math.random();const v=Math.random();const theta=u*2.0*Math.PI;const phi=Math.acos(2.0*v-1.0);const r=5.0+Math.random()*4.0;dustPos[i]=r*Math.sin(phi)*Math.cos(theta);dustPos[i+1]=r*Math.sin(phi)*Math.sin(theta);dustPos[i+2]=r*Math.cos(phi);}dustGeom.setAttribute('position',new THREE.BufferAttribute(dustPos,3));const dustMat=new THREE.PointsMaterial({size:0.04,color:0x00ffff,transparent:true,opacity:0.6,blending:THREE.AdditiveBlending});const dustParticles=new THREE.Points(dustGeom,dustMat);scene.add(dustParticles);let hudTimeout=null;const hudEl=document.getElementById('vj-hud');function showHud(){if(params.get('spout')==='1')return;hudEl.style.opacity='1';clearTimeout(hudTimeout);hudTimeout=setTimeout(()=>{if(!FORCE_HUD)hudEl.style.opacity='0';},2500);}if(FORCE_HUD)hudEl.style.opacity='1';function updateHudText(){hudEl.innerText=`BPM: ${currentBpm.toFixed(1)} | SPEED: ${speedMul.toFixed(2)}x`;}updateHudText();let isDragging=false;let prevMousePos={x:0,y:0};const cameraAnchor=new THREE.Vector3(0,0,0);const cameraOffsetOrbit={yaw:0,pitch:0};let zoomScale=1.0;window.addEventListener('mousedown',(e)=>{isDragging=true;prevMousePos.x=e.clientX;prevMousePos.y=e.clientY;});window.addEventListener('mousemove',(e)=>{if(!isDragging)return;const dx=e.clientX-prevMousePos.x;const dy=e.clientY-prevMousePos.y;cameraOffsetOrbit.yaw-=dx*0.005;cameraOffsetOrbit.pitch=Math.max(-1.2,Math.min(1.2,cameraOffsetOrbit.pitch-dy*0.005));prevMousePos.x=e.clientX;prevMousePos.y=e.clientY;});window.addEventListener('mouseup',()=>{isDragging=false;});window.addEventListener('wheel',(e)=>{zoomScale=Math.max(0.5,Math.min(2.5,zoomScale+e.deltaY*0.001));});window.addEventListener('keydown',(e)=>{let handled=false;if(e.key==='1'||e.key==='2'||e.key==='3'){currentPaletteIndex=parseInt(e.key)-1;const p=palettes[currentPaletteIndex];ringMaterials[0].color.copy(p.c1);ringMaterials[0].emissive.copy(p.c1);ringMaterials[1].color.copy(p.c2);ringMaterials[1].emissive.copy(p.c2);ringMaterials[2].color.copy(p.c1);ringMaterials[2].emissive.copy(p.c1);ringMaterials[3].color.copy(p.c2);ringMaterials[3].emissive.copy(p.c2);tickMat.color.copy(p.c1);tickMat.emissive.copy(p.c2);dustMat.color.copy(p.c1);renderer.setClearColor(IS_LAYER_3?0x000000:p.bg,IS_LAYER_3?0:1);handled=true;}else if(e.key===' '){e.preventDefault();boostFactor=boostFactor===1.0?2.0:1.0;handled=true;}else if(e.key==='['||e.key==='{'){currentBpm=Math.max(60,currentBpm-(e.shiftKey?10:1));showHud();updateHudText();handled=true;}else if(e.key===']'||e.key==='}'){currentBpm=Math.min(200,currentBpm+(e.shiftKey?10:1));showHud();updateHudText();handled=true;}else if(e.key==='x'){speedMul=Math.min(8.0,speedMul*2.0);showHud();updateHudText();handled=true;}else if(e.key==='z'){speedMul=Math.max(0.125,speedMul*0.5);showHud();updateHudText();handled=true;}else if(e.key==='r'){currentBpm=138;speedMul=1.0;boostFactor=1.0;cameraOffsetOrbit.yaw=0;cameraOffsetOrbit.pitch=0;zoomScale=1.0;cameraAnchor.set(0,0,0);showHud();updateHudText();handled=true;}else if(e.key==='ArrowLeft'){cameraAnchor.x-=0.2;handled=true;}else if(e.key==='ArrowRight'){cameraAnchor.x+=0.2;handled=true;}else if(e.key==='ArrowUp'){if(e.shiftKey)cameraAnchor.z-=0.2;else cameraAnchor.y+=0.2;handled=true;}else if(e.key==='ArrowDown'){if(e.shiftKey)cameraAnchor.z+=0.2;else cameraAnchor.y-=0.2;handled=true;}else if(e.key==='0'){cameraAnchor.set(0,0,0);cameraOffsetOrbit.yaw=0;cameraOffsetOrbit.pitch=0;zoomScale=1.0;handled=true;}if(handled){showHud();}});const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const delta=Math.min(clock.getDelta(),0.1);beatTime+=delta*speedMul*boostFactor;simTime+=delta*speedMul*boostFactor*(currentBpm/138);const loopPhase=((beatTime*currentBpm/60)%LOOP_BEATS)/LOOP_BEATS;const beatPhase=(beatTime*currentBpm/60)%1;const kick=Math.max(0,1.0-beatPhase*4.0);ringGroup.rotation.x=Math.sin(loopPhase*Math.PI*2)*0.3+cameraOffsetOrbit.pitch;ringGroup.rotation.y=loopPhase*Math.PI*2*2+cameraOffsetOrbit.yaw;ringGroup.rotation.z=Math.cos(loopPhase*Math.PI*2)*0.2;const rChildren=ringGroup.children;if(rChildren.length>=4){rChildren[0].rotation.x=loopPhase*Math.PI*2*1;rChildren[1].rotation.y=loopPhase*Math.PI*2*(-2);rChildren[2].rotation.z=loopPhase*Math.PI*2*1.5;rChildren[3].rotation.x=loopPhase*Math.PI*2*(-1.2);const scalePulse=1.0+kick*0.04;rChildren[0].scale.set(ringRadii[0]*scalePulse,ringRadii[0]*scalePulse,ringRadii[0]*scalePulse);rChildren[2].scale.set(ringRadii[2]*scalePulse,ringRadii[2]*scalePulse,ringRadii[2]*scalePulse);}dustParticles.rotation.y=loopPhase*Math.PI*2*0.5;const baseDist=14.0/zoomScale;const cx=cameraAnchor.x+baseDist*Math.cos(cameraOffsetOrbit.pitch)*Math.sin(cameraOffsetOrbit.yaw);const cy=cameraAnchor.y+baseDist*Math.sin(cameraOffsetOrbit.pitch);const cz=cameraAnchor.z+baseDist*Math.cos(cameraOffsetOrbit.pitch)*Math.cos(cameraOffsetOrbit.yaw);camera.position.set(cx,cy,cz);camera.lookAt(cameraAnchor);renderer.render(scene,camera);}animate();window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);});window.addEventListener('pagehide',()=>{scene.traverse((obj)=>{if(obj.geometry)obj.geometry.dispose();if(obj.material){const mats=Array.isArray(obj.material)?obj.material:[obj.material];mats.forEach((m)=>m&&m.dispose&&m.dispose());}});renderer.dispose();},{once:true});</script><!-- VJ_CONTROL_RUNTIME: popup control window support (BroadcastChannel). Do not remove. -->
+<script>
+(function () {
+  if (window.__vjControlRuntime) return;
+  window.__vjControlRuntime = true;
+  var q = new URLSearchParams(location.search);
+  var spout = q.get('spout') === '1';
+  var state = {
+    bpm: parseFloat(q.get('bpm')) || 138,
+    speed: parseFloat(q.get('speed')) || 1,
+    hud: !spout, // HUD allowed to flash; ?spout=1 or the control window turns it off
+  };
+  var file = decodeURIComponent(location.pathname.split('/').pop() || '');
+
+  // HUD visibility: a style override wins over each asset's own show/hide logic,
+  // so the HUD never appears on the Spout output while hud is off.
+  var hudStyle = document.createElement('style');
+  hudStyle.id = 'vj-control-hud-style';
+  function applyHud() {
+    hudStyle.textContent = state.hud ? '' :
+      '#hud,#vj-hud,#hud-overlay,[id*="hud" i]{display:none !important;}';
+  }
+  (document.head || document.documentElement).appendChild(hudStyle);
+  applyHud();
+
+  function pressKey(key, shift) {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: key, shiftKey: !!shift, bubbles: true }));
+  }
+  // Mirror manual key operation into the reported state.
+  window.addEventListener('keydown', function (e) {
+    if (!e.isTrusted) return;
+    if (e.key === '[') state.bpm = Math.max(40, state.bpm - 1);
+    else if (e.key === ']') state.bpm = Math.min(300, state.bpm + 1);
+    else if (e.key === '{') state.bpm = Math.max(40, state.bpm - 10);
+    else if (e.key === '}') state.bpm = Math.min(300, state.bpm + 10);
+    else if (e.key === 'x' || e.key === 'X') state.speed = Math.min(8, state.speed * 2);
+    else if (e.key === 'z' || e.key === 'Z') state.speed = Math.max(0.125, state.speed / 2);
+    else if (e.key === 'r' || e.key === 'R') { state.bpm = 138; state.speed = 1; }
+    else if (e.key === 'c' || e.key === 'C') openControl();
+    if (e.key === '[' || e.key === ']' || e.key === '{' || e.key === '}' ||
+        e.key === 'x' || e.key === 'X' || e.key === 'z' || e.key === 'Z' ||
+        e.key === 'r' || e.key === 'R') sendState();
+  });
+
+  function openControl() {
+    window.open(new URL('../control.html', location.href).href, 'vj-control',
+      'popup,width=420,height=760');
+  }
+  // Small launcher button: visible briefly after load / when the pointer is in
+  // the bottom-left corner, otherwise fully transparent so it stays off Spout.
+  if (!spout) {
+    var btn = document.createElement('button');
+    btn.textContent = 'CONTROL (C)';
+    btn.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9999;' +
+      'background:rgba(10,10,24,.72);color:#9df;border:1px solid #356;' +
+      'border-radius:6px;padding:6px 10px;font:12px monospace;cursor:pointer;' +
+      'opacity:0;transition:opacity .4s;pointer-events:none';
+    var hideTimer = 0;
+    function showBtn() {
+      btn.style.opacity = '1'; btn.style.pointerEvents = 'auto';
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(function () {
+        btn.style.opacity = '0'; btn.style.pointerEvents = 'none';
+      }, 3000);
+    }
+    btn.addEventListener('click', openControl);
+    window.addEventListener('pointermove', function (e) {
+      if (e.clientX < 180 && e.clientY > window.innerHeight - 90) showBtn();
+    });
+    (document.body || document.documentElement).appendChild(btn);
+    showBtn();
+  }
+
+  var bc = null;
+  try { bc = new BroadcastChannel('vj-control'); } catch (e) { bc = null; }
+  function sendState() {
+    if (bc) bc.postMessage({ type: 'state', file: file, title: document.title,
+      bpm: state.bpm, speed: state.speed, hud: state.hud, spout: spout, ts: Date.now() });
+  }
+  if (bc) {
+    bc.onmessage = function (ev) {
+      var m = ev.data || {};
+      if (m.type !== 'cmd') return;
+      if (m.cmd === 'ping') { sendState(); return; }
+      if (m.cmd === 'key' && typeof m.key === 'string') {
+        // Update mirrored state first, then let the asset's own handler run.
+        if (m.key === '[') state.bpm = Math.max(40, state.bpm - 1);
+        else if (m.key === ']') state.bpm = Math.min(300, state.bpm + 1);
+        else if (m.key === '{') state.bpm = Math.max(40, state.bpm - 10);
+        else if (m.key === '}') state.bpm = Math.min(300, state.bpm + 10);
+        else if (m.key === 'x') state.speed = Math.min(8, state.speed * 2);
+        else if (m.key === 'z') state.speed = Math.max(0.125, state.speed / 2);
+        else if (m.key === 'r') { state.bpm = 138; state.speed = 1; }
+        pressKey(m.key, m.shift);
+        sendState();
+      } else if (m.cmd === 'bpmSet' && isFinite(m.value)) {
+        var target = Math.max(60, Math.min(200, Math.round(m.value)));
+        var diff = target - state.bpm, guard = 0;
+        while (diff !== 0 && guard++ < 40) {
+          if (diff >= 10) { pressKey('}'); diff -= 10; }
+          else if (diff <= -10) { pressKey('{'); diff += 10; }
+          else if (diff > 0) { pressKey(']'); diff -= 1; }
+          else { pressKey('['); diff += 1; }
+        }
+        state.bpm = target;
+        sendState();
+      } else if (m.cmd === 'hud') {
+        state.hud = !!m.value && !spout;
+        applyHud();
+        sendState();
+      } else if (m.cmd === 'navigate' && typeof m.file === 'string' &&
+                 /^[A-Za-z0-9_.-]+.html$/.test(m.file)) {
+        var p = new URLSearchParams();
+        p.set('bpm', String(state.bpm));
+        p.set('speed', String(state.speed));
+        if (q.get('layer')) p.set('layer', q.get('layer'));
+        if (spout) p.set('spout', '1');
+        if (q.get('hud') === '1' && state.hud) p.set('hud', '1');
+        location.href = m.file + '?' + p.toString();
+      }
+    };
+    sendState();
+    setInterval(sendState, 2000);
+  }
+})();
+</script></body></html>
