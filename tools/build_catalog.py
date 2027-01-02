@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -27,12 +28,62 @@ LAYER3_CATS = {
 } | JP_LAYER3_CATS
 
 
+def _load_git_added_dates() -> dict[str, str]:
+    """Return {repo-relative-path: ISO-8601 commit date} for first-added commits when full history exists."""
+    try:
+        out = subprocess.check_output(
+            ["git", "-C", str(REPO_ROOT), "log", "--diff-filter=A", "--format=COMMIT:%cI", "--name-only", "--", "shaders/inbox/"],
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            stderr=subprocess.DEVNULL,
+        )
+    except Exception:
+        return {}
+    dates: dict[str, str] = {}
+    cur: str | None = None
+    for line in out.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        if s.startswith("COMMIT:"):
+            cur = s[7:].strip()
+        elif cur:
+            dates.setdefault(s.replace("\\", "/"), cur)
+    # Shallow clones (fetch-depth: 1) collapse every file to the same single commit date.
+    if len(set(dates.values())) <= 1:
+        return {}
+    return dates
+
+
+def _load_prev_dates() -> dict[str, str]:
+    if not CATALOG_JSON.exists():
+        return {}
+    try:
+        data = json.loads(CATALOG_JSON.read_text(encoding="utf-8"))
+        return {str(it["id"]): str(it["date"]) for it in data.get("items", []) if it.get("id") and it.get("date")}
+    except Exception:
+        return {}
+
+
+def _parse_filename_date(name: str) -> str | None:
+    m1 = re.search(r"(\d{4})(\d{2})(\d{2})(?:_(\d{2})(\d{2}))?", name)
+    if m1:
+        return f"{m1.group(1)}-{m1.group(2)}-{m1.group(3)}T{m1.group(4) or '00'}:{m1.group(5) or '00'}:00+00:00"
+    m2 = re.search(r"(\d{4})-(\d{2})-(\d{2})", name)
+    if m2:
+        return f"{m2.group(1)}-{m2.group(2)}-{m2.group(3)}T00:00:00+00:00"
+    return None
+
+
 def build_web_catalog() -> dict[str, Any]:
     STUDIO_DIR.mkdir(parents=True, exist_ok=True)
     items: list[dict[str, Any]] = []
     cat_counts: dict[str, int] = {}
     seen_ids: dict[str, int] = {}
     seen_sigs: set[tuple[str, str, tuple[str, ...]]] = set()
+    git_dates = _load_git_added_dates()
+    prev_dates = _load_prev_dates()
 
     fs_files = sorted(INBOX_DIR.glob("*.fs"), key=lambda p: p.name)
     for fs_path in fs_files:
@@ -123,6 +174,14 @@ def build_web_catalog() -> dict[str, Any]:
         is_dup = sig in seen_sigs and sig[1] != ""
         seen_sigs.add(sig)
 
+        rel_key = f"shaders/inbox/{fs_path.name}"
+        item_date = (
+            git_dates.get(rel_key)
+            or prev_dates.get(clean_id)
+            or _parse_filename_date(fs_path.name)
+            or datetime.fromtimestamp(fs_path.stat().st_mtime, tz=timezone.utc).isoformat()
+        )
+
         cat_counts[cat] = cat_counts.get(cat, 0) + 1
         items.append({
             "id": clean_id,
@@ -131,6 +190,7 @@ def build_web_catalog() -> dict[str, Any]:
             "layer": layer,
             "fx": is_effect,
             "dup": is_dup,
+            "date": item_date,
             "desc": desc[:140],
             "params": params,
         })
