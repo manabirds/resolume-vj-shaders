@@ -77,13 +77,14 @@ vec2 mapScene(vec3 p, float t, float tilt, float bass) {
 }
 
 vec3 calcNormal(vec3 p, float t, float tilt, float bass) {
-  const vec2 e = vec2(0.0025, -0.0025);
+  const vec2 k = vec2(1.0, -1.0);
+  const float h = 0.0025;
   vec3 n =
-    e.xyy * mapScene(p + e.xyy, t, tilt, bass).x +
-    e.yyx * mapScene(p + e.yyx, t, tilt, bass).x +
-    e.yxy * mapScene(p + e.yxy, t, tilt, bass).x +
-    e.xxx * mapScene(p + e.xxx, t, tilt, bass).x;
-  return n / max(length(n), 0.0005);
+    k.xyy * mapScene(p + k.xyy * h, t, tilt, bass).x +
+    k.yyx * mapScene(p + k.yyx * h, t, tilt, bass).x +
+    k.yxy * mapScene(p + k.yxy * h, t, tilt, bass).x +
+    k.xxx * mapScene(p + k.xxx * h, t, tilt, bass).x;
+  return normalize(n + vec3(0.0, 0.0, -1e-6));
 }
 
 void main() {

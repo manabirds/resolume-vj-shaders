@@ -69,13 +69,14 @@ vec2 mapCube(vec3 p, float t, float explodeAmt) {
 }
 
 vec3 calcNormal(vec3 p, float t, float explodeAmt) {
-  const vec2 e = vec2(0.002, -0.002);
+  const vec2 k = vec2(1.0, -1.0);
+  const float h = 0.002;
   vec3 n =
-    e.xyy * mapCube(p + e.xyy, t, explodeAmt).x +
-    e.yyx * mapCube(p + e.yyx, t, explodeAmt).x +
-    e.yxy * mapCube(p + e.yxy, t, explodeAmt).x +
-    e.xxx * mapCube(p + e.xxx, t, explodeAmt).x;
-  return n / max(length(n), 0.0005);
+    k.xyy * mapCube(p + k.xyy * h, t, explodeAmt).x +
+    k.yyx * mapCube(p + k.yyx * h, t, explodeAmt).x +
+    k.yxy * mapCube(p + k.yxy * h, t, explodeAmt).x +
+    k.xxx * mapCube(p + k.xxx * h, t, explodeAmt).x;
+  return normalize(n + vec3(0.0, 0.0, -1e-6));
 }
 
 void main() {

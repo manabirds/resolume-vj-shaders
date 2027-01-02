@@ -66,13 +66,14 @@ vec2 mapTwistCube(vec3 p, float t, float twistAmt, float bass) {
 }
 
 vec3 calcNormal(vec3 p, float t, float twistAmt, float bass) {
-  const vec2 e = vec2(0.0025, -0.0025);
+  const vec2 k = vec2(1.0, -1.0);
+  const float h = 0.0025;
   vec3 n =
-    e.xyy * mapTwistCube(p + e.xyy, t, twistAmt, bass).x +
-    e.yyx * mapTwistCube(p + e.yyx, t, twistAmt, bass).x +
-    e.yxy * mapTwistCube(p + e.yxy, t, twistAmt, bass).x +
-    e.xxx * mapTwistCube(p + e.xxx, t, twistAmt, bass).x;
-  return n / max(length(n), 0.0005);
+    k.xyy * mapTwistCube(p + k.xyy * h, t, twistAmt, bass).x +
+    k.yyx * mapTwistCube(p + k.yyx * h, t, twistAmt, bass).x +
+    k.yxy * mapTwistCube(p + k.yxy * h, t, twistAmt, bass).x +
+    k.xxx * mapTwistCube(p + k.xxx * h, t, twistAmt, bass).x;
+  return normalize(n + vec3(0.0, 0.0, -1e-6));
 }
 
 void main() {
