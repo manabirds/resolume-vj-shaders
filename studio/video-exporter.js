@@ -156,6 +156,340 @@
     return typeof global.VideoEncoder === 'function' && typeof global.VideoFrame === 'function';
   }
 
+  function u32be(v) {
+    return [(v >>> 24) & 0xff, (v >>> 16) & 0xff, (v >>> 8) & 0xff, v & 0xff];
+  }
+
+  function u16be(v) {
+    return [(v >>> 8) & 0xff, v & 0xff];
+  }
+
+  function mp4Box(type, ...parts) {
+    let total = 8;
+    for (const p of parts) total += p.length;
+    const out = new Uint8Array(total);
+    out.set(u32be(total), 0);
+    for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i) & 0xff;
+    let off = 8;
+    for (const p of parts) {
+      out.set(p, off);
+      off += p.length;
+    }
+    return out;
+  }
+
+  function mp4FullBox(type, version, flags, ...parts) {
+    const hdr = new Uint8Array([version & 0xff, (flags >> 16) & 0xff, (flags >> 8) & 0xff, flags & 0xff]);
+    return mp4Box(type, hdr, ...parts);
+  }
+
+  function extractAvcCFromAnnexB(buf) {
+    const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    if (u8.length >= 7 && u8[0] === 1) return u8;
+    const nalus = [];
+    let i = 0;
+    while (i < u8.length) {
+      let sc = 0;
+      if (i + 3 < u8.length && u8[i] === 0 && u8[i + 1] === 0 && u8[i + 2] === 1) sc = 3;
+      else if (i + 4 < u8.length && u8[i] === 0 && u8[i + 1] === 0 && u8[i + 2] === 0 && u8[i + 3] === 1) sc = 4;
+      if (sc === 0) { i++; continue; }
+      const start = i + sc;
+      let end = u8.length;
+      for (let j = start; j + 2 < u8.length; j++) {
+        if (u8[j] === 0 && u8[j + 1] === 0 && (u8[j + 2] === 1 || (j + 3 < u8.length && u8[j + 2] === 0 && u8[j + 3] === 1))) {
+          end = j;
+          break;
+        }
+      }
+      if (end > start) nalus.push(u8.subarray(start, end));
+      i = end;
+    }
+    let sps = null;
+    let pps = null;
+    for (const n of nalus) {
+      const ntype = n[0] & 0x1f;
+      if (ntype === 7 && !sps) sps = n;
+      else if (ntype === 8 && !pps) pps = n;
+    }
+    if (!sps || !pps) return null;
+    const out = new Uint8Array(11 + sps.length + pps.length);
+    out[0] = 1;
+    out[1] = sps[1] || 0x42;
+    out[2] = sps[2] || 0xe0;
+    out[3] = sps[3] || 0x1e;
+    out[4] = 0xff;
+    out[5] = 0xe1;
+    out[6] = (sps.length >> 8) & 0xff;
+    out[7] = sps.length & 0xff;
+    out.set(sps, 8);
+    const pOff = 8 + sps.length;
+    out[pOff] = 1;
+    out[pOff + 1] = (pps.length >> 8) & 0xff;
+    out[pOff + 2] = pps.length & 0xff;
+    out.set(pps, pOff + 3);
+    return out;
+  }
+
+  class Mp4Muxer {
+    constructor({ width, height, fps }) {
+      this.width = width;
+      this.height = height;
+      this.timescale = 90000;
+      this.sampleDelta = Math.max(1, Math.round(this.timescale / Math.max(1, fps)));
+      this.samples = [];
+      this.syncIndices = [];
+      this.avcC = null;
+      this.totalBytes = 0;
+    }
+
+    addVideoChunk(chunk, meta) {
+      if (!this.avcC && meta && meta.decoderConfig && meta.decoderConfig.description) {
+        this.avcC = extractAvcCFromAnnexB(meta.decoderConfig.description) || new Uint8Array(meta.decoderConfig.description);
+      }
+      const data = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(data);
+      if (!this.avcC) {
+        const maybe = extractAvcCFromAnnexB(data);
+        if (maybe) this.avcC = maybe;
+      }
+      const idx = this.samples.length + 1;
+      if (chunk.type === 'key') this.syncIndices.push(idx);
+      this.samples.push(data);
+      this.totalBytes += data.length;
+    }
+
+    finalize() {
+      const ftyp = mp4Box(
+        'ftyp',
+        new Uint8Array(strBytes('isom')),
+        new Uint8Array(u32be(0x200)),
+        new Uint8Array(strBytes('isomiso2avc1mp41'))
+      );
+
+      const mdatDataOffset = ftyp.length + 8;
+      const mdatHdr = new Uint8Array(8);
+      mdatHdr.set(u32be(8 + this.totalBytes), 0);
+      mdatHdr.set(strBytes('mdat'), 4);
+
+      const sampleCount = this.samples.length;
+      const duration = Math.max(this.sampleDelta, sampleCount * this.sampleDelta);
+      const matrix = new Uint8Array([
+        0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0x40, 0, 0, 0,
+      ]);
+
+      const mvhd = mp4FullBox('mvhd', 0, 0, new Uint8Array([
+        ...u32be(0), ...u32be(0),
+        ...u32be(this.timescale),
+        ...u32be(duration),
+        ...u32be(0x00010000),
+        ...u16be(0x0100),
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        ...matrix,
+        ...new Array(24).fill(0),
+        ...u32be(2),
+      ]));
+
+      const tkhd = mp4FullBox('tkhd', 0, 3, new Uint8Array([
+        ...u32be(0), ...u32be(0),
+        ...u32be(1),
+        ...u32be(0),
+        ...u32be(duration),
+        0, 0, 0, 0, 0, 0, 0, 0,
+        ...u16be(0), ...u16be(0), ...u16be(0), ...u16be(0),
+        ...matrix,
+        ...u32be(this.width << 16),
+        ...u32be(this.height << 16),
+      ]));
+
+      const mdhd = mp4FullBox('mdhd', 0, 0, new Uint8Array([
+        ...u32be(0), ...u32be(0),
+        ...u32be(this.timescale),
+        ...u32be(duration),
+        ...u16be(0x55c4),
+        ...u16be(0),
+      ]));
+
+      const hdlr = mp4FullBox('hdlr', 0, 0, new Uint8Array([
+        ...u32be(0),
+        ...strBytes('vide'),
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        ...strBytes('VideoHandler'), 0,
+      ]));
+
+      const vmhd = mp4FullBox('vmhd', 0, 1, new Uint8Array(8));
+      const urlBox = mp4FullBox('url ', 0, 1);
+      const dref = mp4FullBox('dref', 0, 0, new Uint8Array(u32be(1)), urlBox);
+      const dinf = mp4Box('dinf', dref);
+
+      const avcCData = this.avcC || new Uint8Array([1, 0x42, 0xe0, 0x1e, 0xff, 0xe0, 0]);
+      const avcCBox = mp4Box('avcC', avcCData);
+      const avc1Header = new Uint8Array([
+        0, 0, 0, 0, 0, 0,
+        ...u16be(1),
+        ...u16be(0), ...u16be(0),
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        ...u16be(this.width),
+        ...u16be(this.height),
+        ...u32be(0x00480000),
+        ...u32be(0x00480000),
+        ...u32be(0),
+        ...u16be(1),
+        ...new Array(32).fill(0),
+        ...u16be(0x0018),
+        ...u16be(0xffff),
+      ]);
+      const avc1 = mp4Box('avc1', avc1Header, avcCBox);
+      const stsd = mp4FullBox('stsd', 0, 0, new Uint8Array(u32be(1)), avc1);
+
+      const stts = mp4FullBox('stts', 0, 0, new Uint8Array([
+        ...u32be(sampleCount > 0 ? 1 : 0),
+        ...(sampleCount > 0 ? [...u32be(sampleCount), ...u32be(this.sampleDelta)] : []),
+      ]));
+
+      const syncArr = this.syncIndices.length ? this.syncIndices : (sampleCount > 0 ? [1] : []);
+      const stssBytes = new Uint8Array(4 + syncArr.length * 4);
+      stssBytes.set(u32be(syncArr.length), 0);
+      syncArr.forEach((sIdx, i) => stssBytes.set(u32be(sIdx), 4 + i * 4));
+      const stss = mp4FullBox('stss', 0, 0, stssBytes);
+
+      const stsc = mp4FullBox('stsc', 0, 0, new Uint8Array([
+        ...u32be(sampleCount > 0 ? 1 : 0),
+        ...(sampleCount > 0 ? [...u32be(1), ...u32be(sampleCount), ...u32be(1)] : []),
+      ]));
+
+      const stszBytes = new Uint8Array(8 + sampleCount * 4);
+      stszBytes.set(u32be(0), 0);
+      stszBytes.set(u32be(sampleCount), 4);
+      for (let i = 0; i < sampleCount; i++) {
+        stszBytes.set(u32be(this.samples[i].length), 8 + i * 4);
+      }
+      const stsz = mp4FullBox('stsz', 0, 0, stszBytes);
+
+      const stco = mp4FullBox('stco', 0, 0, new Uint8Array([
+        ...u32be(sampleCount > 0 ? 1 : 0),
+        ...(sampleCount > 0 ? u32be(mdatDataOffset) : []),
+      ]));
+
+      const stbl = mp4Box('stbl', stsd, stts, stss, stsc, stsz, stco);
+      const minf = mp4Box('minf', vmhd, dinf, stbl);
+      const mdia = mp4Box('mdia', mdhd, hdlr, minf);
+      const trak = mp4Box('trak', tkhd, mdia);
+      const moov = mp4Box('moov', mvhd, trak);
+
+      return new Blob([ftyp, mdatHdr, ...this.samples, moov], { type: 'video/mp4' });
+    }
+  }
+
+  async function pickWebCodecsMp4Config({ width, height, fps, bitrate }) {
+    if (!isWebCodecsSupported()) return null;
+    const evenW = Math.max(2, width & ~1);
+    const evenH = Math.max(2, height & ~1);
+    const codecs = ['avc1.42E01E', 'avc1.4D401F', 'avc1.640028', 'avc1.42001E'];
+    for (const codec of codecs) {
+      try {
+        const cfg = {
+          codec,
+          width: evenW,
+          height: evenH,
+          bitrate,
+          framerate: fps,
+          avc: { format: 'avc' },
+        };
+        const res = await global.VideoEncoder.isConfigSupported(cfg);
+        if (res && res.supported) {
+          return {
+            codec,
+            label: 'MP4 (H.264 WebCodecs)',
+            config: res.config || cfg,
+          };
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  async function encodeOfflineMp4({
+    canvas,
+    width,
+    height,
+    fps,
+    bitrate,
+    durationSec,
+    renderFrame,
+    onProgress,
+    shouldAbort,
+    yieldInterval = 4,
+  }) {
+    const picked = await pickWebCodecsMp4Config({ width, height, fps, bitrate });
+    if (!picked) {
+      throw new Error('このブラウザは WebCodecs (H.264) MP4 オフラインエンコードに非対応です');
+    }
+    const encW = picked.config.width || Math.max(2, width & ~1);
+    const encH = picked.config.height || Math.max(2, height & ~1);
+    const totalFrames = Math.max(1, Math.round(durationSec * fps));
+    const frameDurUs = Math.round(1e6 / fps);
+    const muxer = new Mp4Muxer({ width: encW, height: encH, fps });
+
+    let encoderError = null;
+    const encoder = new global.VideoEncoder({
+      output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+      error: (err) => {
+        encoderError = err instanceof Error ? err : new Error(String(err));
+      },
+    });
+    encoder.configure(picked.config);
+
+    try {
+      const keyInterval = Math.max(1, Math.round(fps * 2));
+      for (let i = 0; i < totalFrames; i++) {
+        if (encoderError) throw encoderError;
+        if (shouldAbort && shouldAbort()) {
+          return { aborted: true, blob: null, ext: 'mp4', label: picked.label };
+        }
+        const timestampUs = i * frameDurUs;
+        await renderFrame(i, totalFrames, timestampUs / 1000);
+
+        const frame = new global.VideoFrame(canvas, {
+          timestamp: timestampUs,
+          duration: frameDurUs,
+        });
+        try {
+          encoder.encode(frame, { keyFrame: i % keyInterval === 0 });
+        } finally {
+          frame.close();
+        }
+        if (onProgress) onProgress(i + 1, totalFrames);
+
+        while (encoder.encodeQueueSize > 8) {
+          if (encoderError) throw encoderError;
+          if (shouldAbort && shouldAbort()) {
+            return { aborted: true, blob: null, ext: 'mp4', label: picked.label };
+          }
+          await new Promise((r) => setTimeout(r, 0));
+        }
+        if ((i + 1) % yieldInterval === 0 || i + 1 === totalFrames) {
+          await new Promise((r) => setTimeout(r, 0));
+        }
+      }
+
+      if (encoderError) throw encoderError;
+      if (shouldAbort && shouldAbort()) {
+        return { aborted: true, blob: null, ext: 'mp4', label: picked.label };
+      }
+      await encoder.flush();
+      if (encoderError) throw encoderError;
+
+      const blob = muxer.finalize();
+      return { aborted: false, blob, ext: 'mp4', label: picked.label };
+    } finally {
+      try {
+        if (encoder.state !== 'closed') encoder.close();
+      } catch (_) {}
+    }
+  }
+
   async function pickWebCodecsConfig({ width, height, fps, bitrate }) {
     if (!isWebCodecsSupported()) return null;
     const candidates = [
@@ -233,7 +567,7 @@
         }
 
         const timestampUs = i * frameDurUs;
-        renderFrame(i, totalFrames, timestampUs / 1000);
+        await renderFrame(i, totalFrames, timestampUs / 1000);
 
         const frame = new global.VideoFrame(canvas, {
           timestamp: timestampUs,
@@ -279,6 +613,8 @@
   global.VJVideoExporter = {
     isWebCodecsSupported,
     pickWebCodecsConfig,
+    pickWebCodecsMp4Config,
     encodeOfflineWebm,
+    encodeOfflineMp4,
   };
 })(window);

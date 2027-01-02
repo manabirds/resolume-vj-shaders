@@ -499,6 +499,10 @@ window.VJShaderEngine = (function () {
     uniform float u_contrast;
     uniform float u_saturation;
     uniform float u_masterHue;
+    uniform float u_mfxScopeKaleido;
+    uniform float u_mfxScopePixelate;
+    uniform float u_mfxScopeScanlines;
+    uniform float u_mfxScopeVignette;
 
     // Per-Layer Lightweight FX for FL (FX / Overlay)
     uniform float u_fxFL_active, u_fxFL_scale, u_fxFL_rotate, u_fxFL_polKaleido, u_fxFL_polSplits, u_fxFL_wallFlip, u_fxFL_glitch, u_fxFL_glow;
@@ -810,13 +814,27 @@ window.VJShaderEngine = (function () {
     }
 
     void main() {
-      vec2 uv = v_uv;
+      vec2 rawUV = v_uv;
+      vec2 stageUV = rawUV;
+      if (u_mfxScopeKaleido >= 0.5 && u_kaleido >= 2.0) {
+        vec2 kp = stageUV - 0.5;
+        float a = atan(kp.y, kp.x) + u_time * 0.12;
+        float r = length(kp);
+        float sec = 6.2831853 / floor(u_kaleido + 0.5);
+        a = abs(mod(a, sec) - sec * 0.5);
+        stageUV = clamp(vec2(cos(a), sin(a)) * r + 0.5, 0.0, 1.0);
+      }
+      if (u_mfxScopePixelate >= 0.5 && u_pixelate > 0.01) {
+        float blocks = mix(240.0, 18.0, u_pixelate);
+        vec2 bRes = vec2(blocks, blocks * (u_resolution.y / max(1.0, u_resolution.x)));
+        stageUV = (floor(stageUV * bRes) + 0.5) / bRes;
+      }
 
       // Master Symmetry / Mirror / Kaleidoscope / Pixelate on visual stage
-      vec2 bgUV = uv;
+      vec2 bgUV = stageUV;
       if (u_mirrorX > 0.5) bgUV.x = abs(bgUV.x - 0.5) + 0.5;
       if (u_mirrorY > 0.5) bgUV.y = abs(bgUV.y - 0.5) + 0.5;
-      if (u_kaleido >= 2.0) {
+      if (u_mfxScopeKaleido < 0.5 && u_kaleido >= 2.0) {
         vec2 kp = bgUV - 0.5;
         float a = atan(kp.y, kp.x) + u_time * 0.12;
         float r = length(kp);
@@ -824,11 +842,12 @@ window.VJShaderEngine = (function () {
         a = abs(mod(a, sec) - sec * 0.5);
         bgUV = clamp(vec2(cos(a), sin(a)) * r + 0.5, 0.0, 1.0);
       }
-      if (u_pixelate > 0.01) {
+      if (u_mfxScopePixelate < 0.5 && u_pixelate > 0.01) {
         float blocks = mix(240.0, 18.0, u_pixelate);
         vec2 bRes = vec2(blocks, blocks * (u_resolution.y / max(1.0, u_resolution.x)));
         bgUV = (floor(bgUV * bRes) + 0.5) / bRes;
       }
+      vec2 uv = stageUV;
       if (u_masterGlitch > 0.01) {
         float sl = floor(bgUV.y * 32.0);
         float tr = step(0.65, hash21(vec2(sl, floor(u_time * 18.0))));
@@ -849,6 +868,16 @@ window.VJShaderEngine = (function () {
 
       vec3 col = bg.rgb;
       float alpha = (u_transparent > 0.5) ? bg.a : 1.0;
+
+      // BG-scoped Master Post-FX (before Logo / Text compositing)
+      if (u_mfxScopeScanlines < 0.5 && u_scanlines > 0.01) {
+        float scBg = 1.0 - u_scanlines * (0.45 * (0.5 + 0.5 * sin(uv.y * u_resolution.y * 1.4)));
+        col *= scBg;
+      }
+      if (u_mfxScopeVignette < 0.5 && u_vignette > 0.01) {
+        float vdBg = length((uv - 0.5) * vec2(u_resolution.x / max(1.0, u_resolution.y), 1.0));
+        col *= smoothstep(1.25, 0.45, vdBg * (0.65 + u_vignette * 0.95));
+      }
 
       // Render DJ Logo Overlay Layer (Layer L)
       if (u_logoEnabled > 0.5 && u_logoOpacity * u_logoFxAlpha > 0.005) {
@@ -1079,20 +1108,15 @@ window.VJShaderEngine = (function () {
         }
       }
 
-      // Master Post-FX: Scanlines, Vignette, Color Grade
-      if (u_scanlines > 0.01) {
+      // ALL-scoped Master Post-FX: Scanlines, Vignette (after Logo / Text)
+      if (u_mfxScopeScanlines >= 0.5 && u_scanlines > 0.01) {
         float scLine = 1.0 - u_scanlines * (0.45 * (0.5 + 0.5 * sin(uv.y * u_resolution.y * 1.4)));
         col *= scLine;
       }
-      if (u_vignette > 0.01) {
+      if (u_mfxScopeVignette >= 0.5 && u_vignette > 0.01) {
         float vd = length((uv - 0.5) * vec2(u_resolution.x / max(1.0, u_resolution.y), 1.0));
         col *= smoothstep(1.25, 0.45, vd * (0.65 + u_vignette * 0.95));
       }
-      col = masterHueRot(col, u_masterHue);
-      float lumC = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      col = mix(vec3(lumC), col, u_saturation);
-      col = (col - 0.5) * u_contrast + 0.5;
-      col *= u_brightness;
 
       // Topmost External Source / Audio Viz Overlay
       if (u_overlayEnabled > 0.5 && u_overlayOpacity > 0.005) {
@@ -1130,6 +1154,13 @@ window.VJShaderEngine = (function () {
           }
         }
       }
+
+      // Global Color Calibration (always applied to final output incl. Text & Viz)
+      col = masterHueRot(col, u_masterHue);
+      float lumC = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(vec3(lumC), col, u_saturation);
+      col = (col - 0.5) * u_contrast + 0.5;
+      col *= u_brightness;
 
       if (u_tonemap > 0.5) {
         col = acesTone(col);
@@ -1504,12 +1535,14 @@ void main() {
       this.textCtx = this.textCanvas.getContext('2d');
       this.textTex = makeTex();
       this._lastTextKey = '';
+      this._textDirty = true;
 
       // DJ Logo Texture + Live Media Textures for Deck A, Deck B, and Topmost Overlay
       this.logoTex = makeTex();
       this._logoLoadedUrl = '';
       this._logoNaturalSize = { w: 1, h: 1 };
-      this.mediaTex = { A: makeTex(), B: makeTex(), OVERLAY: makeTex() };
+      this.mediaTex = { A: makeTex(), B: makeTex(), FX: makeTex(), OVERLAY: makeTex() };
+      this._slotTextBuffers = {};
       this.audioViz = window.VJMediaKit ? {
         A: new window.VJMediaKit.AudioVisualizer(960, 540),
         B: new window.VJMediaKit.AudioVisualizer(960, 540),
@@ -1548,6 +1581,16 @@ void main() {
           contrast: 1.0,
           saturation: 1.0,
           masterHue: 0.0,
+          scopes: {
+            kaleido: 'BG',
+            feedback: 'ALL',
+            fbZoom: 'ALL',
+            fbRot: 'ALL',
+            pixelate: 'BG',
+            scanlines: 'ALL',
+            vignette: 'ALL',
+          },
+          order: ['kaleido', 'feedback', 'fbZoom', 'fbRot', 'pixelate', 'scanlines', 'vignette'],
         },
         layerFx: {
           A: createDefaultLayerFx(),
@@ -1569,6 +1612,7 @@ void main() {
           keyColor: '#00ff00',
           keyThreshold: 0.12,
           keySoftness: 0.10,
+          bpmLoop: 'none',
         },
         mapping: {
           enabled: false,
@@ -1605,6 +1649,9 @@ void main() {
           audioReact: 0.85,
           unit: 'ALL',
           stagger: 0.25,
+          offset: 0.25,
+          offsetMode: 'ltr',
+          bpmLoop: 'none',
           commonGlow: 0.0,
           commonShadow: 0.0,
           commonExtrude: 0.0,
@@ -1903,7 +1950,8 @@ void main() {
 
     setMediaSource(slotName, opts) {
       const slot = this.slots[slotName];
-      if (!slot || slotName === 'FX') return;
+      if (!slot) return;
+      if (slotName === 'FX' && opts && opts.type !== 'text') return;
       if (slot.mediaEl && slot.mediaEl._vjStop) {
         try { slot.mediaEl._vjStop(); } catch (e) {}
       }
@@ -1917,6 +1965,8 @@ void main() {
         slot.mediaType = null;
         slot.mediaEl = null;
         slot.vizMode = null;
+        slot.textData = null;
+        slot._textCacheKey = '';
         if (this.audioViz[slotName]) this.audioViz[slotName].clear();
         const gl = this.gl;
         if (this.mediaTex[slotName]) {
@@ -1926,9 +1976,11 @@ void main() {
         return;
       }
       slot.id = opts.id || ('MEDIA_' + opts.type.toUpperCase());
-      slot.mediaType = opts.type; // 'video' | 'image' | 'viz'
+      slot.mediaType = opts.type; // 'video' | 'image' | 'viz' | 'text'
       slot.mediaEl = opts.element || null;
       slot.vizMode = opts.vizMode || null;
+      slot.textData = opts.type === 'text' ? JSON.parse(JSON.stringify(opts.textData || {})) : null;
+      slot._textCacheKey = '';
       if (opts.opacity !== undefined) slot.opacity = opts.opacity;
       if (opts.type === 'image' && opts.element) {
         const gl = this.gl;
@@ -2254,63 +2306,122 @@ void main() {
       ctx.fillText(text, 0, 0);
     }
 
-    _updateTextTextureIfNeeded() {
-      const tc = this.state.text;
-      if (!tc.enabled && !(this._textFx && this._textFx.forceVisible)) return;
+    invalidateTextCache() {
+      this._textDirty = true;
+      this._lastTextKey = '';
+    }
+
+    _evalBpmMicroLoop(mode, beatTotal) {
+      if (!mode || mode === 'none') return { scale: 1, alpha: 1, offsetY: 0, flash: 0 };
+      const b = Math.max(0, Number(beatTotal) || 0);
+      if (mode === 'pulse1') {
+        const p = b % 1.0;
+        const env = Math.pow(Math.max(0, 1.0 - p * 2.5), 2.0);
+        return { scale: 1.0 + env * 0.09, alpha: 0.88 + env * 0.12, offsetY: -env * 4.0, flash: 0 };
+      }
+      if (mode === 'bounce4') {
+        const p4 = b % 4.0;
+        const env = p4 < 1.0 ? Math.sin(p4 * Math.PI) * (1.0 - p4 * 0.35) : 0.0;
+        return { scale: 1.0 + env * 0.14, alpha: 1.0, offsetY: -env * 16.0, flash: 0 };
+      }
+      if (mode === 'flashDrop') {
+        const p16 = b % 16.0;
+        const env = p16 < 0.75 ? Math.pow(1.0 - p16 / 0.75, 2.0) : 0.0;
+        return { scale: 1.0 + env * 0.18, alpha: 1.0, offsetY: 0, flash: env * 0.85 };
+      }
+      return { scale: 1, alpha: 1, offsetY: 0, flash: 0 };
+    }
+
+    _renderTextToCanvas(canvas, ctx, tc, isColored) {
       const unit = tc.unit || 'ALL';
       const stagger = Number.isFinite(Number(tc.stagger)) ? Number(tc.stagger) : 0.25;
+      const offsetAmt = Number.isFinite(Number(tc.offset)) ? Math.max(0, Math.min(1, Number(tc.offset))) : 0.25;
+      const offsetMode = tc.offsetMode || 'ltr';
       const cg = Math.max(0, Number(tc.commonGlow) || 0);
       const cs = Math.max(0, Number(tc.commonShadow) || 0);
       const ce = Math.max(0, Number(tc.commonExtrude) || 0);
       const ck = Math.max(0, Number(tc.commonStroke) || 0);
+      const speed = Number.isFinite(Number(tc.speed)) ? Number(tc.speed) : 1.0;
+      const amp = Number.isFinite(Number(tc.amp)) ? Number(tc.amp) : 0.65;
       const animateUnit = unit !== 'ALL' && (tc.motion | 0) >= 0;
-      const tQuant = animateUnit ? Math.floor((this._masterTime || 0) * 60) : 0;
-      const key = `${tc.text}|${tc.font}|${tc.weight}|${tc.size}|${tc.lineHeight}|${tc.letterSpacing}|${tc.vertical}|${tc.posX}|${tc.posY}|${unit}|${stagger.toFixed(2)}|${cg.toFixed(2)}|${cs.toFixed(2)}|${ce.toFixed(2)}|${ck.toFixed(2)}|${tc.motion}|${tQuant}`;
-      if (key === this._lastTextKey) return;
-      this._lastTextKey = key;
 
-      const W = this.textCanvas.width;
-      const H = this.textCanvas.height;
-      const ctx = this.textCtx;
+      const W = canvas.width;
+      const H = canvas.height;
       ctx.clearRect(0, 0, W, H);
-      ctx.fillStyle = '#ffffff';
+      if (isColored) {
+        const mainCol = tc.mainColor || '#ffd75e';
+        const accentCol = tc.accentColor || '#ff1f8e';
+        const grad = ctx.createLinearGradient(0, H * 0.25, W, H * 0.75);
+        grad.addColorStop(0, mainCol);
+        grad.addColorStop(1, accentCol);
+        ctx.fillStyle = grad;
+      } else {
+        ctx.fillStyle = '#ffffff';
+      }
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
-      const px = Math.round(H * Math.max(0.015, Math.min(0.95, tc.size)));
-      ctx.font = `${tc.weight || '900'} ${px}px ${tc.font}`;
+      const sizeVal = Number.isFinite(Number(tc.size)) ? Number(tc.size) : 0.22;
+      const px = Math.round(H * Math.max(0.015, Math.min(0.95, sizeVal)));
+      ctx.font = `${tc.weight || '900'} ${px}px ${tc.font || '"Yu Mincho", serif'}`;
       const lines = String(tc.text || '').replace(/\\n/g, '\n').split('\n');
       const cx = W * (0.5 + (tc.posX || 0) * 0.45);
       const cy = H * (0.5 - (tc.posY || 0) * 0.45);
       const lh = px * (tc.lineHeight || 1.15);
       const ls = Number(tc.letterSpacing || 0);
-      const speed = Number.isFinite(Number(tc.speed)) ? Number(tc.speed) : 1.0;
-      const amp = Number.isFinite(Number(tc.amp)) ? Number(tc.amp) : 0.65;
       const tSec = this._masterTime || 0;
       const hasCommon = cg > 0.001 || cs > 0.001 || ce > 0.001 || ck > 0.001;
+      const drawQueue = [];
 
-      const drawAt = (text, x, y, unitIdx) => {
-        if (animateUnit) {
-          const phase = tSec * speed - unitIdx * stagger * 2.2;
-          const dy = Math.sin(phase * 3.0) * px * 0.16 * amp;
-          const rot = Math.sin(phase * 2.1) * 0.08 * amp;
-          const sc = 1.0 + Math.sin(phase * 3.0 + 0.6) * 0.10 * amp;
-          const a = Math.max(0.18, Math.min(1.0, 0.72 + 0.28 * Math.cos(phase * 2.4)));
-          ctx.save();
-          ctx.translate(x, y + dy);
-          ctx.rotate(rot);
-          ctx.scale(sc, sc);
-          ctx.globalAlpha = a;
-          if (hasCommon) this._drawStyledTextUnit(ctx, text, px, cg, cs, ce, ck);
-          else ctx.fillText(text, 0, 0);
-          ctx.restore();
-        } else if (hasCommon) {
-          ctx.save();
-          ctx.translate(x, y);
-          this._drawStyledTextUnit(ctx, text, px, cg, cs, ce, ck);
-          ctx.restore();
-        } else {
-          ctx.fillText(text, x, y);
+      const queueUnit = (text, x, y, unitIdx) => {
+        drawQueue.push({ text, x, y, unitIdx });
+      };
+
+      const renderQueuedUnits = () => {
+        let maxIdx = 0;
+        for (let i = 0; i < drawQueue.length; i++) {
+          if (drawQueue[i].unitIdx > maxIdx) maxIdx = drawQueue[i].unitIdx;
+        }
+        const totalU = maxIdx + 1;
+        const midU = (totalU - 1) * 0.5;
+        const delayFactor = stagger * 1.2 + offsetAmt * 1.8;
+
+        for (let i = 0; i < drawQueue.length; i++) {
+          const { text, x, y, unitIdx } = drawQueue[i];
+          if (animateUnit) {
+            let effIdx = unitIdx;
+            if (offsetMode === 'rtl') effIdx = Math.max(0, totalU - 1 - unitIdx);
+            else if (offsetMode === 'center') effIdx = Math.abs(unitIdx - midU);
+            else if (offsetMode === 'random') effIdx = ((((unitIdx + 1) * 2654435761) >>> 0) / 4294967296) * Math.max(1, totalU - 1);
+            const phase = tSec * speed - effIdx * delayFactor;
+            const dy = Math.sin(phase * 3.0) * px * 0.16 * amp;
+            const rot = Math.sin(phase * 2.1) * 0.08 * amp;
+            const sc = 1.0 + Math.sin(phase * 3.0 + 0.6) * 0.10 * amp;
+            const a = Math.max(0.18, Math.min(1.0, 0.72 + 0.28 * Math.cos(phase * 2.4)));
+            ctx.save();
+            ctx.translate(x, y + dy);
+            ctx.rotate(rot);
+            ctx.scale(sc, sc);
+            ctx.globalAlpha = a * (Number.isFinite(Number(tc.opacity)) ? Number(tc.opacity) : 1.0);
+            if (hasCommon) this._drawStyledTextUnit(ctx, text, px, cg, cs, ce, ck);
+            else ctx.fillText(text, 0, 0);
+            ctx.restore();
+          } else if (hasCommon) {
+            ctx.save();
+            ctx.translate(x, y);
+            if (isColored && Number.isFinite(Number(tc.opacity))) ctx.globalAlpha = Number(tc.opacity);
+            this._drawStyledTextUnit(ctx, text, px, cg, cs, ce, ck);
+            ctx.restore();
+          } else {
+            if (isColored && Number.isFinite(Number(tc.opacity))) {
+              ctx.save();
+              ctx.globalAlpha = Number(tc.opacity);
+              ctx.fillText(text, x, y);
+              ctx.restore();
+            } else {
+              ctx.fillText(text, x, y);
+            }
+          }
         }
       };
 
@@ -2318,14 +2429,14 @@ void main() {
       if (tc.vertical) {
         const colStep = lh;
         const startX = cx + ((lines.length - 1) * colStep) * 0.5;
-        lines.forEach((line, li) => {
-          const colX = startX - li * colStep;
+        lines.forEach((line) => {
+          const colX = startX - lines.indexOf(line) * colStep;
           if (unit === 'LINE') {
             const chars = Array.from(line);
             const stepY = px * 1.04 + ls;
             const startY = cy - ((chars.length - 1) * stepY) * 0.5;
             const lineIdx = uIdx++;
-            chars.forEach((ch, ci) => drawAt(ch, colX, startY + ci * stepY, lineIdx));
+            chars.forEach((ch, ci) => queueUnit(ch, colX, startY + ci * stepY, lineIdx));
           } else if (unit === 'WORD') {
             const chars = Array.from(line);
             const stepY = px * 1.04 + ls;
@@ -2335,14 +2446,14 @@ void main() {
             chars.forEach((ch, ci) => {
               if (/\s/.test(ch)) { inWord = false; return; }
               if (!inWord) { inWord = true; wordIdx = uIdx++; }
-              drawAt(ch, colX, startY + ci * stepY, wordIdx);
+              queueUnit(ch, colX, startY + ci * stepY, wordIdx);
             });
           } else {
             const chars = Array.from(line);
             const stepY = px * 1.04 + ls;
             const startY = cy - ((chars.length - 1) * stepY) * 0.5;
             chars.forEach((ch, ci) => {
-              drawAt(ch, colX, startY + ci * stepY, unit === 'CHAR' ? uIdx++ : 0);
+              queueUnit(ch, colX, startY + ci * stepY, unit === 'CHAR' ? uIdx++ : 0);
             });
           }
         });
@@ -2356,7 +2467,7 @@ void main() {
             const totalW = widths.reduce((a, b) => a + b, 0);
             let x = cx - totalW * 0.5;
             tokens.forEach((tk, ti) => {
-              if (tk.trim().length > 0) drawAt(tk, x + widths[ti] * 0.5, y, uIdx++);
+              if (tk.trim().length > 0) queueUnit(tk, x + widths[ti] * 0.5, y, uIdx++);
               x += widths[ti];
             });
           } else if (unit === 'CHAR' || Math.abs(ls) >= 0.5) {
@@ -2365,14 +2476,61 @@ void main() {
             const totalW = widths.reduce((a, b) => a + b, 0) + ls * Math.max(0, chars.length - 1);
             let x = cx - totalW * 0.5;
             chars.forEach((ch, ci) => {
-              drawAt(ch, x + widths[ci] * 0.5, y, unit === 'CHAR' ? uIdx++ : 0);
+              queueUnit(ch, x + widths[ci] * 0.5, y, unit === 'CHAR' ? uIdx++ : 0);
               x += widths[ci] + ls;
             });
           } else {
-            drawAt(line, cx, y, unit === 'LINE' ? uIdx++ : 0);
+            queueUnit(line, cx, y, unit === 'LINE' ? uIdx++ : 0);
           }
         });
       }
+      renderQueuedUnits();
+    }
+
+    _updateSlotTextTexture(slotName, slot) {
+      const tc = slot.textData;
+      if (!tc) return;
+      const unit = tc.unit || 'ALL';
+      const animateUnit = unit !== 'ALL' && ((tc.motion | 0) >= 0);
+      const tQuant = animateUnit ? Math.floor((this._masterTime || 0) * 60) : 0;
+      const key = `${tc.text}|${tc.font}|${tc.weight}|${tc.size}|${tc.lineHeight}|${tc.letterSpacing}|${tc.vertical}|${tc.posX}|${tc.posY}|${tc.mainColor}|${tc.accentColor}|${tc.opacity}|${unit}|${tc.stagger}|${tc.offset}|${tc.offsetMode}|${tc.commonGlow}|${tc.commonShadow}|${tc.commonExtrude}|${tc.commonStroke}|${tQuant}`;
+      if (slot._textCacheKey === key) return;
+      slot._textCacheKey = key;
+
+      if (!this._slotTextBuffers[slotName]) {
+        const c = document.createElement('canvas');
+        c.width = 1280;
+        c.height = 720;
+        this._slotTextBuffers[slotName] = { canvas: c, ctx: c.getContext('2d') };
+      }
+      const buf = this._slotTextBuffers[slotName];
+      this._renderTextToCanvas(buf.canvas, buf.ctx, tc, true);
+      const gl = this.gl;
+      gl.bindTexture(gl.TEXTURE_2D, this.mediaTex[slotName]);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, buf.canvas);
+    }
+
+    _updateTextTextureIfNeeded() {
+      const tc = this.state.text;
+      if (!tc.enabled && !(this._textFx && this._textFx.forceVisible)) return;
+      const unit = tc.unit || 'ALL';
+      const stagger = Number.isFinite(Number(tc.stagger)) ? Number(tc.stagger) : 0.25;
+      const offsetAmt = Number.isFinite(Number(tc.offset)) ? Math.max(0, Math.min(1, Number(tc.offset))) : 0.25;
+      const offsetMode = tc.offsetMode || 'ltr';
+      const cg = Math.max(0, Number(tc.commonGlow) || 0);
+      const cs = Math.max(0, Number(tc.commonShadow) || 0);
+      const ce = Math.max(0, Number(tc.commonExtrude) || 0);
+      const ck = Math.max(0, Number(tc.commonStroke) || 0);
+      const speed = Number.isFinite(Number(tc.speed)) ? Number(tc.speed) : 1.0;
+      const amp = Number.isFinite(Number(tc.amp)) ? Number(tc.amp) : 0.65;
+      const animateUnit = unit !== 'ALL' && (tc.motion | 0) >= 0;
+      const tQuant = animateUnit ? Math.floor((this._masterTime || 0) * 60) : 0;
+      const key = `${tc.text}|${tc.font}|${tc.weight}|${tc.size}|${tc.lineHeight}|${tc.letterSpacing}|${tc.vertical}|${tc.posX}|${tc.posY}|${unit}|${stagger.toFixed(2)}|${offsetAmt.toFixed(2)}|${offsetMode}|${cg.toFixed(2)}|${cs.toFixed(2)}|${ce.toFixed(2)}|${ck.toFixed(2)}|${animateUnit ? 1 : 0}|${animateUnit ? speed.toFixed(2) : 0}|${animateUnit ? amp.toFixed(2) : 0}|${tQuant}`;
+      if (!this._textDirty && key === this._lastTextKey) return;
+      this._lastTextKey = key;
+      this._textDirty = false;
+
+      this._renderTextToCanvas(this.textCanvas, this.textCtx, tc, false);
 
       const gl = this.gl;
       gl.bindTexture(gl.TEXTURE_2D, this.textTex);
@@ -2386,8 +2544,8 @@ void main() {
       gl.bindFramebuffer(gl.FRAMEBUFFER, targetFbo.fbo);
       gl.viewport(0, 0, fboW, fboH);
 
-      // Handle Non-Shader Live Media / Audio Visualizer Sources!
-      if (slot.mediaType && slotName !== 'FX') {
+      // Handle Non-Shader Live Media / Audio Visualizer / Text Slot Sources!
+      if (slot.mediaType && (slotName !== 'FX' || slot.mediaType === 'text')) {
         const mTex = this.mediaTex[slotName];
         if (slot.mediaType === 'video' && slot.mediaEl && slot.mediaEl.readyState >= 2) {
           gl.bindTexture(gl.TEXTURE_2D, mTex);
@@ -2396,9 +2554,26 @@ void main() {
           const vizCanvas = this.audioViz[slotName].draw(slot.vizMode, this.freqBins, this.state.audio, this.state.bpm, this._masterTime);
           gl.bindTexture(gl.TEXTURE_2D, mTex);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, vizCanvas);
+        } else if (slot.mediaType === 'text' && slot.textData) {
+          this._updateSlotTextTexture(slotName, slot);
         }
         gl.useProgram(this.progMedia);
         const u = (n) => gl.getUniformLocation(this.progMedia, n);
+        if (slotName === 'FX' && slot.mediaType === 'text' && inputTex) {
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, inputTex);
+          gl.uniform1i(u('u_mediaTex'), 0);
+          gl.uniform1f(u('u_blackCut'), 0.0);
+          gl.uniform1f(u('u_gain'), 1.0);
+          gl.uniform1f(u('u_hueShift'), 0.0);
+          gl.uniform1f(u('u_audioBass'), 0.0);
+          gl.uniform1f(u('u_mediaFlipY'), 0.0);
+          gl.uniform1f(u('u_vizIsViz'), 0.0);
+          gl.uniform1f(u('u_vizHidden'), 0.0);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        }
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, mTex);
         gl.uniform1i(u('u_mediaTex'), 0);
@@ -2418,6 +2593,9 @@ void main() {
         gl.uniform1f(u('u_vizFxGlitch'), vizFxVal.glitch);
         gl.uniform1f(u('u_vizFxBlur'), vizFxVal.blur);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (slotName === 'FX' && slot.mediaType === 'text' && inputTex) {
+          gl.disable(gl.BLEND);
+        }
         return;
       }
 
@@ -2616,7 +2794,7 @@ void main() {
       }
 
       // 3. Optional FX Shader Pass (bgSourceTex -> fboFx)
-      const useFx = Boolean(this.slots.FX.prog && this.slots.FX.mix > 0.001);
+      const useFx = Boolean((this.slots.FX.prog || this.slots.FX.mediaType === 'text') && (this.slots.FX.mix > 0.001 || this.slots.FX.mediaType === 'text'));
       let fxOutTex = this.fboFx.tex;
       if (useFx) {
         this._drawSlot('FX', this.slots.FX, this.fboFx, bgSourceTex, dt, beatPhase);
@@ -2642,6 +2820,8 @@ void main() {
           const vCan = this.audioViz.OVERLAY.draw(ovSlot.vizMode, this.freqBins, this.state.audio, this.state.bpm, this._masterTime);
           gl.bindTexture(gl.TEXTURE_2D, oTex);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, vCan);
+        } else if (ovSlot.mediaType === 'text' && ovSlot.textData) {
+          this._updateSlotTextTexture('OVERLAY', ovSlot);
         }
       }
 
@@ -2707,10 +2887,16 @@ void main() {
       gl.uniform1f(um('u_contrast'), mfx.contrast);
       gl.uniform1f(um('u_saturation'), mfx.saturation);
       gl.uniform1f(um('u_masterHue'), mfx.masterHue);
+      const mfxSc = mfx.scopes || {};
+      gl.uniform1f(um('u_mfxScopeKaleido'), mfxSc.kaleido === 'ALL' ? 1.0 : 0.0);
+      gl.uniform1f(um('u_mfxScopePixelate'), mfxSc.pixelate === 'ALL' ? 1.0 : 0.0);
+      gl.uniform1f(um('u_mfxScopeScanlines'), mfxSc.scanlines === 'BG' ? 0.0 : 1.0);
+      gl.uniform1f(um('u_mfxScopeVignette'), mfxSc.vignette === 'BG' ? 0.0 : 1.0);
 
       // DJ Logo Layer
       const logoFxVal = this._evalLayerFx(this._logoFx, now);
       const lg = this.state.logo;
+      const logoLoopVal = this._evalBpmMicroLoop(lg.bpmLoop, this._masterTime * (this.state.bpm / 60));
       gl.uniform1f(um('u_logoEnabled'), (lg.enabled || logoFxVal.forceVisible) ? 1.0 : 0.0);
       gl.uniform1f(um('u_logoOpacity'), lg.opacity);
       gl.uniform1f(um('u_logoScale'), lg.scale);
@@ -2726,10 +2912,10 @@ void main() {
       gl.uniform3f(um('u_logoKeyColor'), lkc[0], lkc[1], lkc[2]);
       gl.uniform1f(um('u_logoKeyThreshold'), lg.keyThreshold ?? 0.12);
       gl.uniform1f(um('u_logoKeySoftness'), lg.keySoftness ?? 0.10);
-      gl.uniform1f(um('u_logoFxAlpha'), logoFxVal.alpha);
-      gl.uniform1f(um('u_logoFxScale'), logoFxVal.scale);
-      gl.uniform2f(um('u_logoFxOffset'), logoFxVal.offsetPxX / Math.max(1, this.width), logoFxVal.offsetPxY / Math.max(1, this.height));
-      gl.uniform1f(um('u_logoFxFlash'), logoFxVal.flash);
+      gl.uniform1f(um('u_logoFxAlpha'), logoFxVal.alpha * logoLoopVal.alpha);
+      gl.uniform1f(um('u_logoFxScale'), logoFxVal.scale * logoLoopVal.scale);
+      gl.uniform2f(um('u_logoFxOffset'), logoFxVal.offsetPxX / Math.max(1, this.width), (logoFxVal.offsetPxY + logoLoopVal.offsetY) / Math.max(1, this.height));
+      gl.uniform1f(um('u_logoFxFlash'), Math.max(logoFxVal.flash, logoLoopVal.flash));
       gl.uniform1f(um('u_logoFxGlitch'), logoFxVal.glitch);
       gl.uniform1f(um('u_logoFxBlur'), logoFxVal.blur);
 
@@ -2744,6 +2930,7 @@ void main() {
 
       const textFxVal = this._evalLayerFx(this._textFx, now);
       const tc = this.state.text;
+      const textLoopVal = this._evalBpmMicroLoop(tc.bpmLoop, this._masterTime * (this.state.bpm / 60));
       const mc = hexToRgb01(tc.mainColor);
       const ac = hexToRgb01(tc.accentColor);
       gl.uniform1f(um('u_textEnabled'), (tc.enabled || textFxVal.forceVisible) ? 1.0 : 0.0);
@@ -2763,11 +2950,11 @@ void main() {
       gl.uniform1f(um('u_textAmp'), tc.amp);
       gl.uniform1f(um('u_textOutline'), tc.outline);
       gl.uniform1f(um('u_textAudio'), tc.audioReact);
-      gl.uniform1f(um('u_textFxAlpha'), textFxVal.alpha);
-      gl.uniform1f(um('u_textFxScale'), textFxVal.scale);
+      gl.uniform1f(um('u_textFxAlpha'), textFxVal.alpha * textLoopVal.alpha);
+      gl.uniform1f(um('u_textFxScale'), textFxVal.scale * textLoopVal.scale);
       const textRefScale = Math.max(1, this.height) / 720.0;
-      gl.uniform2f(um('u_textFxOffset'), (textFxVal.offsetPxX * textRefScale) / Math.max(1, this.width), (textFxVal.offsetPxY * textRefScale) / Math.max(1, this.height));
-      gl.uniform1f(um('u_textFxFlash'), textFxVal.flash);
+      gl.uniform2f(um('u_textFxOffset'), (textFxVal.offsetPxX * textRefScale) / Math.max(1, this.width), ((textFxVal.offsetPxY + textLoopVal.offsetY) * textRefScale) / Math.max(1, this.height));
+      gl.uniform1f(um('u_textFxFlash'), Math.max(textFxVal.flash, textLoopVal.flash));
       gl.uniform1f(um('u_textFxGlitch'), textFxVal.glitch);
       gl.uniform1f(um('u_textFxBlur'), textFxVal.blur);
       gl.uniform1f(um('u_commonGlitch'), Math.max(0, Number(tc.commonGlitch) || 0));
@@ -2798,6 +2985,8 @@ void main() {
         id: s.id,
         file: s.file || null,
         vizMode: s.vizMode || null,
+        mediaType: s.mediaType || null,
+        textData: s.textData ? JSON.parse(JSON.stringify(s.textData)) : null,
         rawSource: (!s.file && s.rawSource) ? s.rawSource : null,
         speed: s.speed,
         opacity: s.opacity,
@@ -2808,7 +2997,7 @@ void main() {
         params: Object.fromEntries((s.params || []).map((p) => [p.name, p.value])),
       });
       return {
-        slots: { A: slotSnap(this.slots.A), B: slotSnap(this.slots.B), FX: slotSnap(this.slots.FX) },
+        slots: { A: slotSnap(this.slots.A), B: slotSnap(this.slots.B), FX: slotSnap(this.slots.FX), OVERLAY: this.slots.OVERLAY ? slotSnap(this.slots.OVERLAY) : null },
         state: JSON.parse(JSON.stringify(this.state)),
       };
     }
@@ -2820,7 +3009,10 @@ void main() {
         for (const k of ['blendMode', 'mix', 'lumaKeyB', 'transparent', 'bpm']) {
           if (s[k] !== undefined) this.state[k] = s[k];
         }
-        if (s.text) Object.assign(this.state.text, s.text);
+        if (s.text) {
+          Object.assign(this.state.text, s.text);
+          this._textDirty = true;
+        }
         if (s.perf) Object.assign(this.state.perf, s.perf);
         if (s.audio) Object.assign(this.state.audio, s.audio);
         if (s.masterFx) {
@@ -2838,9 +3030,9 @@ void main() {
         if (s.mapping) Object.assign(this.state.mapping, s.mapping);
       }
       if (snap.slots) {
-        for (const k of ['A', 'B', 'FX']) {
+        for (const k of ['A', 'B', 'FX', 'OVERLAY']) {
           const ss = snap.slots[k];
-          if (!ss) continue;
+          if (!ss || !this.slots[k]) continue;
           const slot = this.slots[k];
           slot.speed = ss.speed ?? slot.speed;
           slot.opacity = ss.opacity ?? slot.opacity;
@@ -2848,8 +3040,10 @@ void main() {
           slot.blackCut = ss.blackCut ?? slot.blackCut;
           slot.gain = ss.gain ?? slot.gain;
           slot.hueShift = ss.hueShift ?? slot.hueShift;
-          if (ss.id !== slot.id || (ss.rawSource && ss.rawSource !== slot.rawSource)) {
-            if (ss.vizMode) {
+          if (ss.id !== slot.id || (ss.rawSource && ss.rawSource !== slot.rawSource) || ss.mediaType === 'text') {
+            if (ss.mediaType === 'text' && ss.textData) {
+              this.setMediaSource(k, { type: 'text', id: ss.id, textData: ss.textData, opacity: ss.opacity });
+            } else if (ss.vizMode) {
               await this.loadShader(k, { id: ss.id, vizMode: ss.vizMode });
             } else if (ss.rawSource) {
               try { this.compileCustomSource(k, ss.rawSource, ss.id); } catch (e) {}

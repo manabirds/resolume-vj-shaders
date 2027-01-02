@@ -356,5 +356,16 @@ window.VJTextCatalog = (function () {
     return { boxBg, overlayBg, textCss };
   }
 
-  return { STYLES, MOTION_MODES, PHRASES, BLEND_MODES, COMPOSITE_PRESETS, getStylePreview };
+  const COLOR_PALETTES = [
+    { id: 'neon_cyan',  name: 'Neon Cyan',  main: '#00f0ff', accent: '#ff00aa' },
+    { id: 'gold',       name: 'Gold',       main: '#ffd75e', accent: '#b45309' },
+    { id: 'rave_pink',  name: 'Rave Pink',  main: '#ff2e93', accent: '#00e5ff' },
+    { id: 'ice_white',  name: 'Ice White',  main: '#f8fafc', accent: '#38bdf8' },
+    { id: 'cyber_lime', name: 'Cyber Lime', main: '#a3e635', accent: '#06b6d4' },
+    { id: 'magma',      name: 'Magma',      main: '#ff4500', accent: '#fde047' },
+    { id: 'sakura',     name: 'Sakura',     main: '#ff7eb6', accent: '#ffe4f2' },
+    { id: 'mono',       name: 'Monochrome', main: '#ffffff', accent: '#94a3b8' },
+  ];
+
+  return { STYLES, MOTION_MODES, PHRASES, BLEND_MODES, COMPOSITE_PRESETS, COLOR_PALETTES, getStylePreview };
 })();

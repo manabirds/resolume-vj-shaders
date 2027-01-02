@@ -126,17 +126,62 @@
 
   const targetAudio = { bass: 0, mid: 0, high: 0, volume: 0 };
   let hasAudioTarget = false;
+  const loadedGoogleFonts = new Set();
+
+  function ensureGoogleFontLoaded(family) {
+    const clean = String(family || '').trim().replace(/^["']|["']$/g, '').split(',')[0].trim();
+    if (!clean || /^(sans-serif|serif|monospace|system-ui|cursive|fantasy|yu mincho|yu gothic|impact|consolas|courier new|arial black|meiryo)$/i.test(clean)) return;
+    if (!loadedGoogleFonts.has(clean)) {
+      loadedGoogleFonts.add(clean);
+      const id = 'gf-' + clean.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      if (!document.getElementById(id)) {
+        const link = document.createElement('link');
+        link.id = id;
+        link.rel = 'stylesheet';
+        link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(clean).replace(/%20/g, '+')}&display=swap`;
+        document.head.appendChild(link);
+      }
+    }
+    if (document.fonts && typeof document.fonts.load === 'function') {
+      document.fonts.load(`700 48px "${clean}"`).then(() => {
+        if (typeof engine.invalidateTextCache === 'function') engine.invalidateTextCache();
+        else engine._textDirty = true;
+      }).catch(() => {});
+    }
+  }
+
+  function syncCustomGoogleFontsFromText(textObj) {
+    if (!textObj || typeof textObj !== 'object') return;
+    if (Array.isArray(textObj.customGoogleFonts)) {
+      for (const fam of textObj.customGoogleFonts) ensureGoogleFontLoaded(fam);
+    }
+    if (textObj.font && textObj.customFontType === 'google') {
+      ensureGoogleFontLoaded(textObj.font);
+    }
+  }
 
   async function handleMessage(msg, via) {
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'snapshot') {
       markSynced(via);
       await engine.applyStateSnapshot(msg.payload);
+      if (msg.payload && msg.payload.text) syncCustomGoogleFontsFromText(msg.payload.text);
+      if (msg.payload && Array.isArray(msg.payload.customFonts)) {
+        for (const f of msg.payload.customFonts) {
+          if (f && f.type === 'google' && f.family) ensureGoogleFontLoaded(f.family);
+        }
+      }
       if (msg.payload && msg.payload.mappingOutputs && msg.payload.mappingOutputs[outId]) {
         Object.assign(engine.state.mapping, msg.payload.mappingOutputs[outId]);
       }
       document.body.classList.toggle('opaque', !engine.state.transparent);
       applyMapping();
+    } else if (msg.type === 'fonts') {
+      if (Array.isArray(msg.customFonts)) {
+        for (const f of msg.customFonts) {
+          if (f && f.type === 'google' && f.family) ensureGoogleFontLoaded(f.family);
+        }
+      }
     } else if (msg.type === 'audio') {
       if (msg.audio) {
         if (typeof msg.audio.bass === 'number') targetAudio.bass = msg.audio.bass;
@@ -160,7 +205,12 @@
         engine.state.lumaKeyB = msg.lumaKeyB;
       }
     } else if (msg.type === 'text') {
-      if (msg.text) Object.assign(engine.state.text, msg.text);
+      if (msg.text) {
+        Object.assign(engine.state.text, msg.text);
+        syncCustomGoogleFontsFromText(msg.text);
+        if (typeof engine.invalidateTextCache === 'function') engine.invalidateTextCache();
+        else engine._textDirty = true;
+      }
     } else if (msg.type === 'mapping') {
       if (msg.outputs && msg.outputs[outId]) {
         Object.assign(engine.state.mapping, msg.outputs[outId]);
