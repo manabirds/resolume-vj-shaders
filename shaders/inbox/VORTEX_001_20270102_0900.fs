@@ -1,0 +1,21 @@
+/*{ "ISFVSN": "2.0", "TYPE": "SOURCE", "DESCRIPTION": "Dense fibrous bands of incandescent plasma spiral furiously inward along logarithmic shear currents toward a warped full-frame gravitational eye.", "INPUTS": [ { "NAME": "uSpeed", "TYPE": "float", "DEFAULT": 0.7, "MIN": 0.0, "MAX": 3.0 }, { "NAME": "uArms", "TYPE": "float", "DEFAULT": 4.0, "MIN": 2.0, "MAX": 8.0 }, { "NAME": "uSpiral", "TYPE": "float", "DEFAULT": 3.5, "MIN": 1.0, "MAX": 8.0 }, { "NAME": "uGlow", "TYPE": "float", "DEFAULT": 1.3, "MIN": 0.4, "MAX": 2.8 }, { "NAME": "uAudioLow", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 } ]}*/
+void main() {
+    vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE.xy) / min(RENDERSIZE.x, RENDERSIZE.y);
+    float r = length(uv);
+    float theta = atan(uv.y, uv.x);
+    float t = mod(TIME * uSpeed, 8.0) * 0.78539816;
+    float audioPulse = pow(clamp(uAudioLow, 0.0, 1.0), 2.5);
+    
+    float logR = log(max(r, 0.001));
+    float spiralCoord = logR * uSpiral - theta * uArms - t;
+    
+    float plasma = sin(spiralCoord * 3.0) * cos(logR * 4.0 + t);
+    plasma = pow(1.0 - abs(plasma), 2.5);
+    
+    vec3 col = vec3(0.0);
+    col += vec3(0.0, 0.6, 1.0) * plasma * uGlow;
+    col += vec3(0.5, 0.0, 0.9) * (1.0 - r) * 0.8;
+    col += vec3(1.0, 0.9, 0.7) * smoothstep(0.4, 0.0, r) * (1.0 + audioPulse * 2.0);
+    
+    gl_FragColor = vec4(col, 1.0);
+}
