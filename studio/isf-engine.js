@@ -92,6 +92,9 @@ window.VJShaderEngine = (function () {
     wallRows: 1,
     wallFlip: false,
     glitch: 0.0,
+    glitchBlock: 0.5,
+    glitchRate: 0.5,
+    glitchColor: 0.5,
     glow: 0.0,
     fxOrder: DEFAULT_FX_ORDER,
   });
@@ -125,6 +128,9 @@ window.VJShaderEngine = (function () {
     else d.videoWall = Math.max(d.wallCols, d.wallRows);
     d.wallFlip = Boolean(raw.wallFlip);
     if (Number.isFinite(Number(raw.glitch))) d.glitch = Math.max(0.0, Math.min(1.0, Number(raw.glitch)));
+    if (Number.isFinite(Number(raw.glitchBlock))) d.glitchBlock = Math.max(0.0, Math.min(1.0, Number(raw.glitchBlock)));
+    if (Number.isFinite(Number(raw.glitchRate))) d.glitchRate = Math.max(0.0, Math.min(1.0, Number(raw.glitchRate)));
+    if (Number.isFinite(Number(raw.glitchColor))) d.glitchColor = Math.max(0.0, Math.min(1.0, Number(raw.glitchColor)));
     if (Number.isFinite(Number(raw.glow))) d.glow = Math.max(0.0, Math.min(1.0, Number(raw.glow)));
     d.fxOrder = normalizeFxOrder(raw.fxOrder);
     return d;
@@ -162,7 +168,7 @@ window.VJShaderEngine = (function () {
       sampler2D tex, vec2 baseUv, float t, float isActive,
       float scale, float rotDeg, vec2 pos, vec2 mirror,
       vec2 kaleidoCfg, float polKal, float polSplits,
-      vec2 wallCfg, float wallFlip, float glitch, float glow,
+      vec2 wallCfg, float wallFlip, float glitch, vec3 glitchCfg, float glow,
       int fxOrder[6]
     ) {
       if (isActive < 0.5) {
@@ -225,17 +231,54 @@ window.VJShaderEngine = (function () {
             if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
               return vec4(0.0);
             }
-            float tQ = floor(t * 16.0);
-            float band = floor(uv.y * 24.0);
-            float trig = step(1.0 - min(0.92, glitch * 0.65), _lfxHash21(vec2(band, tQ)));
-            float xShift = (_lfxHash21(vec2(band, tQ + 7.13)) - 0.5) * 0.14 * glitch * trig;
-            vec2 gUv = vec2(fract(uv.x + xShift), uv.y);
-            float chr = 0.014 * glitch;
-            col.r = texture(tex, clamp(gUv + vec2(chr, 0.0), 0.0, 1.0)).r;
+            float gBlock = clamp(glitchCfg.x, 0.0, 1.0);
+            float gRate = clamp(glitchCfg.y, 0.0, 1.0);
+            float gCol = clamp(glitchCfg.z, 0.0, 1.0);
+            // 1. Quantized time + sparse burst envelope
+            float rateHz = mix(4.0, 28.0, gRate);
+            float tStep = floor(t * rateHz);
+            float burstSeed = _lfxHash21(vec2(tStep, 3.17));
+            float burstGate = step(1.0 - mix(0.28, 0.92, glitch * (0.35 + 0.65 * gRate)), burstSeed);
+            float env = glitch * (0.25 + 0.75 * burstGate);
+            // 2. Multi-scale breakup (coarse blocks + fine scanline slices)
+            vec2 blockGrid = vec2(mix(18.0, 4.0, gBlock), mix(14.0, 3.0, gBlock));
+            vec2 blockId = floor(uv * blockGrid);
+            float blockRnd = _lfxHash21(blockId + vec2(tStep * 0.37, 1.7));
+            float blockHit = step(1.0 - min(0.85, env * (0.45 + 0.40 * gBlock)), blockRnd);
+            float sliceScale = mix(96.0, 22.0, gBlock);
+            float sliceId = floor(uv.y * sliceScale);
+            float sliceRnd = _lfxHash21(vec2(sliceId, tStep + 11.3));
+            float sliceHit = step(1.0 - min(0.90, env * (0.65 - 0.20 * gBlock)), sliceRnd);
+            // 3. Shift + stretch (clamp vs fract digital freeze)
+            float shiftAmt = ((_lfxHash21(vec2(sliceId, tStep + 7.13)) - 0.5) * 0.22 * sliceHit
+                            + (_lfxHash21(blockId + vec2(tStep, 5.9)) - 0.5) * 0.26 * blockHit) * env;
+            float freezeMask = blockHit * step(0.55, _lfxHash21(blockId + vec2(19.1, tStep)));
+            vec2 gUv = vec2(
+              mix(fract(uv.x + shiftAmt), clamp(uv.x + shiftAmt, 0.0, 1.0), freezeMask),
+              clamp(uv.y + (_lfxHash21(blockId + vec2(23.4, tStep)) - 0.5) * 0.06 * blockHit * env, 0.0, 1.0)
+            );
+            // 4. Asymmetric RGB separation
+            float rgbAmt = (0.004 + 0.032 * gCol) * env * (0.4 + 0.6 * max(blockHit, sliceHit));
+            vec2 rOff = vec2(rgbAmt * (1.15 + 0.5 * burstGate), rgbAmt * 0.25 * blockHit);
+            vec2 bOff = vec2(-rgbAmt * 0.85, -rgbAmt * 0.30 * sliceHit);
+            col.r = texture(tex, clamp(gUv + rOff, 0.0, 1.0)).r;
             vec4 cMid = texture(tex, clamp(gUv, 0.0, 1.0));
             col.g = cMid.g;
             col.a = cMid.a;
-            col.b = texture(tex, clamp(gUv - vec2(chr, 0.0), 0.0, 1.0)).b;
+            col.b = texture(tex, clamp(gUv + bOff, 0.0, 1.0)).b;
+            // 5. Local color invert / posterize / luminance flash on big block hits
+            if (blockHit > 0.5 && gCol > 0.05) {
+              float fxPick = _lfxHash21(blockId + vec2(41.2, tStep));
+              float fxStrength = clamp(env * gCol, 0.0, 1.0);
+              if (fxPick > 0.72) {
+                col.rgb = mix(col.rgb, 1.0 - col.rgb, fxStrength * 0.85);
+              } else if (fxPick > 0.44) {
+                float lv = mix(8.0, 3.0, fxStrength);
+                col.rgb = mix(col.rgb, floor(col.rgb * lv + 0.5) / lv, fxStrength);
+              } else if (fxPick < 0.20) {
+                col.rgb += vec3(0.35, 0.42, 0.50) * fxStrength;
+              }
+            }
             uv = gUv;
             hasSampled = true;
           }
@@ -293,16 +336,18 @@ window.VJShaderEngine = (function () {
 
     uniform float u_fxA_active, u_fxA_scale, u_fxA_rotate, u_fxA_polKaleido, u_fxA_polSplits, u_fxA_wallFlip, u_fxA_glitch, u_fxA_glow;
     uniform vec2  u_fxA_pos, u_fxA_mirror, u_fxA_kaleidoCfg, u_fxA_wallCfg;
+    uniform vec3  u_fxA_glitchCfg;
     uniform int   u_fxA_order[6];
     uniform float u_fxB_active, u_fxB_scale, u_fxB_rotate, u_fxB_polKaleido, u_fxB_polSplits, u_fxB_wallFlip, u_fxB_glitch, u_fxB_glow;
     uniform vec2  u_fxB_pos, u_fxB_mirror, u_fxB_kaleidoCfg, u_fxB_wallCfg;
+    uniform vec3  u_fxB_glitchCfg;
     uniform int   u_fxB_order[6];
 
     ${LAYER_FX_GLSL}
 
     void main() {
-      vec4 a = (u_hasA > 0.5) ? _sampleLayerFx(u_texA, v_uv, u_time, u_fxA_active, u_fxA_scale, u_fxA_rotate, u_fxA_pos, u_fxA_mirror, u_fxA_kaleidoCfg, u_fxA_polKaleido, u_fxA_polSplits, u_fxA_wallCfg, u_fxA_wallFlip, u_fxA_glitch, u_fxA_glow, u_fxA_order) : vec4(0.0);
-      vec4 b = (u_hasB > 0.5) ? _sampleLayerFx(u_texB, v_uv, u_time, u_fxB_active, u_fxB_scale, u_fxB_rotate, u_fxB_pos, u_fxB_mirror, u_fxB_kaleidoCfg, u_fxB_polKaleido, u_fxB_polSplits, u_fxB_wallCfg, u_fxB_wallFlip, u_fxB_glitch, u_fxB_glow, u_fxB_order) : vec4(0.0);
+      vec4 a = (u_hasA > 0.5) ? _sampleLayerFx(u_texA, v_uv, u_time, u_fxA_active, u_fxA_scale, u_fxA_rotate, u_fxA_pos, u_fxA_mirror, u_fxA_kaleidoCfg, u_fxA_polKaleido, u_fxA_polSplits, u_fxA_wallCfg, u_fxA_wallFlip, u_fxA_glitch, u_fxA_glitchCfg, u_fxA_glow, u_fxA_order) : vec4(0.0);
+      vec4 b = (u_hasB > 0.5) ? _sampleLayerFx(u_texB, v_uv, u_time, u_fxB_active, u_fxB_scale, u_fxB_rotate, u_fxB_pos, u_fxB_mirror, u_fxB_kaleidoCfg, u_fxB_polKaleido, u_fxB_polSplits, u_fxB_wallCfg, u_fxB_wallFlip, u_fxB_glitch, u_fxB_glitchCfg, u_fxB_glow, u_fxB_order) : vec4(0.0);
 
       a.rgb *= u_opacityA;
       b.rgb *= u_opacityB;
@@ -350,7 +395,7 @@ window.VJShaderEngine = (function () {
         } else if (u_blendMode == 8) {
           // TRUE COMPOSITE: Domain Warp (Shader B refracts & warps Shader A!)
           vec2 warpOff = (b.rg - vec2(0.5)) * (0.14 * u_mix * (1.0 + u_audioBass * 1.4));
-          vec3 warpedA = _sampleLayerFx(u_texA, fract(v_uv + warpOff), u_time, u_fxA_active, u_fxA_scale, u_fxA_rotate, u_fxA_pos, u_fxA_mirror, u_fxA_kaleidoCfg, u_fxA_polKaleido, u_fxA_polSplits, u_fxA_wallCfg, u_fxA_wallFlip, u_fxA_glitch, u_fxA_glow, u_fxA_order).rgb * u_opacityA;
+          vec3 warpedA = _sampleLayerFx(u_texA, fract(v_uv + warpOff), u_time, u_fxA_active, u_fxA_scale, u_fxA_rotate, u_fxA_pos, u_fxA_mirror, u_fxA_kaleidoCfg, u_fxA_polKaleido, u_fxA_polSplits, u_fxA_wallCfg, u_fxA_wallFlip, u_fxA_glitch, u_fxA_glitchCfg, u_fxA_glow, u_fxA_order).rgb * u_opacityA;
           col = warpedA + b.rgb * bKey * (0.45 * u_mix);
         } else {
           // TRUE COMPOSITE: Mask Cutout (Shader B carves out Shader A!)
@@ -473,6 +518,7 @@ window.VJShaderEngine = (function () {
     uniform float u_overlayEnabled;
     uniform float u_overlayOpacity;
     uniform float u_overlayIsViz;
+    uniform float u_overlayFlipY;
     uniform float u_vizFxAlpha;
     uniform float u_vizFxScale;
     uniform vec2  u_vizFxOffset;
@@ -507,6 +553,7 @@ window.VJShaderEngine = (function () {
     // Per-Layer Lightweight FX for FL (FX / Overlay)
     uniform float u_fxFL_active, u_fxFL_scale, u_fxFL_rotate, u_fxFL_polKaleido, u_fxFL_polSplits, u_fxFL_wallFlip, u_fxFL_glitch, u_fxFL_glow;
     uniform vec2  u_fxFL_pos, u_fxFL_mirror, u_fxFL_kaleidoCfg, u_fxFL_wallCfg;
+    uniform vec3  u_fxFL_glitchCfg;
     uniform int   u_fxFL_order[6];
     ${LAYER_FX_GLSL}
 
@@ -848,16 +895,36 @@ window.VJShaderEngine = (function () {
         bgUV = (floor(bgUV * bRes) + 0.5) / bRes;
       }
       vec2 uv = stageUV;
+      float mBurstHit = 0.0;
+      float mBlockHit = 0.0;
       if (u_masterGlitch > 0.01) {
-        float sl = floor(bgUV.y * 32.0);
-        float tr = step(0.65, hash21(vec2(sl, floor(u_time * 18.0))));
-        bgUV.x = fract(bgUV.x + (hash21(vec2(sl, floor(u_time * 24.0))) - 0.5) * 0.08 * u_masterGlitch * tr);
+        float mStep = floor(u_time * 18.0);
+        float mBurst = step(0.45, hash21(vec2(mStep, 2.71)));
+        mBurstHit = u_masterGlitch * (0.35 + 0.65 * mBurst);
+        vec2 mBlk = floor(bgUV * vec2(8.0, 6.0));
+        mBlockHit = step(1.0 - min(0.80, mBurstHit * 0.65), hash21(mBlk + vec2(mStep * 0.5, 4.1)));
+        float sl = floor(bgUV.y * 56.0);
+        float tr = step(0.55, hash21(vec2(sl, mStep)));
+        float xSh = ((hash21(vec2(sl, mStep + 7.3)) - 0.5) * 0.16 * tr + (hash21(mBlk + vec2(mStep, 9.1)) - 0.5) * 0.22 * mBlockHit) * mBurstHit;
+        float frz = mBlockHit * step(0.5, hash21(mBlk + vec2(13.7, mStep)));
+        bgUV.x = mix(fract(bgUV.x + xSh), clamp(bgUV.x + xSh, 0.0, 1.0), frz);
       }
 
       vec4 bg = texture(u_bgTex, bgUV);
       if (u_useFx > 0.5 && u_fxMix > 0.001) {
-        vec4 fx = _sampleLayerFx(u_fxTex, bgUV, u_time, u_fxFL_active, u_fxFL_scale, u_fxFL_rotate, u_fxFL_pos, u_fxFL_mirror, u_fxFL_kaleidoCfg, u_fxFL_polKaleido, u_fxFL_polSplits, u_fxFL_wallCfg, u_fxFL_wallFlip, u_fxFL_glitch, u_fxFL_glow, u_fxFL_order);
+        vec4 fx = _sampleLayerFx(u_fxTex, bgUV, u_time, u_fxFL_active, u_fxFL_scale, u_fxFL_rotate, u_fxFL_pos, u_fxFL_mirror, u_fxFL_kaleidoCfg, u_fxFL_polKaleido, u_fxFL_polSplits, u_fxFL_wallCfg, u_fxFL_wallFlip, u_fxFL_glitch, u_fxFL_glitchCfg, u_fxFL_glow, u_fxFL_order);
         bg = mix(bg, fx, u_fxMix);
+      }
+
+      if (u_masterGlitch > 0.01) {
+        float mgChr = 0.018 * mBurstHit;
+        bg.r = texture(u_bgTex, clamp(bgUV + vec2(mgChr, 0.0), 0.0, 1.0)).r;
+        bg.b = texture(u_bgTex, clamp(bgUV - vec2(mgChr * 0.8, 0.004 * mBlockHit), 0.0, 1.0)).b;
+        if (mBlockHit > 0.5) {
+          float mp = hash21(floor(bgUV * vec2(8.0, 6.0)) + vec2(31.0, floor(u_time * 18.0)));
+          if (mp > 0.68) bg.rgb = mix(bg.rgb, 1.0 - bg.rgb, 0.75 * mBurstHit);
+          else if (mp < 0.25) bg.rgb += vec3(0.28, 0.35, 0.42) * mBurstHit;
+        }
       }
 
       if (u_masterChroma > 0.005) {
@@ -1118,13 +1185,13 @@ window.VJShaderEngine = (function () {
         col *= smoothstep(1.25, 0.45, vd * (0.65 + u_vignette * 0.95));
       }
 
-      // Topmost External Source / Audio Viz Overlay
+      // Topmost External Source / Audio Viz / Shader Overlay
       if (u_overlayEnabled > 0.5 && u_overlayOpacity > 0.005) {
-        vec2 ovUv = vec2(uv.x, 1.0 - uv.y);
+        vec2 ovUv = (u_overlayFlipY > 0.5) ? vec2(uv.x, 1.0 - uv.y) : uv;
         float ovFxA = 1.0;
         if (u_overlayIsViz > 0.5) {
           ovUv = ((uv - u_vizFxOffset - 0.5) / max(0.05, u_vizFxScale)) + 0.5;
-          ovUv.y = 1.0 - ovUv.y;
+          if (u_overlayFlipY > 0.5) ovUv.y = 1.0 - ovUv.y;
           if (u_vizFxGlitch > 0.01) {
             float sl = floor(ovUv.y * 28.0);
             float gT = step(1.0 - min(0.95, u_vizFxGlitch * 0.65), hash21(vec2(sl, floor(u_time * 18.0))));
@@ -1133,7 +1200,7 @@ window.VJShaderEngine = (function () {
           ovFxA = u_vizFxAlpha;
         }
         if (ovFxA > 0.005 && ovUv.x >= 0.0 && ovUv.x <= 1.0 && ovUv.y >= 0.0 && ovUv.y <= 1.0) {
-          vec4 ov = _sampleLayerFx(u_overlayTex, ovUv, u_time, u_fxFL_active, u_fxFL_scale, u_fxFL_rotate, u_fxFL_pos, u_fxFL_mirror, u_fxFL_kaleidoCfg, u_fxFL_polKaleido, u_fxFL_polSplits, u_fxFL_wallCfg, u_fxFL_wallFlip, u_fxFL_glitch, u_fxFL_glow, u_fxFL_order);
+          vec4 ov = _sampleLayerFx(u_overlayTex, ovUv, u_time, u_fxFL_active, u_fxFL_scale, u_fxFL_rotate, u_fxFL_pos, u_fxFL_mirror, u_fxFL_kaleidoCfg, u_fxFL_polKaleido, u_fxFL_polSplits, u_fxFL_wallCfg, u_fxFL_wallFlip, u_fxFL_glitch, u_fxFL_glitchCfg, u_fxFL_glow, u_fxFL_order);
           if (u_overlayIsViz > 0.5 && u_vizFxBlur > 0.005) {
             vec2 bpx = (min(10.0, u_vizFxBlur * 10.0) / max(u_resolution, vec2(1.0)));
             ov = (ov + texture(u_overlayTex, clamp(ovUv + vec2(bpx.x, 0.0), 0.0, 1.0))
@@ -1504,6 +1571,7 @@ void main() {
       this.fboB = null;
       this.fboMix = null;
       this.fboFx = null;
+      this.fboOverlay = null;
       this.fboFb = [null, null];
       this.fboTransOld = null;
       this.fboTransNew = null;
@@ -1737,9 +1805,11 @@ void main() {
       this._freeFbo(this.fboA);
       this._freeFbo(this.fboB);
       this._freeFbo(this.fboFx);
+      this._freeFbo(this.fboOverlay);
       this.fboA = this._makeFbo(dw, dh);
       this.fboB = this._makeFbo(dw, dh);
       this.fboFx = this._makeFbo(dw, dh);
+      this.fboOverlay = this._makeFbo(dw, dh);
     }
 
     _freeFbo(obj) {
@@ -1762,6 +1832,7 @@ void main() {
       this._freeFbo(this.fboB);
       this._freeFbo(this.fboMix);
       this._freeFbo(this.fboFx);
+      this._freeFbo(this.fboOverlay);
       this._freeFbo(this.fboFb[0]);
       this._freeFbo(this.fboFb[1]);
       this._freeFbo(this.fboTransOld);
@@ -1770,6 +1841,7 @@ void main() {
       this.fboB = this._makeFbo(dw, dh);
       this.fboMix = this._makeFbo(w, h);
       this.fboFx = this._makeFbo(dw, dh);
+      this.fboOverlay = this._makeFbo(dw, dh);
       this.fboFb = [this._makeFbo(w, h), this._makeFbo(w, h)];
       this.fboTransOld = this._makeFbo(w, h);
       this.fboTransNew = this._makeFbo(w, h);
@@ -2678,6 +2750,7 @@ void main() {
       gl.uniform2f(this._getLoc(prog, `${prefix}_wallCfg`), wc, wr);
       gl.uniform1f(this._getLoc(prog, `${prefix}_wallFlip`), f.wallFlip ? 1.0 : 0.0);
       gl.uniform1f(this._getLoc(prog, `${prefix}_glitch`), Number(f.glitch ?? 0.0));
+      gl.uniform3f(this._getLoc(prog, `${prefix}_glitchCfg`), Number(f.glitchBlock ?? 0.5), Number(f.glitchRate ?? 0.5), Number(f.glitchColor ?? 0.5));
       gl.uniform1f(this._getLoc(prog, `${prefix}_glow`), Number(f.glow ?? 0.0));
       const orderLoc = this._getLoc(prog, `${prefix}_order[0]`);
       if (orderLoc) gl.uniform1iv(orderLoc, fxOrderToIntArray(f.fxOrder));
@@ -2810,8 +2883,11 @@ void main() {
       }
 
       const ovSlot = this.slots.OVERLAY;
-      const ovActive = Boolean(ovSlot && ovSlot.mediaType);
-      if (ovActive) {
+      const ovHasShader = Boolean(ovSlot && ovSlot.prog && this.fboOverlay);
+      const ovActive = Boolean(ovSlot && (ovSlot.mediaType || ovHasShader));
+      if (ovHasShader) {
+        this._drawSlot('OVERLAY', ovSlot, this.fboOverlay, null, dt, beatPhase);
+      } else if (ovActive) {
         const oTex = this.mediaTex.OVERLAY;
         if (ovSlot.mediaType === 'video' && ovSlot.mediaEl && ovSlot.mediaEl.readyState >= 2) {
           gl.bindTexture(gl.TEXTURE_2D, oTex);
@@ -2857,10 +2933,11 @@ void main() {
       const ovIsViz = Boolean(ovSlot && ovSlot.mediaType === 'viz');
       const vizFxVal = this._evalLayerFx(this._vizFx, now);
       const ovVisible = ovActive && (!ovIsViz || !this._vizHidden || vizFxVal.forceVisible);
-      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.mediaTex.OVERLAY); gl.uniform1i(um('u_overlayTex'), 4);
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, ovHasShader ? this.fboOverlay.tex : this.mediaTex.OVERLAY); gl.uniform1i(um('u_overlayTex'), 4);
       gl.uniform1f(um('u_overlayEnabled'), ovVisible ? 1.0 : 0.0);
       gl.uniform1f(um('u_overlayOpacity'), ovSlot ? ovSlot.opacity : 0.85);
       gl.uniform1f(um('u_overlayIsViz'), ovIsViz ? 1.0 : 0.0);
+      gl.uniform1f(um('u_overlayFlipY'), ovHasShader ? 0.0 : 1.0);
       gl.uniform1f(um('u_vizFxAlpha'), vizFxVal.alpha);
       gl.uniform1f(um('u_vizFxScale'), vizFxVal.scale);
       gl.uniform2f(um('u_vizFxOffset'), vizFxVal.offsetPxX / Math.max(1, this.width), vizFxVal.offsetPxY / Math.max(1, this.height));

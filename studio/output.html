@@ -160,12 +160,19 @@
     }
   }
 
+  let lastMixMsgAt = 0;
+  let autoMixActive = false;
+
   async function handleMessage(msg, via) {
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'snapshot') {
       markSynced(via);
+      const keepLiveMix = autoMixActive && (performance.now() - lastMixMsgAt) < 250;
+      const liveMixBefore = engine.state.mix;
       await engine.applyStateSnapshot(msg.payload);
+      if (keepLiveMix) engine.state.mix = liveMixBefore;
       if (msg.payload && msg.payload.text) syncCustomGoogleFontsFromText(msg.payload.text);
+      if (msg.payload && msg.payload.state && msg.payload.state.text) syncCustomGoogleFontsFromText(msg.payload.state.text);
       if (msg.payload && Array.isArray(msg.payload.customFonts)) {
         for (const f of msg.payload.customFonts) {
           if (f && f.type === 'google' && f.family) ensureGoogleFontLoaded(f.family);
@@ -195,6 +202,8 @@
     } else if (msg.type === 'perf') {
       if (msg.perf) Object.assign(engine.state.perf, msg.perf);
     } else if (msg.type === 'mix') {
+      lastMixMsgAt = performance.now();
+      if (typeof msg.auto === 'boolean') autoMixActive = msg.auto;
       if (typeof msg.mix === 'number' && Number.isFinite(msg.mix)) {
         engine.state.mix = Math.max(0, Math.min(1, msg.mix));
       }

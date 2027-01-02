@@ -79,6 +79,14 @@
   .btn-icon { display: inline-flex; align-items: center; gap: 5px; }
   .btn-icon svg { width: var(--ui-icon-size); height: var(--ui-icon-size); flex-shrink: 0; display: block; }
   .ui-ico { font-size: var(--ui-icon-size); line-height: 1; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .ui-ico-svg { width: var(--ui-icon-size); height: var(--ui-icon-size); color: var(--icon-color); fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; display: inline-block; flex-shrink: 0; }
+  .layer-next-bar { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-left: 6px; }
+  .layer-next-pill { display: none; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--panel2); border: 1px solid var(--border); color: var(--cyan); white-space: nowrap; }
+  .layer-next-pill.is-active { display: inline-flex; }
+  .layer-next-pill.is-imminent { border-color: rgba(245, 158, 11, 0.88); background: rgba(245, 158, 11, 0.22); color: #fde68a; }
+  .layer-next-pill[data-slot="B"] { color: #f9a8d4; border-color: rgba(255, 31, 142, 0.4); }
+  .layer-next-pill[data-slot="FX"] { color: #fde68a; border-color: rgba(255, 183, 3, 0.4); }
+  .layer-next-pill[data-slot="OVERLAY"] { color: #86efac; border-color: rgba(34, 197, 94, 0.4); }
 
   .cat-filters { padding: 10px; display: flex; flex-direction: column; gap: 7px; border-bottom: 1px solid var(--border); background: #0b101b; }
   .row { display: flex; gap: 5px; align-items: center; }
@@ -2652,7 +2660,7 @@
   .dual-params-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: 10px;
     min-width: 0;
   }
   @media (max-width: 1179px) {
@@ -2665,11 +2673,12 @@
     background: var(--panel);
     border: 1px solid var(--border);
     border-radius: 8px;
-    padding: 8px 9px;
+    padding: 10px 11px;
     display: flex;
     flex-direction: column;
-    gap: 7px;
+    gap: 8px;
     min-width: 0;
+    min-height: 112px;
   }
   .deck-param-card[data-slot="A"] {
     border-top: 2px solid var(--cyan);
@@ -2686,9 +2695,10 @@
   .deck-param-head {
     display: flex;
     align-items: center;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 6px 8px;
     min-width: 0;
-    padding-bottom: 6px;
+    padding-bottom: 7px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   }
   .deck-param-thumb {
@@ -4678,9 +4688,9 @@
             <button id="btnBpmHalf">÷2</button>
             <button id="btnBpmDouble">×2</button>
             <span class="bpm-sep" aria-hidden="true"></span>
-            <button id="btnMicAudio" aria-pressed="false"><span class="ui-ico" aria-hidden="true">🎙</span>Mic</button>
-            <button id="btnSysAudio" aria-pressed="false"><span class="ui-ico" aria-hidden="true">🔊</span>System</button>
-            <button id="btnPulseSim" class="active" aria-pressed="true"><span class="ui-ico" aria-hidden="true">💓</span>Sim</button>
+            <button id="btnMicAudio" aria-pressed="false"><svg class="ui-ico-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>Mic</button>
+            <button id="btnSysAudio" aria-pressed="false"><svg class="ui-ico-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>System</button>
+            <button id="btnPulseSim" class="active" aria-pressed="true"><svg class="ui-ico-svg" viewBox="0 0 24 24" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Sim</button>
             <span class="bpm-sep" aria-hidden="true"></span>
             <button id="btnAutoVj" aria-pressed="false">▶ Auto OFF</button>
             <select id="autoBarsSel" aria-label="Auto VJ Bar Interval">
@@ -4707,6 +4717,12 @@
             <input type="range" id="fftInGainRange" min="0" max="2.5" step="0.05" value="1.0" style="width:62px;accent-color:#38bdf8;cursor:pointer;" aria-label="Master FFT In Gain">
             <span id="fftInGainVal" style="min-width:32px;text-align:right;font-variant-numeric:tabular-nums;color:#e2e8f0;">100%</span>
           </label>
+          <span id="layerNextBar" class="layer-next-bar" aria-label="レイヤー別ネクストカウント">
+            <span class="layer-next-pill" id="layerNextPill_A" data-slot="A"></span>
+            <span class="layer-next-pill" id="layerNextPill_B" data-slot="B"></span>
+            <span class="layer-next-pill" id="layerNextPill_FX" data-slot="FX"></span>
+            <span class="layer-next-pill" id="layerNextPill_OVERLAY" data-slot="OVERLAY"></span>
+          </span>
           <span id="autoCountdown" style="margin-left:auto;"></span>
         </div>
       </div>
@@ -4757,7 +4773,7 @@
             <option value="1">1.0x</option>
           </select>
           <button type="button" class="sm pv-act" id="btnPvFxToggle" aria-pressed="false" title="PV用確認FXを開閉">FX</button>
-          <button type="button" class="sm pv-act" id="btnPvTextFxMode" aria-pressed="false" style="display:none;" title="テキストPVの 素 / FX適用後 表示を切替">素</button>
+          <button type="button" class="sm pv-act amber" id="btnPvTextFxMode" aria-pressed="true" style="display:none;" title="テキストPVの 素 / FX適用後 表示を切替">FX</button>
           <label class="sm pv-act" style="display:inline-flex;align-items:center;gap:2px;font-size:10px;cursor:pointer;" title="→A/B/FL 投入時にPV FXを引き継ぐ">
             <input type="checkbox" id="chkPvFxInherit" checked style="margin:0;">引継
           </label>
@@ -5977,12 +5993,25 @@ YUGEN</textarea>
 
   let catalog = { items: [], categories: {}, total: 0 };
   let catalogAtlasData = null;
+  const failedAtlasSheets = new Set();
   (function loadCatalogAtlasMeta() {
     fetch('../atlas/catalog_atlas.json')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d && d.meta && d.items) {
           catalogAtlasData = d;
+          const sheets = new Set();
+          for (const entry of Object.values(d.items)) {
+            if (entry && entry.a) sheets.add(entry.a);
+          }
+          for (const sName of sheets) {
+            const img = new Image();
+            img.onerror = () => {
+              failedAtlasSheets.add(sName);
+              if (typeof renderCatalogList === 'function') renderCatalogList();
+            };
+            img.src = `../atlas/${sName}`;
+          }
           if (typeof renderCatalogList === 'function') renderCatalogList();
         }
       })
@@ -10157,6 +10186,7 @@ YUGEN</textarea>
           type: 'text',
           id: plItem.id || plItem.uid,
           textData,
+          opacity: targetTextSlot === 'OVERLAY' ? Math.max(0.85, Number(engine.slots.OVERLAY?.opacity || 1.0)) : undefined,
         });
       }
       if (targetTextSlot === 'FX' && engine.slots.FX) {
@@ -10190,6 +10220,9 @@ YUGEN</textarea>
       if (!found) {
         showSetToast(`シェーダー「${plItem.name}」が見つかりません`);
         return false;
+      }
+      if (slotName === 'OVERLAY' && engine.slots.OVERLAY && !(engine.slots.OVERLAY.opacity > 0.05)) {
+        engine.slots.OVERLAY.opacity = 0.85;
       }
       assignSlot(slotName, found);
       return true;
@@ -10483,6 +10516,8 @@ YUGEN</textarea>
     } else {
       const deckBadge = document.getElementById(`deckNextBadge_${slotName}`);
       if (deckBadge) deckBadge.classList.remove('is-active', 'is-imminent');
+      const nextPill = document.getElementById(`layerNextPill_${slotName}`);
+      if (nextPill) nextPill.classList.remove('is-active', 'is-imminent');
     }
     renderPlaylistUI();
   }
@@ -10497,6 +10532,11 @@ YUGEN</textarea>
     if (deckBadge) {
       deckBadge.classList.remove('is-active', 'is-imminent');
       deckBadge.textContent = '';
+    }
+    const nextPill = document.getElementById(`layerNextPill_${slotName}`);
+    if (nextPill) {
+      nextPill.classList.remove('is-active', 'is-imminent');
+      nextPill.textContent = '';
     }
     savePlaylistsToStorage();
     renderPlaylistUI();
@@ -10560,6 +10600,11 @@ YUGEN</textarea>
                 deckBadge.textContent = 'NEXT WAIT';
                 deckBadge.classList.add('is-active', 'is-imminent');
               }
+              const nextPill = document.getElementById(`layerNextPill_${s}`);
+              if (nextPill) {
+                nextPill.textContent = `${plSlotDisplay(s)} WAIT`;
+                nextPill.classList.add('is-active', 'is-imminent');
+              }
             }
             continue;
           }
@@ -10577,6 +10622,12 @@ YUGEN</textarea>
           deckBadge.textContent = `NEXT ${remainStr}`;
           deckBadge.classList.add('is-active');
           deckBadge.classList.toggle('is-imminent', isImminent);
+        }
+        const nextPill = document.getElementById(`layerNextPill_${s}`);
+        if (nextPill) {
+          nextPill.textContent = `${plSlotDisplay(s)} ${remainStr}`;
+          nextPill.classList.add('is-active');
+          nextPill.classList.toggle('is-imminent', isImminent);
         }
       }
     }
@@ -14183,7 +14234,7 @@ YUGEN</textarea>
         if (ent.isIntersecting) {
           const atlasEntry = catalogAtlasData && catalogAtlasData.items && catalogAtlasData.items[id];
           const boxEl = ent.target.querySelector('.sh-thumb-box');
-          if (atlasEntry && boxEl) {
+          if (atlasEntry && atlasEntry.a && !failedAtlasSheets.has(atlasEntry.a) && boxEl) {
             const meta = catalogAtlasData.meta || { cols: 10, rows: 12 };
             const cols = Math.max(2, Number(meta.cols) || 10);
             const rows = Math.max(2, Number(meta.rows) || 12);
@@ -15477,7 +15528,10 @@ YUGEN</textarea>
         xyRow.appendChild(xyGrp);
         card.appendChild(xyRow);
       } else if (modId === 'glitch') {
-        makeSliderRow(card, 'Amount', 'glitch', 0.0, 1.0, 0.02, 2, 0.0, '');
+        makeSliderRow(card, 'Intensity', 'glitch', 0.0, 1.0, 0.02, 2, 0.0, '');
+        makeSliderRow(card, 'Block', 'glitchBlock', 0.0, 1.0, 0.02, 2, 0.5, '');
+        makeSliderRow(card, 'Burst / Rate', 'glitchRate', 0.0, 1.0, 0.02, 2, 0.5, '');
+        makeSliderRow(card, 'Color / Shift', 'glitchColor', 0.0, 1.0, 0.02, 2, 0.5, '');
       } else if (modId === 'glow') {
         makeSliderRow(card, 'Amount', 'glow', 0.0, 1.0, 0.02, 2, 0.0, '');
       }
@@ -16037,6 +16091,7 @@ YUGEN</textarea>
   let lastMixCurveDotTs = 0;
   let lastMixOutputSyncTs = 0;
   let lastMixOutputSyncVal = -1;
+  let lastMixRafTickAt = 0;
   let mixHiddenSyncTimer = null;
 
   function sendMixSync(mixVal, force = false) {
@@ -16054,14 +16109,15 @@ YUGEN</textarea>
     if (mixBpmSync) {
       if (!mixHiddenSyncTimer) {
         mixHiddenSyncTimer = setInterval(() => {
-          if (!document.hidden || !mixBpmSync) return;
+          if (!mixBpmSync) return;
           const now = performance.now();
+          if (!document.hidden && (now - lastMixRafTickAt) < 120) return;
           const beatsTotal = (now * 0.001) * (engine.state.bpm / 60);
           const p = ((beatsTotal / mixBpmInterval) % 1.0 + 1.0) % 1.0;
           const mixVal = computeMixBpmCurve(p, mixBpmCurve);
           engine.state.mix = mixVal;
           sendMixSync(mixVal, false);
-        }, 50);
+        }, 33);
       }
     } else if (mixHiddenSyncTimer) {
       clearInterval(mixHiddenSyncTimer);
@@ -21085,10 +21141,11 @@ YUGEN</textarea>
         uniform sampler2D u_tex;
         uniform float u_time, u_active, u_scale, u_rotate, u_polKaleido, u_polSplits, u_wallFlip, u_glitch, u_glow;
         uniform vec2 u_pos, u_mirror, u_kaleidoCfg, u_wallCfg;
+        uniform vec3 u_glitchCfg;
         uniform int u_order[6];
         ${window.VJShaderEngine.LAYER_FX_GLSL}
         void main() {
-          outColor = _sampleLayerFx(u_tex, v_uv, u_time, u_active, u_scale, u_rotate, u_pos, u_mirror, u_kaleidoCfg, u_polKaleido, u_polSplits, u_wallCfg, u_wallFlip, u_glitch, u_glow, u_order);
+          outColor = _sampleLayerFx(u_tex, v_uv, u_time, u_active, u_scale, u_rotate, u_pos, u_mirror, u_kaleidoCfg, u_polKaleido, u_polSplits, u_wallCfg, u_wallFlip, u_glitch, u_glitchCfg, u_glow, u_order);
         }`;
       const fs = gl.createShader(gl.FRAGMENT_SHADER);
       gl.shaderSource(fs, fsFxSrc);
@@ -21122,6 +21179,7 @@ YUGEN</textarea>
     gl.uniform2f(uf('u_wallCfg'), pvLayerFx.wallCols ?? pvLayerFx.videoWall ?? 1, pvLayerFx.wallRows ?? pvLayerFx.videoWall ?? 1);
     gl.uniform1f(uf('u_wallFlip'), pvLayerFx.wallFlip ? 1.0 : 0.0);
     gl.uniform1f(uf('u_glitch'), pvLayerFx.glitch ?? 0.0);
+    gl.uniform3f(uf('u_glitchCfg'), pvLayerFx.glitchBlock ?? 0.5, pvLayerFx.glitchRate ?? 0.5, pvLayerFx.glitchColor ?? 0.5);
     gl.uniform1f(uf('u_glow'), pvLayerFx.glow ?? 0.0);
     const pvOrderLoc = uf('u_order[0]');
     if (pvOrderLoc && window.VJShaderEngine && window.VJShaderEngine.fxOrderToIntArray) {
@@ -21144,7 +21202,7 @@ YUGEN</textarea>
     }
   }
 
-  let pvTextFxPreview = false;
+  let pvTextFxPreview = true;
   const btnPvTextFxMode = document.getElementById('btnPvTextFxMode');
   if (btnPvTextFxMode) {
     btnPvTextFxMode.addEventListener('click', () => {
@@ -21194,16 +21252,23 @@ YUGEN</textarea>
     const accentCol = (pvTextFxPreview && tc.accentColor) || s.accent || '#ff1f8e';
     const pulse = (pvTextFxPreview && (tc.motion | 0) < 0) ? 1 : (1 + 0.04 * (engine.state.audio.bass || 0));
 
-    // When FX PV is ON, apply Unit/Stagger + common overlay FX (Glow/Shadow/Extrude/Stroke/Glitch)
+    // When FX PV is ON, apply Unit/Stagger + Text Params (Bloom/Rays/Extrude/Chroma/Glitch/Outline/Tilt) + common overlay FX
     const fxUnit = pvTextFxPreview ? (tc.unit || 'ALL') : 'ALL';
     const fxStagger = pvTextFxPreview ? (Number(tc.stagger) || 0) : 0;
     const fxOffset = pvTextFxPreview ? (Number(tc.offset) || 0) : 0;
     const fxOffsetMode = pvTextFxPreview ? (tc.offsetMode || 'ltr') : 'ltr';
-    const fxGlow = pvTextFxPreview ? Math.max(0, Number(tc.commonGlow) || 0) : 0;
+    const tBloom = pvTextFxPreview ? Math.max(0, Number(tc.bloom) || 0) : 0;
+    const tRays = pvTextFxPreview ? Math.max(0, Number(tc.godRays) || 0) : 0;
+    const tExtrude = pvTextFxPreview ? Math.max(0, Number(tc.extrude) || 0) : 0;
+    const tChroma = pvTextFxPreview ? Math.max(0, Number(tc.chroma) || 0) : 0;
+    const tGlitch = pvTextFxPreview ? Math.max(0, Number(tc.glitch) || 0) : 0;
+    const tOutline = pvTextFxPreview ? Math.max(0, Number(tc.outline) || 0) : 0;
+    const tOpacity = pvTextFxPreview && Number.isFinite(Number(tc.opacity)) ? Math.max(0, Math.min(1, Number(tc.opacity))) : 1.0;
+    const fxGlow = pvTextFxPreview ? Math.max(0, (Number(tc.commonGlow) || 0) + tBloom * 0.65 + tRays * 0.35) : 0;
     const fxShadow = pvTextFxPreview ? Math.max(0, Number(tc.commonShadow) || 0) : 0;
-    const fxExtrude = pvTextFxPreview ? Math.max(0, Number(tc.commonExtrude) || 0) : 0;
-    const fxStroke = pvTextFxPreview ? Math.max(0, Number(tc.commonStroke) || 0) : 0;
-    const fxGlitch = pvTextFxPreview ? Math.max(0, Number(tc.commonGlitch) || 0) : 0;
+    const fxExtrude = pvTextFxPreview ? Math.max(0, (Number(tc.commonExtrude) || 0) + tExtrude * 0.55) : 0;
+    const fxStroke = pvTextFxPreview ? Math.max(0, (Number(tc.commonStroke) || 0) + tOutline * 0.55) : 0;
+    const fxGlitch = pvTextFxPreview ? Math.max(0, (Number(tc.commonGlitch) || 0) + tGlitch * 0.85) : 0;
     const fxAnimate = pvTextFxPreview && fxUnit !== 'ALL' && (tc.motion | 0) >= 0;
     const tSec = (now || performance.now()) * 0.001;
     const speed = Number.isFinite(Number(tc.speed)) ? Number(tc.speed) : 1.0;
@@ -21268,6 +21333,17 @@ YUGEN</textarea>
         ctx.shadowColor = accentCol;
         ctx.shadowBlur = fxGlow * fSize * 0.5;
       }
+      ctx.globalAlpha = alpha * tOpacity;
+      if (tChroma > 0.02) {
+        const cOff = tChroma * fSize * 0.06;
+        ctx.save();
+        ctx.globalAlpha = alpha * tOpacity * 0.55;
+        ctx.fillStyle = '#ff2a85';
+        ctx.fillText(text, -cOff, 0, maxW);
+        ctx.fillStyle = '#00f0ff';
+        ctx.fillText(text, cOff, 0, maxW);
+        ctx.restore();
+      }
       ctx.fillStyle = grad || mainCol;
       ctx.fillText(text, 0, 0, maxW);
       ctx.restore();
@@ -21275,6 +21351,9 @@ YUGEN</textarea>
 
     ctx.save();
     ctx.translate(w * 0.5, h * 0.5);
+    if (pvTextFxPreview && ((tc.tiltX || 0) !== 0 || (tc.tiltY || 0) !== 0)) {
+      ctx.transform(1, (tc.tiltY || 0) * 0.25, (tc.tiltX || 0) * 0.25, 1, 0, 0);
+    }
     ctx.scale(pulse, pulse);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -22541,6 +22620,7 @@ YUGEN</textarea>
     }
 
     if (mixBpmSync) {
+      lastMixRafTickAt = now;
       const p = ((beatsTotal / mixBpmInterval) % 1.0 + 1.0) % 1.0;
       const mixVal = computeMixBpmCurve(p, mixBpmCurve);
       engine.state.mix = mixVal;
