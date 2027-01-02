@@ -378,6 +378,7 @@
   .pl-row.playing-A { border-color: var(--cyan); box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.35), inset 3px 0 0 var(--cyan); }
   .pl-row.playing-B { border-color: var(--magenta); box-shadow: 0 0 0 1px rgba(255, 0, 170, 0.35), inset 3px 0 0 var(--magenta); }
   .pl-row.playing-FX { border-color: var(--amber); box-shadow: 0 0 0 1px rgba(255, 183, 3, 0.35), inset 3px 0 0 var(--amber); }
+  .pl-row.playing-OVERLAY { border-color: var(--green); box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.4), inset 3px 0 0 var(--green); }
   .pl-row-main {
     display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0;
   }
@@ -649,6 +650,9 @@
   }
   .pl-item-badge.shd { background: rgba(0, 229, 255, 0.15); color: #67e8f9; }
   .pl-item-badge.med { background: rgba(255, 0, 170, 0.15); color: #f9a8d4; }
+  .pl-item-badge.txt { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+  .pl-item-badge.logo { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; }
+  .pl-item-badge.rest { background: rgba(148, 163, 184, 0.18); color: #94a3b8; }
   .pl-item-name {
     flex: 1; min-width: 0; font-size: 11px; font-weight: 600; color: #e2e8f0;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -892,20 +896,40 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     gap: 8px;
-    align-items: center;
+    align-items: end;
     min-width: 0;
     width: 100%;
+  }
+  .pv-monitor-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 4px;
+    min-width: 0;
+    align-self: stretch;
   }
   .stage-pv-row .stage-wrap {
     border-bottom: none;
     border-radius: 6px;
     max-height: 36vh;
+    align-self: center;
   }
   .pv-dock-unit .pv-fx-drawer {
     margin-top: 0;
-    max-height: 132px;
+    max-height: 148px;
     overflow-y: auto;
     width: 100%;
+    transition: max-height 140ms ease;
+  }
+  .pv-dock-unit .pv-fx-drawer.is-expanded {
+    max-height: 300px;
+  }
+  .pv-dock-unit .pv-fx-drawer:not(.is-pv-fx-open) .pv-fx-drawer-col {
+    display: none;
+  }
+  .pv-dock-unit .pv-fx-drawer:not(.is-pv-fx-open) .pv-material-params {
+    border-right: none;
+    padding-right: 0;
   }
   @media (max-width: 1480px) {
     .pv-dock-unit:has(.pv-monitor-box.size-l) .pv-monitor-box.size-l {
@@ -1468,19 +1492,19 @@
   .pl-transport-slot-tag.slot-FX { color: var(--amber); border: 1px solid rgba(255,183,3,0.4); }
   .pv-fx-drawer {
     --fx-ui-accent: var(--amber);
-    margin-top: 0; padding: 4px 6px; border-radius: 6px;
+    margin-top: 0; padding: 5px 7px; border-radius: 6px;
     background: rgba(11, 16, 28, 0.96); border: 1px solid rgba(245, 158, 11, 0.35);
-    display: flex; flex-direction: row; align-items: flex-start; flex-wrap: wrap; gap: 8px;
-    max-height: 150px; overflow-y: auto; min-width: 0;
+    display: flex; flex-direction: row; align-items: flex-start; flex-wrap: wrap; gap: 10px;
+    max-height: 148px; overflow-y: auto; min-width: 0;
   }
   .pv-fx-drawer[hidden] { display: none; }
   .pv-fx-drawer-col {
-    flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 2px;
+    flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 3px;
   }
   .pv-material-params {
-    flex: 1 1 240px; min-width: 0;
-    display: flex; flex-direction: column; gap: 2px;
-    padding-right: 8px; border-right: 1px solid rgba(148, 163, 184, 0.2);
+    flex: 1 1 280px; min-width: 0;
+    display: flex; flex-direction: column; gap: 3px;
+    padding-right: 10px; border-right: 1px solid rgba(148, 163, 184, 0.2);
   }
   .pv-material-params[hidden] { display: none; }
   .pv-material-params-hdr {
@@ -1488,16 +1512,26 @@
     font-size: 10px; font-weight: 700; color: var(--cyan); line-height: 1.2;
   }
   .pv-material-params-grid {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 18px;
   }
   @media (max-width: 1180px) {
     .pv-material-params-grid { grid-template-columns: 1fr; }
   }
   .pv-param-row {
-    display: grid; grid-template-columns: minmax(48px, 68px) minmax(0, 1fr) 34px; align-items: center; gap: 3px;
-    font-size: 9.5px; line-height: 1.15; min-height: 18px; color: #cbd5e1;
+    display: grid; grid-template-columns: 68px minmax(0, 1fr) 38px; align-items: center; gap: 6px;
+    font-size: 10px; line-height: 1.2; min-height: 20px; color: #cbd5e1;
     contain: layout style;
   }
+  .pv-ui-icon-btn {
+    height: 20px; min-height: 20px; min-width: 22px; padding: 0 5px;
+    font-size: 11px; font-weight: 700; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 4px; border: 1px solid rgba(148, 163, 184, 0.35);
+    background: rgba(15, 23, 42, 0.9); color: #e2e8f0; cursor: pointer;
+    transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+  }
+  .pv-ui-icon-btn:hover { border-color: var(--cyan); color: #fff; background: rgba(6, 182, 212, 0.16); }
+  .pv-ui-icon-btn.is-active { border-color: var(--amber); color: #fde68a; background: rgba(245, 158, 11, 0.2); }
   .pv-material-params-grid.is-knob-mode {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1524,10 +1558,10 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 3px 4px;
   }
-  .pv-fx-row { display: flex; align-items: center; gap: 4px; font-size: 9.5px; line-height: 1.15; color: var(--muted); contain: layout style; }
-  .pv-fx-row span:first-child { width: 52px; flex-shrink: 0; }
-  .pv-fx-row input[type="range"] { flex: 1; min-width: 0; }
-  .pv-fx-val { width: 32px; text-align: right; font-variant-numeric: tabular-nums; color: #e2e8f0; }
+  .pv-fx-row { display: grid; grid-template-columns: 68px minmax(0, 1fr) 38px; align-items: center; gap: 6px; font-size: 10px; line-height: 1.2; min-height: 20px; color: var(--muted); contain: layout style; }
+  .pv-fx-row span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pv-fx-row input[type="range"] { width: 100%; min-width: 0; }
+  .pv-fx-val { text-align: right; font-variant-numeric: tabular-nums; font-size: 9.5px; color: #e2e8f0; }
   .pv-knob-cell {
     display: flex; flex-direction: column; align-items: center; gap: 0;
     padding: 2px 2px; border-radius: 5px;
@@ -1591,35 +1625,63 @@
   .stage-wrap.is-pv-swapped .stage-pv-banner { display: inline-flex; }
   .stage-badge { background: rgba(6,8,14,0.88); border: 1px solid rgba(255,255,255,0.12); border-radius: 5px; padding: 3px 8px; font-size: 11.5px; font-family: monospace; color: #cbd5e1; max-width: 68vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  /* Resolume-Style Dynamic Set Bank & Transition Bar */
+  /* Resolume-Style Dynamic Set Bank & Transition Bar (Stacked above PV Monitor) */
   .col-deck-shell {
-    background: #0a0e18; border-bottom: 1px solid var(--border);
-    padding: 3px 8px; display: flex; flex-direction: column; gap: 3px;
-    min-width: 0; flex-shrink: 0;
+    background: #0a0e18; border: 1px solid var(--border); border-radius: 6px;
+    padding: 4px 5px; display: flex; flex-direction: column; gap: 4px;
+    min-width: 0; width: 100%; max-width: 340px; flex-shrink: 0;
   }
+  .pv-monitor-col:has(.pv-monitor-box.size-s) .col-deck-shell { max-width: 248px; }
+  .pv-monitor-col:has(.pv-monitor-box.size-m) .col-deck-shell { max-width: 268px; }
+  .pv-monitor-col:has(.pv-monitor-box.size-l) .col-deck-shell { max-width: 360px; }
   .col-deck-top {
-    display: flex; align-items: center; gap: 6px; min-width: 0;
+    display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0;
   }
+  .col-deck-action-bar {
+    display: flex; align-items: center; gap: 3px; flex-wrap: nowrap; min-width: 0;
+  }
+  .col-deck-action-bar button.sm {
+    flex: 1 1 auto; height: 22px; min-height: 22px; padding: 0 5px; font-size: 10px;
+    display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
+  }
+  .col-deck-action-bar #btnAddSet { flex: 0 0 24px; padding: 0; }
   .col-deck {
-    flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: nowrap; align-items: stretch; gap: 4px;
-    overflow-x: auto; overflow-y: hidden; scrollbar-width: thin;
+    width: 100%; min-width: 0;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px;
     padding: 0; background: transparent; border-bottom: none;
   }
-  .col-btn {
-    flex: 0 0 auto; min-width: 58px; max-width: 124px;
-    padding: 4px 20px 4px 6px; font-size: 11px;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 1px; line-height: 1.1; position: relative; overflow: hidden;
+  .col-deck-shell:not(.is-wide) .col-btn:nth-child(n+7) {
+    display: none;
   }
-  .col-deck-shell.is-wide .col-deck-top { flex-wrap: wrap; align-items: flex-start; }
-  .col-deck-shell.is-wide .col-deck { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
-  .col-deck-shell.is-wide .col-btn { flex: 1 0 64px; min-width: 56px; max-width: 120px; padding: 3px 16px 3px 6px; }
-  .col-deck-shell.is-wide .col-deck-actions { width: 100%; justify-content: flex-end; flex-wrap: wrap; }
+  .col-deck-shell.is-wide .col-deck {
+    max-height: 118px; overflow-y: auto; scrollbar-width: thin;
+  }
+  .col-btn {
+    width: 100%; min-width: 0; max-width: none;
+    padding: 3px 16px 3px 5px; font-size: 10px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 1px; line-height: 1.08; position: relative; overflow: hidden;
+  }
+  .col-deck-actions {
+    display: flex; align-items: center; gap: 3px; flex-wrap: nowrap; min-width: 0;
+  }
+  .col-deck-shell .set-trans-group {
+    width: 100%; justify-content: space-between; gap: 3px; flex-wrap: nowrap;
+  }
+  .col-deck-shell .set-trans-sel {
+    flex: 1 1 0; min-width: 0; height: 22px; padding: 1px 3px; font-size: 9.5px;
+  }
+  .col-deck-shell .set-trans-offset-wrap {
+    flex: 0 0 auto; font-size: 9px; gap: 2px;
+  }
+  .col-deck-shell .set-trans-offset-input {
+    width: 38px; height: 22px; padding: 1px 3px; font-size: 9.5px;
+  }
   .preset-auto-mixer-slot {
-    display: none; align-items: center; justify-content: space-between; gap: 6px;
-    padding: 1px 6px; min-height: 18px; line-height: 1.2; border-radius: 4px;
+    display: none; align-items: center; justify-content: space-between; gap: 4px;
+    padding: 1px 5px; min-height: 16px; line-height: 1.15; border-radius: 4px;
     border: 1px dashed rgba(56, 189, 248, 0.22); background: rgba(15, 23, 42, 0.42);
-    font-size: 9.5px; color: var(--muted); opacity: 0.72;
+    font-size: 9px; color: var(--muted); opacity: 0.72;
   }
   .col-deck-shell.is-wide .preset-auto-mixer-slot { display: flex; }
   .col-btn b { font-size: 12px; color: var(--cyan); font-variant-numeric: tabular-nums; }
@@ -2068,6 +2130,13 @@
     font-size: 12.5px; font-weight: 600; color: #f1f5f9;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left;
   }
+  .preset-tag-pv {
+    height: 18px; padding: 0 5px; border-radius: 4px; flex-shrink: 0;
+    border: 1px solid rgba(56, 189, 248, 0.45); background: rgba(6, 182, 212, 0.14);
+    color: #67e8f9; font-size: 9px; font-weight: 800; line-height: 1; letter-spacing: 0.04em;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .preset-tag-pv:hover { background: rgba(6, 182, 212, 0.28); color: #fff; border-color: var(--cyan); }
   .preset-tag-dup,
   .preset-tag-del {
     width: 22px; height: 22px; padding: 0; border: none; border-radius: 5px;
@@ -2692,6 +2761,10 @@
     border-top: 2px solid var(--amber);
     box-shadow: inset 0 1px 0 rgba(255, 183, 3, 0.14);
   }
+  .deck-param-card[data-slot="OVERLAY"] {
+    border-top: 2px solid var(--green);
+    box-shadow: inset 0 1px 0 rgba(34, 197, 94, 0.18);
+  }
   .deck-param-head {
     display: flex;
     align-items: center;
@@ -2717,6 +2790,7 @@
   .deck-param-card[data-slot="A"] .deck-param-thumb { border-color: rgba(6, 182, 212, 0.35); }
   .deck-param-card[data-slot="B"] .deck-param-thumb { border-color: rgba(255, 31, 142, 0.35); }
   .deck-param-card[data-slot="FX"] .deck-param-thumb { border-color: rgba(255, 183, 3, 0.35); }
+  .deck-param-card[data-slot="OVERLAY"] .deck-param-thumb { border-color: rgba(34, 197, 94, 0.42); }
   .deck-param-thumb img {
     width: 100%; height: 100%; object-fit: cover; display: block;
   }
@@ -2743,6 +2817,10 @@
   .deck-param-card[data-slot="FX"] .layer-fx-toggle-btn.is-open {
     border-color: var(--amber); color: #fde047; background: rgba(255,183,3,0.16);
   }
+  .deck-param-card[data-slot="OVERLAY"] .layer-fx-toggle-btn.has-active,
+  .deck-param-card[data-slot="OVERLAY"] .layer-fx-toggle-btn.is-open {
+    border-color: var(--green); color: #86efac; background: rgba(34,197,94,0.16);
+  }
   .layer-fx-drawer {
     --fx-ui-accent: var(--cyan);
     display: flex; flex-direction: column; gap: 5px;
@@ -2753,6 +2831,7 @@
   .deck-param-card[data-slot="A"] .layer-fx-drawer { --fx-ui-accent: var(--cyan); border-color: rgba(6, 182, 212, 0.35); }
   .deck-param-card[data-slot="B"] .layer-fx-drawer { --fx-ui-accent: var(--magenta); border-color: rgba(255, 31, 142, 0.35); }
   .deck-param-card[data-slot="FX"] .layer-fx-drawer { --fx-ui-accent: var(--amber); border-color: rgba(255, 183, 3, 0.35); }
+  .deck-param-card[data-slot="OVERLAY"] .layer-fx-drawer { --fx-ui-accent: var(--green); border-color: rgba(34, 197, 94, 0.35); }
   .layer-fx-drawer[hidden] { display: none; }
   .layer-fx-head {
     display: flex; align-items: center; justify-content: space-between; gap: 6px;
@@ -2959,14 +3038,17 @@
     color: #e2e8f0;
   }
   .layer-fx-row {
-    display: flex; align-items: center; gap: 5px; font-size: 10.5px; min-width: 0;
+    display: grid; grid-template-columns: 74px minmax(0, 1fr) 36px; align-items: center; gap: 6px; font-size: 10px; min-width: 0;
+  }
+  .layer-fx-row .fx-seg-group {
+    grid-column: 2 / -1;
   }
   .layer-fx-lbl {
-    width: 56px; flex-shrink: 0; color: #94a3b8; font-weight: 600; font-size: 10px;
+    width: auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #94a3b8; font-weight: 600; font-size: 10px;
     cursor: default;
   }
   .layer-fx-val {
-    width: 36px; flex-shrink: 0; text-align: right; font-variant-numeric: tabular-nums;
+    width: auto; text-align: right; font-variant-numeric: tabular-nums;
     font-size: 10px; color: #e2e8f0;
   }
   .layer-fx-checks {
@@ -2990,6 +3072,7 @@
   .deck-param-card[data-slot="A"] .deck-param-slot-tag { background: rgba(6, 182, 212, 0.18); color: #67e8f9; }
   .deck-param-card[data-slot="B"] .deck-param-slot-tag { background: rgba(255, 31, 142, 0.18); color: #f9a8d4; }
   .deck-param-card[data-slot="FX"] .deck-param-slot-tag { background: rgba(255, 183, 3, 0.18); color: #fde68a; }
+  .deck-param-card[data-slot="OVERLAY"] .deck-param-slot-tag { background: rgba(34, 197, 94, 0.18); color: #86efac; }
   .deck-param-name {
     font-size: 12.5px; font-weight: 700; color: #f1f5f9;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1;
@@ -4731,6 +4814,72 @@
     <!-- PV Monitor + Main PGM Monitor Side-by-Side Row + Slim FX Drawer -->
     <div class="pv-dock-unit" id="pvDockUnit" aria-label="プレビューモニター＆メインモニター">
       <div class="stage-pv-row">
+      <div class="pv-monitor-col">
+      <!-- Resolume-Style Dynamic Set Bank & Inline Transition Controls (Stacked above PV Monitor) -->
+      <div class="col-deck-shell" id="colDeckShell">
+        <div class="col-deck-top">
+          <div class="col-deck-action-bar">
+            <button type="button" id="btnPinSet" class="sm amber" title="現在の状態をアクティブセットへ上書き保存">📌 Pin</button>
+            <button type="button" id="btnToggleSetMix" class="sm set-mix-btn" aria-pressed="false" title="ハイスペック向け: 旧フレーム保持＋新セットライブ描画の手動ミックスモード（負荷注意）">
+              <span>SET MIX</span>
+              <span class="set-mix-badge">GPU</span>
+            </button>
+            <button type="button" id="btnTogglePresetMode" class="sm" aria-pressed="false" title="プリセット表示モード切替（コンパクト / ワイド）">⤢ ワイド</button>
+            <button type="button" id="btnAddSet" class="sm" title="現在の状態で新規セットを末尾追加">＋</button>
+          </div>
+          <div class="col-deck" id="colDeck"></div>
+          <div class="col-deck-actions">
+            <div class="set-trans-group">
+              <select id="setTransType" class="set-trans-sel" title="セット切替 / デッキ切替トランジション種別">
+                <option value="fade" selected>Fade</option>
+                <option value="cut">Cut</option>
+                <option value="dip">Dip to Black</option>
+                <option value="zoom">Zoom / Warp</option>
+                <option value="luma">Luma Wipe</option>
+                <option value="wipe">Soft Iris Wipe</option>
+                <option value="flash">Flash / Strobe</option>
+                <option value="glitch">RGB Glitch</option>
+                <option value="twist">Radial Twist</option>
+              </select>
+              <select id="setTransDur" class="set-trans-sel" title="セット切替時間 (BPM同期可)">
+                <option value="instant">Instant</option>
+                <option value="0.4" selected>0.4s</option>
+                <option value="1.0">1.0s</option>
+                <option value="1b">1 Beat</option>
+                <option value="2b">2 Beat</option>
+                <option value="4b">4 Beat</option>
+              </select>
+              <label class="set-trans-offset-wrap" title="切替トリガー Offset (ms): 待機時間の裏で次ソースのコンパイル/デコードを先読み">
+                <span>Offset</span>
+                <input type="number" id="setTransOffsetMs" class="set-trans-offset-input" min="0" max="2000" step="10" value="0" list="setTransOffsetPresets" aria-label="Transition Trigger Offset (ms)">
+                <span>ms</span>
+                <datalist id="setTransOffsetPresets">
+                  <option value="0"></option>
+                  <option value="80"></option>
+                  <option value="150"></option>
+                  <option value="250"></option>
+                  <option value="500"></option>
+                </datalist>
+              </label>
+              <span id="setTransQueueIndicator" class="set-trans-queued" aria-live="polite"><span class="set-trans-queued-dot"></span><span id="setTransQueueLabel">Queued</span></span>
+            </div>
+          </div>
+        </div>
+        <div class="preset-auto-mixer-slot" data-slot="preset-auto-mixer">
+          <span>🎛 自動ミキサー拡張</span>
+          <span style="opacity:0.7;">Ready</span>
+        </div>
+        <div class="set-mix-panel" id="setMixPanel" aria-hidden="true">
+          <span class="set-mix-standby" id="setMixStandbyLabel">待機: 別セットを選択</span>
+          <div class="set-mix-fader-wrap accent-fx">
+            <span class="tp-label" style="font-size:11px;cursor:default;">SET MIX</span>
+            <input type="text" inputmode="decimal" class="tp-num" id="setMixNum" value="0.00" style="height:24px;font-size:11.5px;">
+            <input type="range" class="tp-range" id="setMixSlider" min="0" max="1" step="0.01" value="0">
+          </div>
+          <button type="button" id="btnSetMixAuto" class="sm" title="設定時間で 0.00 → 1.00 へ自動遷移">AUTO</button>
+          <button type="button" id="btnSetMixCommit" class="sm ok" title="待機セットへ即時確定">確定</button>
+        </div>
+      </div>
       <!-- Lightweight PV Monitor -->
       <div class="pv-monitor-box size-s" id="pvMonitorBox" aria-label="PVプレビューモニター">
         <div class="pv-off-bar">
@@ -4772,8 +4921,8 @@
             <option value="0.75">0.75x</option>
             <option value="1">1.0x</option>
           </select>
-          <button type="button" class="sm pv-act" id="btnPvFxToggle" aria-pressed="false" title="PV用確認FXを開閉">FX</button>
-          <button type="button" class="sm pv-act amber" id="btnPvTextFxMode" aria-pressed="true" style="display:none;" title="テキストPVの 素 / FX適用後 表示を切替">FX</button>
+          <button type="button" class="sm pv-act" id="btnPvFxToggle" aria-pressed="false" title="PV確認FX（Transform / Kaleido / VideoWALL / Glitch / Glow）を開閉">層FX</button>
+          <button type="button" class="sm pv-act amber" id="btnPvTextFxMode" aria-pressed="true" style="display:none;" title="テキストPV表示切替: WebGL2 FX適用後 (FX:ON) / 素のテキスト (素:OFF)">FX:ON</button>
           <label class="sm pv-act" style="display:inline-flex;align-items:center;gap:2px;font-size:10px;cursor:pointer;" title="→A/B/FL 投入時にPV FXを引き継ぐ">
             <input type="checkbox" id="chkPvFxInherit" checked style="margin:0;">引継
           </label>
@@ -4783,6 +4932,7 @@
           <button type="button" class="sm cyan pv-act" id="btnPvApplyLive" style="display:none;" title="PVのTEXT/LOGO/VIZを本番レイヤーへ適用">LIVE反映</button>
           <button type="button" class="sm pv-act" id="btnPvClear" title="PVをクリア">✕</button>
         </div>
+      </div>
       </div>
 
       <div class="stage-wrap" id="stageDropZone" title="動画(MP4/WebM)や画像(PNG)をここにドラッグ＆ドロップ可能">
@@ -4804,7 +4954,11 @@
         <div id="pvMaterialParamsWrap" class="pv-material-params" hidden>
           <div class="pv-material-params-hdr">
             <span>素材パラメータ (PV)</span>
-            <button type="button" class="sm" id="btnPvParamsReset" style="height:18px;min-height:18px;padding:0 5px;font-size:9.5px;" title="素材パラメータを初期値に戻す">↺</button>
+            <div style="display:flex;align-items:center;gap:3px;flex-shrink:0;">
+              <button type="button" class="pv-ui-icon-btn" id="btnPvMatUiMode" title="Knob / Slider 表示切替（S/Mは自動Knob）">◎</button>
+              <button type="button" class="pv-ui-icon-btn" id="btnPvDrawerExpand" aria-pressed="false" title="パラメータエリアを縦2倍に拡張表示">⤢</button>
+              <button type="button" class="pv-ui-icon-btn" id="btnPvParamsReset" title="素材パラメータを初期値に戻す">↺</button>
+            </div>
           </div>
           <div class="pv-material-params-grid" id="pvMaterialParamsControls"></div>
         </div>
@@ -4812,9 +4966,9 @@
           <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:10px;font-weight:700;color:var(--amber);">
             <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">PV確認FX (非本番)</span>
             <div style="display:flex;align-items:center;gap:3px;flex-shrink:0;">
-              <button type="button" class="sm" id="btnPvFxUiMode" style="height:18px;min-height:18px;padding:0 5px;font-size:9.5px;" title="Knob / Slider 表示切替（S/Mは自動Knob）">◎</button>
-              <button type="button" class="sm" id="btnPvFxPopout" style="height:18px;min-height:18px;padding:0 5px;font-size:9.5px;" title="Remote コントロールを別ウィンドウで開く">↗</button>
-              <button type="button" class="sm" id="btnPvFxReset" style="height:18px;min-height:18px;padding:0 5px;font-size:9.5px;">↺</button>
+              <button type="button" class="pv-ui-icon-btn" id="btnPvFxUiMode" title="Knob / Slider 表示切替（S/Mは自動Knob）">◎</button>
+              <button type="button" class="pv-ui-icon-btn" id="btnPvFxPopout" title="Remote コントロールを別ウィンドウで開く">↗</button>
+              <button type="button" class="pv-ui-icon-btn" id="btnPvFxReset" title="PV確認FXをリセット">↺</button>
             </div>
           </div>
           <div class="pv-fx-tabs" id="pvFxTabs" hidden></div>
@@ -4823,69 +4977,6 @@
       </div>
     </div>
 
-    <!-- Resolume-Style Dynamic Set Bank & Inline Transition Controls (Keys 1..8) -->
-    <div class="col-deck-shell" id="colDeckShell">
-      <div class="col-deck-top">
-        <div class="col-deck" id="colDeck"></div>
-        <div class="col-deck-actions">
-          <button type="button" id="btnAddSet" class="sm" title="現在の状態で新規セットを末尾追加">＋</button>
-          <div class="set-trans-group">
-            <select id="setTransType" class="set-trans-sel" title="セット切替 / デッキ切替トランジション種別">
-              <option value="fade" selected>Fade</option>
-              <option value="cut">Cut</option>
-              <option value="dip">Dip to Black</option>
-              <option value="zoom">Zoom / Warp</option>
-              <option value="luma">Luma Wipe</option>
-              <option value="wipe">Soft Iris Wipe</option>
-              <option value="flash">Flash / Strobe</option>
-              <option value="glitch">RGB Glitch</option>
-              <option value="twist">Radial Twist</option>
-            </select>
-            <select id="setTransDur" class="set-trans-sel" title="セット切替時間 (BPM同期可)">
-              <option value="instant">Instant</option>
-              <option value="0.4" selected>0.4s</option>
-              <option value="1.0">1.0s</option>
-              <option value="1b">1 Beat</option>
-              <option value="2b">2 Beat</option>
-              <option value="4b">4 Beat</option>
-            </select>
-            <label class="set-trans-offset-wrap" title="切替トリガー Offset (ms): 待機時間の裏で次ソースのコンパイル/デコードを先読み">
-              <span>Offset</span>
-              <input type="number" id="setTransOffsetMs" class="set-trans-offset-input" min="0" max="2000" step="10" value="0" list="setTransOffsetPresets" aria-label="Transition Trigger Offset (ms)">
-              <span>ms</span>
-              <datalist id="setTransOffsetPresets">
-                <option value="0"></option>
-                <option value="80"></option>
-                <option value="150"></option>
-                <option value="250"></option>
-                <option value="500"></option>
-              </datalist>
-            </label>
-            <span id="setTransQueueIndicator" class="set-trans-queued" aria-live="polite"><span class="set-trans-queued-dot"></span><span id="setTransQueueLabel">Queued</span></span>
-          </div>
-          <button type="button" id="btnPinSet" class="sm amber" title="現在の状態をアクティブセットへ上書き保存">📌 Pin</button>
-          <button type="button" id="btnToggleSetMix" class="sm set-mix-btn" aria-pressed="false" title="ハイスペック向け: 旧フレーム保持＋新セットライブ描画の手動ミックスモード（負荷注意）">
-            <span>⚡ SET MIX</span>
-            <span class="set-mix-badge">GPU</span>
-          </button>
-          <button type="button" id="btnTogglePresetMode" class="sm" aria-pressed="false" title="プリセット表示モード切替（コンパクト / ワイド）">⤢ ワイド</button>
-        </div>
-      </div>
-      <div class="preset-auto-mixer-slot" data-slot="preset-auto-mixer">
-        <span>🎛 プリセット自動ミキサー拡張スロット（Wide Mode 専用 / 待機中）</span>
-        <span style="opacity:0.7;">Auto Set Mixer Ready</span>
-      </div>
-      <div class="set-mix-panel" id="setMixPanel" aria-hidden="true">
-        <span class="set-mix-standby" id="setMixStandbyLabel">待機: 別セットを選択</span>
-        <div class="set-mix-fader-wrap accent-fx">
-          <span class="tp-label" style="font-size:11px;cursor:default;">SET MIX</span>
-          <input type="text" inputmode="decimal" class="tp-num" id="setMixNum" value="0.00" style="height:24px;font-size:11.5px;">
-          <input type="range" class="tp-range" id="setMixSlider" min="0" max="1" step="0.01" value="0">
-        </div>
-        <button type="button" id="btnSetMixAuto" class="sm" title="設定時間で 0.00 → 1.00 へ自動遷移">AUTO</button>
-        <button type="button" id="btnSetMixCommit" class="sm ok" title="待機セットへ即時確定">確定</button>
-      </div>
-    </div>
     <div id="setToast" class="set-toast" role="status" aria-live="polite"></div>
 
     <div class="mixer-scroll">
@@ -4983,7 +5074,10 @@
         <div class="deck-param-card" data-slot="A" id="deckParamCardA"></div>
         <div class="deck-param-card" data-slot="B" id="deckParamCardB"></div>
       </div>
-      <div class="deck-param-card" data-slot="FX" id="deckParamCardFX"></div>
+      <div class="dual-params-grid" id="centerFxOvlParams">
+        <div class="deck-param-card" data-slot="FX" id="deckParamCardFX"></div>
+        <div class="deck-param-card" data-slot="OVERLAY" id="deckParamCardOVERLAY"></div>
+      </div>
 
       <!-- Performance Pads -->
       <div class="card-box">
@@ -7399,14 +7493,15 @@ YUGEN</textarea>
 
   function saveCurrentParamsToActivePreset() {
     const tc = pvTextState;
-    if (typeof pvSource !== 'undefined' && pvSource && pvSource.kind === 'text' && pvSource.plId && pvSource.itemUid && typeof getPlaylistsData === 'function') {
-      const pdata = getPlaylistsData();
-      const pl = (pdata.playlists || []).find((p) => p.id === pvSource.plId);
-      const it = pl && Array.isArray(pl.items) ? pl.items.find((x) => x.uid === pvSource.itemUid) : null;
+    if (typeof pvSource !== 'undefined' && pvSource && pvSource.kind === 'text' && pvSource.plId && pvSource.itemUid && typeof getPlaylistById === 'function') {
+      const pl = getPlaylistById(pvSource.plId);
+      const it = pl && Array.isArray(pl.items) ? pl.items.find((x) => x && x.uid === pvSource.itemUid) : null;
       if (it) {
         const label = String(tc.text || '').trim().split(/\r?\n/)[0].slice(0, 18) || 'Text';
+        const nextName = `TXT: ${label}`;
+        const nameChanged = it.name !== nextName;
         it.text = tc.text;
-        it.name = `TXT: ${label}`;
+        it.name = nextName;
         it.presetData = {
           ...captureCurrentTextFxParams(tc),
           style: tc.style,
@@ -7416,10 +7511,40 @@ YUGEN</textarea>
           mainColor: tc.mainColor,
           accentColor: tc.accentColor,
         };
+        if (it.ovlParams && typeof it.ovlParams === 'object') {
+          it.ovlParams = Object.assign({}, it.ovlParams, {
+            opacity: Number.isFinite(Number(tc.opacity)) ? Number(tc.opacity) : it.ovlParams.opacity,
+            size: Number.isFinite(Number(tc.size)) ? Number(tc.size) : it.ovlParams.size,
+            posX: Number.isFinite(Number(tc.posX)) ? Number(tc.posX) : it.ovlParams.posX,
+            posY: Number.isFinite(Number(tc.posY)) ? Number(tc.posY) : it.ovlParams.posY,
+            speed: Number.isFinite(Number(tc.speed)) ? Number(tc.speed) : it.ovlParams.speed,
+          });
+        }
         if (typeof savePlaylistsToStorage === 'function') savePlaylistsToStorage();
-        if (typeof renderPlaylistItems === 'function') renderPlaylistItems();
-        if (pvSource) pvSource.label = `${pl.name}: ${it.name}`;
-        if (typeof syncPvUI === 'function') syncPvUI();
+        if (nameChanged && typeof renderPlaylistItems === 'function') renderPlaylistItems();
+        if (pvSource) {
+          pvSource.label = `${pl.name}: ${it.name}`;
+          const badgeEl = document.getElementById('pvTitleBadge');
+          if (badgeEl && !pvSwapped) badgeEl.textContent = pvSource.label;
+        }
+        // If this exact playlist text item is live on any slot, update it immediately
+        if (engine && engine.slots) {
+          let updatedLive = false;
+          for (const sn of ['A', 'B', 'FX', 'OVERLAY']) {
+            const sl = engine.slots[sn];
+            if (sl && sl.mediaType === 'text' && sl._plSourceRef && sl._plSourceRef.itemUid === pvSource.itemUid) {
+              sl.textData = JSON.parse(JSON.stringify(tc));
+              if (Number.isFinite(Number(tc.opacity))) sl.opacity = Number(tc.opacity);
+              sl.displayName = it.name;
+              sl._textCacheKey = '';
+              updatedLive = true;
+            }
+          }
+          if (updatedLive) {
+            if (typeof updateActiveBadges === 'function') updateActiveBadges();
+            if (typeof broadcastFullSnapshot === 'function') broadcastFullSnapshot();
+          }
+        }
         return;
       }
     }
@@ -7483,6 +7608,17 @@ YUGEN</textarea>
         const label = document.createElement('span');
         label.className = 'preset-tag-label';
         label.textContent = ph.label || ph.text.replace(/\r?\n/g, ' / ').trim();
+
+        const pvBtn = document.createElement('button');
+        pvBtn.type = 'button';
+        pvBtn.className = 'preset-tag-pv';
+        pvBtn.textContent = 'PV';
+        pvBtn.title = 'PVモニターでプレビュー';
+        pvBtn.setAttribute('aria-label', `${label.textContent} をPVモニターでプレビュー`);
+        pvBtn.onclick = (e) => {
+          e.stopPropagation();
+          applyPreset();
+        };
 
         const dupBtn = document.createElement('button');
         dupBtn.type = 'button';
@@ -7577,6 +7713,7 @@ YUGEN</textarea>
         };
 
         card.appendChild(label);
+        card.appendChild(pvBtn);
         card.appendChild(dupBtn);
         card.appendChild(delBtn);
         frag.appendChild(card);
@@ -9808,6 +9945,7 @@ YUGEN</textarea>
       timingMax: (Number(pl.timingMax) > 0) ? Math.max(1, Number(pl.timingMax)) : 0,
       timingStep: Math.max(1, Number(pl.timingStep) || (pl.timingMode === 'sec' ? 1 : 4)),
       flTransition: typeof pl.flTransition === 'string' ? pl.flTransition : 'inherit',
+      restChance: Math.max(0, Math.min(50, Number(pl.restChance) || 0)),
       items: Array.isArray(pl.items) ? pl.items.map((it) => {
         const k = ['shader', 'media', 'text', 'logo', 'rest'].includes(it.kind) ? it.kind : 'shader';
         return {
@@ -9820,6 +9958,7 @@ YUGEN</textarea>
           mediaKind: it.mediaKind || null,
           text: typeof it.text === 'string' ? it.text : undefined,
           presetData: it.presetData && typeof it.presetData === 'object' ? it.presetData : undefined,
+          ovlParams: it.ovlParams && typeof it.ovlParams === 'object' ? it.ovlParams : undefined,
           logoDataUrl: typeof it.logoDataUrl === 'string' ? it.logoDataUrl : undefined,
           timingMode: it.timingMode === 'beat' || it.timingMode === 'sec' ? it.timingMode : '',
           timingValue: (it.timingMode === 'beat' || it.timingMode === 'sec') && Number(it.timingValue) > 0 ? Number(it.timingValue) : null,
@@ -9883,7 +10022,9 @@ YUGEN</textarea>
         };
       }
       localStorage.setItem(STORAGE_PLAYLIST_RUNNERS, JSON.stringify(runnersToSave));
-    } catch (_) {}
+    } catch (err) {
+      console.error('[Playlists] savePlaylistsToStorage failed:', err);
+    }
     updatePlaylistTabBadge();
   }
 
@@ -9892,6 +10033,14 @@ YUGEN</textarea>
     if (cntEl && playlistsData) {
       cntEl.textContent = String(playlistsData.playlists.length);
     }
+  }
+
+  function getPlaylistById(plId) {
+    if (!plId) return null;
+    const data = ensurePlaylistsInitialized();
+    return (data && Array.isArray(data.playlists))
+      ? (data.playlists.find((p) => p && p.id === plId) || null)
+      : null;
   }
 
   function getSelectedPlaylist() {
@@ -10143,8 +10292,66 @@ YUGEN</textarea>
   }
 
   const _plRestSavedOpacity = { A: null, B: null, FX: null, OVERLAY: null };
-  function resolvePlaylistItemAndPlay(plItem, slotName) {
+  let _plSaveTimer = 0;
+  function scheduleSavePlaylists() {
+    if (_plSaveTimer) clearTimeout(_plSaveTimer);
+    _plSaveTimer = setTimeout(() => {
+      _plSaveTimer = 0;
+      if (typeof savePlaylistsToStorage === 'function') savePlaylistsToStorage();
+    }, 200);
+  }
+  function saveOvlSlotToPlaylistItem(slot) {
+    if (!slot || !slot._plSourceRef || !slot._plSourceRef.playlistId || !slot._plSourceRef.itemUid) return;
+    const pl = (typeof getPlaylistById === 'function') ? getPlaylistById(slot._plSourceRef.playlistId) : null;
+    if (!pl || !Array.isArray(pl.items)) return;
+    const item = pl.items.find((x) => x && x.uid === slot._plSourceRef.itemUid);
+    if (!item) return;
+    if (slot.mediaType === 'text' && slot.textData) {
+      item.ovlParams = {
+        opacity: Number.isFinite(Number(slot.opacity)) ? Number(slot.opacity) : 0.85,
+        size: Number.isFinite(Number(slot.textData.size)) ? Number(slot.textData.size) : 0.22,
+        posX: Number.isFinite(Number(slot.textData.posX)) ? Number(slot.textData.posX) : 0,
+        posY: Number.isFinite(Number(slot.textData.posY)) ? Number(slot.textData.posY) : 0,
+        speed: Number.isFinite(Number(slot.textData.speed)) ? Number(slot.textData.speed) : 1.0,
+      };
+      item.presetData = Object.assign({}, item.presetData || {}, {
+        size: item.ovlParams.size,
+        posX: item.ovlParams.posX,
+        posY: item.ovlParams.posY,
+        speed: item.ovlParams.speed,
+      });
+    } else if (slot.mediaType === 'logo') {
+      item.ovlParams = {
+        opacity: Number.isFinite(Number(engine.state.logo.opacity)) ? Number(engine.state.logo.opacity) : 0.95,
+        scale: Number.isFinite(Number(engine.state.logo.scale)) ? Number(engine.state.logo.scale) : 1.0,
+        posX: Number.isFinite(Number(engine.state.logo.x)) ? Number(engine.state.logo.x) : 0,
+        posY: Number.isFinite(Number(engine.state.logo.y)) ? Number(engine.state.logo.y) : 0,
+      };
+    } else {
+      const pMap = {};
+      if (Array.isArray(slot.params)) {
+        for (const p of slot.params) {
+          if (p && p.name !== undefined) pMap[p.name] = Array.isArray(p.value) ? p.value.slice() : p.value;
+        }
+      }
+      item.ovlParams = {
+        opacity: Number.isFinite(Number(slot.opacity)) ? Number(slot.opacity) : 0.85,
+        blackCut: Number.isFinite(Number(slot.blackCut)) ? Number(slot.blackCut) : 0.0,
+        gain: Number.isFinite(Number(slot.gain)) ? Number(slot.gain) : 1.0,
+        hueShift: Number.isFinite(Number(slot.hueShift)) ? Number(slot.hueShift) : 0.0,
+        speed: Number.isFinite(Number(slot.speed)) ? Number(slot.speed) : 1.0,
+        params: pMap,
+      };
+    }
+    scheduleSavePlaylists();
+  }
+  function resolvePlaylistItemAndPlay(plItem, slotName, plCtx = null) {
     if (!plItem) return false;
+    if (engine.slots && engine.slots[slotName]) {
+      engine.slots[slotName]._plSourceRef = (plCtx && plCtx.playlistId && plItem.uid)
+        ? { playlistId: plCtx.playlistId, itemUid: plItem.uid }
+        : null;
+    }
     if (plItem.kind === 'rest') {
       if (slotName === 'OVERLAY') {
         if (engine.slots.OVERLAY && engine.slots.OVERLAY.mediaType === 'text') {
@@ -10156,6 +10363,7 @@ YUGEN</textarea>
           if (typeof triggerLogoOutFx === 'function') triggerLogoOutFx();
         }
         if (typeof syncLogoUI === 'function') syncLogoUI();
+        if (typeof renderDeckParamCard === 'function') renderDeckParamCard('OVERLAY');
         broadcastFullSnapshot();
         return true;
       }
@@ -10178,15 +10386,28 @@ YUGEN</textarea>
       _plRestSavedOpacity[slotName] = null;
       if (typeof syncMasterSlidersUI === 'function') syncMasterSlidersUI();
     }
-    if (plItem.kind === 'text') {
+    const isTextLikeItem = plItem.kind === 'text' || Boolean(plItem.presetData) || (typeof plItem.name === 'string' && /^TXT:/i.test(plItem.name.trim()) && plItem.kind !== 'shader') || (typeof plItem.id === 'string' && /^TXT_/i.test(plItem.id) && !plItem.file);
+    if (isTextLikeItem) {
       const targetTextSlot = slotName === 'FX' ? 'FX' : slotName;
-      const textData = { ...(plItem.presetData || {}), text: typeof plItem.text === 'string' ? plItem.text : (plItem.presetData?.text || plItem.name || 'TEXT') };
+      const savedOvl = (targetTextSlot === 'OVERLAY' && plItem.ovlParams && typeof plItem.ovlParams === 'object') ? plItem.ovlParams : null;
+      const rawName = typeof plItem.name === 'string' ? plItem.name.replace(/^TXT:\s*/i, '').trim() : '';
+      const textData = { ...(plItem.presetData || {}), text: typeof plItem.text === 'string' ? plItem.text : (plItem.presetData?.text || rawName || 'TEXT') };
+      if (savedOvl) {
+        if (Number.isFinite(Number(savedOvl.size))) textData.size = Number(savedOvl.size);
+        if (Number.isFinite(Number(savedOvl.posX))) textData.posX = Number(savedOvl.posX);
+        if (Number.isFinite(Number(savedOvl.posY))) textData.posY = Number(savedOvl.posY);
+        if (Number.isFinite(Number(savedOvl.speed))) textData.speed = Number(savedOvl.speed);
+      }
+      const nextOp = targetTextSlot === 'OVERLAY'
+        ? (savedOvl && Number.isFinite(Number(savedOvl.opacity)) ? Number(savedOvl.opacity) : Math.max(0.85, Number(engine.slots.OVERLAY?.opacity || 1.0)))
+        : undefined;
       if (typeof engine.setMediaSource === 'function') {
         engine.setMediaSource(targetTextSlot, {
           type: 'text',
           id: plItem.id || plItem.uid,
+          displayName: plItem.name || textData.text,
           textData,
-          opacity: targetTextSlot === 'OVERLAY' ? Math.max(0.85, Number(engine.slots.OVERLAY?.opacity || 1.0)) : undefined,
+          opacity: nextOp,
         });
       }
       if (targetTextSlot === 'FX' && engine.slots.FX) {
@@ -10202,6 +10423,13 @@ YUGEN</textarea>
       if (plItem.logoDataUrl && typeof engine.setLogoDataUrl === 'function') {
         engine.setLogoDataUrl(plItem.logoDataUrl);
       }
+      if (plItem.ovlParams && typeof plItem.ovlParams === 'object') {
+        const op = plItem.ovlParams;
+        if (Number.isFinite(Number(op.opacity))) engine.state.logo.opacity = Number(op.opacity);
+        if (Number.isFinite(Number(op.scale))) engine.state.logo.scale = Number(op.scale);
+        if (Number.isFinite(Number(op.posX))) engine.state.logo.x = Number(op.posX);
+        if (Number.isFinite(Number(op.posY))) engine.state.logo.y = Number(op.posY);
+      }
       engine.state.logo.enabled = true;
       if (engine.state.text.enabled && slotName === 'OVERLAY') {
         engine.state.text.enabled = false;
@@ -10210,6 +10438,7 @@ YUGEN</textarea>
       }
       if (typeof syncLogoUI === 'function') syncLogoUI();
       if (typeof triggerLogoInFx === 'function') triggerLogoInFx();
+      if (typeof renderDeckParamCard === 'function') renderDeckParamCard('OVERLAY');
       broadcastFullSnapshot();
       return true;
     }
@@ -10224,7 +10453,31 @@ YUGEN</textarea>
       if (slotName === 'OVERLAY' && engine.slots.OVERLAY && !(engine.slots.OVERLAY.opacity > 0.05)) {
         engine.slots.OVERLAY.opacity = 0.85;
       }
-      assignSlot(slotName, found);
+      const p = assignSlot(slotName, found, { plItemUid: plItem.uid || null });
+      if (slotName === 'OVERLAY' && plItem.ovlParams && typeof plItem.ovlParams === 'object') {
+        const applySavedOvl = () => {
+          const ov = engine.slots.OVERLAY;
+          if (!ov || ov.id !== found.id) return;
+          const op = plItem.ovlParams;
+          if (Number.isFinite(Number(op.opacity))) ov.opacity = Number(op.opacity);
+          if (Number.isFinite(Number(op.blackCut))) ov.blackCut = Number(op.blackCut);
+          if (Number.isFinite(Number(op.gain))) ov.gain = Number(op.gain);
+          if (Number.isFinite(Number(op.hueShift))) ov.hueShift = Number(op.hueShift);
+          if (Number.isFinite(Number(op.speed))) ov.speed = Number(op.speed);
+          if (op.params && Array.isArray(ov.params)) {
+            for (const pr of ov.params) {
+              if (Object.prototype.hasOwnProperty.call(op.params, pr.name)) {
+                const v = op.params[pr.name];
+                pr.value = Array.isArray(v) ? v.slice() : v;
+              }
+            }
+          }
+          renderDeckParamCard('OVERLAY');
+          broadcastFullSnapshot();
+        };
+        if (p && typeof p.then === 'function') p.then(applySavedOvl);
+        else applySavedOvl();
+      }
       return true;
     }
     const targetMediaSlot = slotName === 'FX' ? 'OVERLAY' : slotName;
@@ -10427,7 +10680,7 @@ YUGEN</textarea>
     }
     resetPlaybackTimerMarkers(slotName);
     if (typeof markSwitchPerfWindow === 'function') markSwitchPerfWindow(`pl(${slotName}):start:${pl.items[idx]?.id || idx}`);
-    resolvePlaylistItemAndPlay(pl.items[idx], slotName);
+    resolvePlaylistItemAndPlay(pl.items[idx], slotName, { playlistId: pl.id });
     savePlaylistsToStorage();
     renderPlaylistUI();
     prefetchNextPlaylistItem(slotName);
@@ -10500,7 +10753,7 @@ YUGEN</textarea>
     playlistPrefetchBySlot[slotName].gateWaitingSince = 0;
     resetPlaybackTimerMarkers(slotName);
     if (typeof markSwitchPerfWindow === 'function') markSwitchPerfWindow(`pl(${slotName}):step:${pl.items[nextIdx]?.id || nextIdx}`);
-    resolvePlaylistItemAndPlay(pl.items[nextIdx], slotName);
+    resolvePlaylistItemAndPlay(pl.items[nextIdx], slotName, { playlistId: pl.id });
     savePlaylistsToStorage();
     syncPlaylistPlaybackUI();
     prefetchNextPlaylistItem(slotName);
@@ -10991,11 +11244,22 @@ YUGEN</textarea>
 
   function sendPlaylistItemToPv(pl, it) {
     if (!it) return;
+    if (typeof _pvPersistTimer !== 'undefined' && _pvPersistTimer && typeof persistCurrentPvParams === 'function') {
+      persistCurrentPvParams();
+    }
     const ctx = pl ? { kind: 'playlist', plId: pl.id, plName: pl.name, itemUid: it.uid } : { itemUid: it.uid };
     if (it.kind === 'text') {
       const pd = (it.presetData && typeof it.presetData === 'object') ? it.presetData : {};
+      const ovl = (it.ovlParams && typeof it.ovlParams === 'object') ? it.ovlParams : null;
       const nextText = typeof it.text === 'string' ? it.text : (pd.text || it.name || 'Text');
       Object.assign(pvTextState, pd, { text: nextText });
+      if (ovl) {
+        if (Number.isFinite(Number(ovl.opacity))) pvTextState.opacity = Number(ovl.opacity);
+        if (Number.isFinite(Number(ovl.size))) pvTextState.size = Number(ovl.size);
+        if (Number.isFinite(Number(ovl.posX))) pvTextState.posX = Number(ovl.posX);
+        if (Number.isFinite(Number(ovl.posY))) pvTextState.posY = Number(ovl.posY);
+        if (Number.isFinite(Number(ovl.speed))) pvTextState.speed = Number(ovl.speed);
+      }
       if (typeof TEXT_PARAM_DEFAULTS !== 'undefined') {
         for (const [, key] of TEXT_PARAM_FIELDS) {
           if (pvTextState[key] === undefined) pvTextState[key] = TEXT_PARAM_DEFAULTS[key];
@@ -11275,11 +11539,11 @@ YUGEN</textarea>
           const r = playlistRunners[targetSlot];
           r.index = idx;
           resetPlaybackTimerMarkers(targetSlot);
-          resolvePlaylistItemAndPlay(it, targetSlot);
+          resolvePlaylistItemAndPlay(it, targetSlot, { playlistId: pl.id });
           savePlaylistsToStorage();
           renderPlaylistUI();
         } else {
-          resolvePlaylistItemAndPlay(it, 'A');
+          resolvePlaylistItemAndPlay(it, 'A', { playlistId: pl.id });
         }
       };
 
@@ -11327,9 +11591,18 @@ YUGEN</textarea>
 
       const badge = document.createElement('span');
       const isMed = it.kind === 'media';
-      badge.className = `pl-item-badge ${isMed ? 'med' : 'shd'}`;
+      const isTxt = it.kind === 'text';
+      const isLogo = it.kind === 'logo';
+      const isRest = it.kind === 'rest';
+      badge.className = `pl-item-badge ${isMed ? 'med' : (isTxt ? 'txt' : (isLogo ? 'logo' : (isRest ? 'rest' : 'shd')))}`;
       if (isMed) {
         badge.textContent = it.mediaKind === 'cam' ? 'CAM' : (it.mediaKind === 'screen' ? 'SCR' : (it.mediaKind === 'image' ? 'IMG' : 'VID'));
+      } else if (isTxt) {
+        badge.textContent = 'TXT';
+      } else if (isLogo) {
+        badge.textContent = 'LOGO';
+      } else if (isRest) {
+        badge.textContent = 'REST';
       } else {
         badge.textContent = it.layer === 'FX' ? 'FL' : (it.layer ? `L${it.layer}` : 'SHD');
         if (it.layer === 'FX') badge.title = 'FL: Front Layer（手前レイヤー）';
@@ -14811,8 +15084,40 @@ YUGEN</textarea>
       }
     }
     if (loadOk && item && item.id) {
+      const plKey = opts.plItemUid ? `PLITEM:${opts.plItemUid}` : '';
       const aKey = getAssetFxKey(item);
-      if (typeof applyAssetFxToSlot === 'function') applyAssetFxToSlot(slotName, aKey);
+      if (typeof applyAssetFxToSlot === 'function') {
+        const hasPlRec = plKey && typeof loadAssetFxSparse === 'function' && Boolean(loadAssetFxSparse(plKey));
+        applyAssetFxToSlot(slotName, hasPlRec ? plKey : aKey);
+      }
+    }
+    if (loadOk && opts.inheritPv && engine.slots && engine.slots[slotName]) {
+      const sl = engine.slots[slotName];
+      const inh = opts.inheritPv;
+      const fxKey = getLayerFxKey(slotName);
+      if (Array.isArray(inh.params) && Array.isArray(sl.params)) {
+        const pvMap = new Map(inh.params.map((p) => [p.name, p.value]));
+        for (const sp of sl.params) {
+          if (pvMap.has(sp.name)) {
+            const v = pvMap.get(sp.name);
+            sp.value = Array.isArray(v) ? v.slice() : v;
+          }
+        }
+      }
+      if (Number.isFinite(inh.blackCut)) sl.blackCut = inh.blackCut;
+      if (inh.layerFx && typeof inh.layerFx === 'object') {
+        const norm = window.VJShaderEngine && window.VJShaderEngine.normalizeLayerFx;
+        engine.state.layerFx[fxKey] = norm ? norm(inh.layerFx) : { ...inh.layerFx };
+        saveLayerFxToStorage();
+      }
+      if (opts.plItemUid && typeof saveAssetFxSparse === 'function') {
+        saveAssetFxSparse(`PLITEM:${opts.plItemUid}`, engine.state.layerFx[fxKey], sl.params, { blackCut: sl.blackCut }, null, slotName === 'FX');
+      } else if (item && item.id) {
+        saveCurrentSlotAssetFx(slotName);
+      }
+    }
+    if (loadOk && opts.plItemUid && engine.slots && engine.slots[slotName]) {
+      engine.slots[slotName]._plSourceRef = { playlistId: opts.plId || null, itemUid: opts.plItemUid };
     }
     if (typeof pauseUnusedVideos === 'function') pauseUnusedVideos();
     if (loadOk && hasSnap && durMs > 0) {
@@ -14954,8 +15259,8 @@ YUGEN</textarea>
   const STORAGE_LAYER_FX = 'kiwami_vj_deck_layer_fx_v1';
   const STORAGE_ASSET_FX = 'kiwami_vj_deck_asset_fx_v1';
   const ASSET_FX_LRU_MAX = 300;
-  const layerFxOpenState = { A: false, B: false, FX: false };
-  const getLayerFxKey = (slotName) => (slotName === 'FX' ? 'FL' : slotName);
+  const layerFxOpenState = { A: false, B: false, FX: false, OVERLAY: false };
+  const getLayerFxKey = (slotName) => (slotName === 'FX' ? 'FL' : (slotName === 'OVERLAY' ? 'OVL' : slotName));
 
   function getAssetFxKey(itemOrSlot) {
     if (!itemOrSlot) return '';
@@ -15180,7 +15485,7 @@ YUGEN</textarea>
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
           const norm = window.VJShaderEngine && window.VJShaderEngine.normalizeLayerFx;
-          for (const k of ['A', 'B', 'FL']) {
+          for (const k of ['A', 'B', 'FL', 'OVL']) {
             if (parsed[k]) {
               engine.state.layerFx[k] = norm ? norm(parsed[k]) : Object.assign({}, engine.state.layerFx[k], parsed[k]);
             }
@@ -15606,7 +15911,7 @@ YUGEN</textarea>
     const card = document.getElementById('deckParamCard' + slotName);
     if (!card) return;
     const s = engine.slots[slotName];
-    const slotLabel = slotName === 'FX' ? 'FL SLOT' : `DECK ${slotName}`;
+    const slotLabel = slotName === 'FX' ? 'FL SLOT' : (slotName === 'OVERLAY' ? 'OVL SLOT' : `DECK ${slotName}`);
     const displayName = getSlotDisplayName(s);
     const uniformCount = (s.params || []).length;
     const badgeText = s.mediaType
@@ -15803,7 +16108,81 @@ YUGEN</textarea>
     };
     card.appendChild(fxDrawer);
 
-    if (slotName === 'FX' && !s.id) {
+    if ((slotName === 'FX' || slotName === 'OVERLAY') && !s.id && !s.mediaType) {
+      return;
+    }
+
+    // Minimal clean controls for OVL Text / Logo playback
+    if (slotName === 'OVERLAY' && (s.mediaType === 'text' || s.mediaType === 'logo')) {
+      const stripMin = document.createElement('div');
+      stripMin.className = 'deck-param-strip';
+      const sub = document.createElement('div');
+      sub.className = 'deck-param-subhead';
+      sub.textContent = s.mediaType === 'text' ? 'Overlay Text Parameters' : 'Overlay Logo Parameters';
+      stripMin.appendChild(sub);
+      const listMin = document.createElement('div');
+      listMin.className = 'deck-param-list';
+      if (s.mediaType === 'text') {
+        const td = s.textData || (s.textData = {});
+        const markOvlTextDirty = () => {
+          s._textCacheKey = '';
+          saveOvlSlotToPlaylistItem(s);
+          broadcastFullSnapshot();
+        };
+        listMin.appendChild(createUniformSliderRow({
+          label: 'Opacity', min: 0, max: 1, step: 0.01, defaultVal: 0.85, decimals: 2,
+          getValue: () => Number(s.opacity ?? 0.85),
+          setValue: (v) => { s.opacity = v; markOvlTextDirty(); },
+        }));
+        listMin.appendChild(createUniformSliderRow({
+          label: 'Scale', min: 0.05, max: 0.8, step: 0.01, defaultVal: 0.22, decimals: 2,
+          getValue: () => Number(td.size ?? 0.22),
+          setValue: (v) => { td.size = v; markOvlTextDirty(); },
+        }));
+        listMin.appendChild(createUniformSliderRow({
+          label: 'Pos X', min: -1, max: 1, step: 0.02, defaultVal: 0, decimals: 2,
+          getValue: () => Number(td.posX ?? 0),
+          setValue: (v) => { td.posX = v; markOvlTextDirty(); },
+        }));
+        listMin.appendChild(createUniformSliderRow({
+          label: 'Pos Y', min: -1, max: 1, step: 0.02, defaultVal: 0, decimals: 2,
+          getValue: () => Number(td.posY ?? 0),
+          setValue: (v) => { td.posY = v; markOvlTextDirty(); },
+        }));
+        listMin.appendChild(createUniformSliderRow({
+          label: 'Speed', min: 0, max: 3, step: 0.05, defaultVal: 1.0, decimals: 2,
+          getValue: () => Number(td.speed ?? 1.0),
+          setValue: (v) => { td.speed = v; markOvlTextDirty(); },
+        }));
+      } else {
+        const markOvlLogoDirty = () => {
+          saveOvlSlotToPlaylistItem(s);
+          if (typeof syncLogoUI === 'function') syncLogoUI();
+          broadcastFullSnapshot();
+        };
+        listMin.appendChild(createUniformSliderRow({
+          label: 'Opacity', min: 0, max: 1, step: 0.01, defaultVal: 0.95, decimals: 2,
+          getValue: () => Number(engine.state.logo.opacity ?? 0.95),
+          setValue: (v) => { engine.state.logo.opacity = v; markOvlLogoDirty(); },
+        }));
+        listMin.appendChild(createUniformSliderRow({
+          label: 'Scale', min: 0.1, max: 3.0, step: 0.05, defaultVal: 1.0, decimals: 2,
+          getValue: () => Number(engine.state.logo.scale ?? 1.0),
+          setValue: (v) => { engine.state.logo.scale = v; markOvlLogoDirty(); },
+        }));
+        listMin.appendChild(createUniformSliderRow({
+          label: 'Pos X', min: -1, max: 1, step: 0.02, defaultVal: 0, decimals: 2,
+          getValue: () => Number(engine.state.logo.x ?? 0),
+          setValue: (v) => { engine.state.logo.x = v; markOvlLogoDirty(); },
+        }));
+        listMin.appendChild(createUniformSliderRow({
+          label: 'Pos Y', min: -1, max: 1, step: 0.02, defaultVal: 0, decimals: 2,
+          getValue: () => Number(engine.state.logo.y ?? 0),
+          setValue: (v) => { engine.state.logo.y = v; markOvlLogoDirty(); },
+        }));
+      }
+      stripMin.appendChild(listMin);
+      card.appendChild(stripMin);
       return;
     }
 
@@ -15968,23 +16347,31 @@ YUGEN</textarea>
 
     const colorList = document.createElement('div');
     colorList.className = 'deck-param-list';
+    if (slotName === 'OVERLAY') {
+      colorList.appendChild(createUniformSliderRow({
+        label: 'Opacity',
+        min: 0, max: 1, step: 0.01, defaultVal: 0.85, decimals: 2,
+        getValue: () => s.opacity ?? 0.85,
+        setValue: (v) => { s.opacity = v; saveCurrentSlotAssetFx(slotName); saveOvlSlotToPlaylistItem(s); broadcastFullSnapshot(); },
+      }));
+    }
     colorList.appendChild(createUniformSliderRow({
       label: 'Hue Shift',
       min: 0, max: 1, step: 0.01, defaultVal: 0, decimals: 2,
       getValue: () => s.hueShift || 0,
-      setValue: (v) => { s.hueShift = v; saveCurrentSlotAssetFx(slotName); },
+      setValue: (v) => { s.hueShift = v; saveCurrentSlotAssetFx(slotName); if (slotName === 'OVERLAY') saveOvlSlotToPlaylistItem(s); },
     }));
     colorList.appendChild(createUniformSliderRow({
       label: 'Black Cut',
       min: 0, max: 0.5, step: 0.01, defaultVal: 0.02, decimals: 2,
       getValue: () => s.blackCut ?? 0.02,
-      setValue: (v) => { s.blackCut = v; saveCurrentSlotAssetFx(slotName); },
+      setValue: (v) => { s.blackCut = v; saveCurrentSlotAssetFx(slotName); if (slotName === 'OVERLAY') saveOvlSlotToPlaylistItem(s); },
     }));
     colorList.appendChild(createUniformSliderRow({
       label: 'Output Gain',
       min: 0.2, max: 2.5, step: 0.05, defaultVal: 1.0, decimals: 2,
       getValue: () => s.gain ?? 1.0,
-      setValue: (v) => { s.gain = v; saveCurrentSlotAssetFx(slotName); },
+      setValue: (v) => { s.gain = v; saveCurrentSlotAssetFx(slotName); if (slotName === 'OVERLAY') saveOvlSlotToPlaylistItem(s); },
     }));
     strip.appendChild(colorList);
 
@@ -16050,7 +16437,7 @@ YUGEN</textarea>
             defaultVal: defVal,
             decimals: 2,
             getValue: () => Number(p.value ?? defVal),
-            setValue: (v) => { p.value = v; saveCurrentSlotAssetFx(slotName); },
+            setValue: (v) => { p.value = v; saveCurrentSlotAssetFx(slotName); if (slotName === 'OVERLAY') saveOvlSlotToPlaylistItem(s); },
           }));
         }
       }
@@ -16060,7 +16447,7 @@ YUGEN</textarea>
   }
 
   function renderSlotInspector() {
-    ['A', 'B', 'FX'].forEach(renderDeckParamCard);
+    ['A', 'B', 'FX', 'OVERLAY'].forEach(renderDeckParamCard);
   }
   renderSlotInspector();
 
@@ -20479,11 +20866,43 @@ YUGEN</textarea>
       clearTimeout(_pvPersistTimer);
       _pvPersistTimer = null;
     }
-    if (!pvSource || !pvSource.item || typeof saveAssetFxSparse !== 'function') return;
+    if (!pvSource) return;
+    if (pvSource.kind === 'text') {
+      if (typeof saveCurrentParamsToActivePreset === 'function') saveCurrentParamsToActivePreset();
+      return;
+    }
+    if (!pvSource.item || typeof saveAssetFxSparse !== 'function') return;
     const key = getPvPersistKey(pvSource);
     if (!key) return;
     const bCut = Number.isFinite(window._pvBlackCut) ? window._pvBlackCut : 0.02;
     saveAssetFxSparse(key, pvLayerFx, pvGlParams, { blackCut: bCut }, null, Boolean(pvSource.item.fx));
+    // If this exact playlist item is currently active on any live deck, sync changes live immediately
+    if (pvSource.itemUid && engine && engine.slots) {
+      let syncedAny = false;
+      const pvMap = Array.isArray(pvGlParams) ? new Map(pvGlParams.map((p) => [p.name, p.value])) : null;
+      const norm = window.VJShaderEngine && window.VJShaderEngine.normalizeLayerFx;
+      for (const sn of ['A', 'B', 'FX', 'OVERLAY']) {
+        const sl = engine.slots[sn];
+        if (!sl || !sl._plSourceRef || sl._plSourceRef.itemUid !== pvSource.itemUid) continue;
+        if (pvMap && Array.isArray(sl.params)) {
+          for (const sp of sl.params) {
+            if (pvMap.has(sp.name)) {
+              const v = pvMap.get(sp.name);
+              sp.value = Array.isArray(v) ? v.slice() : v;
+            }
+          }
+        }
+        sl.blackCut = bCut;
+        const fxKey = getLayerFxKey(sn);
+        engine.state.layerFx[fxKey] = norm ? norm(pvLayerFx) : { ...pvLayerFx };
+        if (typeof renderDeckParamCard === 'function') renderDeckParamCard(sn);
+        syncedAny = true;
+      }
+      if (syncedAny) {
+        if (typeof saveLayerFxToStorage === 'function') saveLayerFxToStorage();
+        if (typeof broadcastFullSnapshot === 'function') broadcastFullSnapshot();
+      }
+    }
   }
 
   function schedulePersistPvParams(immediate = false) {
@@ -20577,8 +20996,11 @@ YUGEN</textarea>
       if (pvGlProg) gl.deleteProgram(pvGlProg);
       pvGlProg = prog;
       pvGlParams = parsed.params || [];
-      const pvPersistKey = getPvPersistKey(pvSource) || (typeof getAssetFxKey === 'function' ? getAssetFxKey(item) : null);
-      const pvRec = (pvPersistKey && typeof loadAssetFxSparse === 'function') ? loadAssetFxSparse(pvPersistKey) : null;
+      const pvPlKey = (pvSource && pvSource.itemUid) ? `PLITEM:${pvSource.itemUid}` : '';
+      const pvAssetKey = (typeof getAssetFxKey === 'function' ? getAssetFxKey(item) : '');
+      const pvRec = (typeof loadAssetFxSparse === 'function')
+        ? ((pvPlKey && loadAssetFxSparse(pvPlKey)) || (pvAssetKey && loadAssetFxSparse(pvAssetKey)) || null)
+        : null;
       const pvSavedParams = pvRec && (pvRec.shaderParams || pvRec.params);
       if (pvSavedParams) {
         for (const p of pvGlParams) {
@@ -20657,7 +21079,9 @@ YUGEN</textarea>
     if (btnPvB) btnPvB.style.display = (isOverlayPv && !isTextPv) ? 'none' : '';
     if (btnPvFL) btnPvFL.style.display = (isOverlayPv && !isTextPv) ? 'none' : '';
     if (btnPvApplyLive) btnPvApplyLive.style.display = isOverlayPv ? '' : 'none';
-    if (btnPvTextFxMode) btnPvTextFxMode.style.display = (pvSource && pvSource.kind === 'text') ? 'inline-flex' : 'none';
+    if (btnPvTextFxMode) btnPvTextFxMode.style.display = isTextPv ? 'inline-flex' : 'none';
+    const fxToggleBtnEl = document.getElementById('btnPvFxToggle');
+    if (fxToggleBtnEl) fxToggleBtnEl.style.display = isTextPv ? 'none' : '';
 
     const show2dInSmall = pvSwapped || hasSrc;
     if (pv2dCanvas) pv2dCanvas.classList.toggle('is-active', show2dInSmall);
@@ -20828,17 +21252,21 @@ YUGEN</textarea>
       return;
     }
     const first = pl.items[0];
+    if (first.kind === 'text') {
+      sendPlaylistItemToPv(pl, first);
+      return;
+    }
     if (first.kind === 'shader') {
       const found = (catalog && Array.isArray(catalog.items))
         ? (catalog.items.find((x) => x.id === first.id) || (first.file ? catalog.items.find((x) => x.file === first.file) : null))
         : null;
       if (!found) { showSetToast(`シェーダー「${first.name}」が見つかりません`); return; }
-      sendShaderToPv(found, { kind: 'playlist', plId: pl.id, plName: pl.name });
+      sendShaderToPv(found, { kind: 'playlist', plId: pl.id, plName: pl.name, itemUid: first.uid });
     } else {
       const entries = typeof getAllMediaEntries === 'function' ? getAllMediaEntries() : [];
       const hitEntry = entries.find((e) => e.id === first.id) || { id: first.id, name: first.name, kind: first.mediaKind || 'media' };
       const mediaObj = mediaItems.find((m) => m.id === first.id) || null;
-      sendMediaToPv(hitEntry, mediaObj, { kind: 'playlist', plId: pl.id, plName: pl.name });
+      sendMediaToPv(hitEntry, mediaObj, { kind: 'playlist', plId: pl.id, plName: pl.name, itemUid: first.uid });
     }
   }
 
@@ -20848,14 +21276,16 @@ YUGEN</textarea>
     pvLoadSeq++;
     pvErrorMsg = '';
     pvGlItemId = null;
+    pvGlParams = [];
+    const safeStyle = (styleObj && styleObj.id !== undefined) ? styleObj : { id: 0, name: 'Classic', main: '#ffffff', accent: '#38bdf8' };
     pvSource = {
       kind: 'text',
       mode: '2d',
-      styleObj,
+      styleObj: safeStyle,
       plId: extraMeta ? extraMeta.plId : null,
       itemUid: extraMeta ? extraMeta.itemUid : null,
       textData: (extraMeta && extraMeta.textData) ? extraMeta.textData : pvTextState,
-      label: (extraMeta && extraMeta.label) ? extraMeta.label : `TEXT: ${styleObj.name}`,
+      label: (extraMeta && extraMeta.label) ? extraMeta.label : `TEXT: ${safeStyle.name}`,
     };
     if (pvSettings.size === 'OFF') {
       pvSettings.size = 'S';
@@ -20863,6 +21293,7 @@ YUGEN</textarea>
     }
     pvLastDrawTs = 0;
     syncPvUI();
+    if (typeof window._vjSyncPvFxViewMode === 'function') window._vjSyncPvFxViewMode();
   }
 
   function sendLogoToPv(logoItem) {
@@ -20996,8 +21427,12 @@ YUGEN</textarea>
         engine.setMediaSource(targetTextSlot, {
           type: 'text',
           id: pvSource.itemUid || `TXT_${Date.now()}`,
+          displayName: pvSource.label || textData.text || 'TEXT',
           textData,
         });
+      }
+      if (engine.slots && engine.slots[targetTextSlot] && pvSource.itemUid) {
+        engine.slots[targetTextSlot]._plSourceRef = { playlistId: pvSource.plId || null, itemUid: pvSource.itemUid };
       }
       if (targetTextSlot === 'FX' && engine.slots.FX) {
         engine.slots.FX.mix = 1.0;
@@ -21009,12 +21444,16 @@ YUGEN</textarea>
       return;
     }
     if ((pvSource.mode === 'shader' || pvSource.mode === 'unsupported') && pvSource.item) {
-      const p = assignSlot(slotName, pvSource.item);
-      if (p && typeof p.then === 'function') {
-        p.then(() => applyInheritedFx(getAssetFxKey(pvSource.item)));
-      } else {
-        applyInheritedFx(getAssetFxKey(pvSource.item));
-      }
+      const inheritPv = shouldInherit ? {
+        params: Array.isArray(pvGlParams) ? pvGlParams.map((p) => ({ name: p.name, value: Array.isArray(p.value) ? p.value.slice() : p.value })) : null,
+        blackCut: Number.isFinite(window._pvBlackCut) ? window._pvBlackCut : undefined,
+        layerFx: hasPvFx ? JSON.parse(JSON.stringify(pvLayerFx)) : null,
+      } : null;
+      assignSlot(slotName, pvSource.item, {
+        plId: pvSource.plId || null,
+        plItemUid: pvSource.itemUid || null,
+        inheritPv,
+      });
       return;
     }
     const targetMediaSlot = slotName === 'FX' ? 'OVERLAY' : slotName;
@@ -21181,7 +21620,7 @@ YUGEN</textarea>
     gl.uniform1f(uf('u_glitch'), pvLayerFx.glitch ?? 0.0);
     gl.uniform3f(uf('u_glitchCfg'), pvLayerFx.glitchBlock ?? 0.5, pvLayerFx.glitchRate ?? 0.5, pvLayerFx.glitchColor ?? 0.5);
     gl.uniform1f(uf('u_glow'), pvLayerFx.glow ?? 0.0);
-    const pvOrderLoc = uf('u_order[0]');
+    const pvOrderLoc = uf('u_order[0]') || uf('u_order');
     if (pvOrderLoc && window.VJShaderEngine && window.VJShaderEngine.fxOrderToIntArray) {
       gl.uniform1iv(pvOrderLoc, window.VJShaderEngine.fxOrderToIntArray(pvLayerFx.fxOrder));
     }
@@ -21207,7 +21646,7 @@ YUGEN</textarea>
   if (btnPvTextFxMode) {
     btnPvTextFxMode.addEventListener('click', () => {
       pvTextFxPreview = !pvTextFxPreview;
-      btnPvTextFxMode.textContent = pvTextFxPreview ? 'FX' : '素';
+      btnPvTextFxMode.textContent = pvTextFxPreview ? 'FX:ON' : '素:OFF';
       btnPvTextFxMode.classList.toggle('amber', pvTextFxPreview);
       btnPvTextFxMode.setAttribute('aria-pressed', String(pvTextFxPreview));
       pvLastDrawTs = 0;
@@ -21216,9 +21655,155 @@ YUGEN</textarea>
 
   let pvTextCacheCanvas = null;
   let pvTextCacheCtx = null;
+  let pvGlTextProg = null;
+  let pvGlTextMaskCanvas = null;
+  let pvGlTextMaskCtx = null;
+  let pvGlTextTex = null;
+  let pvGlTextClearTex = null;
+  let pvGlTextMaskKey = '';
+
+  function _hexToRgbNorm(hex, fallback) {
+    const h = String(hex || '').trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(h)) {
+      return [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+    }
+    return fallback;
+  }
+
+  function renderPvTextGlOffscreen(w, h, src, now) {
+    const VJE = window.VJShaderEngine;
+    if (!VJE || !VJE.FULLSCREEN_VS || !VJE.MASTER_TEXT_FS || !engine || typeof engine._renderTextToCanvas !== 'function') return false;
+    const gl = ensurePvGl();
+    if (!gl) return false;
+    if (!pvGlTextProg) {
+      const vs = gl.createShader(gl.VERTEX_SHADER);
+      gl.shaderSource(vs, VJE.FULLSCREEN_VS);
+      gl.compileShader(vs);
+      const fs = gl.createShader(gl.FRAGMENT_SHADER);
+      gl.shaderSource(fs, VJE.MASTER_TEXT_FS);
+      gl.compileShader(fs);
+      if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS) || !gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
+        console.warn('[PV Text GL] compile error:', gl.getShaderInfoLog(fs) || gl.getShaderInfoLog(vs));
+        gl.deleteShader(vs);
+        gl.deleteShader(fs);
+        return false;
+      }
+      const prog = gl.createProgram();
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        console.warn('[PV Text GL] link error:', gl.getProgramInfoLog(prog));
+        gl.deleteProgram(prog);
+        return false;
+      }
+      pvGlTextProg = prog;
+      pvGlTextTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, pvGlTextTex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      pvGlTextClearTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, pvGlTextClearTex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
+    }
+    if (!pvGlTextMaskCanvas) {
+      pvGlTextMaskCanvas = document.createElement('canvas');
+      pvGlTextMaskCanvas.width = 1280;
+      pvGlTextMaskCanvas.height = 720;
+      pvGlTextMaskCtx = pvGlTextMaskCanvas.getContext('2d');
+    }
+    const tc = (src && src.textData) || (typeof pvTextState !== 'undefined' ? pvTextState : engine.state.text);
+    const s = (src && src.styleObj) || {};
+    const rw = Math.max(128, Math.round(w * (pvSwapped ? 1.0 : Math.max(0.65, Math.min(1.0, Number(pvSettings.scale) || 0.75)))));
+    const rh = Math.max(72, Math.round(h * (pvSwapped ? 1.0 : Math.max(0.65, Math.min(1.0, Number(pvSettings.scale) || 0.75)))));
+    if (pvGlCanvas.width !== rw || pvGlCanvas.height !== rh) {
+      pvGlCanvas.width = rw;
+      pvGlCanvas.height = rh;
+    }
+    const unit = tc.unit || 'ALL';
+    const animateUnit = unit !== 'ALL' && ((tc.motion | 0) >= 0);
+    const tQuant = animateUnit ? Math.floor((now * 0.001) * 60) : 0;
+    const maskKey = `${tc.text}|${tc.font}|${tc.weight}|${tc.size}|${tc.lineHeight}|${tc.letterSpacing}|${tc.vertical}|${tc.posX}|${tc.posY}|${unit}|${tc.stagger}|${tc.offset}|${tc.offsetMode}|${tc.commonGlow}|${tc.commonShadow}|${tc.commonExtrude}|${tc.commonStroke}|${tQuant}`;
+    if (maskKey !== pvGlTextMaskKey) {
+      pvGlTextMaskKey = maskKey;
+      engine._renderTextToCanvas(pvGlTextMaskCanvas, pvGlTextMaskCtx, tc, false);
+      gl.bindTexture(gl.TEXTURE_2D, pvGlTextTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pvGlTextMaskCanvas);
+    }
+    const u = (n) => gl.getUniformLocation(pvGlTextProg, n);
+    if (pvGlVao) gl.bindVertexArray(pvGlVao);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, rw, rh);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.useProgram(pvGlTextProg);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, pvGlTextClearTex); gl.uniform1i(u('u_bgTex'), 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, pvGlTextClearTex); gl.uniform1i(u('u_fxTex'), 1);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, pvGlTextTex); gl.uniform1i(u('u_textTex'), 2);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, pvGlTextClearTex); gl.uniform1i(u('u_logoTex'), 3);
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, pvGlTextClearTex); gl.uniform1i(u('u_overlayTex'), 4);
+    gl.uniform2f(u('u_resolution'), rw, rh);
+    gl.uniform1f(u('u_time'), (engine._masterTime || (now * 0.001)));
+    gl.uniform1f(u('u_useFx'), 0.0);
+    gl.uniform1f(u('u_fxMix'), 0.0);
+    gl.uniform1f(u('u_overlayEnabled'), 0.0);
+    gl.uniform1f(u('u_logoEnabled'), 0.0);
+    gl.uniform1f(u('u_transparent'), 1.0);
+    gl.uniform1f(u('u_tonemap'), engine.state.tonemap ? 1.0 : 0.0);
+    gl.uniform1f(u('u_audioBass'), engine.state.audio.bass || 0);
+    gl.uniform1f(u('u_audioHigh'), engine.state.audio.high || 0);
+    gl.uniform1f(u('u_brightness'), 1.0);
+    gl.uniform1f(u('u_contrast'), 1.0);
+    gl.uniform1f(u('u_saturation'), 1.0);
+    gl.uniform1f(u('u_masterHue'), 0.0);
+    gl.uniform1f(u('u_textEnabled'), 1.0);
+    gl.uniform1f(u('u_textOpacity'), Number.isFinite(Number(tc.opacity)) ? Number(tc.opacity) : 1.0);
+    const stId = Number.isFinite(Number(tc.style)) ? (tc.style | 0) : ((s.id | 0) || 0);
+    gl.uniform1i(u('u_textStyle'), stId);
+    gl.uniform1i(u('u_textMotion'), Number.isFinite(Number(tc.motion)) ? (tc.motion | 0) : 0);
+    const mc = _hexToRgbNorm(tc.mainColor || s.main, [0, 0.9, 1]);
+    const ac = _hexToRgbNorm(tc.accentColor || s.accent, [1, 0.12, 0.56]);
+    gl.uniform3f(u('u_textMain'), mc[0], mc[1], mc[2]);
+    gl.uniform3f(u('u_textAccent'), ac[0], ac[1], ac[2]);
+    gl.uniform1f(u('u_textExtrude'), Number(tc.extrude ?? 0.55));
+    gl.uniform1f(u('u_textGodRays'), Number(tc.godRays ?? 0.65));
+    gl.uniform1f(u('u_textChroma'), Number(tc.chroma ?? 0.30));
+    gl.uniform1f(u('u_textBloom'), Number(tc.bloom ?? 0.70));
+    gl.uniform1f(u('u_textGlitch'), Number(tc.glitch ?? 0.0));
+    gl.uniform1f(u('u_textTiltX'), Number(tc.tiltX ?? 0.0));
+    gl.uniform1f(u('u_textTiltY'), Number(tc.tiltY ?? 0.0));
+    gl.uniform1f(u('u_textSpeed'), Number(tc.speed ?? 1.0));
+    gl.uniform1f(u('u_textAmp'), Number(tc.amp ?? 0.65));
+    gl.uniform1f(u('u_textOutline'), Number(tc.outline ?? 0.25));
+    gl.uniform1f(u('u_textAudio'), Number(tc.audioReact ?? 0.6));
+    gl.uniform1f(u('u_textFxAlpha'), 1.0);
+    gl.uniform1f(u('u_textFxScale'), 1.0);
+    gl.uniform2f(u('u_textFxOffset'), 0.0, 0.0);
+    gl.uniform1f(u('u_textFxFlash'), 0.0);
+    gl.uniform1f(u('u_textFxGlitch'), 0.0);
+    gl.uniform1f(u('u_textFxBlur'), 0.0);
+    gl.uniform1f(u('u_commonGlitch'), Number(tc.commonGlitch ?? 0.0));
+    gl.uniform1f(u('u_fxFL_active'), 0.0);
+    gl.uniform1f(u('u_fxOVL_active'), 0.0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return true;
+  }
 
   function drawPvTextPreview(ctx, w, h, src, now) {
-    // Phase 1.2: Fix internal text PV scale for S/M sizes (0.5x~0.75x) while keeping output.html 1080p intact
+    // True SSOT WebGL2 preview when FX toggle is ON (matches LIVE & output.html pixel-for-pixel!)
+    if (pvTextFxPreview && renderPvTextGlOffscreen(w, h, src, now)) {
+      drawPvDarkCheckerBg(ctx, w, h);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(pvGlCanvas, 0, 0, w, h);
+      return;
+    }
+    // Lightweight raw Canvas2D preview when FX toggle is OFF (素) or WebGL unavailable
     if (!pvSwapped && pvSettings.size !== 'L') {
       const pvScale = Math.max(0.5, Math.min(0.75, Number(pvSettings.scale) || 0.6));
       const rw = Math.max(64, Math.round(w * pvScale));
@@ -21274,6 +21859,7 @@ YUGEN</textarea>
     const speed = Number.isFinite(Number(tc.speed)) ? Number(tc.speed) : 1.0;
     const amp = Number.isFinite(Number(tc.amp)) ? Number(tc.amp) : 0.65;
 
+    const isAcidGridStyle = (s.id | 0) === 18 || (tc.style | 0) === 18;
     const renderUnit = (text, x, y, fSize, maxW, grad, unitIdx, totalUnits = 1) => {
       ctx.save();
       let dy = 0, rot = 0, sc = 1, alpha = 1;
@@ -21346,6 +21932,27 @@ YUGEN</textarea>
       }
       ctx.fillStyle = grad || mainCol;
       ctx.fillText(text, 0, 0, maxW);
+      if (isAcidGridStyle && pvTextFxPreview) {
+        ctx.save();
+        ctx.shadowBlur = 0;
+        ctx.globalCompositeOperation = 'source-atop';
+        const gStep = Math.max(4, Math.round(fSize * 0.14));
+        ctx.strokeStyle = 'rgba(217, 255, 160, 0.45)';
+        ctx.lineWidth = Math.max(0.75, fSize * 0.018);
+        const startX = -w * 0.5;
+        const startY = -h * 0.5;
+        ctx.beginPath();
+        for (let gx = startX; gx <= w * 0.5; gx += gStep) {
+          ctx.moveTo(gx, startY);
+          ctx.lineTo(gx, h * 0.5);
+        }
+        for (let gy = startY; gy <= h * 0.5; gy += gStep) {
+          ctx.moveTo(startX, gy);
+          ctx.lineTo(w * 0.5, gy);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.restore();
     };
 
@@ -21763,6 +22370,31 @@ YUGEN</textarea>
     const btnPvParamsReset = document.getElementById('btnPvParamsReset');
     const btnPvFxReset = document.getElementById('btnPvFxReset');
     const btnPvFxUiMode = document.getElementById('btnPvFxUiMode');
+    const btnPvMatUiMode = document.getElementById('btnPvMatUiMode');
+    const btnPvDrawerExpand = document.getElementById('btnPvDrawerExpand');
+    const STORAGE_PV_DRAWER_EXPANDED = 'kiwami_vj_deck_pv_drawer_expanded_v1';
+    let pvDrawerExpanded = false;
+    try { pvDrawerExpanded = localStorage.getItem(STORAGE_PV_DRAWER_EXPANDED) === '1'; } catch (_) {}
+    const syncPvDrawerExpandBtn = () => {
+      if (pvFxDrawer) pvFxDrawer.classList.toggle('is-expanded', pvDrawerExpanded);
+      if (btnPvDrawerExpand) {
+        btnPvDrawerExpand.classList.toggle('is-active', pvDrawerExpanded);
+        btnPvDrawerExpand.setAttribute('aria-pressed', String(pvDrawerExpanded));
+        btnPvDrawerExpand.textContent = pvDrawerExpanded ? '⤡' : '⤢';
+        btnPvDrawerExpand.title = pvDrawerExpanded ? 'パラメータエリアを通常高さに戻す' : 'パラメータエリアを縦2倍に拡張表示';
+      }
+    };
+    syncPvDrawerExpandBtn();
+    if (btnPvDrawerExpand) {
+      btnPvDrawerExpand.onclick = () => {
+        pvDrawerExpanded = !pvDrawerExpanded;
+        try {
+          if (pvDrawerExpanded) localStorage.setItem(STORAGE_PV_DRAWER_EXPANDED, '1');
+          else localStorage.removeItem(STORAGE_PV_DRAWER_EXPANDED);
+        } catch (_) {}
+        syncPvDrawerExpandBtn();
+      };
+    }
     const btnPvFxPopout = document.getElementById('btnPvFxPopout');
     const pvFxTabsEl = document.getElementById('pvFxTabs');
     let pvFxActiveTab = 'basic'; // 'basic' | 'warp' | 'color' | 'all'
@@ -21780,23 +22412,33 @@ YUGEN</textarea>
     };
 
     const syncPvFxUiModeBtn = () => {
-      if (!btnPvFxUiMode) return;
       const knobOn = shouldUseKnobMode();
-      btnPvFxUiMode.textContent = knobOn ? '◎' : '☰';
-      btnPvFxUiMode.title = `表示: ${knobOn ? 'スマートノブ' : 'スライダー'} (${pvFxUiPref.toUpperCase()}) — クリックで切替`;
+      const titleTxt = `表示: ${knobOn ? 'スマートノブ' : 'スライダー'} (${pvFxUiPref.toUpperCase()}) — クリックで切替`;
+      [btnPvFxUiMode, btnPvMatUiMode].forEach((b) => {
+        if (!b) return;
+        b.textContent = knobOn ? '◎' : '☰';
+        b.title = titleTxt;
+        b.classList.toggle('is-active', knobOn);
+      });
     };
 
     const syncPvFxBtn = () => {
       const isAct = window.VJShaderEngine && window.VJShaderEngine.isLayerFxActive;
       const active = Boolean(isAct && isAct(pvLayerFx));
-      const hasMatParams = Array.isArray(pvGlParams) && pvGlParams.length > 0;
+      const isTextPv = Boolean(pvSource && pvSource.kind === 'text');
+      const hasMatParams = isTextPv || (Array.isArray(pvGlParams) && pvGlParams.length > 0);
       if (btnPvFxToggle) {
+        btnPvFxToggle.style.display = isTextPv ? 'none' : '';
+        if (isTextPv) pvFxOpen = false;
         btnPvFxToggle.classList.toggle('is-open', pvFxOpen);
         btnPvFxToggle.classList.toggle('amber', active);
         btnPvFxToggle.setAttribute('aria-pressed', String(pvFxOpen));
       }
       if (pvMaterialParamsWrap) pvMaterialParamsWrap.hidden = !hasMatParams;
-      if (pvFxDrawer) pvFxDrawer.hidden = !(pvFxOpen || (hasMatParams && pvSource && pvSettings.size !== 'OFF'));
+      if (pvFxDrawer) {
+        pvFxDrawer.hidden = !(pvFxOpen || (hasMatParams && pvSource && pvSettings.size !== 'OFF'));
+        pvFxDrawer.classList.toggle('is-pv-fx-open', Boolean(pvFxOpen));
+      }
       if (pvMonitorBox) pvMonitorBox.classList.toggle('is-fx-open', pvFxOpen || (hasMatParams && pvSource && pvSettings.size !== 'OFF'));
     };
 
@@ -21805,16 +22447,22 @@ YUGEN</textarea>
       pvMaterialParamsControls.innerHTML = '';
       const useKnobMat = typeof shouldUseKnobMode === 'function' ? shouldUseKnobMode() : false;
       pvMaterialParamsControls.classList.toggle('is-knob-mode', useKnobMat);
+      const isTextPv = Boolean(pvSource && pvSource.kind === 'text');
+      const hdrSpan = pvMaterialParamsWrap.querySelector('.pv-material-params-hdr > span');
+      if (hdrSpan) hdrSpan.textContent = isTextPv ? 'テキストFXパラメータ (PV)' : '素材パラメータ (PV)';
       const params = Array.isArray(pvGlParams) ? pvGlParams : [];
-      pvMaterialParamsWrap.hidden = params.length === 0;
-      if (params.length === 0) return;
+      if (!isTextPv && params.length === 0) {
+        pvMaterialParamsWrap.hidden = true;
+        return;
+      }
+      pvMaterialParamsWrap.hidden = false;
 
       const persistPvParams = (immediate = false) => {
         schedulePersistPvParams(immediate);
       };
 
-      // Always show Cut (blackCut) in PV Material Parameters
-      if (pvSource && pvSource.item && typeof loadAssetFxSparse === 'function') {
+      // Always show Cut (blackCut) in PV Material Parameters (shader/media only)
+      if (!isTextPv && pvSource && pvSource.item && typeof loadAssetFxSparse === 'function') {
         const pKey = getPvPersistKey(pvSource);
         const saved = pKey ? loadAssetFxSparse(pKey) : null;
         if (saved && saved.deckBasic && Number.isFinite(saved.deckBasic.blackCut)) {
@@ -21952,6 +22600,86 @@ YUGEN</textarea>
         }, { passive: false });
         return cell;
       };
+
+      if (isTextPv) {
+        const td = pvSource.textData || pvTextState;
+        const TEXT_PV_SPECS = [
+          ['Opacity', 'opacity', 0, 1, 0.01, TEXT_PARAM_DEFAULTS.opacity],
+          ['Size', 'size', 0.06, 0.5, 0.01, TEXT_PARAM_DEFAULTS.size],
+          ['Speed', 'speed', 0, 3, 0.05, TEXT_PARAM_DEFAULTS.speed],
+          ['Amp', 'amp', 0, 1.5, 0.02, TEXT_PARAM_DEFAULTS.amp],
+          ['Extrude', 'extrude', 0, 1.5, 0.02, TEXT_PARAM_DEFAULTS.extrude],
+          ['GodRays', 'godRays', 0, 1.5, 0.02, TEXT_PARAM_DEFAULTS.godRays],
+          ['Bloom', 'bloom', 0, 1.5, 0.02, TEXT_PARAM_DEFAULTS.bloom],
+          ['Chroma', 'chroma', 0, 1.5, 0.02, TEXT_PARAM_DEFAULTS.chroma],
+          ['Glitch', 'glitch', 0, 1.5, 0.02, TEXT_PARAM_DEFAULTS.glitch],
+          ['Outline', 'outline', 0, 1.5, 0.02, TEXT_PARAM_DEFAULTS.outline],
+          ['Tilt X', 'tiltX', -1, 1, 0.02, TEXT_PARAM_DEFAULTS.tiltX],
+          ['Tilt Y', 'tiltY', -1, 1, 0.02, TEXT_PARAM_DEFAULTS.tiltY],
+          ['Audio', 'audioReact', 0, 1.5, 0.02, TEXT_PARAM_DEFAULTS.audioReact],
+          ['C.Glow', 'commonGlow', 0, 1, 0.02, TEXT_PARAM_DEFAULTS.commonGlow],
+          ['C.Shadow', 'commonShadow', 0, 1, 0.02, TEXT_PARAM_DEFAULTS.commonShadow],
+          ['C.Extrude', 'commonExtrude', 0, 1, 0.02, TEXT_PARAM_DEFAULTS.commonExtrude],
+          ['C.Stroke', 'commonStroke', 0, 1, 0.02, TEXT_PARAM_DEFAULTS.commonStroke],
+          ['C.Glitch', 'commonGlitch', 0, 1, 0.02, TEXT_PARAM_DEFAULTS.commonGlitch],
+        ];
+        const applyTextPvVal = (key, v, commit) => {
+          td[key] = v;
+          if (td !== pvTextState) pvTextState[key] = v;
+          pvLastDrawTs = 0;
+          if (commit) {
+            if (typeof syncTextUIFromState === 'function') syncTextUIFromState();
+            if (typeof saveCurrentParamsToActivePreset === 'function') saveCurrentParamsToActivePreset();
+          } else {
+            schedulePersistPvParams(false);
+          }
+        };
+        TEXT_PV_SPECS.forEach(([label, key, min, max, step, defVal]) => {
+          if (useKnobMat) {
+            pvMaterialParamsControls.appendChild(createPvParamKnobCell(
+              label, min, max, step, defVal,
+              () => Number.isFinite(Number(td[key])) ? Number(td[key]) : defVal,
+              (v) => applyTextPvVal(key, v, false),
+              `${label}: 上下ドラッグ (Shift微調整) / ホイール / ダブルクリックでリセット`
+            ));
+          } else {
+            const row = document.createElement('div');
+            row.className = 'pv-param-row';
+            const lbl = document.createElement('span');
+            lbl.className = 'pv-param-lbl';
+            lbl.textContent = label;
+            lbl.title = `${label} (ダブルクリックでリセット)`;
+            const rng = document.createElement('input');
+            rng.type = 'range';
+            rng.min = String(min);
+            rng.max = String(max);
+            rng.step = String(step);
+            const cur = Number.isFinite(Number(td[key])) ? Number(td[key]) : defVal;
+            rng.value = String(cur);
+            const valSpan = document.createElement('span');
+            valSpan.className = 'pv-param-val';
+            valSpan.textContent = cur.toFixed(2);
+            rng.oninput = () => {
+              const nv = Number(rng.value);
+              valSpan.textContent = nv.toFixed(2);
+              applyTextPvVal(key, nv, false);
+            };
+            rng.onchange = () => applyTextPvVal(key, Number(rng.value), true);
+            rng.addEventListener('pointerup', () => applyTextPvVal(key, Number(rng.value), true));
+            rng.addEventListener('touchend', () => applyTextPvVal(key, Number(rng.value), true), { passive: true });
+            lbl.ondblclick = () => {
+              rng.value = String(defVal);
+              valSpan.textContent = defVal.toFixed(2);
+              applyTextPvVal(key, defVal, true);
+            };
+            row.appendChild(lbl);
+            row.appendChild(rng);
+            row.appendChild(valSpan);
+            pvMaterialParamsControls.appendChild(row);
+          }
+        });
+        return;
+      }
 
       if (useKnobMat) {
         const defCut = (pvSource && pvSource.item && pvSource.item.fx) ? 0.0 : 0.02;
@@ -22357,6 +23085,17 @@ YUGEN</textarea>
 
     if (btnPvParamsReset) {
       btnPvParamsReset.onclick = () => {
+        if (pvSource && pvSource.kind === 'text') {
+          Object.assign(pvTextState, TEXT_PARAM_DEFAULTS);
+          if (pvSource.textData && pvSource.textData !== pvTextState) {
+            Object.assign(pvSource.textData, TEXT_PARAM_DEFAULTS);
+          }
+          if (typeof syncTextUIFromState === 'function') syncTextUIFromState();
+          if (typeof saveCurrentParamsToActivePreset === 'function') saveCurrentParamsToActivePreset();
+          renderPvMaterialParams();
+          pvLastDrawTs = 0;
+          return;
+        }
         if (!Array.isArray(pvGlParams)) return;
         for (const p of pvGlParams) {
           const defVal = p.def !== undefined ? p.def : p.default;
@@ -22371,15 +23110,15 @@ YUGEN</textarea>
       };
     }
 
-    if (btnPvFxUiMode) {
-      btnPvFxUiMode.onclick = () => {
-        const currentlyKnob = shouldUseKnobMode();
-        pvFxUiPref = currentlyKnob ? 'slider' : 'knob';
-        try { localStorage.setItem(STORAGE_PV_FX_UI_MODE, pvFxUiPref); } catch (_) {}
-        renderPvFxControls();
-        renderPvMaterialParams();
-      };
-    }
+    const togglePvFxUiMode = () => {
+      const currentlyKnob = shouldUseKnobMode();
+      pvFxUiPref = currentlyKnob ? 'slider' : 'knob';
+      try { localStorage.setItem(STORAGE_PV_FX_UI_MODE, pvFxUiPref); } catch (_) {}
+      renderPvFxControls();
+      renderPvMaterialParams();
+    };
+    if (btnPvFxUiMode) btnPvFxUiMode.onclick = togglePvFxUiMode;
+    if (btnPvMatUiMode) btnPvMatUiMode.onclick = togglePvFxUiMode;
     if (btnPvFxPopout) {
       btnPvFxPopout.onclick = () => {
         window.open('remote.html', 'kiwami_vj_remote', 'width=440,height=720,noopener');
@@ -23678,7 +24417,7 @@ YUGEN</textarea>
     });
   };
   const observer = new MutationObserver(scheduleScan);
-  ['deckParamCardA', 'deckParamCardB', 'deckParamCardFX', 'vizGroupAudio', 'vizGroupMotion', 'vizGroupLook', 'vizSpecificControls'].forEach((id) => {
+  ['deckParamCardA', 'deckParamCardB', 'deckParamCardFX', 'deckParamCardOVERLAY', 'vizGroupAudio', 'vizGroupMotion', 'vizGroupLook', 'vizSpecificControls'].forEach((id) => {
     const el = document.getElementById(id);
     if (el) observer.observe(el, { childList: true, subtree: true });
   });

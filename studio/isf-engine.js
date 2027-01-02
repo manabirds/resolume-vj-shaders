@@ -183,7 +183,9 @@ window.VJShaderEngine = (function () {
       float wallX = wallCfg.x;
       float wallY = wallCfg.y;
 
-      for (int i = 0; i < 6; i++) {
+      // Pass 1: Geometric UV transforms applied in reverse UI order so the top/earlier module
+      // shapes the image before subsequent modules (e.g. Kaleido -> VideoWALL tiles each kaleido).
+      for (int i = 5; i >= 0; i--) {
         int op = fxOrder[i];
         if (op == 0) {
           if (hasTrans) {
@@ -226,7 +228,13 @@ window.VJShaderEngine = (function () {
             }
             uv = fuv;
           }
-        } else if (op == 4) {
+        }
+      }
+
+      // Pass 2: Pixel sampling & post-effects (Glitch, Glow) applied in forward UI order.
+      for (int i = 0; i < 6; i++) {
+        int op = fxOrder[i];
+        if (op == 4) {
           if (glitch > 0.005) {
             if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
               return vec4(0.0);
@@ -518,6 +526,7 @@ window.VJShaderEngine = (function () {
     uniform float u_overlayEnabled;
     uniform float u_overlayOpacity;
     uniform float u_overlayIsViz;
+    uniform float u_overlayIsText;
     uniform float u_overlayFlipY;
     uniform float u_vizFxAlpha;
     uniform float u_vizFxScale;
@@ -550,11 +559,15 @@ window.VJShaderEngine = (function () {
     uniform float u_mfxScopeScanlines;
     uniform float u_mfxScopeVignette;
 
-    // Per-Layer Lightweight FX for FL (FX / Overlay)
+    // Per-Layer Lightweight FX for FL (FX) and OVL (OVERLAY)
     uniform float u_fxFL_active, u_fxFL_scale, u_fxFL_rotate, u_fxFL_polKaleido, u_fxFL_polSplits, u_fxFL_wallFlip, u_fxFL_glitch, u_fxFL_glow;
     uniform vec2  u_fxFL_pos, u_fxFL_mirror, u_fxFL_kaleidoCfg, u_fxFL_wallCfg;
     uniform vec3  u_fxFL_glitchCfg;
     uniform int   u_fxFL_order[6];
+    uniform float u_fxOVL_active, u_fxOVL_scale, u_fxOVL_rotate, u_fxOVL_polKaleido, u_fxOVL_polSplits, u_fxOVL_wallFlip, u_fxOVL_glitch, u_fxOVL_glow;
+    uniform vec2  u_fxOVL_pos, u_fxOVL_mirror, u_fxOVL_kaleidoCfg, u_fxOVL_wallCfg;
+    uniform vec3  u_fxOVL_glitchCfg;
+    uniform int   u_fxOVL_order[6];
     ${LAYER_FX_GLSL}
 
     // DJ Logo Overlay Layer (Layer L)
@@ -787,9 +800,11 @@ window.VJShaderEngine = (function () {
         return mix(gnd, sky, smoothstep(-0.04, 0.04, s)) + vec3(1.0) * exp(-abs(s) * 12.0);
       }
       if (st == 18) {
-        vec2 g = abs(fract(aspectUV * 18.0 + vec2(0.0, t * 0.6)) - 0.5);
-        float w = 1.0 - smoothstep(0.04, 0.11, min(g.x, g.y));
-        return mix(vec3(0.08, 0.16, 0.04), vec3(0.65, 1.0, 0.05), w) * 1.35 + vec3(0.0, 1.0, 0.85) * edge;
+        vec2 g = abs(fract(aspectUV * 26.0 + vec2(0.0, t * 0.45)) - 0.5);
+        float w = 1.0 - smoothstep(0.015, 0.048, min(g.x, g.y));
+        vec3 baseGrad = mix(M, A, clamp(uv.y * 0.85 + 0.08, 0.0, 1.0));
+        vec3 cellCol = baseGrad * 0.72 + vec3(0.02, 0.06, 0.03);
+        return mix(cellCol, mix(M, vec3(0.92, 1.0, 0.78), 0.35), w * 0.78) + A * edge * 0.35;
       }
       if (st == 19) return mix(M, vec3(1.0), 0.65 + 0.35 * pow(0.5 + 0.5 * sin(t * 20.0), 4.0)) * 1.6;
       if (st == 20) {
@@ -1128,8 +1143,8 @@ window.VJShaderEngine = (function () {
           vec3 tint = mix(u_textMain, u_textAccent, 0.5 + 0.5 * sin(atan(centerUV.y, centerUV.x) * 4.0 - t * 2.0));
           if (u_textStyle >= 50 || u_textStyle == 11 || u_textStyle == 43)
             tint = cosPal(length(centerUV) * 1.5 - t * 0.6, vec3(0.6), vec3(0.4), vec3(1.0), vec3(0.0, 0.33, 0.67));
-          rayC = tint * rSum * (0.8 + u_textGodRays * 1.7 + bass * u_textAudio);
-          rayA = clamp(rSum * u_textGodRays * 1.15, 0.0, 1.0);
+          rayC = tint * rSum * (0.52 + u_textGodRays * 1.15 + bass * 0.72 * u_textAudio);
+          rayA = clamp(rSum * u_textGodRays * 0.88, 0.0, 1.0);
         }
 
         // 4. Chromatic RGB Shockwave Blast
@@ -1147,8 +1162,8 @@ window.VJShaderEngine = (function () {
         }
 
         vec3 face = computeStyleColor(u_textStyle, tUV, aspectUV, centerUV, t, aa, edge, grad, bass);
-        vec3 bloomC = mix(u_textAccent, u_textMain, 0.4) * glow * (0.35 + u_textBloom * 1.65 + bass * 0.9 * u_textAudio);
-        vec3 outC = mix(u_textAccent, vec3(1.0), 0.45) * edge * (0.4 + u_textOutline * 1.8);
+        vec3 bloomC = mix(u_textAccent, u_textMain, 0.4) * glow * (0.28 + u_textBloom * 1.15 + bass * 0.68 * u_textAudio);
+        vec3 outC = mix(u_textAccent, vec3(1.0), 0.45) * edge * (0.28 + u_textOutline * 1.25);
 
         vec3 tCol = echoC + rayC + bloomC;
         float tA = clamp(max(echoA, max(rayA, glow * u_textBloom * 0.9)), 0.0, 1.0);
@@ -1200,7 +1215,9 @@ window.VJShaderEngine = (function () {
           ovFxA = u_vizFxAlpha;
         }
         if (ovFxA > 0.005 && ovUv.x >= 0.0 && ovUv.x <= 1.0 && ovUv.y >= 0.0 && ovUv.y <= 1.0) {
-          vec4 ov = _sampleLayerFx(u_overlayTex, ovUv, u_time, u_fxFL_active, u_fxFL_scale, u_fxFL_rotate, u_fxFL_pos, u_fxFL_mirror, u_fxFL_kaleidoCfg, u_fxFL_polKaleido, u_fxFL_polSplits, u_fxFL_wallCfg, u_fxFL_wallFlip, u_fxFL_glitch, u_fxFL_glitchCfg, u_fxFL_glow, u_fxFL_order);
+          vec4 ov = (u_overlayIsText > 0.5)
+            ? texture(u_overlayTex, ovUv)
+            : _sampleLayerFx(u_overlayTex, ovUv, u_time, u_fxOVL_active, u_fxOVL_scale, u_fxOVL_rotate, u_fxOVL_pos, u_fxOVL_mirror, u_fxOVL_kaleidoCfg, u_fxOVL_polKaleido, u_fxOVL_polSplits, u_fxOVL_wallCfg, u_fxOVL_wallFlip, u_fxOVL_glitch, u_fxOVL_glitchCfg, u_fxOVL_glow, u_fxOVL_order);
           if (u_overlayIsViz > 0.5 && u_vizFxBlur > 0.005) {
             vec2 bpx = (min(10.0, u_vizFxBlur * 10.0) / max(u_resolution, vec2(1.0)));
             ov = (ov + texture(u_overlayTex, clamp(ovUv + vec2(bpx.x, 0.0), 0.0, 1.0))
@@ -1211,11 +1228,17 @@ window.VJShaderEngine = (function () {
           if (u_overlayIsViz > 0.5 && u_vizFxFlash > 0.005) {
             ov.rgb = ov.rgb * (1.0 + u_vizFxFlash * 1.35) + vec3(u_vizFxFlash * 0.5);
           }
-          float ovA = clamp(max(ov.a, max(ov.r, max(ov.g, ov.b))) * u_overlayOpacity * ovFxA, 0.0, 1.0);
-          if (u_transparent > 0.5) {
-            float outA = clamp(alpha + ovA * (1.0 - alpha), 0.0, 1.0);
-            col = (outA > 0.001) ? (col * alpha * (1.0 - ovA) + ov.rgb * ovA) / outA : vec3(0.0);
-            alpha = outA;
+          float ovA = (u_overlayIsText > 0.5)
+            ? clamp(ov.a * u_overlayOpacity * ovFxA, 0.0, 1.0)
+            : clamp(max(ov.a, max(ov.r, max(ov.g, ov.b))) * u_overlayOpacity * ovFxA, 0.0, 1.0);
+          if (u_transparent > 0.5 || u_overlayIsText > 0.5) {
+            if (u_transparent > 0.5) {
+              float outA = clamp(alpha + ovA * (1.0 - alpha), 0.0, 1.0);
+              col = (outA > 0.001) ? (col * alpha * (1.0 - ovA) + ov.rgb * ovA) / outA : vec3(0.0);
+              alpha = outA;
+            } else {
+              col = mix(col, ov.rgb, ovA);
+            }
           } else {
             col = mix(col, col + ov.rgb * ovFxA, ovA);
           }
@@ -1602,6 +1625,7 @@ void main() {
       this.textCanvas.height = 1080;
       this.textCtx = this.textCanvas.getContext('2d');
       this.textTex = makeTex();
+      this._clearTex = makeTex();
       this._lastTextKey = '';
       this._textDirty = true;
 
@@ -1622,7 +1646,7 @@ void main() {
         A: { prog: null, params: [], id: null, file: null, rawSource: '', mediaType: null, mediaEl: null, vizMode: null, time: 0, speed: 1.0, opacity: 1.0, blackCut: 0.02, gain: 1.0, hueShift: 0.0, error: null },
         B: { prog: null, params: [], id: null, file: null, rawSource: '', mediaType: null, mediaEl: null, vizMode: null, time: 0, speed: 1.0, opacity: 0.9, blackCut: 0.02, gain: 1.0, hueShift: 0.0, error: null },
         FX: { prog: null, params: [], id: null, file: null, rawSource: '', mediaType: null, mediaEl: null, vizMode: null, time: 0, speed: 1.0, mix: 0.0, blackCut: 0.0, gain: 1.0, hueShift: 0.0, error: null },
-        OVERLAY: { prog: null, params: [], id: null, mediaType: null, mediaEl: null, vizMode: null, opacity: 0.85 },
+        OVERLAY: { prog: null, params: [], id: null, file: null, rawSource: '', displayName: '', mediaType: null, mediaEl: null, vizMode: null, textData: null, _textCacheKey: '', time: 0, speed: 1.0, opacity: 0.85, blackCut: 0.0, gain: 1.0, hueShift: 0.0, error: null },
       };
 
       this.state = {
@@ -1664,6 +1688,7 @@ void main() {
           A: createDefaultLayerFx(),
           B: createDefaultLayerFx(),
           FL: createDefaultLayerFx(),
+          OVL: createDefaultLayerFx(),
         },
         logo: {
           enabled: false,
@@ -2034,6 +2059,7 @@ void main() {
       slot.rawSource = '';
       if (!opts) {
         slot.id = null;
+        slot.displayName = '';
         slot.mediaType = null;
         slot.mediaEl = null;
         slot.vizMode = null;
@@ -2048,6 +2074,7 @@ void main() {
         return;
       }
       slot.id = opts.id || ('MEDIA_' + opts.type.toUpperCase());
+      slot.displayName = opts.displayName || '';
       slot.mediaType = opts.type; // 'video' | 'image' | 'viz' | 'text'
       slot.mediaEl = opts.element || null;
       slot.vizMode = opts.vizMode || null;
@@ -2104,6 +2131,10 @@ void main() {
       slot.mediaType = null;
       slot.mediaEl = null;
       slot.vizMode = null;
+      slot.textData = null;
+      slot._textCacheKey = '';
+      slot.displayName = '';
+      if (!Number.isFinite(slot.time)) slot.time = 0;
       slot.id = customId || slot.id || 'LIVE_CUSTOM';
       slot.rawSource = rawCode;
       slot.params = parsed.params;
@@ -2248,6 +2279,10 @@ void main() {
       slot.mediaType = null;
       slot.mediaEl = null;
       slot.vizMode = null;
+      slot.textData = null;
+      slot._textCacheKey = '';
+      slot.displayName = '';
+      if (!Number.isFinite(slot.time)) slot.time = 0;
 
       if (!shaderItem) {
         slot.prog = null;
@@ -2559,13 +2594,13 @@ void main() {
       renderQueuedUnits();
     }
 
-    _updateSlotTextTexture(slotName, slot) {
+    _updateSlotTextTexture(slotName, slot, isMask = false) {
       const tc = slot.textData;
       if (!tc) return;
       const unit = tc.unit || 'ALL';
       const animateUnit = unit !== 'ALL' && ((tc.motion | 0) >= 0);
       const tQuant = animateUnit ? Math.floor((this._masterTime || 0) * 60) : 0;
-      const key = `${tc.text}|${tc.font}|${tc.weight}|${tc.size}|${tc.lineHeight}|${tc.letterSpacing}|${tc.vertical}|${tc.posX}|${tc.posY}|${tc.mainColor}|${tc.accentColor}|${tc.opacity}|${unit}|${tc.stagger}|${tc.offset}|${tc.offsetMode}|${tc.commonGlow}|${tc.commonShadow}|${tc.commonExtrude}|${tc.commonStroke}|${tQuant}`;
+      const key = `${isMask ? 'M' : 'C'}|${tc.text}|${tc.font}|${tc.weight}|${tc.size}|${tc.lineHeight}|${tc.letterSpacing}|${tc.vertical}|${tc.posX}|${tc.posY}|${tc.mainColor}|${tc.accentColor}|${tc.opacity}|${unit}|${tc.stagger}|${tc.offset}|${tc.offsetMode}|${tc.commonGlow}|${tc.commonShadow}|${tc.commonExtrude}|${tc.commonStroke}|${tQuant}`;
       if (slot._textCacheKey === key) return;
       slot._textCacheKey = key;
 
@@ -2576,10 +2611,86 @@ void main() {
         this._slotTextBuffers[slotName] = { canvas: c, ctx: c.getContext('2d') };
       }
       const buf = this._slotTextBuffers[slotName];
-      this._renderTextToCanvas(buf.canvas, buf.ctx, tc, true);
+      this._renderTextToCanvas(buf.canvas, buf.ctx, tc, !isMask);
       const gl = this.gl;
       gl.bindTexture(gl.TEXTURE_2D, this.mediaTex[slotName]);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, buf.canvas);
+    }
+
+    _renderSlotTextGl(slotName, slot, targetFbo, inputTex = null) {
+      const gl = this.gl;
+      const tc = slot && slot.textData;
+      if (!tc || !targetFbo || !this.progMaster) return;
+      this._updateSlotTextTexture(slotName, slot, true);
+      const fboW = targetFbo.w || this.width;
+      const fboH = targetFbo.h || this.height;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, targetFbo.fbo);
+      gl.viewport(0, 0, fboW, fboH);
+      gl.clearColor(0, 0, 0, inputTex ? 1 : 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(this.progMaster);
+      const um = (n) => this._getLoc(this.progMaster, n);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, inputTex || this._clearTex); gl.uniform1i(um('u_bgTex'), 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this._clearTex); gl.uniform1i(um('u_fxTex'), 1);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.mediaTex[slotName]); gl.uniform1i(um('u_textTex'), 2);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this._clearTex); gl.uniform1i(um('u_logoTex'), 3);
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this._clearTex); gl.uniform1i(um('u_overlayTex'), 4);
+      gl.uniform1f(um('u_fxFL_active'), 0.0);
+      gl.uniform1f(um('u_fxOVL_active'), 0.0);
+      gl.uniform1f(um('u_overlayEnabled'), 0.0);
+      gl.uniform1f(um('u_logoEnabled'), 0.0);
+      gl.uniform1f(um('u_useFx'), 0.0);
+      gl.uniform1f(um('u_fxMix'), 0.0);
+      gl.uniform1f(um('u_transparent'), inputTex ? 0.0 : 1.0);
+      gl.uniform1f(um('u_tonemap'), 0.0);
+      gl.uniform2f(um('u_resolution'), fboW, fboH);
+      gl.uniform1f(um('u_time'), this._masterTime);
+      gl.uniform1f(um('u_audioBass'), this.state.audio.bass || 0);
+      gl.uniform1f(um('u_audioHigh'), this.state.audio.high || 0);
+      gl.uniform1f(um('u_kaleido'), 0.0);
+      gl.uniform1f(um('u_mirrorX'), 0.0);
+      gl.uniform1f(um('u_mirrorY'), 0.0);
+      gl.uniform1f(um('u_pixelate'), 0.0);
+      gl.uniform1f(um('u_scanlines'), 0.0);
+      gl.uniform1f(um('u_vignette'), 0.0);
+      gl.uniform1f(um('u_brightness'), 1.0);
+      gl.uniform1f(um('u_contrast'), 1.0);
+      gl.uniform1f(um('u_saturation'), 1.0);
+      gl.uniform1f(um('u_masterHue'), 0.0);
+      gl.uniform1f(um('u_blackout'), 0.0);
+      gl.uniform1f(um('u_flash'), 0.0);
+      gl.uniform1f(um('u_strobe'), 0.0);
+      gl.uniform1f(um('u_invert'), 0.0);
+      gl.uniform1f(um('u_masterGlitch'), 0.0);
+      gl.uniform1f(um('u_masterChroma'), 0.0);
+
+      const mc = hexToRgb01(tc.mainColor || '#00f0ff');
+      const ac = hexToRgb01(tc.accentColor || '#ff00aa');
+      gl.uniform1f(um('u_textEnabled'), 1.0);
+      gl.uniform1f(um('u_textOpacity'), Number.isFinite(Number(tc.opacity)) ? Number(tc.opacity) : 1.0);
+      gl.uniform1i(um('u_textStyle'), (tc.style ?? 0) | 0);
+      gl.uniform1i(um('u_textMotion'), (tc.motion ?? 0) | 0);
+      gl.uniform3f(um('u_textMain'), mc[0], mc[1], mc[2]);
+      gl.uniform3f(um('u_textAccent'), ac[0], ac[1], ac[2]);
+      gl.uniform1f(um('u_textExtrude'), Number(tc.extrude ?? 0.55));
+      gl.uniform1f(um('u_textGodRays'), Number(tc.godRays ?? 0.65));
+      gl.uniform1f(um('u_textChroma'), Number(tc.chroma ?? 0.30));
+      gl.uniform1f(um('u_textBloom'), Number(tc.bloom ?? 0.70));
+      gl.uniform1f(um('u_textGlitch'), Number(tc.glitch ?? 0.0));
+      gl.uniform1f(um('u_textTiltX'), Number(tc.tiltX ?? 0.0));
+      gl.uniform1f(um('u_textTiltY'), Number(tc.tiltY ?? 0.0));
+      gl.uniform1f(um('u_textSpeed'), Number(tc.speed ?? 1.0));
+      gl.uniform1f(um('u_textAmp'), Number(tc.amp ?? 0.65));
+      gl.uniform1f(um('u_textOutline'), Number(tc.outline ?? 0.25));
+      gl.uniform1f(um('u_textAudio'), Number(tc.audioReact ?? 0.6));
+      gl.uniform1f(um('u_textFxAlpha'), 1.0);
+      gl.uniform1f(um('u_textFxScale'), 1.0);
+      gl.uniform2f(um('u_textFxOffset'), 0.0, 0.0);
+      gl.uniform1f(um('u_textFxFlash'), 0.0);
+      gl.uniform1f(um('u_textFxGlitch'), 0.0);
+      gl.uniform1f(um('u_textFxBlur'), 0.0);
+      gl.uniform1f(um('u_commonGlitch'), Math.max(0, Number(tc.commonGlitch) || 0));
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
     _updateTextTextureIfNeeded() {
@@ -2618,6 +2729,10 @@ void main() {
 
       // Handle Non-Shader Live Media / Audio Visualizer / Text Slot Sources!
       if (slot.mediaType && (slotName !== 'FX' || slot.mediaType === 'text')) {
+        if (slot.mediaType === 'text' && slot.textData) {
+          this._renderSlotTextGl(slotName, slot, targetFbo, slotName === 'FX' ? inputTex : null);
+          return;
+        }
         const mTex = this.mediaTex[slotName];
         if (slot.mediaType === 'video' && slot.mediaEl && slot.mediaEl.readyState >= 2) {
           gl.bindTexture(gl.TEXTURE_2D, mTex);
@@ -2626,8 +2741,6 @@ void main() {
           const vizCanvas = this.audioViz[slotName].draw(slot.vizMode, this.freqBins, this.state.audio, this.state.bpm, this._masterTime);
           gl.bindTexture(gl.TEXTURE_2D, mTex);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, vizCanvas);
-        } else if (slot.mediaType === 'text' && slot.textData) {
-          this._updateSlotTextTexture(slotName, slot);
         }
         gl.useProgram(this.progMedia);
         const u = (n) => gl.getUniformLocation(this.progMedia, n);
@@ -2676,6 +2789,7 @@ void main() {
         gl.clear(gl.COLOR_BUFFER_BIT);
         return;
       }
+      if (!Number.isFinite(slot.time)) slot.time = 0;
       slot.time += dt * (slot.speed ?? 1.0);
       gl.useProgram(slot.prog);
       const u = (n) => gl.getUniformLocation(slot.prog, n);
@@ -2752,7 +2866,7 @@ void main() {
       gl.uniform1f(this._getLoc(prog, `${prefix}_glitch`), Number(f.glitch ?? 0.0));
       gl.uniform3f(this._getLoc(prog, `${prefix}_glitchCfg`), Number(f.glitchBlock ?? 0.5), Number(f.glitchRate ?? 0.5), Number(f.glitchColor ?? 0.5));
       gl.uniform1f(this._getLoc(prog, `${prefix}_glow`), Number(f.glow ?? 0.0));
-      const orderLoc = this._getLoc(prog, `${prefix}_order[0]`);
+      const orderLoc = this._getLoc(prog, `${prefix}_order[0]`) || this._getLoc(prog, `${prefix}_order`);
       if (orderLoc) gl.uniform1iv(orderLoc, fxOrderToIntArray(f.fxOrder));
     }
 
@@ -2884,9 +2998,12 @@ void main() {
 
       const ovSlot = this.slots.OVERLAY;
       const ovHasShader = Boolean(ovSlot && ovSlot.prog && this.fboOverlay);
+      const ovIsTextGl = Boolean(ovSlot && ovSlot.mediaType === 'text' && ovSlot.textData && this.fboOverlay);
       const ovActive = Boolean(ovSlot && (ovSlot.mediaType || ovHasShader));
       if (ovHasShader) {
         this._drawSlot('OVERLAY', ovSlot, this.fboOverlay, null, dt, beatPhase);
+      } else if (ovIsTextGl) {
+        this._renderSlotTextGl('OVERLAY', ovSlot, this.fboOverlay, null);
       } else if (ovActive) {
         const oTex = this.mediaTex.OVERLAY;
         if (ovSlot.mediaType === 'video' && ovSlot.mediaEl && ovSlot.mediaEl.readyState >= 2) {
@@ -2897,7 +3014,7 @@ void main() {
           gl.bindTexture(gl.TEXTURE_2D, oTex);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, vCan);
         } else if (ovSlot.mediaType === 'text' && ovSlot.textData) {
-          this._updateSlotTextTexture('OVERLAY', ovSlot);
+          this._updateSlotTextTexture('OVERLAY', ovSlot, false);
         }
       }
 
@@ -2931,13 +3048,17 @@ void main() {
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.textTex); gl.uniform1i(um('u_textTex'), 2);
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.logoTex); gl.uniform1i(um('u_logoTex'), 3);
       const ovIsViz = Boolean(ovSlot && ovSlot.mediaType === 'viz');
+      const ovIsText = Boolean(ovSlot && ovSlot.mediaType === 'text');
       const vizFxVal = this._evalLayerFx(this._vizFx, now);
       const ovVisible = ovActive && (!ovIsViz || !this._vizHidden || vizFxVal.forceVisible);
-      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, ovHasShader ? this.fboOverlay.tex : this.mediaTex.OVERLAY); gl.uniform1i(um('u_overlayTex'), 4);
+      this._uploadLayerFxUniforms(this.progMaster, 'u_fxOVL', lfx.OVL);
+      const ovUseFbo = ovHasShader || ovIsTextGl;
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, ovUseFbo ? this.fboOverlay.tex : this.mediaTex.OVERLAY); gl.uniform1i(um('u_overlayTex'), 4);
       gl.uniform1f(um('u_overlayEnabled'), ovVisible ? 1.0 : 0.0);
       gl.uniform1f(um('u_overlayOpacity'), ovSlot ? ovSlot.opacity : 0.85);
       gl.uniform1f(um('u_overlayIsViz'), ovIsViz ? 1.0 : 0.0);
-      gl.uniform1f(um('u_overlayFlipY'), ovHasShader ? 0.0 : 1.0);
+      gl.uniform1f(um('u_overlayIsText'), ovIsText ? 1.0 : 0.0);
+      gl.uniform1f(um('u_overlayFlipY'), ovUseFbo ? 0.0 : 1.0);
       gl.uniform1f(um('u_vizFxAlpha'), vizFxVal.alpha);
       gl.uniform1f(um('u_vizFxScale'), vizFxVal.scale);
       gl.uniform2f(um('u_vizFxOffset'), vizFxVal.offsetPxX / Math.max(1, this.width), vizFxVal.offsetPxY / Math.max(1, this.height));
@@ -3062,6 +3183,7 @@ void main() {
         id: s.id,
         file: s.file || null,
         vizMode: s.vizMode || null,
+        displayName: s.displayName || '',
         mediaType: s.mediaType || null,
         textData: s.textData ? JSON.parse(JSON.stringify(s.textData)) : null,
         rawSource: (!s.file && s.rawSource) ? s.rawSource : null,
@@ -3099,8 +3221,8 @@ void main() {
           }
         }
         if (s.layerFx && typeof s.layerFx === 'object') {
-          for (const k of ['A', 'B', 'FL']) {
-            this.state.layerFx[k] = normalizeLayerFx(s.layerFx[k]);
+          for (const k of ['A', 'B', 'FL', 'OVL']) {
+            if (s.layerFx[k]) this.state.layerFx[k] = normalizeLayerFx(s.layerFx[k]);
           }
         }
         if (s.logo) Object.assign(this.state.logo, s.logo);
@@ -3117,9 +3239,10 @@ void main() {
           slot.blackCut = ss.blackCut ?? slot.blackCut;
           slot.gain = ss.gain ?? slot.gain;
           slot.hueShift = ss.hueShift ?? slot.hueShift;
+          if (ss.displayName !== undefined) slot.displayName = ss.displayName || '';
           if (ss.id !== slot.id || (ss.rawSource && ss.rawSource !== slot.rawSource) || ss.mediaType === 'text') {
             if (ss.mediaType === 'text' && ss.textData) {
-              this.setMediaSource(k, { type: 'text', id: ss.id, textData: ss.textData, opacity: ss.opacity });
+              this.setMediaSource(k, { type: 'text', id: ss.id, displayName: ss.displayName || '', textData: ss.textData, opacity: ss.opacity });
             } else if (ss.vizMode) {
               await this.loadShader(k, { id: ss.id, vizMode: ss.vizMode });
             } else if (ss.rawSource) {
@@ -3528,5 +3651,5 @@ void main() {
     }
   }
 
-  return { Engine, ThumbnailRenderer, transpileISF, DEFAULT_LAYER_FX, DEFAULT_FX_ORDER, createDefaultLayerFx, normalizeLayerFx, normalizeFxOrder, isFxOrderDefault, fxOrderToIntArray, isLayerFxActive, LAYER_FX_GLSL };
+  return { Engine, ThumbnailRenderer, transpileISF, DEFAULT_LAYER_FX, DEFAULT_FX_ORDER, createDefaultLayerFx, normalizeLayerFx, normalizeFxOrder, isFxOrderDefault, fxOrderToIntArray, isLayerFxActive, LAYER_FX_GLSL, FULLSCREEN_VS, MASTER_TEXT_FS };
 })();
